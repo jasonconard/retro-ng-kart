@@ -17,6 +17,7 @@ import type { IslandInfo } from "../../../engine/hub/island";
 import { GamepadService } from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
+import { IconComponent } from "../../../menu/ui/icon.component";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import {
   CHALLENGES,
@@ -30,7 +31,7 @@ import { HubMapService } from "./hub-map.service";
 import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
 import { AloftService } from "../../../engine/hub/aloft/aloft.service";
 import { DeepService } from "../../../engine/hub/deep/deep.service";
-import { drawFreePlots, drawPlot } from "./map-plots";
+import { ISLES_AT, drawFreePlots, drawPlot } from "./map-plots";
 import { type MapPen, drawPassages, drawSky } from "./map-secrets";
 import {
   I18nService,
@@ -147,7 +148,7 @@ const MEDAL_LABELS: readonly TextKey[] = [
   selector: "app-hub-map",
   templateUrl: "./hub-map.component.html",
   styleUrls: ["./hub-map.component.scss", "./map-cluster.scss"],
-  imports: [PadButtonComponent, TranslatePipe],
+  imports: [IconComponent, PadButtonComponent, TranslatePipe],
   host: {
     "[attr.aria-label]": "i18n.t('island.map.label')",
     "[class.pad]": "padActive()",
@@ -167,6 +168,8 @@ export class HubMapComponent {
   readonly padActive = this.pad.active;
   /** The map is to close: `true` the kart taken somewhere */
   readonly closed = output<boolean>();
+  /** Vers l'accueil de l'archipel */
+  readonly isles = output<void>();
 
   private readonly frame = viewChild.required<ElementRef<HTMLElement>>("frame");
   private readonly canvas =
@@ -265,6 +268,23 @@ export class HubMapComponent {
         sx + 30 + width <= view.width - 76 ? sx + 30 : sx - 30 - width
       ),
       top: Math.min(Math.max(12, sy - 30), view.height - 150 - 12),
+    };
+  });
+
+  /**
+   * L'archipel : son bouton, à côté de ses îles ; au bord du cadre quand elles n'y sont
+   * pas. null : fermé (le prélude, une partie en ligne), ou un point visé
+   */
+  readonly islesAt = computed(() => {
+    const view = this.view();
+    if (this.prelude.active() || this.multi.active() || this.target()) {
+      return null;
+    }
+    const [sx, sy] = this.at(ISLES_AT.x, ISLES_AT.y);
+    // (à droite : les boutons du zoom ; en bas : les coordonnées)
+    return {
+      left: Math.max(12, Math.min(sx, view.width - 76 - 156)),
+      top: Math.max(60, Math.min(sy - 34, view.height - 96)),
     };
   });
 

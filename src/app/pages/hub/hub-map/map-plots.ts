@@ -44,6 +44,12 @@ const ROADWAY: Record<TrackStyle, string> = {
 const BUOYS = 28;
 const BUOY = 1.5;
 
+/** Le bouton de l'archipel : la case vide à droite de ses deux premières îles */
+export const ISLES_AT = {
+  x: (PLOTS[1].rx + 1) * PLOT_SIZE + 90,
+  y: (PLOTS[1].ry + 0.5) * PLOT_SIZE,
+};
+
 /** Les emplacements encore libres : les `from` premiers sont à soi */
 export function drawFreePlots({ ctx, at, scale, ratio }: MapPen, from: number) {
   const radius = Math.max(BUOY * ratio, 22 * scale);

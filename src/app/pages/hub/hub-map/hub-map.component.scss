@@ -1111,6 +1111,30 @@ $rr-panel: rgba(8, 18, 29, 0.9);
   }
 }
 
+:host .isles {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 4px 12px 4px 12px;
+  background: linear-gradient(180deg, #ffd75e, #ffb020);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  color: #14202c;
+  font-family: rr.$rr-font;
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    filter: brightness(1.1);
+  }
+}
+
 :host .tracked-bubble {
   position: absolute;
   z-index: 1;

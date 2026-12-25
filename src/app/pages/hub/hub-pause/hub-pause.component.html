@@ -95,7 +95,7 @@
           [class.wide]="mapWide()"
         >
           <div class="map-box">
-            <app-hub-map (closed)="mapClosed()" />
+            <app-hub-map (closed)="mapClosed()" (isles)="archipel.emit()" />
             <!-- Fold the column away, for a bigger map -->
             <button
               type="button"

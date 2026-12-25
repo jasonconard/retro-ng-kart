@@ -260,6 +260,34 @@ describe("HubMapComponent: the island's big map", () => {
     expect(map.view().zoom).toBeCloseTo(1.6);
   });
 
+  it("leads to the archipelago by a button on the map, wherever it looks", async () => {
+    await create();
+    const asked = vi.fn();
+    map.isles.subscribe(asked);
+    const button = () => element.querySelector<HTMLButtonElement>(".isles");
+    expect(button()?.textContent).toContain("Mon archipel");
+    button()!.click();
+    expect(asked).toHaveBeenCalledTimes(1);
+    for (const [cx, cy] of [
+      [0, 0],
+      [28_000, 20_000],
+    ]) {
+      map.view.update((view) => ({ ...view, cx, cy, zoom: 6 }));
+      const { left, top } = map.islesAt()!;
+      expect(left).toBeGreaterThanOrEqual(12);
+      expect(left).toBeLessThanOrEqual(1000 - 180);
+      expect(top).toBeGreaterThanOrEqual(12);
+      expect(top).toBeLessThanOrEqual(500 - 40);
+    }
+  });
+
+  it("keeps the archipelago closed during the prelude", async () => {
+    localStorage.removeItem(PRELUDE_STORAGE_KEY);
+    await create();
+    expect(map.prelude.active()).toBe(true);
+    expect(element.querySelector(".isles")).toBeNull();
+  });
+
   it("opens where openMapAt asks, the place ringed", async () => {
     TestBed.inject(HubMapService).openMapAt(5000, 4000, 4, "Phare");
     await create();
