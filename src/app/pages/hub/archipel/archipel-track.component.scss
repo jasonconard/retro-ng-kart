@@ -1,0 +1,290 @@
+@use "build" as *;
+
+// L'onglet Piste : l'état du circuit, les styles, la place sur l'île, le raccord proposé
+
+@include build-tab;
+@include build-name;
+
+.chip {
+  display: none;
+}
+
+// ---- La pièce choisie, le raccord ----
+
+.chosen .level {
+  padding: 0 u(12);
+  color: $rr-gold;
+  font-size: text(15);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.bubble {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: u(4);
+  padding: u(10) u(14);
+  text-align: left;
+  border: 1.5px solid $rr-cyan;
+  border-radius: u(4) u(14) u(4) u(14);
+  background: rgba(8, 18, 29, 0.95);
+  // (jamais sous la barre, les panneaux, le tiroir)
+  translate: clamp(#{u(150)}, calc(var(--x, 50vw) - 50%), calc(100vw - 100% - #{u(424)}))
+    clamp(#{u(112)}, var(--y, 40vh), calc(100dvh - 100% - #{u(280)}));
+
+  &.away {
+    visibility: hidden;
+  }
+  b {
+    @include rr-display(#{text(18)});
+  }
+  span {
+    display: flex;
+    align-items: center;
+    gap: u(8);
+    color: $rr-cyan;
+    font-size: text(15);
+    font-weight: 700;
+  }
+  .round-key {
+    width: u(24);
+    height: u(24);
+    padding: 0;
+    border-radius: 50%;
+    font-size: text(13);
+  }
+}
+
+// ---- La colonne de droite ----
+
+.circuit {
+  .name {
+    width: 100%;
+    color: $rr-text;
+    font-size: text(24);
+  }
+}
+
+.figures {
+  display: flex;
+  justify-content: space-between;
+
+  span {
+    display: flex;
+    flex-direction: column;
+  }
+  b {
+    @include rr-display(#{text(22)});
+  }
+  small {
+    color: $rr-text-3;
+    font-size: text(13);
+    font-weight: 600;
+  }
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: u(10);
+  margin: 0;
+  padding: u(10) u(12);
+  border: 1.5px solid $rr-cyan;
+  border-radius: u(10);
+  background: rgba(53, 214, 255, 0.1);
+  font-size: text(14);
+  font-weight: 600;
+  line-height: 1.2;
+
+  app-icon {
+    color: $rr-cyan;
+    font-size: u(22);
+  }
+  &.ready {
+    border-color: $rr-green;
+    background: rgba(75, 227, 139, 0.12);
+
+    app-icon {
+      color: $rr-green;
+    }
+  }
+}
+
+.styles {
+  > div {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: u(8);
+  }
+  button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: u(6);
+    padding: u(8) 0;
+    border: 1.5px solid $rr-line;
+    border-radius: u(10);
+    background: #0b1826;
+    color: $rr-text-2;
+    font-size: text(13);
+    font-weight: 700;
+  }
+  .on {
+    border-color: $rr-gold;
+    background: $gold-tint;
+    color: $rr-gold;
+  }
+  i {
+    width: u(40);
+    height: u(26);
+    border: 2px solid;
+    border-radius: u(5);
+  }
+  .wood {
+    border-color: #8f5a2c;
+    background: #d99a56;
+  }
+  .earth {
+    border-color: #e9d9b5;
+    background: #b57a45;
+  }
+  .road {
+    border-color: #f2f2f2;
+    background: #59616d;
+  }
+  .snow {
+    border-color: #5aa7e8;
+    background: #e4eef8;
+  }
+  .neon {
+    border-color: $rr-cyan;
+    background: #2b2f55;
+  }
+}
+
+.room {
+  .line {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: u(-6);
+    color: $rr-text-2;
+    font-size: text(15);
+    font-weight: 600;
+
+    b {
+      color: $rr-text;
+      font-weight: 800;
+    }
+  }
+}
+
+.gauge {
+  height: u(8);
+  overflow: hidden;
+  border-radius: u(4);
+  background: #24405c;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: $rr-gold;
+  }
+}
+
+// ---- Le tiroir ----
+
+.piece {
+  img {
+    width: 100%;
+    min-height: 0;
+    flex: 1;
+    object-fit: contain;
+  }
+  .mirrored {
+    transform: scaleX(-1);
+  }
+  &.soon {
+    color: $rr-text-3;
+
+    img {
+      opacity: 0.35;
+      filter: grayscale(1);
+    }
+  }
+  small {
+    position: absolute;
+    top: u(8);
+    right: u(8);
+    padding: u(2) u(8);
+    border-radius: 999px;
+    background: #0b1826;
+    color: $rr-text-2;
+    font-size: max(10px, #{u(12)});
+    font-weight: 700;
+    font-style: normal;
+  }
+  .falls {
+    position: absolute;
+    top: u(8);
+    right: u(8);
+    font-size: u(20);
+  }
+}
+
+// ---- Un téléphone ----
+
+@media #{$phone} {
+  .chosen .level {
+    display: none;
+  }
+  .styles button {
+    width: 58px;
+  }
+}
+
+@media #{$landscape} {
+  .chip {
+    position: absolute;
+    top: 12px;
+    left: calc(var(--column) + 12px);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    border: 1.5px solid $rr-cyan;
+    border-radius: 4px 14px 4px 14px;
+    background: $glass;
+    pointer-events: none;
+
+    b {
+      font-size: 15px;
+      font-weight: 900;
+      font-style: italic;
+    }
+    span {
+      color: $rr-cyan;
+      font-size: 13px;
+      font-weight: 700;
+    }
+  }
+
+  .bubble {
+    translate: clamp(
+        calc(var(--column) + 8px),
+        calc(var(--x, 50vw) - 50%),
+        calc(100vw - 100% - 72px)
+      )
+      clamp(72px, var(--y, 40vh), calc(100dvh - 100% - 116px));
+  }
+}
+
+@media #{$portrait} {
+  .bubble {
+    translate: clamp(12px, calc(var(--x, 50vw) - 50%), calc(100vw - 100% - 12px))
+      clamp(132px, var(--y, 40vh), calc(100dvh - 100% - 330px));
+  }
+}

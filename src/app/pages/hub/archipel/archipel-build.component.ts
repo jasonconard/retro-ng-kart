@@ -12,31 +12,21 @@ import {
 } from "@angular/core";
 import {
   ArchipelService,
-  BuildTool,
+  BuildTab,
 } from "../../../engine/hub/archipel/archipel.service";
-import { Piece, lengthOf } from "../../../engine/hub/archipel/pieces";
-import { trackPath } from "../../../engine/hub/archipel/track";
-import {
-  TRACK_STYLES,
-  TrackStyle,
-} from "../../../engine/hub/archipel/track-decks";
+import type { Pose } from "../../../engine/hub/archipel/pieces";
 import { HubService } from "../../../engine/hub/hub.service";
 import { GamepadService, PAD } from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
-import { MenuStateService } from "../../../menu/menu-state.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { TextKey, TranslatePipe } from "../../../shared/i18n/i18n.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
-import { distanceText } from "../../../shared/speedometer/speedometer";
-import {
-  DRAWER,
-  DrawerPiece,
-  FAMILIES,
-  Family,
-  TABS,
-  lapEstimate,
-  linkLabel,
-} from "./build-catalog";
+import { ArchipelBiomesComponent } from "./archipel-biomes.component";
+import { ArchipelReliefComponent } from "./archipel-relief.component";
+import { ArchipelTrackComponent } from "./archipel-track.component";
+import { TABS } from "./build-catalog";
+import { BuildPanel, after } from "./build-panel";
+import { builtLength, trackState } from "./track-state";
 
 /** Un doigt, un bouton qui bouge de plus (px) : il glisse la vue, il ne pose rien */
 const SLIDE = 8;
@@ -45,12 +35,17 @@ const PAN_PACE = 620;
 const TURN_PACE = 95;
 const ZOOM_PACE = 1.6;
 
-const TOOLS: readonly { id: BuildTool; icon: string }[] = [
-  { id: "place", icon: "plus" },
-  { id: "pick", icon: "mouse-pointer-2" },
-  { id: "copy", icon: "copy" },
-  { id: "erase", icon: "trash-2" },
-];
+/** Les touches d'un curseur : à lui tant qu'il a la main */
+const DIAL_KEYS = new Set([
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+]);
 
 interface Finger {
   x: number;
@@ -58,11 +53,12 @@ interface Finger {
 }
 
 /**
- * La construction d'une île (design/roam-riders.pen, « 16 · Archipel »), l'onglet
- * Piste : l'île vue du ciel, le tiroir des pièces, les outils, l'état du circuit. À la
- * souris (clic : poser, clic droit glissé : tourner la vue), au doigt (toucher, glisser,
- * pincer), au clavier et à la manette (le viseur au milieu). Ce qui est posé :
- * ArchipelService ; la caméra : HubArchipel.view.
+ * La construction d'une île (design/roam-riders.pen, « 16 · Archipel ») : l'île vue du
+ * ciel, la barre, les onglets ; les outils, les panneaux et le tiroir sont à l'onglet
+ * (BuildPanel). À la souris (clic : l'outil, clic droit glissé : tourner la vue), au
+ * doigt (toucher, glisser, pincer), au clavier et à la manette (le viseur au milieu).
+ * Un doigt qui glisse est à l'outil s'il le prend (un pinceau, une forme choisie),
+ * sinon à la vue. Ce qui est posé : ArchipelService ; la caméra : HubArchipel.view.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -73,7 +69,13 @@ interface Finger {
     "(document:keyup)": "release($event)",
     "(window:blur)": "rest()",
   },
-  imports: [IconComponent, TranslatePipe],
+  imports: [
+    ArchipelBiomesComponent,
+    ArchipelReliefComponent,
+    ArchipelTrackComponent,
+    IconComponent,
+    TranslatePipe,
+  ],
 })
 export class ArchipelBuildComponent {
   readonly archipel = inject(ArchipelService);
@@ -81,105 +83,66 @@ export class ArchipelBuildComponent {
   readonly touch = inject(ControlsService).isTouchDevice;
   private readonly hub = inject(HubService);
   private readonly sfx = inject(MenuSfxService);
-  private readonly menu = inject(MenuStateService);
 
   readonly closed = output<void>();
 
   private readonly sky = viewChild.required<ElementRef<HTMLElement>>("sky");
-  private readonly chosenBar = viewChild<ElementRef<HTMLElement>>("chosenBar");
-  private readonly bubble = viewChild<ElementRef<HTMLElement>>("bubble");
+  private readonly panel = viewChild.required<BuildPanel>(BuildPanel);
 
-  readonly tools = TOOLS;
   readonly tabs = TABS;
-  readonly families = FAMILIES;
-  readonly styles = TRACK_STYLES;
-  readonly family = signal<Family>("all");
-  readonly drawer = computed(() => {
-    const family = this.family();
-    return DRAWER.filter((one) => family === "all" || one.family === family);
-  });
-  /** Les styles ouverts (un téléphone : derrière leur bouton) */
-  readonly stylesOpen = signal(false);
+  /** Les réglages de l'onglet ouverts (un téléphone : derrière leur bouton) */
+  readonly open = signal(false);
 
-  /** La longueur posée, boucle fermée ou non */
-  readonly built = computed(() => {
-    const pieces = this.archipel.pieces();
-    return pieces.length === 0
-      ? "–"
-      : distanceText(
-          this.archipel.length() ||
-            pieces.reduce((sum, piece) => sum + lengthOf(piece), 0)
-        );
+  readonly built = computed(() => builtLength(this.archipel));
+  readonly state = computed(() => trackState(this.archipel));
+  readonly erasing = computed(() => {
+    const { archipel } = this;
+    const tool =
+      archipel.tab() === "relief"
+        ? archipel.land.reliefTool()
+        : archipel.tab() === "track" && archipel.tool();
+    return tool === "erase";
   });
-  readonly lap = computed(() => {
-    const length = this.archipel.length();
-    return length > 0 ? lapEstimate(length, this.menu.difficulty().value) : "–";
-  });
-  readonly bubbleText = computed(() => {
-    const link = this.archipel.linkPiece();
-    return link ? linkLabel(link.kind) : null;
-  });
-  /** Où en est la boucle : ce qu'elle attend, son icône */
-  readonly state = computed<{ text: TextKey; short: TextKey; icon: string }>(
-    () => {
-      const { archipel } = this;
-      if (archipel.pieces().length === 0) {
-        return {
-          text: "arch.state.empty",
-          short: "arch.short.empty",
-          icon: "plus",
-        };
-      }
-      if (archipel.loop()) {
-        return archipel.ready()
-          ? {
-              text: "arch.state.ready",
-              short: "arch.short.ready",
-              icon: "circle-check",
-            }
-          : {
-              text: "arch.state.noStart",
-              short: "arch.short.open",
-              icon: "triangle-alert",
-            };
-      }
-      if (archipel.linkPiece()) {
-        return {
-          text: "arch.state.one",
-          short: "arch.short.one",
-          icon: "unlink",
-        };
-      }
-      const link = archipel.link();
-      return {
-        text:
-          link && "fault" in link
-            ? (`arch.state.${link.fault}` as const)
-            : "arch.state.open",
-        short: "arch.short.open",
-        icon: "unlink",
-      };
-    }
-  );
   readonly faultText = computed<TextKey | null>(() => {
-    const fault = this.archipel.fault();
-    return fault ? `arch.fault.${fault}` : null;
+    const { archipel } = this;
+    if (archipel.tab() === "track") {
+      const fault = archipel.fault();
+      return fault ? `arch.fault.${fault}` : null;
+    }
+    const fault = archipel.land.fault();
+    return fault ? `arch.landFault.${fault}` : null;
   });
-  readonly styleKey = (style: TrackStyle) => `arch.style.${style}` as const;
 
   // ---- La vue ----
 
   private readonly fingers = new Map<number, Finger>();
-  /** Le geste en cours : pose, glisse, tourne ; deux doigts : pince */
-  private gesture: "tap" | "pan" | "turn" | "pinch" | null = null;
+  /**
+   * Le geste en cours : pose, glisse la vue, la tourne ; tenu par l'outil (un trait, une
+   * forme déplacée) ; deux doigts : pince
+   */
+  private gesture: "tap" | "pan" | "turn" | "tool" | "pinch" | null = null;
   private readonly start: Finger = { x: 0, y: 0 };
   /** Où est la souris (null : ailleurs, ou un doigt levé) */
   private mouse: Finger | null = null;
+  /** Le doigt que l'outil a pris */
+  private hand: Finger | null = null;
+  /** Le bouton A tenu par l'outil, sous le viseur */
+  private padHeld = false;
   private readonly keys = new Set<string>();
   private readonly at = { x: 0, y: 0 };
   private frame = 0;
   private last = 0;
-  private aimed = "";
+  /** Ce que visait le pointeur, et d'où on regardait (`on` : quelque part) */
+  private readonly aimed = {
+    on: false,
+    px: 0,
+    py: 0,
+    x: 0,
+    y: 0,
+    yaw: 0,
+    pitch: 0,
+    distance: 0,
+  };
 
   constructor() {
     this.sfx.setOverlay(true);
@@ -203,22 +166,64 @@ export class ArchipelBuildComponent {
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     this.move(dt);
-    this.follow();
-    const { archipel } = this.hub;
-    if (!archipel) {
+    if (!this.hub.archipel) {
+      return;
+    }
+    this.panel().follow(this.pin);
+    const point = this.pointer();
+    if (this.gesture === "pan" || !this.moved(point)) {
       return;
     }
     // (la vue a bougé sous le pointeur : ce qu'il vise aussi)
-    const point = this.pad.active() ? this.middle() : this.mouse;
-    const { view } = archipel;
-    const aimed = point
-      ? `${point.x},${point.y},${view.x},${view.y},${view.yaw},${view.pitch},${view.distance}`
-      : "";
-    if (aimed !== this.aimed && this.gesture !== "pan") {
-      this.aimed = aimed;
-      this.archipel.point(point && this.aim(point));
+    const aim = point && this.aim(point);
+    if (!this.holding()) {
+      this.archipel.point(aim);
+    } else if (aim) {
+      this.archipel.pull(aim);
     }
   };
+
+  /** L'outil tient un geste, au doigt ou à la manette */
+  private holding(): boolean {
+    return this.padHeld || this.gesture === "tool";
+  }
+
+  /** Ce qui vise : le doigt pris par l'outil, le viseur de la manette, la souris */
+  private pointer(): Finger | null {
+    if (this.gesture === "tool") {
+      return this.hand;
+    }
+    return this.pad.active() ? this.middle() : this.mouse;
+  }
+
+  /** Le pointeur, ou la vue sous lui, a bougé depuis la dernière fois */
+  private moved(point: Finger | null): boolean {
+    const { aimed } = this;
+    if (!point) {
+      const was = aimed.on;
+      aimed.on = false;
+      return was;
+    }
+    const { x, y, yaw, pitch, distance } = this.hub.archipel.view;
+    const same =
+      aimed.on &&
+      aimed.px === point.x &&
+      aimed.py === point.y &&
+      aimed.x === x &&
+      aimed.y === y &&
+      aimed.yaw === yaw &&
+      aimed.pitch === pitch &&
+      aimed.distance === distance;
+    aimed.on = true;
+    aimed.px = point.x;
+    aimed.py = point.y;
+    aimed.x = x;
+    aimed.y = y;
+    aimed.yaw = yaw;
+    aimed.pitch = pitch;
+    aimed.distance = distance;
+    return !same;
+  }
 
   /** Les touches et les sticks tenus */
   private move(dt: number) {
@@ -230,6 +235,10 @@ export class ArchipelBuildComponent {
     const held = (...codes: string[]) =>
       codes.some((code) => keys.has(code)) ? 1 : 0;
     const pad = this.pad.active() ? this.pad.snapshot() : null;
+    if (this.padHeld && !pad?.buttons[PAD.A]) {
+      this.padHeld = false;
+      this.archipel.release();
+    }
     const right =
       held("ArrowRight", "KeyD") - held("ArrowLeft", "KeyA") + (pad?.lx ?? 0);
     const down =
@@ -254,31 +263,23 @@ export class ArchipelBuildComponent {
     }
   }
 
-  /** La barre de la pièce choisie et la bulle du raccord suivent leur pièce */
-  private follow() {
-    const { archipel } = this;
-    this.pin(this.chosenBar(), archipel.chosen(), -64);
-    this.pin(this.bubble(), archipel.linkPiece(), 26);
-  }
-
-  private pin(
-    ref: ElementRef<HTMLElement> | undefined,
-    piece: Piece | null,
+  /** Une barre de l'onglet suit son endroit de l'île (BuildPanel.follow) */
+  private readonly pin = (
+    bar: HTMLElement | undefined,
+    at: Pose,
     below: number
-  ) {
-    if (!ref || !piece || !this.hub.archipel) {
+  ) => {
+    if (!bar) {
       return;
     }
-    const element = ref.nativeElement;
-    const path = trackPath(piece);
-    const seen = this.hub.archipel.seen(path[path.length >> 1], this.at);
+    const seen = this.hub.archipel.seen(at, this.at);
     const box = this.box();
     const x = Math.round(((this.at.x + 1) / 2) * box.width);
     const y = Math.round(((1 - this.at.y) / 2) * box.height + below);
-    element.style.setProperty("--x", `${x}px`);
-    element.style.setProperty("--y", `${y}px`);
-    element.classList.toggle("away", !seen);
-  }
+    bar.style.setProperty("--x", `${x}px`);
+    bar.style.setProperty("--y", `${y}px`);
+    bar.classList.toggle("away", !seen);
+  };
 
   private box(): DOMRect {
     return this.sky().nativeElement.getBoundingClientRect();
@@ -300,18 +301,22 @@ export class ArchipelBuildComponent {
   }
 
   down(event: PointerEvent) {
-    this.stylesOpen.set(false);
+    this.open.set(false);
     const sky = this.sky().nativeElement;
     sky.focus({ preventScroll: true });
     sky.setPointerCapture?.(event.pointerId);
     this.fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (this.fingers.size > 1) {
+      // (deux doigts : la vue ; ce qu'a fait le premier est gardé)
+      this.letGo(true);
       this.gesture = "pinch";
       return;
     }
     this.start.x = event.clientX;
     this.start.y = event.clientY;
-    this.gesture = event.button === 2 ? "turn" : "tap";
+    // (le bouton du milieu : la vue glisse, même un pinceau en main)
+    this.gesture =
+      event.button === 2 ? "turn" : event.button === 1 ? "pan" : "tap";
   }
 
   over(event: PointerEvent) {
@@ -333,15 +338,57 @@ export class ArchipelBuildComponent {
       Math.hypot(event.clientX - this.start.x, event.clientY - this.start.y) >
       SLIDE;
     if (this.gesture === "tap" && far) {
-      this.gesture = "pan";
-    }
-    if (this.gesture === "pan") {
-      archipel.drag(dx, dy, this.box().height);
-    } else if (this.gesture === "turn") {
-      archipel.view.turn(-dx * 0.3, dy * 0.2);
+      this.gesture = this.grab(this.start) ? "tool" : "pan";
+      this.hand = finger;
     }
     finger.x = event.clientX;
     finger.y = event.clientY;
+    switch (this.gesture) {
+      case "pan": {
+        archipel.drag(dx, dy, this.box().height);
+
+        break;
+      }
+      case "turn": {
+        archipel.view.turn(-dx * 0.3, dy * 0.2);
+
+        break;
+      }
+      case "tool": {
+        const aim = this.aim(finger);
+        if (aim) {
+          this.archipel.pull(aim);
+        }
+        // (déjà suivi : pas une deuxième fois à la prochaine image)
+        this.moved(finger);
+
+        break;
+      }
+      // No default
+    }
+  }
+
+  /** L'outil prend le geste qui commence là ; false : il est à la vue */
+  private grab(point: Finger): boolean {
+    const aim = this.aim(point);
+    const taken = !!aim && this.archipel.grab(aim);
+    if (taken) {
+      this.sfx.play("move");
+    }
+    return taken;
+  }
+
+  /** L'outil lâche ce qu'il tenait, gardé en une étape ; un doigt levé ne vise plus */
+  private letGo(touch: boolean) {
+    if (this.gesture !== "tool") {
+      return;
+    }
+    this.gesture = null;
+    this.hand = null;
+    this.archipel.release();
+    if (touch) {
+      this.archipel.point(null);
+    }
   }
 
   /** Deux doigts : l'écart zoome, l'angle tourne, le milieu glisse */
@@ -371,6 +418,7 @@ export class ArchipelBuildComponent {
     if (this.fingers.size > 0) {
       return;
     }
+    this.letGo(event.pointerType !== "mouse");
     this.gesture = null;
     if (event.type === "pointercancel") {
       return;
@@ -379,7 +427,7 @@ export class ArchipelBuildComponent {
       Math.hypot(event.clientX - this.start.x, event.clientY - this.start.y) <=
       SLIDE;
     if (gesture === "turn" && still) {
-      this.turn();
+      this.panel().turn();
     } else if (gesture === "tap") {
       this.use(
         { x: event.clientX, y: event.clientY },
@@ -388,7 +436,7 @@ export class ArchipelBuildComponent {
     }
   }
 
-  /** La souris sortie de l'île : la pièce tenue rangée */
+  /** La souris sortie de l'île : ce qu'elle tenait rangé */
   out() {
     this.mouse = null;
   }
@@ -403,57 +451,39 @@ export class ArchipelBuildComponent {
 
   // ---- Les commandes ----
 
-  /** L'outil choisi, là où vise le pointeur ; le bruit d'une pose, d'un refus */
+  /** L'outil choisi, là où vise le pointeur */
   private use(point: Finger, touch = false) {
     const aim = this.aim(point);
-    if (!aim) {
-      return;
-    }
-    const { archipel } = this;
-    const before = archipel.pieces();
-    const [tool, chosen] = [archipel.tool(), archipel.chosen()];
-    archipel.use(aim, touch);
-    if (archipel.pieces() !== before) {
-      this.sfx.play(tool === "erase" ? "back" : "confirm");
-    } else if (archipel.chosen() !== chosen || archipel.tool() !== tool) {
-      this.sfx.play("move");
-    } else if (archipel.fault()) {
-      this.sfx.play("back");
-    }
-    if (touch && !archipel.fault()) {
-      archipel.point(null);
+    if (aim) {
+      this.panel().use(aim, touch);
     }
   }
 
-  take(piece: DrawerPiece) {
-    if (!piece.kind) {
+  setTab(tab: BuildTab) {
+    if (tab === this.archipel.tab()) {
       return;
     }
-    // (déjà en main : sa variante suivante, seul geste d'un téléphone pour ça)
-    if (
-      piece.kind === this.archipel.kind() &&
-      this.archipel.tool() === "place"
-    ) {
-      this.turn();
-    } else {
-      this.archipel.take(piece.kind);
-      this.sfx.play("move");
-    }
-  }
-
-  turn() {
-    this.archipel.turn();
+    this.open.set(false);
+    this.archipel.setTab(tab);
+    // (le viseur, immobile, vise pour ce nouvel onglet)
+    this.aimed.on = false;
     this.sfx.play("move");
   }
 
-  raise(by: 1 | -1) {
-    this.archipel.raise(by);
-    this.sfx.play(this.archipel.fault() ? "back" : "move");
+  private nextTab(way: 1 | -1) {
+    const ids = TABS.filter(({ ready }) => ready).map(({ id }) => id);
+    this.setTab(after(ids, this.archipel.tab(), way));
   }
 
-  remove() {
-    this.archipel.removeChosen();
-    this.sfx.play("back");
+  /** Un réglage aux touches, à la manette : la forme qu'on déplace reste en main */
+  private adjust(change: (panel: BuildPanel) => void) {
+    change(this.panel());
+    const moving = this.holding() && this.archipel.land.chosen();
+    const point = moving ? this.pointer() : null;
+    const aim = point && this.aim(point);
+    if (aim) {
+      this.archipel.grab(aim);
+    }
   }
 
   undo() {
@@ -470,12 +500,6 @@ export class ArchipelBuildComponent {
     }
   }
 
-  link() {
-    if (this.archipel.placeLink()) {
-      this.sfx.play("confirm");
-    }
-  }
-
   try() {
     if (this.archipel.tryTrack()) {
       this.sfx.play("confirm");
@@ -485,36 +509,17 @@ export class ArchipelBuildComponent {
   }
 
   race() {
-    if (this.archipel.ready()) {
+    if (this.archipel.tab() === "track" && this.archipel.ready()) {
       this.archipel.show("race");
       this.sfx.play("confirm");
     }
   }
 
-  nextFamily(way: 1 | -1) {
-    const at = FAMILIES.indexOf(this.family());
-    this.family.set(FAMILIES[(at + way + FAMILIES.length) % FAMILIES.length]);
-    this.sfx.play("move");
-  }
-
-  /** La pièce suivante du tiroir, parmi celles qu'on peut poser */
-  private nextPiece(way: 1 | -1) {
-    const kinds = this.drawer().flatMap(({ kind }) => (kind ? [kind] : []));
-    if (kinds.length === 0) {
-      return;
-    }
-    const at = kinds.indexOf(this.archipel.kind());
-    this.archipel.take(kinds[(at + way + kinds.length) % kinds.length]);
-    this.sfx.play("move");
-  }
-
   /** Échap : ce qui est choisi d'abord, puis l'écran */
   private leave() {
-    if (this.stylesOpen()) {
-      this.stylesOpen.set(false);
-    } else if (this.archipel.chosen()) {
-      this.archipel.setTool("place");
-    } else {
+    if (this.open()) {
+      this.open.set(false);
+    } else if (!this.panel().unpick()) {
       this.closed.emit();
     }
   }
@@ -526,10 +531,16 @@ export class ArchipelBuildComponent {
       return;
     }
     if (event.target instanceof HTMLInputElement) {
-      if (event.key === "Enter" || event.key === "Escape") {
-        event.target.blur();
+      if (event.target.type !== "range") {
+        if (event.key === "Enter" || event.key === "Escape") {
+          event.target.blur();
+        }
+        return;
       }
-      return;
+      // (un curseur garde les siennes, les autres commandent encore l'île)
+      if (DIAL_KEYS.has(event.key)) {
+        return;
+      }
     }
     const key = event.key.toLowerCase();
     if (event.ctrlKey || event.metaKey) {
@@ -572,21 +583,31 @@ export class ArchipelBuildComponent {
       case "escape":
         return once(() => this.leave());
       case "r":
-        return once(() => this.turn());
+        return once(() => this.adjust((panel) => panel.turn()));
       case "h":
       case "pageup":
-        return once(() => this.raise(1));
+        return once(() => this.adjust((panel) => panel.raise(1)));
       case "b":
       case "pagedown":
-        return once(() => this.raise(-1));
+        return once(() => this.adjust((panel) => panel.raise(-1)));
+      // (un clavier français : la virgule et le point-virgule, côte à côte)
+      case "]":
+      case ".":
+      case ";":
+        this.adjust((panel) => panel.grow(1, repeat));
+        return true;
+      case "[":
+      case ",":
+        this.adjust((panel) => panel.grow(-1, repeat));
+        return true;
       case "delete":
       case "backspace":
-        return once(() => this.remove());
+        return once(() => this.panel().remove());
       case "1":
       case "2":
       case "3":
       case "4":
-        return once(() => this.archipel.setTool(TOOLS[Number(key) - 1].id));
+        return once(() => this.panel().setTool(Number(key) - 1));
       default:
         return false;
     }
@@ -596,42 +617,56 @@ export class ArchipelBuildComponent {
     this.keys.delete(event.code);
   }
 
-  /** La fenêtre quittée : plus aucune touche tenue */
+  /** La fenêtre quittée : plus rien de tenu */
   rest() {
     this.keys.clear();
+    this.letGo(true);
   }
 
   private padPress(button: number) {
     switch (button) {
-      case PAD.A:
-        this.use(this.middle());
+      case PAD.A: {
+        // (tenu : le pinceau peint, la forme suit, pendant que la vue bouge)
+        this.sky().nativeElement.focus({ preventScroll: true });
+        const point = this.middle();
+        this.padHeld = this.grab(point);
+        if (!this.padHeld) {
+          this.use(point);
+        }
         return;
+      }
       case PAD.B:
         this.leave();
         return;
       case PAD.X:
-        this.turn();
+        this.adjust((panel) => panel.turn());
         return;
       case PAD.Y:
         this.undo();
         return;
       case PAD.UP:
-        this.raise(1);
+        this.adjust((panel) => panel.raise(1));
         return;
       case PAD.DOWN:
-        this.raise(-1);
+        this.adjust((panel) => panel.raise(-1));
         return;
       case PAD.LEFT:
-        this.nextPiece(-1);
+        this.panel().nextTile(-1);
         return;
       case PAD.RIGHT:
-        this.nextPiece(1);
+        this.panel().nextTile(1);
+        return;
+      case PAD.LB:
+        this.nextTab(-1);
+        return;
+      case PAD.RB:
+        this.nextTab(1);
         return;
       case PAD.LT:
-        this.nextFamily(-1);
+        this.panel().nextFamily(-1);
         return;
       case PAD.RT:
-        this.nextFamily(1);
+        this.panel().nextFamily(1);
         return;
       case PAD.START:
         this.try();

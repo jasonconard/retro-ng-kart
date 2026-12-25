@@ -1,3 +1,4 @@
+import type { BuildTab } from "../../../engine/hub/archipel/archipel.service";
 import type { PieceKind } from "../../../engine/hub/archipel/pieces";
 import type { TextKey } from "../../../shared/i18n/i18n.service";
 
@@ -53,23 +54,29 @@ export const DRAWER: readonly DrawerPiece[] = [
   soon("traps", "trap", "piege"),
 ];
 
-export const FAMILIES: readonly Family[] = [
-  "all",
-  "straight",
-  "turn",
-  "height",
-  "speed",
-  "loop",
-  "fork",
-  "trap",
+export const FAMILIES: readonly { id: Family; label: TextKey }[] = [
+  { id: "all", label: "arch.family.all" },
+  { id: "straight", label: "arch.family.straight" },
+  { id: "turn", label: "arch.family.turn" },
+  { id: "height", label: "arch.family.height" },
+  { id: "speed", label: "arch.family.speed" },
+  { id: "loop", label: "arch.family.loop" },
+  { id: "fork", label: "arch.family.fork" },
+  { id: "trap", label: "arch.family.trap" },
 ];
 
-export const TABS = [
-  { id: "relief", icon: "mountain" },
-  { id: "biomes", icon: "palette" },
-  { id: "track", icon: "route" },
-  { id: "decor", icon: "trees" },
-] as const;
+/** Les onglets ; sans `ready` : il arrive plus tard */
+export const TABS: readonly {
+  id: BuildTab;
+  icon: string;
+  label: TextKey;
+  ready: boolean;
+}[] = [
+  { id: "relief", icon: "mountain", label: "arch.tab.relief", ready: true },
+  { id: "biomes", icon: "palette", label: "arch.tab.biomes", ready: true },
+  { id: "track", icon: "route", label: "arch.tab.track", ready: true },
+  { id: "decor", icon: "trees", label: "arch.tab.decor", ready: false },
+];
 
 /** Ce que dit la bulle du raccord, d'après la pièce qui manque */
 export function linkLabel(kind: PieceKind): TextKey {

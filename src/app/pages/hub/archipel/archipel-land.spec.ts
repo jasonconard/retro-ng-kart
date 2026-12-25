@@ -1,0 +1,379 @@
+import { signal } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { Subject } from "rxjs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  ARCHIPEL_STORAGE_KEY,
+  newPlot,
+  writeArchipel,
+} from "../../../engine/hub/archipel/archipel-save";
+import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
+import { PAINTS, isEmpty } from "../../../engine/hub/archipel/paint";
+import { Shape, newShape } from "../../../engine/hub/archipel/shapes";
+import { ring } from "../../../engine/hub/archipel/testing/tracks";
+import { CARNET_PLACES } from "../../../engine/hub/carnet/carnet-catalog";
+import {
+  CARNET_STORAGE_KEY,
+  CarnetService,
+} from "../../../engine/hub/carnet/carnet.service";
+import { HubService } from "../../../engine/hub/hub.service";
+import { AudioService } from "../../../engine/services/audio.service";
+import {
+  GamepadService,
+  PAD,
+  PadPress,
+} from "../../../engine/services/gamepad.service";
+import { I18nService } from "../../../shared/i18n/i18n.service";
+import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
+import { ArchipelBuildComponent } from "./archipel-build.component";
+import { BIOME_PLACE } from "./land-catalog";
+
+/** Une manette : ce qu'elle tient, ce qu'elle vient de presser */
+function fakePad() {
+  const buttons: boolean[] = Array.from({ length: 17 }, () => false);
+  const presses = new Subject<PadPress>();
+  return {
+    buttons,
+    press: (button: number) => {
+      buttons[button] = true;
+      presses.next({ button, driving: false });
+    },
+    service: {
+      active: signal(false),
+      pressed$: presses,
+      snapshot: () => ({ buttons, lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0 }),
+    },
+  };
+}
+
+/**
+ * L'écran ouvert sur une île sans three.js : l'image a 2 000 px de côté, un pixel pour
+ * un px de l'île, son milieu au milieu
+ */
+async function open(tab: "relief" | "biomes", shapes: Shape[] = []) {
+  localStorage.setItem(
+    ARCHIPEL_STORAGE_KEY,
+    writeArchipel({ ...newPlot("Mon île"), pieces: ring(), shapes })
+  );
+  const view = { x: 0, y: 0, yaw: 0, pitch: 0, distance: 0 };
+  const archipel = {
+    base: { x: 0, y: 0, h: 12 },
+    view: { ...view, turn: vi.fn(), zoom: vi.fn() },
+    course: null,
+    setTrack: vi.fn(),
+    hold: vi.fn(),
+    choose: vi.fn(),
+    holdShape: vi.fn(),
+    chooseShape: vi.fn(),
+    brushAt: vi.fn(),
+    prepareRace: vi.fn(() => true),
+    ends: vi.fn(),
+    drag: vi.fn(),
+    seen: vi.fn(() => true),
+    aim: vi.fn((x: number, y: number) => () => ({ x: x * 1000, y: -y * 1000 })),
+  };
+  const pad = fakePad();
+  const play = vi.fn();
+  TestBed.configureTestingModule({
+    providers: [
+      {
+        provide: HubService,
+        useValue: {
+          archipel,
+          onArchipel: null,
+          startBuilding: vi.fn(async () => true),
+          stopBuilding: vi.fn(),
+          setPlotLand: vi.fn(),
+        },
+      },
+      {
+        provide: AudioService,
+        useValue: { setSound: () => undefined, setVolumes: () => undefined },
+      },
+      {
+        provide: MenuSfxService,
+        useValue: { play, setOverlay: () => undefined },
+      },
+      { provide: GamepadService, useValue: pad.service },
+    ],
+  });
+  TestBed.inject(I18nService).setLanguage("fr");
+  const service = TestBed.inject(ArchipelService);
+  await service.open();
+  service.setTab(tab);
+  const fixture = TestBed.createComponent(ArchipelBuildComponent);
+  await fixture.whenStable();
+  const element = fixture.nativeElement as HTMLElement;
+  const sky = element.querySelector<HTMLElement>(".sky");
+  vi.spyOn(sky, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(0, 0, 2000, 2000)
+  );
+  const point = (
+    type: string,
+    x: number,
+    y: number,
+    init: PointerEventInit = {}
+  ) =>
+    sky.dispatchEvent(
+      new PointerEvent(`pointer${type}`, {
+        pointerId: 1,
+        pointerType: "mouse",
+        clientX: 1000 + x,
+        clientY: 1000 + y,
+        bubbles: true,
+        ...init,
+      })
+    );
+  return { archipel, element, fixture, pad, play, point, service };
+}
+
+/** Les étapes à annuler, de la plus récente à la première */
+function steps(service: ArchipelService): number {
+  let count = 0;
+  while (service.canUndo()) {
+    service.undo();
+    count++;
+  }
+  return count;
+}
+
+const texts = (element: HTMLElement, selector: string) =>
+  [...element.querySelectorAll(selector)].map((one) =>
+    one.textContent.trim().replace(/\s+/g, " ")
+  );
+
+const hill = () => newShape("hill", 0, 0, 1);
+
+describe("le relief et les biomes de l'île construite", () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  it("passe d'un onglet à l'autre, au clic et à la manette ; le décor attend", async () => {
+    const { element, fixture, pad, service } = await open("relief");
+    const [relief, biomes, track, decor] =
+      element.querySelectorAll<HTMLButtonElement>(".tab");
+    expect(relief.getAttribute("aria-current")).toBe("page");
+    expect(decor.disabled).toBe(true);
+    expect(element.querySelectorAll(".piece")).toHaveLength(10);
+    track.click();
+    await fixture.whenStable();
+    expect(service.tab()).toBe("track");
+    expect(element.querySelector(".circuit")).not.toBeNull();
+    pad.press(PAD.RB);
+    expect(service.tab()).toBe("relief");
+    pad.press(PAD.LB);
+    expect(service.tab()).toBe("track");
+    pad.press(PAD.LB);
+    await fixture.whenStable();
+    expect(biomes.getAttribute("aria-current")).toBe("page");
+    expect(texts(element, ".tools button")).toEqual([
+      "Pinceau",
+      "Remplir",
+      "Pipette",
+      "Lisser",
+    ]);
+  });
+
+  it("pose une forme, puis la règle d'un curseur : une seule étape de plus", async () => {
+    const { element, fixture, point, service } = await open("relief");
+    expect(texts(element, ".settings .eyebrow")).toEqual(["Prochaine forme"]);
+    element.querySelectorAll<HTMLElement>(".piece")[2].click();
+    point("down", 200, 100);
+    point("up", 200, 100);
+    await fixture.whenStable();
+    expect(service.land.chosen()).toMatchObject({
+      kind: "plateau",
+      x: expect.closeTo(200, 3),
+    });
+    expect(texts(element, ".settings .head > *")).toEqual([
+      "Forme choisie",
+      "Plateau",
+    ]);
+    const [height] = element.querySelectorAll<HTMLInputElement>("label input");
+    height.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    for (const value of ["20", "25", "30"]) {
+      height.value = value;
+      height.dispatchEvent(new Event("input"));
+      await fixture.whenStable();
+    }
+    expect(texts(element, "label b")[0]).toBe("30 m");
+    expect(service.land.chosen()?.height).toBe(90);
+    document.dispatchEvent(new PointerEvent("pointerup"));
+    height.dispatchEvent(new Event("change"));
+    expect(service.land.chosen()?.height).toBe(90);
+    service.undo();
+    expect(service.land.shapes()[0].height).toBe(42);
+    expect(steps(service)).toBe(1);
+  });
+
+  it("nomme les curseurs d'après la forme : une rivière, un lac sans hauteur", async () => {
+    const { element, fixture } = await open("relief");
+    const pieces = element.querySelectorAll<HTMLElement>(".piece");
+    pieces[8].click();
+    await fixture.whenStable();
+    expect(texts(element, "label span")).toEqual([
+      "Largeur",
+      "Longueur",
+      "Rondeur",
+    ]);
+    pieces[7].click();
+    await fixture.whenStable();
+    expect(texts(element, "label span")).toEqual(["Largeur", "Rondeur"]);
+  });
+
+  it("dit pourquoi une forme ne se pose pas là", async () => {
+    const { element, fixture, play, point, service } = await open("relief");
+    point("down", 980, 0, { pointerType: "touch" });
+    point("up", 980, 0, { pointerType: "touch" });
+    await fixture.whenStable();
+    expect(service.land.shapes()).toHaveLength(0);
+    expect(texts(element, ".fault")).toEqual([
+      "Le milieu d'une forme reste à terre.",
+    ]);
+    expect(play).toHaveBeenLastCalledWith("back");
+  });
+
+  it("déplace la forme sous le doigt ; à côté, et au bouton du milieu, glisse la vue", async () => {
+    const { archipel, point, service } = await open("relief", [hill()]);
+    service.land.setReliefTool("pick");
+    point("down", 600, 0);
+    point("move", 640, 0);
+    point("up", 640, 0);
+    expect(archipel.drag).toHaveBeenCalledTimes(1);
+    point("down", 0, 0, { button: 1 });
+    point("move", 40, 0);
+    point("up", 40, 0);
+    expect(archipel.drag).toHaveBeenCalledTimes(2);
+    expect(service.canUndo()).toBe(false);
+    point("down", 20, 0);
+    point("move", 60, 0);
+    point("move", 220, 0);
+    point("up", 220, 0);
+    expect(archipel.drag).toHaveBeenCalledTimes(2);
+    expect(service.land.chosen()).toMatchObject({
+      x: expect.closeTo(200, 3),
+      y: expect.closeTo(0, 3),
+    });
+    expect(steps(service)).toBe(1);
+  });
+
+  it("peint d'un trait depuis le point de départ ; un deuxième doigt prend la vue", async () => {
+    const { archipel, point, service } = await open("biomes");
+    service.land.takePaint("beach");
+    const touch = { pointerType: "touch" };
+    point("down", -100, 0, touch);
+    point("move", -60, 0, touch);
+    point("move", 100, 0, touch);
+    expect(isEmpty(service.land["host"].save().paint)).toBe(false);
+    expect(service.canUndo()).toBe(false);
+    const second = { ...touch, pointerId: 2 };
+    point("down", 300, 0, second);
+    expect(service.canUndo()).toBe(true);
+    expect(archipel.drag).not.toHaveBeenCalled();
+    point("move", 340, 0, second);
+    expect(archipel.drag).toHaveBeenCalledTimes(1);
+    expect(archipel.view.zoom).toHaveBeenCalledTimes(1);
+    point("up", 340, 0, second);
+    point("move", 200, 0, touch);
+    point("up", 200, 0, touch);
+    expect(steps(service)).toBe(1);
+  });
+
+  it("à la manette, A tenu peint pendant que la vue bouge, lâché garde le trait", async () => {
+    const { archipel, pad, service } = await open("biomes");
+    service.land.takePaint("beach");
+    pad.service.active.set(true);
+    const pull = vi.spyOn(service, "pull");
+    pad.press(PAD.A);
+    expect(service.canUndo()).toBe(false);
+    archipel.view.x = 50;
+    await vi.waitFor(() => expect(pull).toHaveBeenCalled());
+    pad.buttons[PAD.A] = false;
+    await vi.waitFor(() => expect(service.canUndo()).toBe(true));
+    expect(steps(service)).toBe(1);
+  });
+
+  it("les touches : la taille du pinceau, tourner, Échap d'abord sur ce qui est choisi", async () => {
+    const { fixture, service } = await open("relief", [hill()]);
+    const page = fixture.componentInstance;
+    const closed = vi.fn();
+    page.closed.subscribe(closed);
+    const press = (key: string) =>
+      page.onKey({
+        key,
+        code: key,
+        isTrusted: true,
+        preventDefault: () => undefined,
+      } as KeyboardEvent);
+    press("3");
+    const { radius } = service.land.softBrush();
+    press(".");
+    expect(service.land.softBrush().radius).toBeGreaterThan(radius);
+    press("2");
+    service.land.use(() => ({ x: 0, y: 0 }));
+    const { dir, height } = service.land.chosen();
+    press("r");
+    press("h");
+    expect(service.land.chosen()).toMatchObject({
+      dir: (dir + 15) % 360,
+      height: height + 6,
+    });
+    press("Escape");
+    expect(service.land.chosen()).toBeNull();
+    expect(closed).not.toHaveBeenCalled();
+    press("Escape");
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it("les biomes pas encore découverts : grisés, comptés, nommés", async () => {
+    const { element, fixture, service } = await open("biomes");
+    expect(texts(element, ".families button")).toEqual([
+      "Découverts · 2",
+      `À découvrir · ${PAINTS.length - 2}`,
+    ]);
+    const tiles = [...element.querySelectorAll<HTMLButtonElement>(".piece")];
+    expect(texts(element, ".piece")).toEqual([
+      "Prairie",
+      "Plage",
+      "Sakura",
+      "Neige",
+    ]);
+    expect(tiles.map(({ disabled }) => disabled)).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
+    tiles[2].click();
+    expect(service.land.paint()).toBe("meadow");
+    tiles[1].click();
+    expect(service.land.paint()).toBe("beach");
+    expect(texts(element, ".hint p")).toEqual([
+      "Explore les Collines sakura et les Sommets enneigés sur l'île principale pour peindre avec leurs couleurs.",
+    ]);
+    element.querySelectorAll<HTMLElement>(".families button")[1].click();
+    await fixture.whenStable();
+    expect(element.querySelectorAll(".piece")).toHaveLength(PAINTS.length - 2);
+  });
+
+  it("tout découvert : plus rien à découvrir", async () => {
+    const places = Object.fromEntries(
+      CARNET_PLACES.map(({ id }) => [id, { at: 1 }])
+    );
+    localStorage.setItem(CARNET_STORAGE_KEY, JSON.stringify({ places }));
+    const { element } = await open("biomes");
+    expect(TestBed.inject(CarnetService).places()).not.toEqual({});
+    expect(texts(element, ".families button")).toEqual([
+      `Découverts · ${PAINTS.length}`,
+    ]);
+    expect(element.querySelector(".hint")).toBeNull();
+    expect(element.querySelector(".locked")).toBeNull();
+  });
+
+  it("montre chaque biome par la photo d'un de ses lieux", () => {
+    for (const paint of PAINTS) {
+      const place = CARNET_PLACES.find(({ id }) => id === BIOME_PLACE[paint]);
+      expect(place?.biome, paint).toBe(paint);
+    }
+  });
+});

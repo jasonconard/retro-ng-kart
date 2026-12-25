@@ -1,0 +1,120 @@
+<app-archipel-tools
+  [small]="true"
+  [tools]="tools"
+  [current]="land.reliefTool()"
+  (picked)="land.setReliefTool($event)"
+/>
+
+@if (land.chosen()) {
+  <div class="chosen" #chosenBar>
+    <button
+      type="button"
+      data-sfx="none"
+      [attr.aria-label]="'arch.turn' | t"
+      (click)="turn()"
+    >
+      <app-icon name="rotate-cw" />
+    </button>
+    <button
+      class="remove"
+      type="button"
+      data-sfx="none"
+      [attr.aria-label]="'arch.remove' | t"
+      (click)="remove()"
+    >
+      <app-icon name="trash-2" />
+    </button>
+  </div>
+}
+
+<aside class="side">
+  @if (brushing()) {
+    <section class="panel settings" [class.open]="open()">
+      <div class="head">
+        <span class="eyebrow">{{ "arch.tool.brush" | t }}</span>
+        <b>{{ "arch.soften" | t }}</b>
+      </div>
+      <app-archipel-dials
+        [dials]="brushDials()"
+        (moved)="land.setBrush(brushChange($event.dial, $event.value))"
+      />
+    </section>
+  } @else {
+    <section class="panel settings" [class.open]="open()">
+      <div class="head">
+        <span class="eyebrow">{{
+          (land.chosen() ? "arch.shape.chosen" : "arch.shape.next") | t
+        }}</span>
+        <b>{{ shapeKey(land.tuned().kind) | t }}</b>
+      </div>
+      <app-archipel-dials
+        [dials]="shapeDials()"
+        (moved)="tuneShape($event)"
+        (released)="land.release()"
+      />
+    </section>
+  }
+  <section class="panel hint">
+    <span class="eyebrow">{{ "arch.tip" | t }}</span>
+    <p>{{ "arch.tip.track" | t }}</p>
+  </section>
+</aside>
+
+<section class="drawer">
+  <app-archipel-families
+    [families]="families"
+    [current]="family()"
+    (picked)="family.set($event)"
+  />
+  <div class="pieces" (wheel)="slide($event)">
+    @for (shape of drawer(); track shape.kind) {
+      @let held = shape.kind === land.kind() && land.reliefTool() === "place";
+      <button
+        type="button"
+        class="piece scenic"
+        data-sfx="none"
+        [class.on]="held"
+        [attr.aria-pressed]="held"
+        (click)="take(shape.kind)"
+      >
+        <span class="vignette">
+          <svg viewBox="0 0 120 56" aria-hidden="true">
+            @for (part of art[shape.kind]; track $index) {
+              <path [attr.d]="part.d" [attr.fill]="part.fill" />
+            }
+          </svg>
+        </span>
+        <span>{{ shapeKey(shape.kind) | t }}</span>
+      </button>
+    }
+  </div>
+</section>
+
+<div class="keys" aria-hidden="true">
+  @if (pad.active()) {
+    <span><i>A</i>{{ toolKey() | t }}</span>
+    @if (brushing()) {
+      <span><i>↕</i>{{ "arch.size" | t }}</span>
+    } @else {
+      <span><i>X</i>{{ "arch.turn" | t }}</span>
+      <span><i>↕</i>{{ "arch.height" | t }}</span>
+    }
+    <span><i>Y</i>{{ "arch.undo" | t }}</span>
+    <span><i>RS</i>{{ "arch.view" | t }}</span>
+  } @else {
+    <span
+      ><i>{{ (brushing() ? "arch.key.stroke" : "arch.key.click") | t }}</i
+      >{{ toolKey() | t }}</span
+    >
+    @if (!brushing()) {
+      <span><i>R</i>{{ "arch.turn" | t }}</span>
+      <span><i>H</i><i>B</i>{{ "arch.height" | t }}</span>
+    }
+    <span><i>,</i><i>.</i>{{ "arch.size" | t }}</span>
+    <span><i>Ctrl Z</i>{{ "arch.undo" | t }}</span>
+    <span
+      ><i>{{ "arch.key.drag" | t }}</i
+      >{{ "arch.view" | t }}</span
+    >
+  }
+</div>

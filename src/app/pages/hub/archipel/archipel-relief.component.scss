@@ -1,0 +1,20 @@
+@use "build" as *;
+
+// L'onglet Relief : le panneau d'une forme ou du pinceau, les vignettes dessinées
+
+@include build-land;
+
+.vignette svg {
+  width: u(120);
+  max-width: 100%;
+  height: u(56);
+  max-height: 100%;
+}
+
+// (un téléphone : la place aux réglages)
+@media #{$phone} {
+  .vignette svg {
+    width: 72px;
+    height: 100%;
+  }
+}
