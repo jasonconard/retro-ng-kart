@@ -590,7 +590,7 @@ import { CARGO_PRIZE } from "./eastcoast/cargo-round";
 import { EastCoast } from "./eastcoast/east-coast";
 import { Canopy } from "./canopy/canopy";
 import { canopyNpcs } from "./canopy/canopy-folk";
-import { canopyGrassless } from "./canopy/canopy-layout";
+import { canopyDecks, canopyGrassless } from "./canopy/canopy-layout";
 import { CHIME_PRIZE } from "./canopy/canopy-round";
 import {
   WORM_GRASSLESS,
@@ -1895,6 +1895,7 @@ export class HubService implements HubDebugHost {
                 ...canyonDecks(),
                 ...brumevaseDecks(),
                 ...golfDecks(),
+                ...canopyDecks(),
               ]
             : []),
         ],
