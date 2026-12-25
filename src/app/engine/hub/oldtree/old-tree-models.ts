@@ -436,7 +436,13 @@ function branch(b: LowPolyBuilder, near: boolean) {
     const [u, v] = points[k];
     const slim = z < 0 ? 1.15 - (0.75 * k) / n : 1;
     const bumpy = near && z > 0 ? jitter(k, i, 6) * 0.9 : 0;
-    return at(u + su * w * half, v + sv * w * half, F2 + z * slim + bumpy);
+    // (dans le tronc, elle passe sous le plancher de la galerie)
+    const under = near && k === 0 ? 1.4 : 0;
+    return at(
+      u + su * w * half,
+      v + sv * w * half,
+      F2 + z * slim + bumpy - under
+    );
   };
   for (let k = 0; k + 1 < n; k++) {
     for (let i = 0; i < profile.length; i++) {
