@@ -323,6 +323,20 @@
       </button>
     </div>
 
+    <!-- L'archipel : son nom, à côté de ses îles ; un clic ouvre son accueil -->
+    @if (islesAt(); as p) {
+      <button
+        type="button"
+        class="isles ctl"
+        data-sfx="confirm"
+        [style.left.px]="p.left"
+        [style.top.px]="p.top"
+        (click)="isles.emit()"
+      >
+        <app-icon name="ship" />{{ archipelTitle() }}
+      </button>
+    }
+
     <!-- The challenge followed: a bubble beside its start (design: « Carte (mix) ») -->
     @if (trackedBubble(); as tb) {
       <section

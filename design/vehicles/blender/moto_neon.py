@@ -59,7 +59,7 @@ for s in (-1, 1):
     parts.append(disc_x("axleR", (s * 0.185, WR, RZ), 0.05, 0.03, M["accent"], col, 10))
     # a neon hoop over the rear wheel's rim
     parts.append(mesh_obj("hoop", torus(0.225, 0.011, 20, 5), M["neonCyan"], col, loc=gv((s * 0.19, WR, RZ)), rot=(0, math.pi / 2, 0)))
-for cz, a0, a1, m in ((FZ, 32, 118, "paint"), (RZ, 84, 178, "dark")):
+for cz, a0, a1, m in ((FZ, 32, 118, "paint"), (RZ, 126, 184, "dark")):
     g0 = arc_pts(cz, WR, WR + 0.135, a0, a1, 7) + arc_pts(cz, WR, WR + 0.105, a1, a0, 7)
     parts.append(profile("guard", g0, -0.12, 0.12, M[m], col, bevel=0.0))
     parts.append(profile("guardNeon", arc_pts(cz, WR, WR + 0.142, a0 + 6, a1 - 6, 7) + arc_pts(cz, WR, WR + 0.13, a1 - 6, a0 + 6, 7), -0.018, 0.018, M["neonCyan" if m == "paint" else "neonPink"], col))
@@ -73,9 +73,14 @@ paint(tail, {k: M[k] for k in ("paint", "stripe")}, lambda x, y, z: "stripe" if 
 parts.append(tail)
 for s in (-1, 1):
     parts.append(tube("neonT", [(s * 0.13, 0.6, -0.4), (s * 0.135, 0.65, -0.56), (s * 0.105, 0.72, -0.8), (s * 0.06, 0.785, -1.0)], 0.012, M["neonCyan"], col, res=2, sides=8))
-    # the pegs, ahead: the rider's feet
-    parts.append(rod("peg", (s * 0.1, 0.33, 0.16), (s * 0.31, 0.33, 0.16), 0.018, M["steel"], col, sides=6))
-    parts.append(taper_box((s * 0.25, 0.345, 0.16), 0.14, 0.02, 0.1, 1, 1, M["carbon"], col, "pegPad", bevel=0.006, seg=1))
+    # the pegs, right under the fourteen riders' soles (all of them at 0.40 to 0.42 up)
+    parts.append(rod("peg", (s * 0.1, 0.36, 0.1), (s * 0.34, 0.38, 0.1), 0.018, M["steel"], col, sides=6))
+    parts.append(taper_box((s * 0.275, 0.393, 0.09), 0.17, 0.022, 0.13, 1, 1, M["carbon"], col, "pegPad", bevel=0.006, seg=1))
+    # a record for a rear wheel's cover: its grooves, its label (DJ Néon's own)
+    parts.append(disc_x("record", (s * 0.178, WR, RZ), 0.2, 0.014, M["dark"], col, 20))
+    for groove in (0.165, 0.13):
+        parts.append(mesh_obj("groove", torus(groove, 0.005, 20, 4), M["frame"], col, loc=gv((s * 0.186, WR, RZ)), rot=(0, math.pi / 2, 0)))
+    parts.append(disc_x("label", (s * 0.186, WR, RZ), 0.085, 0.01, M["neonPink"], col, 14))
 parts.append(taper_box((0, 0.755, -1.03), 0.1, 0.035, 0.03, 1, 1, M["neonPink"], col, "tailLight", bevel=0.008, seg=1))
 STEER, TILT = (0, 0.79, 0.17), 0.95
 parts.append(column(STEER, TILT, 0.2, M, col))

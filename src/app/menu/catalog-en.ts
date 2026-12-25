@@ -24,6 +24,10 @@ export const PARTS_EN: Record<string, { name: string; description: string }> = {
     name: "Kaminari",
     description: "Angular coupé, big wing and four round tail lights",
   },
+  tsubame: {
+    name: "Tsubame",
+    description: "A small roofless sports car, light and quick as a swallow",
+  },
   monoplace: {
     name: "Single-seater",
     description: "Thin nose, fat tyres: built for speed",
@@ -39,6 +43,14 @@ export const PARTS_EN: Record<string, { name: string; description: string }> = {
   carpe: {
     name: "Flying carp",
     description: "A lucky cloth carp, its scales in the wind",
+  },
+  rover: {
+    name: "Mars rover",
+    description: "Six wheels, a camera on its mast and two solar panels",
+  },
+  traineau: {
+    name: "Santa's sleigh",
+    description: "Two golden runners, jingle bells and a sack full of presents",
   },
   none: { name: "None", description: "The kart as it leaves the factory" },
   wing: { name: "Spoiler", description: "Holds better when drifting" },
@@ -120,6 +132,14 @@ export const TALENTS_EN: Record<string, { name: string; description: string }> =
       name: "Riff",
       description: "Recovers faster after a spin.",
     },
+    "capitaine-fantome": {
+      name: "Misty eye",
+      description: "His spectral lantern shines almost twice as far.",
+    },
+    "dj-neon": {
+      name: "On the beat",
+      description: "His start gauge lingers in the green.",
+    },
   };
 
 /** The pilots' nicknames (the common words translated, the names kept), by driver id */
@@ -136,11 +156,13 @@ export const NICKNAMES_EN: Record<string, string> = {
   "rex-rumble": "T-Rex",
   "chef-pepper": "Chili",
   "dark-bald": "The Bald Shadow",
+  "capitaine-fantome": "The Ghost",
+  "dj-neon": "The Mixer",
 };
 
 /** The cylinder classes' names, by id */
 export const DIFFICULTY_NAMES_EN: Record<string, string> = {
-  cc50: "Cruise",
+  cc50: "Easy",
   cc100: "City",
   cc150: "Turbo",
   cc200: "Nitro",

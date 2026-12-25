@@ -12,9 +12,6 @@
         >{{ weatherWord(hub.hud().weather) }}</span
       >
     }
-    @if (cc()) {
-      <span><app-icon name="gauge" />{{ cc() }}</span>
-    }
   </span>
 </section>
 
@@ -22,14 +19,12 @@
 <section [appStagger]="1" class="card progress">
   <div class="row">
     <span class="eyebrow">{{ "pause.progress" | t }}</span>
-    <b class="percent">{{ challenges.islandPercent() }} %</b>
+    <b class="percent">{{ islandPercent() }} %</b>
   </div>
-  <span class="bar"><i [style.width.%]="challenges.islandPercent()"></i></span>
+  <span class="bar"><i [style.width.%]="islandPercent()"></i></span>
   <div class="counts">
     <span class="pct"
-      ><b
-        ><app-icon name="compass" />{{ challenges.islandPercent() }} %</b
-      ></span
+      ><b><app-icon name="compass" />{{ islandPercent() }} %</b></span
     >
     <span
       ><b
@@ -59,9 +54,30 @@
   </div>
   <!-- (a phone on its side: one line) -->
   <span class="short">{{
-    "island.side.short"
-      | t: { pct: challenges.islandPercent(), coins: challenges.coins() }
+    "island.side.short" | t: { pct: islandPercent(), coins: challenges.coins() }
   }}</span>
+</section>
+
+<!-- L'archipel : ses îles à construire -->
+<section [appStagger]="2" class="card archipel">
+  <span class="eyebrow">{{ archipelago.title() }}</span>
+  <b class="name">{{ isles() }}</b>
+  <span class="detail">{{
+    archipelago.host() === null
+      ? ("arch.map.text" | t)
+      : ("arch.map.visit" | t: { name: archipelago.host()! })
+  }}</span>
+  <button
+    type="button"
+    class="cta"
+    data-sfx="confirm"
+    [disabled]="prelude.active()"
+    (click)="archipel.emit()"
+  >
+    <app-icon name="ship" />{{
+      (archipelago.host() === null ? "arch.map.open" : "arch.map.see") | t
+    }}
+  </button>
 </section>
 
 <!-- The challenge followed (the map's bubble on a wide screen) -->

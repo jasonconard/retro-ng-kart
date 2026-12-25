@@ -108,12 +108,21 @@ export interface IslandDeck {
   /** Half its driven width (px), its guard rails' width beyond it */
   half: number;
   rim: number;
+  /**
+   * Un côté sans rambarde se roule jusqu'au bord dessiné (`half` + `rim`) : la piste
+   * construite de l'archipel, posée sur l'herbe
+   */
+  flush?: boolean;
+  /** Une piste construite : sa ligne d'arrivée, à damier, sur ce segment */
+  finish?: number;
   /** Its centre line's points: x, y (map px), its height there (px) */
   line: [number, number, number][];
   /** Its cross slope at each point (tan: the left of its way raised when positive) */
   bank?: number[];
   /** Its railed stretches: from point, to point, sides (1: left of its way, 2: right) */
   rails: [number, number, number][];
+  /** (une piste construite) Ses côtés sans bande de bord, où une autre s'y joint */
+  open?: [number, number, number][];
   /**
    * Its piers: x, y on its line, the deck's height there, its left then right foot
    * (x, y, the ground's height)
@@ -140,6 +149,8 @@ export interface IslandDeck {
   land?: string;
   /** That end of it in the air too: a jump's reception */
   catch?: "start" | "end";
+  /** Its reception, a lip too: a jump taken both ways */
+  bothWays?: boolean;
   /** A lip's glowing rings over its flight (hub-rings.ts: a boost through each) */
   rings?: JumpRing[];
   /** Its conveyor belts, two lanes swapping (hub-lanes.ts) */
@@ -596,8 +607,10 @@ export class PlatformSet {
     const line = deck.line;
     const reach = deck.half + deck.rim;
     const last = line.length - 2;
-    const first = deck.lip === "start" ? -MITRE_EDGE : -DECK_END;
-    const end = deck.lip === "end" ? -MITRE_EDGE : -DECK_END;
+    const back = deck.bothWays ? deck.catch : undefined;
+    const first =
+      deck.lip === "start" || back === "start" ? -MITRE_EDGE : -DECK_END;
+    const end = deck.lip === "end" || back === "end" ? -MITRE_EDGE : -DECK_END;
     let best = Infinity;
     let at = -1;
     let share = 0;
@@ -626,10 +639,11 @@ export class PlatformSet {
       return Number.NaN;
     }
     if (Math.abs(best) > deck.half) {
-      if ((rails[at] & (best > 0 ? 1 : 2)) === 0) {
+      const railed = (rails[at] & (best > 0 ? 1 : 2)) !== 0;
+      if (!railed && !deck.flush) {
         return Number.NaN;
       }
-      this.rimmed = true;
+      this.rimmed = railed;
     }
     const bank = deck.bank
       ? deck.bank[at] + (deck.bank[at + 1] - deck.bank[at]) * share

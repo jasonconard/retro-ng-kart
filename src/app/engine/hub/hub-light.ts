@@ -305,13 +305,20 @@ export function setHubPalette(
   }
 }
 
-/** The light of the hour (from the sky's state) */
-export function setHubLight(sky: SkyState) {
+/** La lueur d'une arène de boss, la nuit (elle s'ajoute à l'ambiante) : tout s'y lit */
+const ARENA_GLOW = new Color(0.17, 0.2, 0.29);
+
+/** The light of the hour (from the sky's state); `fight`: 0 … 1, a boss fight on */
+export function setHubLight(sky: SkyState, fight = 0) {
   HUB_LIGHT.uSunDir.value.copy(sky.sunDir);
   HUB_LIGHT.uSunColor.value.copy(sky.sun);
   HUB_LIGHT.uMoonDir.value.copy(sky.moonDir);
   HUB_LIGHT.uMoonColor.value.copy(sky.moon);
+  const lift = fight * sky.night;
   HUB_LIGHT.uAmbient.value.copy(sky.ambient);
+  HUB_LIGHT.uAmbient.value.r += ARENA_GLOW.r * lift;
+  HUB_LIGHT.uAmbient.value.g += ARENA_GLOW.g * lift;
+  HUB_LIGHT.uAmbient.value.b += ARENA_GLOW.b * lift;
   HUB_LIGHT.uNight.value = sky.night;
 }
 

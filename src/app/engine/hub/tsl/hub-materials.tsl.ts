@@ -147,6 +147,9 @@ export function bareMaterial<U extends Record<string, IUniform>>(
 /** Its bricks (px high, twice as long), drifting up (bricks a second) */
 const BRICK = 30;
 const DRIFT = 0.3;
+/** The wall before the camera: clear up to here, whole from there (px) */
+const DOME_CLEAR = 50;
+const DOME_FULL = 130;
 
 export function domeMaterial(
   uniforms: DomeUniforms
@@ -195,7 +198,8 @@ export function safeDomeMaterial(
 
 /**
  * The domes' wall: a lattice of bricks drifting up, a glow at its foot, a slow wave
- * going up (`span`: its `aWall` x times this, the safe zone's radius)
+ * going up (`span`: its `aWall` x times this, the safe zone's radius). Almost clear
+ * right before the camera: a kart by the wall, the camera behind it, still well seen
  */
 function domeLook<U extends DomeUniforms>(
   uniforms: U,
@@ -207,6 +211,8 @@ function domeLook<U extends DomeUniforms>(
   const uTime = uniformOf<F>("uTime", uniforms.uTime);
   const uColor = uniformOf<V3>("uColor", uniforms.uColor);
   const uGlow = uniformOf<V3>("uGlow", uniforms.uGlow);
+  // (how deep before the camera, px)
+  const away = varying((vertex as unknown as V4).w, "vAway") as unknown as F;
   const fragment = Fn(() => {
     const read = varying(attribute("aWall", "vec2"), "vWall") as unknown as V2;
     const wall = span ? vec2(read.x.mul(span), read.y) : read;
@@ -229,7 +235,8 @@ function domeLook<U extends DomeUniforms>(
       .add(foot.mul(0.3))
       .add(wave.mul(0.08))
       .mul(fade)
-      .mul(uShow);
+      .mul(uShow)
+      .mul(mix(0.12, 1, smoothstep(DOME_CLEAR, DOME_FULL, away)));
     const color = mix(
       uColor,
       uGlow,

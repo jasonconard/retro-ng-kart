@@ -1,0 +1,11 @@
+[{"place":"golf","eye":[7860,10700,620],"look":[7830,9700,40],"out":"haut.png","fov":62,"res":[1400,900]},
+{"place":"golf","eye":[7090,9600,86],"look":[7400,9500,66],"out":"t1.png","fov":70},
+{"place":"golf","eye":[7640,9445,90],"look":[7905,9275,86],"out":"t2.png","fov":70},
+{"place":"golf","eye":[8080,9345,92],"look":[8330,9390,64],"out":"t3.png","fov":70},
+{"place":"golf","eye":[8330,9690,92],"look":[8300,9900,56],"out":"t4.png","fov":70},
+{"place":"golf","eye":[8120,10074,96],"look":[7895,10075,30],"out":"t5.png","fov":70},
+{"place":"golf","eye":[7750,10060,92],"look":[7500,9950,58],"out":"t6.png","fov":70},
+{"place":"golf","eye":[7800,9790,92],"look":[7850,9590,86],"out":"club.png","fov":74},
+{"place":"golf","eye":[6700,9680,110],"look":[7600,9600,110],"out":"ouest.png","fov":60},
+{"place":"golf","eye":[7560,9900,150],"look":[7800,9520,105],"out":"carnet.png","fov":72,"res":[1280,720]},
+{"place":"golfloin","eye":[5400,9900,130],"look":[7800,9600,130],"out":"loin.png","fov":50}]

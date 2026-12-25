@@ -39,14 +39,22 @@
           type="button"
           class="cell"
           [class.on]="d.id === driver().id"
-          [attr.aria-label]="d.name"
+          [class.locked]="!isOpen(d)"
+          [class.asked]="d.id === lockedPick()"
+          [attr.aria-label]="isOpen(d) ? d.name : ('garage2.pilot.locked' | t)"
           [attr.aria-pressed]="d.id === driver().id"
           (click)="selectDriver(d)"
         >
           <img [src]="portrait(d)" alt="" loading="lazy" draggable="false" />
+          @if (!isOpen(d)) {
+            <app-icon name="lock" />
+          }
         </button>
       }
     </div>
+    @if (lockHint(); as hint) {
+      <p class="lock-hint" role="status"><app-icon name="lock" />{{ hint }}</p>
+    }
     @let card = bio();
     <div class="card">
       <div class="card-name">
@@ -319,11 +327,35 @@
             <i></i>
           </button>
         </div>
+        <div
+          class="fx-row"
+          [class.focus]="fxIndex() === effects.length + 2"
+          (click)="fxIndex.set(effects.length + 2)"
+        >
+          <app-icon class="part-icon" name="gem" />
+          <span class="part-text">
+            <b>{{ "garage.runes" | t }}</b>
+            <small>{{
+              runesWon() ? ("garage.runes.text" | t) : ("garage.runes.hint" | t)
+            }}</small>
+          </span>
+          <button
+            class="switch"
+            type="button"
+            role="switch"
+            [disabled]="!runesWon()"
+            [attr.aria-checked]="runes()"
+            [attr.aria-label]="'garage.runes' | t"
+            (click)="toggleRunes()"
+          >
+            <i></i>
+          </button>
+        </div>
         <p class="fx-note">{{ "garage.effectsNote" | t }}</p>
         <button
           type="button"
           class="fx-done"
-          [class.focus]="fxIndex() === effects.length + 2"
+          [class.focus]="fxIndex() === effects.length + 3"
           (click)="effectsOpen.set(false)"
         >
           {{ "garage.done" | t }}

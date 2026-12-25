@@ -19,7 +19,19 @@ import type { Aerie } from "./aerie";
  */
 
 export type BossId =
-  "sand-serpent" | "wukong" | "bourbeux" | "kraken" | "dragon-azur" | "aigle";
+  | "sand-serpent"
+  | "wukong"
+  | "bourbeux"
+  | "kraken"
+  | "dragon-azur"
+  | "aigle"
+  | "roi-champignon"
+  | "colosse"
+  | "titan-lave"
+  | "capitaine"
+  | "dj-neon"
+  | "moissonneuse"
+  | "carpe-celeste";
 
 export interface BossInfo {
   id: BossId;
@@ -229,6 +241,192 @@ export const BOSSES: readonly BossInfo[] = [
       { power: "missile", weight: 65 },
       { power: "tripleMissile", weight: 20 },
       { power: "rock", weight: 15 },
+    ],
+  },
+  {
+    id: "roi-champignon",
+    name: "Le Roi champignon",
+    zone: "nord",
+    coins: 600,
+    success: "Faiseur de rois",
+    accessory: null,
+    ability: "rapetisser",
+    place: "Clairière du Roi",
+    phases: 4,
+    playerHp: 5,
+    defeat: "LE ROI T'A EU",
+    tagline:
+      "Il règne sur la forêt des champignons, et il ne tient pas en place. Aucun objet ne l'atteint : vise sa couronne.",
+    boxes: "boucliers et turbos",
+    weakness: "retombe sur sa couronne",
+    notice: {
+      zone: "Forêts du nord",
+      title: "La ronde des champignons s'éveille…",
+    },
+    tip: "Roule sur un chapeau de sa ronde, tourné vers lui : tu lui retombes sur la couronne. Trois rois ? Le vrai est le seul à avoir une ombre. Géant, ses pas font des ondes : saute. Tout petit, rattrape-le quand il trébuche.",
+    powers: [
+      { power: "shield", weight: 50 },
+      { power: "carrot", weight: 50 },
+    ],
+  },
+  {
+    id: "colosse",
+    name: "Le Colosse de givre",
+    zone: "toundra",
+    coins: 600,
+    success: "Brise-glace",
+    accessory: null,
+    ability: "crampons",
+    place: "Cirque des Blocs",
+    phases: 4,
+    playerHp: 5,
+    defeat: "LE COLOSSE T'A GELÉ",
+    tagline:
+      "Une montagne qui marche, et qui charge sans regarder. Son armure de glace arrête tout : fais-la voler en éclats.",
+    boxes: "boucliers, turbos, quelques missiles",
+    weakness: "son cœur, une fois à terre",
+    notice: {
+      zone: "Toundra",
+      title: "Une montagne s'est levée dans la toundra…",
+    },
+    tip: "Quand il gratte le sol, mets un rocher entre lui et toi : il s'y brise, fonce alors deux fois dans son cœur. Dans le blizzard, repère sa lueur et rallume trois feux. À la fin, tes crampons tiennent sur la glace : rattrape son cœur.",
+    powers: [
+      { power: "shield", weight: 40 },
+      { power: "carrot", weight: 35 },
+      { power: "missile", weight: 25 },
+    ],
+  },
+  {
+    id: "titan-lave",
+    name: "Le Titan de lave",
+    zone: "volcan",
+    coins: 600,
+    success: "Briseur de basalte",
+    accessory: null,
+    ability: "obsidienne",
+    place: "Cratère du Titan",
+    phases: 4,
+    playerHp: 7,
+    defeat: "LE TITAN T'A EU",
+    tagline:
+      "Il dort dans son lac de lave, au pied du volcan. Ses poings sont durs comme la roche… sauf quand la vapeur les refroidit.",
+    boxes: "missiles, boucliers et turbos",
+    weakness: "un poing gelé par un geyser",
+    notice: {
+      zone: "Volcan",
+      title: "La terre gronde au pied du volcan…",
+    },
+    tip: "Reste sur un geyser jusqu'à ce que son cercle devienne bleu, puis file : son poing gèle, fonce dedans. La lave monte ? Grimpe sur un tertre. À la fin, prends la corniche et ne lâche rien jusqu'au bout.",
+    powers: [
+      { power: "missile", weight: 28 },
+      { power: "rock", weight: 14 },
+      { power: "shield", weight: 34 },
+      { power: "carrot", weight: 24 },
+    ],
+  },
+  {
+    id: "capitaine",
+    name: "Le Capitaine fantôme",
+    zone: "cote",
+    coins: 600,
+    success: "Loup de mer",
+    accessory: null,
+    ability: "lanterne",
+    place: "Grève aux Fantômes",
+    phases: 4,
+    playerHp: 8,
+    defeat: "LE CAPITAINE T'A COULÉ",
+    tagline:
+      "Son galion s'est brisé sur la grève, mais il commande toujours. Rends-lui ses barils, puis monte à l'abordage.",
+    boxes: "boucliers, turbos, quelques missiles",
+    weakness: "quand il est étourdi ou coincé",
+    notice: {
+      zone: "Littoral",
+      title: "Une lueur verte sur la grève…",
+    },
+    tip: "Fonce dans un baril en regardant les canons : il repart dans la coque. Deux barils des boutefeux, et la grille s'ouvre : grimpe par la rampe. Saute la chaîne de l'ancre, puis percute-le quand l'ancre est plantée. Sur le pont, va dans le couloir vert.",
+    powers: [
+      { power: "shield", weight: 45 },
+      { power: "carrot", weight: 35 },
+      { power: "missile", weight: 20 },
+    ],
+  },
+  {
+    id: "dj-neon",
+    name: "DJ Néon",
+    zone: "ville",
+    coins: 600,
+    success: "Coupure de son",
+    accessory: null,
+    place: "Toit Néon",
+    phases: 4,
+    playerHp: 4,
+    defeat: "DJ NÉON T'A MIS HORS TEMPO",
+    tagline:
+      "Il joue si fort que toute la ville danse sans dormir. Vole-lui le rythme, puis débranche ses enceintes.",
+    boxes: "boucliers, turbos, quelques missiles",
+    weakness: "quand son image se brouille",
+    notice: {
+      zone: "Retro City",
+      title: "De la musique sur les toits…",
+    },
+    tip: "Au temps fort, sois sur une dalle dorée, jamais sur une rouge. Assez de rythme volé, et ses prises tombent sur la piste : fonce dedans, l'une après l'autre. Son image se brouille : percute-le deux fois, et il change de morceau. Les lasers se sautent, ou se laissent passer dans l'anneau vert.",
+    powers: [
+      { power: "shield", weight: 45 },
+      { power: "carrot", weight: 35 },
+      { power: "missile", weight: 20 },
+    ],
+  },
+  {
+    id: "moissonneuse",
+    name: "La Moissonneuse",
+    zone: "campagne",
+    coins: 600,
+    success: "Dompteur de ferraille",
+    accessory: null,
+    place: "Clos des Rocs",
+    phases: 4,
+    playerHp: 6,
+    defeat: "LA MOISSONNEUSE T'A FAUCHÉ",
+    tagline:
+      "Elle a quitté sa ferme une nuit, et le tracteur du village avec. Elle charge tout ce qui bouge, tête basse… sans regarder où elle va.",
+    boxes: "boucliers, turbos, quelques missiles",
+    weakness: "quand elle a calé, à l'arrière",
+    notice: {
+      zone: "Campagne",
+      title: "Un moteur gronde derrière les champs…",
+    },
+    tip: "Quand elle baisse la tête, mets un roc entre elle et toi : elle fonce dedans. Trois chocs cassent ses lames ; ensuite elle cale, et tu as deux coups à placer dans son moteur, à l'arrière. Emballée, seul un roc entier l'arrête.",
+    powers: [
+      { power: "shield", weight: 40 },
+      { power: "carrot", weight: 35 },
+      { power: "missile", weight: 25 },
+    ],
+  },
+  {
+    id: "carpe-celeste",
+    name: "La Carpe céleste",
+    zone: "sakura",
+    coins: 600,
+    success: "Plus haut que la cascade",
+    accessory: null,
+    place: "Bassin de la Carpe",
+    phases: 4,
+    playerHp: 7,
+    defeat: "LA CARPE T'A EMPORTÉ",
+    tagline:
+      "Elle nage dans le ciel, et dans la terre comme dans l'eau. On dit qu'une seule fois, elle a remonté la grande cascade.",
+    boxes: "boucliers, turbos, quelques missiles",
+    weakness: "ses écailles d'or, quand elle boit",
+    notice: {
+      zone: "Collines sakura",
+      title: "Une ombre immense nage au-dessus des cerisiers…",
+    },
+    tip: "Son ombre te suit : dès qu'elle se fige, change de route. Quand elle a soif, longe son dos et arrache ses écailles d'or, elle en perd deux au plus avant de repartir. Pris dans une bulle ? Appuie vite sur saut. À la fin, tes griffes tiennent l'eau : monte, et passe par les trous des vagues.",
+    powers: [
+      { power: "shield", weight: 45 },
+      { power: "carrot", weight: 38 },
+      { power: "missile", weight: 17 },
     ],
   },
 ];

@@ -72,7 +72,13 @@
       class="radar"
       [class.swamp]="boss().id === 'bourbeux'"
       [class.sea]="boss().id === 'kraken'"
-      [class.summit]="boss().id === 'aigle'"
+      [class.field]="boss().id === 'moissonneuse'"
+      [class.shore]="boss().id === 'capitaine'"
+      [class.stage]="boss().id === 'dj-neon'"
+      [class.falls]="boss().id === 'carpe-celeste'"
+      [class.summit]="boss().id === 'aigle' || boss().id === 'colosse'"
+      [class.glade]="boss().id === 'roi-champignon'"
+      [class.crater]="boss().id === 'titan-lave'"
       aria-hidden="true"
     >
       <i class="radar-dome"></i>
@@ -288,6 +294,26 @@
               <span class="badge"><app-icon name="gem" /></span>
               <span class="reward-kind">{{ "hud.boss.accessory" | t }}</span>
               <span class="reward-value">{{ won.accessory }}</span>
+            </div>
+          }
+          @if (won.pilot; as pilot) {
+            <div class="reward accessory">
+              <span class="badge"
+                ><img
+                  [src]="'assets/players/' + pilot.id + '/head.png'"
+                  alt=""
+                  width="30"
+                  height="30"
+              /></span>
+              <span class="reward-kind">{{ "hud.boss.pilot" | t }}</span>
+              <span class="reward-value">{{ pilot.name }}</span>
+            </div>
+          }
+          @if (vehicle(); as bike) {
+            <div class="reward accessory">
+              <span class="badge"><app-icon [name]="bike.icon" /></span>
+              <span class="reward-kind">{{ "hud.boss.vehicle" | t }}</span>
+              <span class="reward-value">{{ bike.name }}</span>
             </div>
           }
           @if (won.ability) {

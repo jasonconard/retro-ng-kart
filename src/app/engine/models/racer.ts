@@ -116,6 +116,8 @@ export enum MoveAction {
   object,
   /** Both pedals: holds the speed down to turn tighter */
   brake_turn,
+  /** Sous l'eau : pique vers le fond (hub/progression/dive.ts) */
+  dive,
 }
 
 /** What a kart's driver does in a tick */
@@ -342,6 +344,8 @@ export class Racer {
   sunk: number;
   /** It floats on the water now (the amphibious kart: hub/progression/amphibious.ts) */
   floats: boolean;
+  /** Its studded tyres bite the ice under it (hub/progression/studs.ts) */
+  studs: boolean;
   /**
    * Under its glider's sail (hub/progression/glider.ts): its vertical speed this tick
    * (px), in place of the fall's; null: no sail open
@@ -366,6 +370,11 @@ export class Racer {
    * colour carrying it faster, under 1 the rivals' holding its top speed down; none: 1
    */
   paint?: number;
+  /**
+   * Sa taille (hub/progression/shrink.ts) : 1, ou moins quand il a rapetissé ; sa
+   * vitesse de pointe et ses bonds la suivent ; absente : 1
+   */
+  size?: number;
   /** La course des vagues : sa jauge de puissance, en vitesse de pointe (1 : vide) */
   surge?: number;
 
@@ -496,6 +505,7 @@ export class Racer {
     this.respawned = o.respawned ?? false;
     this.sunk = o.sunk ?? 0;
     this.floats = o.floats ?? false;
+    this.studs = o.studs ?? false;
     this.glideVz = o.glideVz ?? null;
     this.slick = o.slick ?? 1;
     this.lastDryX = o.lastDryX ?? this.x;

@@ -118,8 +118,10 @@ app-icon {
 
 .counts {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  // (trois chiffres aux lieux, cinq aux pièces : ils passent à la ligne)
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px 18px;
   padding-top: 6px;
 
   > span {
@@ -159,12 +161,10 @@ app-icon {
   font-size: 13px;
 }
 
-// ---- The challenge followed ----
+// ---- The challenge followed, l'archipel ----
 
+.archipel,
 .tracked {
-  display: none;
-  border-color: $rr-gold;
-
   .name {
     @include rr-display(22px);
   }
@@ -178,6 +178,12 @@ app-icon {
     gap: 8px;
     margin-top: 4px;
   }
+
+}
+
+.tracked {
+  display: none;
+  border-color: $rr-gold;
 
   @media #{$tablet} {
     display: flex;

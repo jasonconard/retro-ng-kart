@@ -102,7 +102,118 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
   },
   "nid-montgolfieres": { radius: 110, lift: 40, points: { 0: { z: 290 } } },
   "phare-perche": { radius: 95, lift: 45, points: { 0: { z: 290 } } },
+  // (le torii géant et sa boucle à gué, de la plage)
+  "mille-toriis": { radius: 170, lift: 70, side: "s", rise: 0.18 },
+  // (la place, la criée et la vigie, vues de la porte du nord)
+  brumevase: {
+    radius: 170,
+    lift: 50,
+    side: "n",
+    rise: 0.3,
+    points: { 0: { x: 8330, y: 18_700, z: 60 } },
+  },
+  // (la grande roue et l'allée, depuis les tulipes)
+  foire: { radius: 230, lift: 95, side: "n", rise: 0.2 },
+  // (le clubhouse, le drapeau et la balle, vus du chemin)
+  // (la tête et la grande arche, du sud-ouest du campement)
+  "grand-dormeur": { radius: 330, lift: 110, side: "s", rise: 0.3 },
+  "golf-geants": { radius: 210, lift: 70, side: "s", rise: 0.3 },
+  // (la face nord et le temple, depuis le ciel de l'allée)
+  ixcalune: {
+    radius: 430,
+    lift: 140,
+    side: "n",
+    rise: 0.35,
+    points: { 0: { x: 19_950, y: 10_560, z: 210 } },
+  },
+  // (le poteau et ses flèches, l'auberge et la station devant, depuis la route)
+  "relais-vents": { radius: 300, lift: 120, side: "s", rise: 0.2 },
+  // (la soute, l'aile debout et le camp, depuis l'ouest)
+  "avion-cargo": { radius: 230, lift: 80, side: "w", rise: 0.35 },
+  // (le phare et la première arche, depuis le sentier du sud)
+  "cote-noire": { radius: 230, lift: 70, side: "s", rise: 0.3 },
+  // (la spirale, les anneaux et le Grand Hibou, depuis le sud)
+  "village-perche": {
+    radius: 330,
+    lift: 110,
+    side: "s",
+    rise: 0.3,
+    points: { 0: { x: 13_500, y: 9300, z: 74 } },
+  },
+  // (le système solaire, l'anneau et la coupole, depuis le sud)
+  "grand-planetaire": {
+    radius: 300,
+    lift: 110,
+    side: "s",
+    rise: 0.34,
+    points: { 0: { x: 20_300, y: 1580, z: 112 } },
+  },
+  // (le barrage, ses fuites et la gouttière devant, la hutte et l'étang derrière)
+  "grand-barrage": {
+    radius: 360,
+    lift: 130,
+    side: "s",
+    rise: 0.4,
+    points: { 0: { x: 7300, y: 7470, z: 100 } },
+  },
+  // (le château et ses tours, la pelle et la serviette, la mer derrière)
+  "chateau-de-sable": {
+    radius: 330,
+    lift: 120,
+    side: "n",
+    rise: 0.4,
+    points: { 0: { x: 17_230, y: 18_830, z: 50 } },
+  },
+  // (le chef de face, la fosse et ses tambours, le kiosque)
+  "orchestre-grenouilles": {
+    radius: 270,
+    lift: 90,
+    side: "n",
+    rise: 0.4,
+    points: { 0: { x: 12_750, y: 14_630, z: 60 } },
+  },
+  // (le grand virage : le refuge et ses cordes, du fond du canyon)
+  "canyon-vents": {
+    radius: 150,
+    lift: 60,
+    side: "n",
+    rise: 0.2,
+    points: { 0: { x: 21_800, y: 11_990, z: 110 } },
+  },
+  // (le puits de lumière et l'épave, depuis l'eau du bassin)
+  "grotte-engloutie": {
+    radius: 100,
+    lift: 30,
+    side: "e",
+    rise: 0.12,
+    points: { 0: { x: 9730, y: 845, z: 20 } },
+  },
   "observatoire-nuages": { radius: 100, lift: 20, points: { 0: { z: 330 } } },
+  // (les passages du kart rapetissé : à leur taille)
+  terriers: { radius: 45, lift: 10, rise: 0.35 },
+  tuyaux: { radius: 40, lift: 8, rise: 0.35 },
+  // (le grand champignon du village miniature, du dehors)
+  "chapeau-bas": { radius: 95, lift: 30, rise: 0.3 },
+  // (le vieil arbre entier depuis son pied ; ses galeries, sa branche : de près)
+  "vieil-arbre": {
+    radius: 200,
+    lift: 120,
+    rise: 0.12,
+    side: "s",
+    points: Object.fromEntries(
+      [0, 1, 2].map((k) => [k, { x: 14_880, y: 10_624, z: 67 }])
+    ),
+  },
+  // (le sanctuaire entier, sa rampe et sa grande porte de face)
+  "sanctuaire-sceaux": {
+    radius: 330,
+    lift: 90,
+    rise: 0.28,
+    side: "s",
+    points: Object.fromEntries(
+      [0, 1, 2].map((k) => [k, { x: 20_816, y: 8944, z: 81 }])
+    ),
+  },
   colosses: { radius: 95, lift: 60 },
   // (its race's pad, south: the ship itself aimed at)
   "vaisseau-alien": {

@@ -1,0 +1,459 @@
+@use "../../../../styles/rr" as *;
+
+// L'accueil de l'archipel (design/roam-riders.pen, « 16 · Archipel », Archipel) : les
+// cinq emplacements vus du ciel, le jeu dessous ; à droite, celui qu'on regarde et ses
+// îles. Un téléphone debout : le panneau en bas ; couché : une colonne plus étroite
+
+$portrait: "(max-width: 760px) and (orientation: portrait)";
+$landscape: "(max-height: 520px) and (orientation: landscape)";
+$phone: "(max-width: 760px) and (orientation: portrait), (max-height: 520px) and (orientation: landscape)";
+$slate: #5f7f9c;
+
+@function u($n) {
+  @return calc(#{$n} * var(--u));
+}
+
+@function text($n) {
+  @return max(12px, calc(#{$n} * var(--u)));
+}
+
+:host {
+  --u: clamp(0.68px, min(100vw / 1920, 100dvh / 1080), 1.2px);
+
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  color: $rr-text;
+  font-family: $rr-font;
+  text-shadow: none;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: 2px solid $rr-cyan;
+    outline-offset: 2px;
+  }
+}
+
+.eyebrow {
+  @include rr-eyebrow;
+  font-size: text(13);
+  letter-spacing: u(2);
+}
+
+// ---- La mer ----
+
+.sea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.spot {
+  fill: rgba(170, 220, 245, 0.16);
+  stroke: transparent;
+  stroke-width: 2;
+  cursor: pointer;
+
+  &.own {
+    fill: transparent;
+  }
+  &.next {
+    fill: rgba(255, 200, 61, 0.24);
+  }
+  &:hover {
+    stroke: rgba(255, 255, 255, 0.55);
+  }
+  &.on {
+    stroke: $rr-gold;
+  }
+}
+
+.shade {
+  fill: rgba(8, 40, 80, 0.35);
+  pointer-events: none;
+}
+
+circle {
+  pointer-events: none;
+}
+
+.tag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: u(10);
+  padding: u(8) u(14);
+  border: 1.5px solid $slate;
+  border-radius: u(4) u(14) u(4) u(14);
+  background: rgba(8, 18, 29, 0.95);
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+
+  app-icon {
+    color: $slate;
+    font-size: text(20);
+  }
+  span {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+  b {
+    @include rr-display(#{text(17)});
+  }
+  small {
+    color: $rr-text-2;
+    font-size: text(13);
+    font-weight: 600;
+  }
+
+  &.own {
+    border-color: $rr-green;
+    transform: translate(-50%, -100%);
+
+    app-icon {
+      color: $rr-green;
+    }
+  }
+  &.next {
+    border-color: $rr-gold;
+
+    app-icon {
+      color: $rr-gold;
+    }
+  }
+  &.on {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+  }
+}
+
+// ---- La barre ----
+
+.bar {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: u(14);
+  height: u(96);
+  padding: 0 max(#{u(56)}, var(--safe-right)) 0 max(#{u(56)}, var(--safe-left));
+  border-bottom: 2px solid $rr-gold;
+  background: rgba(8, 18, 29, 0.9);
+
+  h2 {
+    @include rr-display(#{text(30)});
+    @include rr-gold-text;
+    margin: 0;
+    padding-right: 0.15em;
+    line-height: 1.2;
+  }
+}
+
+.title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: max(40px, #{u(46)});
+  height: max(40px, #{u(46)});
+  border: 1.5px solid $rr-line;
+  border-radius: 50%;
+  background: #0b1826;
+  font-size: max(18px, #{u(22)});
+}
+
+.coins {
+  @include rr-display(#{text(20)});
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: u(10);
+  height: max(36px, #{u(46)});
+  padding: 0 u(18);
+  border: 1.5px solid $rr-gold;
+  border-radius: 999px;
+  background: rgba(255, 200, 61, 0.13);
+  color: $rr-gold;
+
+  app-icon {
+    font-size: max(18px, #{u(22)});
+  }
+}
+
+// ---- La colonne ----
+
+.side {
+  position: absolute;
+  top: u(128);
+  right: max(#{u(32)}, var(--safe-right));
+  display: flex;
+  flex-direction: column;
+  gap: u(16);
+  width: u(380);
+  max-height: calc(100% - #{u(152)});
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.panel {
+  @include rr-panel;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: u(12);
+  padding: u(18);
+  border-radius: u(4) u(14) u(4) u(14);
+}
+
+.chosen {
+  gap: u(14);
+  border-color: $rr-gold;
+
+  .eyebrow {
+    color: $rr-gold;
+  }
+  h3 {
+    @include rr-display(#{text(26)});
+    margin: 0;
+    overflow: hidden;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+  }
+  p {
+    margin: 0;
+    color: $rr-text-2;
+    font-size: text(15);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .missing {
+    color: $rr-gold;
+  }
+
+  &.own {
+    border-color: $rr-green;
+
+    .eyebrow {
+      color: $rr-green;
+    }
+  }
+}
+
+.online {
+  gap: u(8);
+
+  .eyebrow {
+    color: $rr-green;
+  }
+  p {
+    margin: 0;
+    color: $rr-text-2;
+    font-size: text(15);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+}
+
+.price {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: $rr-text-2;
+  font-size: text(15);
+  font-weight: 600;
+
+  b {
+    @include rr-display(#{text(26)});
+    display: inline-flex;
+    align-items: center;
+    gap: u(8);
+    color: $rr-gold;
+
+    app-icon {
+      font-size: text(22);
+    }
+  }
+}
+
+.gold {
+  @include rr-button-gold;
+  gap: u(10);
+  min-height: max(44px, #{u(56)});
+  border-radius: u(4) u(14) u(4) u(14);
+  font-size: text(20);
+
+  app-icon {
+    font-size: text(22);
+  }
+  &.asking {
+    animation: asking 0.9s ease-in-out infinite;
+  }
+}
+
+.dark {
+  @include rr-button-dark;
+  gap: u(10);
+  min-height: max(44px, #{u(48)});
+  border-radius: u(4) u(14) u(4) u(14);
+  font-size: text(16);
+  word-spacing: 0.2em;
+}
+
+@keyframes asking {
+  50% {
+    filter: brightness(1.15);
+    transform: scale(1.02);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gold.asking {
+    animation: none;
+  }
+}
+
+.isle {
+  display: flex;
+  align-items: center;
+  gap: u(10);
+  padding: u(10) u(12);
+  border: 1.5px solid $rr-line;
+  border-radius: u(10);
+  background: #0b1826;
+
+  &.on {
+    border-color: $rr-line-2;
+  }
+}
+
+.who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+
+  b {
+    @include rr-display(#{text(17)});
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  small {
+    color: $rr-text-3;
+    font-size: text(13);
+    font-weight: 600;
+  }
+}
+
+.square {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: max(40px, #{u(42)});
+  height: max(40px, #{u(42)});
+  border: 1.5px solid $rr-line;
+  border-radius: u(10);
+  background: #132a40;
+  font-size: max(18px, #{u(20)});
+
+  &:hover {
+    border-color: $rr-line-2;
+  }
+}
+
+// ---- Les téléphones ----
+
+@media #{$phone} {
+  :host {
+    --u: 1px;
+  }
+
+  .bar {
+    height: calc(64px + var(--safe-top));
+    padding: var(--safe-top) max(12px, var(--safe-right)) 0
+      max(12px, var(--safe-left));
+
+    h2 {
+      font-size: 20px;
+    }
+  }
+  .coins {
+    padding: 0 12px;
+    font-size: 16px;
+  }
+  .side {
+    gap: 10px;
+  }
+  .panel {
+    gap: 10px;
+    padding: 14px;
+  }
+  .chosen h3 {
+    font-size: 21px;
+  }
+  .gold {
+    min-height: 46px;
+    font-size: 17px;
+  }
+  .tag {
+    gap: 6px;
+    padding: 4px 8px;
+
+    app-icon {
+      font-size: 14px;
+    }
+    b {
+      font-size: 13px;
+    }
+    small {
+      font-size: 12px;
+    }
+  }
+}
+
+@media #{$portrait} {
+  .side {
+    top: auto;
+    right: max(12px, var(--safe-right));
+    bottom: max(12px, var(--safe-bottom));
+    left: max(12px, var(--safe-left));
+    width: auto;
+    max-height: 56%;
+  }
+  // (cinq étiquettes sur 390 px : le nom seul, l'état dans le panneau)
+  .tag small {
+    display: none;
+  }
+}
+
+@media #{$landscape} {
+  .side {
+    top: calc(76px + var(--safe-top));
+    right: max(12px, var(--safe-right));
+    width: 292px;
+    max-height: calc(100% - 88px - var(--safe-top));
+  }
+  .tag small {
+    display: none;
+  }
+}

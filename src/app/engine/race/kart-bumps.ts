@@ -29,9 +29,10 @@ export function hitCenter(racer: Racer): Point {
   if (racer.ai) {
     return racer;
   }
+  const back = PLAYER_SPRITE_BACK * (racer.size ?? 1);
   return {
-    x: racer.x - Math.sin(racer.angle) * PLAYER_SPRITE_BACK,
-    y: racer.y - Math.cos(racer.angle) * PLAYER_SPRITE_BACK,
+    x: racer.x - Math.sin(racer.angle) * back,
+    y: racer.y - Math.cos(racer.angle) * back,
   };
 }
 
@@ -63,7 +64,8 @@ export function kartMass(racer: Racer): number {
  * karts touching (the objects, the arena games); `apart`: two karts that can't touch
  * (the island's races: one over the other, on two levels of a track); `hit`: two
  * karts coming into each other, with the impulse (the player's honk); `size`: the
- * karts drawn this much bigger than their sprites (the island's: ISLAND_KART_SIZE).
+ * karts drawn this much bigger than their sprites (the island's: ISLAND_KART_SIZE),
+ * each at its own size (`racer.size`: shrunk, progression/shrink.ts).
  */
 export function bumpKarts(
   racers: readonly Racer[],
@@ -100,7 +102,9 @@ export function bumpKarts(
       }
       // The two hitboxes (ellipses) touch: the sum of their radii that way
       const reach =
-        size * (hitRadius(a, dx, dy, dist) + hitRadius(b, dx, dy, dist));
+        size *
+        (hitRadius(a, dx, dy, dist) * (a.size ?? 1) +
+          hitRadius(b, dx, dy, dist) * (b.size ?? 1));
       if (dist >= reach) {
         continue;
       }

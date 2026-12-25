@@ -391,7 +391,7 @@ export const DIFFICULTIES: DifficultyInfo[] = [
   {
     id: "cc50",
     label: "50cc",
-    name: "Balade",
+    name: "Tranquille",
     level: 1,
     value: Difficulty.cc50,
   },
@@ -933,13 +933,28 @@ export interface GaragePart {
   price?: number;
   /** Won by beating this boss (its key « boss:<id> »: boss-catalog.ts) */
   boss?: { name: string; nameEn: string };
+  /** Won by a feat on the island (vehicle-shop.ts feats, kept in its store) */
+  feat?: VehicleFeat;
+}
+
+/** What wins a vehicle: a place in a race of the island, or a challenge's medal */
+export interface VehicleFeat {
+  /** The race's id (island.json's sites), the last place that counts */
+  race?: { id: string; place: number };
+  /** The challenge's id (challenge-catalog.ts), the medal needed (1 bronze … 3 gold) */
+  challenge?: { id: string; medal: number };
+  /** The shop's line, short, then where to go (its foot) */
+  goal: string;
+  goalEn: string;
+  way: string;
+  wayEn: string;
 }
 
 /**
  * The vehicles: each one modelled in 3D (assets/models/<id>.glb). Small differences:
  * the kart neutral, the others one point up and one point down at most. The locked
- * ones: bought at the garage's shop (`price`) or won from a boss (`boss`, not built
- * yet for these three: its `unlockKey` opens them once BOSSES has that id)
+ * ones: bought at the garage's shop (`price`), won from a boss (`boss`: its `unlockKey`)
+ * or by a feat on the island (`feat`)
  */
 export const VEHICLES: GaragePart[] = [
   {
@@ -974,6 +989,17 @@ export const VEHICLES: GaragePart[] = [
     deltas: { handling: 1, acceleration: -1 },
     model: "kaminari",
     price: 2000,
+    unlock: "À la boutique du garage",
+  },
+  {
+    id: "tsubame",
+    name: "Tsubame",
+    icon: "wind",
+    description:
+      "Petite sportive sans toit, légère et vive comme une hirondelle",
+    deltas: { handling: 1, weight: -1 },
+    model: "tsubame",
+    price: 2500,
     unlock: "À la boutique du garage",
   },
   {
@@ -1018,6 +1044,41 @@ export const VEHICLES: GaragePart[] = [
     unlock: "Bats la Carpe céleste",
     unlockKey: "boss:carpe-celeste",
     boss: { name: "La Carpe céleste", nameEn: "The Celestial Carp" },
+  },
+  {
+    id: "rover",
+    name: "Rover martien",
+    icon: "satellite",
+    description: "Six roues, une caméra sur son mât et deux panneaux solaires",
+    deltas: { traction: 1, speed: -1 },
+    model: "rover",
+    unlock: "Podium à la Station orbitale",
+    feat: {
+      race: { id: "orbital-station", place: 3 },
+      goal: "Podium à la Station orbitale",
+      goalEn: "Podium at the Orbital station",
+      way: "Finis dans les trois premiers de la course de la Station orbitale. On y va par le téléporteur du vaisseau mère, au-dessus du désert.",
+      wayEn:
+        "Finish in the top three of the Orbital station race. Get there through the mothership's teleporter, above the desert.",
+    },
+  },
+  {
+    id: "traineau",
+    name: "Traîneau de Noël",
+    icon: "gift",
+    description:
+      "Deux patins dorés, des grelots et une hotte pleine de cadeaux",
+    deltas: { speed: 1, traction: -1 },
+    model: "traineau",
+    unlock: "Argent au défi «\u00a0L'avalanche\u00a0»",
+    feat: {
+      challenge: { id: "escape-toundra", medal: 2 },
+      goal: "Argent au défi «\u00a0L'avalanche\u00a0»",
+      goalEn: "Silver in “The avalanche”",
+      way: "Gagne la médaille d'argent (ou l'or) au défi «\u00a0L'avalanche\u00a0». Sigrid la guetteuse t'attend dans la toundra, près du Cercle des Aurores.",
+      wayEn:
+        "Win the silver medal (or gold) in “The avalanche”. Sigrid the lookout is waiting in the tundra, near the Aurora circle.",
+    },
   },
 ];
 
@@ -1267,6 +1328,16 @@ export const TALENTS: Record<string, { name: string; description: string }> = {
     name: "Riff",
     description: "Récupère plus vite après un tête-à-queue.",
   },
+  // (celui-ci agit : engine/hub/progression/spectral.ts, lanternReach)
+  "capitaine-fantome": {
+    name: "Œil de brume",
+    description: "Sa lanterne spectrale éclaire presque deux fois plus loin.",
+  },
+  // (celui-ci aussi : engine/race/start-gauge.ts, greenCalm)
+  "dj-neon": {
+    name: "Dans le tempo",
+    description: "Sa jauge de départ s'attarde dans le vert.",
+  },
 };
 
 export interface GarageTab {
@@ -1347,5 +1418,15 @@ export const PILOT_BIOS: Record<
     nickname: "L'Ombre chauve",
     role: "Commandant du vaisseau",
     roleEn: "Commander of the ship",
+  },
+  "capitaine-fantome": {
+    nickname: "Le Fantôme",
+    role: "Naufragé de la grève",
+    roleEn: "Castaway of the haunted shore",
+  },
+  "dj-neon": {
+    nickname: "Le Mixeur",
+    role: "Platiniste du Toit Néon",
+    roleEn: "Resident of the Neon Roof",
   },
 };

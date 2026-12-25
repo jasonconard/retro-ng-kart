@@ -158,6 +158,7 @@ export const EN_ONLINE: Record<keyof typeof FR_ONLINE, string> = {
   "online.proposal.from": "Suggested by {name}",
   "online.proposal.atArena": "{name} is at the arena's entrance",
   "online.proposal.atCircuit": "{name} is at the circuit's entrance",
+  "online.proposal.onIsle": "{name} wants to race on your island",
   "online.proposal.distance": "{distance} from you",
   "online.proposal.yes": "Let's all go",
   "online.proposal.no": "Not now",

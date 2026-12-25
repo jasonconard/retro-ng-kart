@@ -66,7 +66,7 @@ KINDS = {
     "sakura": ("paper",), "bamboo": ("paper",),
     "desert": ("torch",), "gorge": ("torch",), "redcanyon": ("torch",),
     "taiga": ("torch",), "helcrater": ("torch",), "beach": ("torch",),
-    "volcano": ("torch",), "basalt": ("torch",),
+    "volcano": ("torch",), "blacksand": ("torch",), "basalt": ("torch",),
     "snow": ("beacon",), "tundra": ("beacon",),
     "swamp": ("cyan", "green", "lantern"), "mushroom": ("cyan", "green"),
     "crystalwaste": ("crystal",), "forgevalley": ("work",), "wasteland": ("work",),
@@ -74,7 +74,7 @@ KINDS = {
 #: La lumière en plus sur un sol sombre (elle multiplie la couleur du sol)
 DARK = {"volcano": 1.9, "forgevalley": 1.9, "basalt": 1.7, "rock": 1.2, "forest": 1.35,
         "taiga": 1.15, "swamp": 1.5, "helcrater": 1.6, "crystalwaste": 1.4, "snow": 0.75,
-        "tundra": 1.1, "jungle": 1.3}
+        "tundra": 1.1, "jungle": 1.3, "blacksand": 1.8}
 #: Les biomes de nature sauvage : un pas irrégulier
 WILD = {"forest", "jungle", "taiga", "swamp", "mushroom", "volcano", "desert", "rock",
         "redcanyon", "crystalwaste", "basalt", "tundra", "snow", "helcrater"}

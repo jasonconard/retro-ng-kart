@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TrialCourse } from "./challenge-courses";
+import { REFERENCE_TIMES } from "./challenge-times.data";
 import { CHALLENGES, medalOf, timed } from "./challenge-catalog";
 import {
   CHASE,
@@ -12,6 +13,7 @@ import {
   ESCAPE,
   EscapeRules,
   ESCAPE_LOOK,
+  KART_TOP,
   NightRules,
   PRECISION,
   PrecisionRules,
@@ -100,9 +102,9 @@ describe("theme rules", () => {
   });
 
   it("duel: faster than the champion wins (negative gap), too late gives up", () => {
-    const route = straight(1200, 300);
+    const route = straight(2400, 300);
     const fast = new DuelRules(route);
-    const won = drive(fast, 86);
+    const won = drive(fast, KART_TOP);
     expect(won.step.done?.value).toBeLessThan(0);
     expect(fast.state.rival).not.toBeNull();
     const slow = new DuelRules(route);
@@ -111,22 +113,22 @@ describe("theme rules", () => {
   });
 
   it("chase: caught when close enough, escaped when too slow", () => {
-    const route = straight(2000);
+    const route = straight(4000);
     const chase = new ChaseRules(route);
     expect(chase.thief.s).toBeCloseTo(CHASE.lead, 0);
-    const caught = drive(chase, 86);
+    const caught = drive(chase, KART_TOP);
     expect(caught.step.done?.value).toBeGreaterThan(0);
-    expect(drive(new ChaseRules(route), 40).step.done?.value).toBeNull();
+    expect(drive(new ChaseRules(route), 70).step.done?.value).toBeNull();
   });
 
   it("escape: reaching the shelter before the front, caught when it passes you", () => {
-    const route = straight(2000);
+    const route = straight(4000);
     const escape = new EscapeRules(route);
     expect(escape.front).toBe(-ESCAPE.behind);
-    const safe = drive(escape, 86);
+    const safe = drive(escape, KART_TOP);
     expect(safe.step.done?.value).toBeGreaterThan(0);
     expect(escape.state.front).not.toBeNull();
-    expect(drive(new EscapeRules(route), 30).step.done?.value).toBeNull();
+    expect(drive(new EscapeRules(route), 55).step.done?.value).toBeNull();
   });
 
   it("escape: its arrow follows the route ahead of the kart, the shelter at the end", () => {
@@ -155,10 +157,10 @@ describe("theme rules", () => {
 
   it("delivery: each knock counts (once per cooldown), the cargo breaks at the limit", () => {
     const route = straight(800);
-    const clean = drive(new DeliveryRules(route), 86);
+    const clean = drive(new DeliveryRules(route), KART_TOP);
     const ideal = clean.step.done!.value!;
     // (one wall hit at 2 s: the penalty added)
-    const bumped = drive(new DeliveryRules(route), 86, 120, (t) => ({
+    const bumped = drive(new DeliveryRules(route), KART_TOP, 120, (t) => ({
       wallHits: t > 2 ? 1 : 0,
     }));
     expect(bumped.step.done!.value!).toBeCloseTo(ideal + DELIVERY.penalty, 0);
@@ -179,9 +181,11 @@ describe("theme rules", () => {
   it("night: lanterns in order, the time limit", () => {
     const route = straight(1200, 300);
     expect(
-      drive(new NightRules(route, 60), 86).step.done?.value
+      drive(new NightRules(route, 60), KART_TOP).step.done?.value
     ).toBeGreaterThan(0);
-    expect(drive(new NightRules(route, 5), 86).step.done?.value).toBeNull();
+    expect(
+      drive(new NightRules(route, 5), KART_TOP).step.done?.value
+    ).toBeNull();
   });
 
   it("rings: through a ring in the air (its plane crossed inside its radius)", () => {
@@ -305,9 +309,48 @@ describe("theme challenges in the catalog", () => {
   it("gives a duel's medals by the gap to the champion", () => {
     const duel = themes.find((c) => c.kind === "duel")!;
     expect(medalOf(duel, 2)).toBe(1);
+    expect(medalOf(duel, 0)).toBe(2);
     expect(medalOf(duel, -1)).toBe(2);
-    expect(medalOf(duel, -3.5)).toBe(3);
+    expect(medalOf(duel, -2)).toBe(3);
     expect(medalOf(duel, 4)).toBe(0);
+  });
+
+  it("un champion dans six zones : à côté du kart au départ, battable, jamais donné", () => {
+    const duels = themes.filter((c) => c.kind === "duel");
+    expect(duels.map((c) => c.region).sort()).toEqual(
+      ["cote", "desert", "montagne", "nord", "sakura", "volcan"].sort()
+    );
+    for (const duel of duels) {
+      const { course, entry } = duel.theme!;
+      expect(entry.giver.pilot, duel.id).toBe(true);
+      expect(entry.giver.beaten?.length, duel.id).toBeGreaterThan(0);
+      const rules = themeRules(duel) as DuelRules;
+      // (dès le décompte, avant le premier pas : sur la ligne, à côté du kart)
+      const grid = rules.state.rival!;
+      const gap = Math.hypot(grid.x - course.start.x, grid.y - course.start.y);
+      expect(gap, duel.id).toBeGreaterThan(9);
+      expect(gap, duel.id).toBeLessThan(20);
+      // (il arrive au bout, sur l'arrivée, au temps annoncé)
+      let t = 0;
+      const still = sample(course.start.x, course.start.y);
+      while (!rules.rival.done && t < 200) {
+        t += 1 / 60;
+        rules.step(still, t, 1 / 60);
+      }
+      expect(Math.abs(t - rules.rivalTime), duel.id).toBeLessThan(1.5);
+      const end = rules.state.rival!;
+      const { finish } = course.route!;
+      expect(
+        Math.hypot(end.x - finish.x, end.y - finish.y),
+        duel.id
+      ).toBeLessThan(finish.half + 30);
+      // (une conduite propre : gagné ; un cinquième plus lent : perdu)
+      const reference = REFERENCE_TIMES[duel.id];
+      const clean = reference - rules.rivalTime;
+      expect(medalOf(duel, clean), `${duel.id} ${clean}`).toBeGreaterThan(1);
+      const slow = reference / 0.8 - rules.rivalTime;
+      expect(medalOf(duel, slow), `${duel.id} ${slow}`).toBeLessThan(2);
+    }
   });
 
   it("lets a perfect run of each family reach gold (the medals are reachable)", () => {
@@ -336,7 +379,7 @@ describe("theme challenges in the catalog", () => {
         case "escape": {
           // (at full speed on its route, you beat the gold time)
           const route = course.route!;
-          expect(route.length / 86, challenge.id).toBeLessThan(gold);
+          expect(route.length / KART_TOP, challenge.id).toBeLessThan(gold);
           break;
         }
         default:

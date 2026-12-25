@@ -84,6 +84,8 @@ h3 {
   border-radius: 8px;
   background: #0b1826;
   cursor: pointer;
+  // (the foot sticks over the list's end: the chosen line scrolled clear of it)
+  scroll-margin-bottom: 84px;
 
   &.on {
     border-color: $rr-cyan;
@@ -101,6 +103,22 @@ h3 {
   .locked & {
     color: $rr-text-3;
   }
+}
+
+.swatch {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+
+h4 {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-style: italic;
+  font-weight: 900;
 }
 
 .text {

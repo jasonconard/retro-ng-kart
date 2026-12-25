@@ -29,7 +29,8 @@ export type FolkGesture =
 export interface VillageFolk {
   id: string;
   name: string;
-  nameEn: string;
+  /** (absent : son nom français) */
+  nameEn?: string;
   /** Ses pieds (px de la carte) */
   x: number;
   y: number;
@@ -42,7 +43,8 @@ export interface VillageFolk {
   /** Une boucle à pied (px de la carte, fermée), sa vitesse (px/s) : un promeneur */
   walk?: { path: readonly (readonly [number, number])[]; speed: number };
   lines: readonly string[];
-  linesEn: readonly string[];
+  /** (absentes : ses répliques françaises) */
+  linesEn?: readonly string[];
 }
 
 /** Un adulte : ~7 px de haut (3,5 px le mètre : tools/hub/world_scale.py), un enfant */
@@ -58,7 +60,7 @@ export const VILLAGE_FOLK: readonly VillageFolk[] = [
     name: "Gaspard le crieur",
     nameEn: "Gaspard the crier",
     x: 10_950,
-    y: 11_540,
+    y: 11_572,
     rotation: 290,
     scale: ADULT,
     look: {
@@ -99,14 +101,16 @@ export const VILLAGE_FOLK: readonly VillageFolk[] = [
     },
     gesture: "idle",
     lines: [
-      "Le garage est ouvert ! La Kaminari et la monoplace n'attendent que tes pièces.",
+      "Le garage est ouvert ! La Kaminari, la Tsubame et la monoplace n'attendent que tes pièces.",
       "Des pièces ? Gagne des courses, des médailles aux défis, et bats les boss !",
       "La moto néon, le tracteur, la carpe volante ? Ils ne s'achètent pas : on les gagne contre des boss.",
+      "Un rover martien et un traîneau de Noël ? Ça se mérite : regarde à la boutique ce qu'il faut réussir.",
     ],
     linesEn: [
-      "The garage is open! The Kaminari and the single-seater are waiting for your coins.",
+      "The garage is open! The Kaminari, the Tsubame and the single-seater are waiting for your coins.",
       "Coins? Win races, win medals in challenges, and beat the bosses!",
       "The neon bike, the tractor, the flying carp? Not for sale: you win them from bosses.",
+      "A Mars rover and Santa's sleigh? You have to earn them: the shop tells you how.",
     ],
   },
   {
@@ -176,7 +180,7 @@ export const VILLAGE_FOLK: readonly VillageFolk[] = [
     gesture: "work",
     lines: [
       "Mes choux poussent bien cette année ! Les relais, eux, s'allument quand une zone a ses 3 défis en bronze.",
-      "Un relais allumé, et hop : tu voyages depuis l'onglet Défis. Pratique pour mes vieilles jambes !",
+      "Un relais allumé, et hop : tu voyages depuis le menu Progression. Pratique pour mes vieilles jambes !",
     ],
     linesEn: [
       "My cabbages are doing well this year! The relays light up once a zone's 3 challenges have bronze.",

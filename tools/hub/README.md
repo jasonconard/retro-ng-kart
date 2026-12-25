@@ -3504,6 +3504,280 @@ green buoys from the pier's end to the dome, and gives its entry of island.json'
 the arena to an island exported before this module; kraken-cove.spec.ts compares the
 numbers). check_island.py `check`.
 
+### The Great Canyon of the Winds (`wind_canyon.py`)
+
+A canyon to cross under the glider, cut in the north of the red canyon's zone, west of the
+jungle's road: laid after every other place, with its own random numbers (`SEED + 23000`).
+
+- `AXIS`: the middle of its floor from the mouth (level with the road) to the cirque, its half
+  width, its height (54..61 px); each bank has its own noise (width, bench, brink).
+- `RIM` (270 px): the plateau round it, stepping down to the island's ground (never under it);
+  `TABLE`, the plateau inside the bend, reached by `TRAIL` (30 % at most).
+- `PADS`, `ROUNDS`: the level places the game's own pieces stand on (the refuge's ledge, the
+  marked walls' feet and tops, the bridges' and arches' ends): the same numbers as
+  `src/app/engine/hub/canyon/canyon-layout.ts`. Move one, move the other.
+- `ROAD` and the island's roads keep their ground (nothing moves within 45 px of them). A point
+  over `LONE` px from its neighbours takes their median: no lone column.
+- What stood on the moved ground goes; its own rocks, chimneys and bushes keep off `FREE` (the
+  updrafts, the walls' run-ups, the bridges' ends). Two of the red canyon's eight stone arches
+  stood there: they are set again on the table (`STONE_ARCHES`).
+
+`check_island.py` runs its `check`: the floor rolled, the trail's grade, every level place at its
+height, nothing in the way.
+
+### The Stilts of Brumevase (`brumevase.py`)
+
+A fishermen's village on a wading lagoon in the south-west marsh, laid after every other
+place with its own random numbers (`SEED + 32000`).
+
+- `LAGOON` (ellipses, a noisy edge) at `LEVEL`: shallow by its banks and in `FORD`, deep round
+  `ISLET` (`MOAT`: only a floating kart reaches the heron's chest).
+- `ROUNDS`: the level places of the game's own pieces (the frogs' rock, the three walkway ends);
+  `WALKS`: the walkways' axes, kept clear of plants. The same numbers as
+  `src/app/engine/hub/brumevase/brumevase-layout.ts`: move one, move the other.
+- `NORTH`, `EAST`, `WEST`: its trails, to the north road, the lab's side and the beach.
+- `CABINS` (without a path on purpose: `house_paths.py` exceptions), `WRECKS`, uneven groups of
+  swamp trees, reeds, lilies, frogs, flamingos. `light`: one more light of the glow map.
+
+`check_island.py` runs its `check`: the lagoon's level, the level places, the trails' grade.
+
+### The Giants' Golf (`giants_golf.py`)
+
+The karts' crazy golf in the bare meadow of the west, laid after every other place with its own
+random numbers (`SEED + 33000`).
+
+- `golf-ground.json` (`src/app/engine/hub/golf/`): the level, the fairways, greens, cups, humps,
+  bunkers, funnel and pond, read here and by the game: one set of numbers. `golf_ground` is
+  `golf-layout.ts`'s `groundZ`: change one, change the other (`golf.spec.ts` compares them).
+- `WEST`, `EAST`, `SOUTH`: its trails, to Retro City's north road, the forest's road and the
+  farms' lanes. `KNOLLS`: low mounds between the holes.
+- `FARMS` (a cottage, a barn, a paddock, a trail to the door), `MERES` (wadeable), and `_dress`:
+  woods, broken hedges, hay, herds, flowers over `MEADOW`, never evenly. `light`: one more light
+  of the glow map.
+
+`check_island.py` runs its `check`: the ground against `golf_ground`, the pond, the trails dry,
+clear, gentle and joined to the network.
+
+### The Great Sleeper (`sandworm.py`)
+
+The sand worm asleep in the bare desert of the centre, laid after every other place with its own
+random numbers (`SEED + 37000`).
+
+- `sandworm-ground.json` (`src/app/engine/hub/sandworm/`): the level, the basin, the dunes' lines,
+  the mounds, the worm's spine, read here and by the game: one set of numbers. `sand_ground` is
+  `sandworm-layout.ts`'s `groundZ`: change one, change the other (`sandworm.spec.ts` compares
+  them). The level is the ground of the old `launchramp` to the crashed ship (89.1 px), kept where
+  it was at the end of the caravans' line.
+- `WEST`, `EAST`: its trails, to the caravanserai and to the crashed ship's trail. Nothing changes
+  within `TRIAL_CLEAR` px of the desert's time trial, nor in the mothership's domain.
+- `OASES` (wadeable, their green ground) and `_dress`: cactus, ruins, bones, rocks, animals over
+  `DESERT`, never evenly. `light`: one more light of the glow map.
+
+`check_island.py` runs its `check`: the ground against `sand_ground`, the oases, the trails dry,
+clear, gentle and joined to the network.
+
+### The Four Winds Relay (`wind_relay.py`)
+
+A stop at the island's great central crossroads (x 15,510, y 10,525), between the village's road
+and the forest's.
+
+- `relay-ground.json` (`src/app/engine/hub/relay/`): the level, the flat, the three lanes and the
+  gardens. The one source, read by the generator and by the game (`relay-layout.ts`);
+  `relay.spec.ts` compares the exported ground with it.
+- The lanes only join the roads: the crossroads' own roads keep their line and width.
+- Around it, 700 to 900 px sown unevenly: fields, hay and livestock to the west, mushrooms to
+  the north, rocks and dry bushes to the south-east. Nothing tall between the relay and the two
+  roads (`screens`), so that its signs show. Nothing solid within 12 px of a road.
+- Parked cars and vans are `homeprop` and `tourplace` props (`PARKED`).
+- Random numbers: `SEED + 39000`. The buildings and the post are drawn by the game
+  (`relay-models.ts`), not exported.
+
+### The Lava Titan's crater (`titan_crater.py`)
+
+The volcano's boss arena (« Le Titan de lave », the notebook's « volcan » zone): a small cone
+of its own at (22912, 8256), floor at 40 px, radius 330 px, south of the great volcano and off
+the domains of Lava Works and the volcanic jungle. `relief` raises the cone, digs the bowl, its
+lava lake and islet, four basalt mounds and a ledge cut in the wall, climbing 100 px round the
+bowl (the last phase's flight); `build` (SEED + 19200) flags the lava, dresses the rim, lays the
+trail to the road and gives its entry of island.json's `bosses`. The game reads the same shape
+from engine/hub/boss/titan-crater.ts (titan-crater.spec.ts compares them once the island is
+exported). check_island.py `check`.
+
+### The Ghost Captain's strand (`ghost_beach.py`)
+
+The coast's boss arena (« Le Capitaine fantôme », the notebook's « cote » zone): a beach levelled
+at 7 px round (14780, 18720), radius 310 px, below the caravans' camp, where his galleon lies
+aground. `build` (SEED + 21000) levels the sand (never the sea's points, nor the ground of the
+camp's tents), repaints it, clears the props, dresses the edges and lays the trail to the camp;
+it gives the arena's entry of island.json's `bosses`. The ship itself is the game's own
+(engine/hub/boss/ghost-ship.ts: hull, ramp and deck, the same numbers as `FOOT` and `KEEL`
+here). check_island.py `check`.
+
+### The Celestial Carp's basin (`carp_falls.py`)
+
+The sakura hills' boss arena (« La Carpe céleste », the notebook's « sakura » zone): a meadow
+levelled at 106 px round (8080, 4048), radius 300 px, in the hollow under the Semaphore's ridge.
+`build` (SEED + 29000) raises a cliff round its north side with a spring, a stream and one high
+fall (waterfalls.py `lay_fall`), digs the basin at its foot (wadeable round it, deep in its
+middle), leads its brook along the arena's edge into the great river's first pool (that river
+had its head there), clears the props, plants its cherry trees and lays its trail from the
+hamlet. The water's flags, shallows and shore are redone in its own window only. The game has
+the same numbers (engine/hub/boss/carpe-falls.ts; carpe-falls.spec.ts compares them).
+check_island.py `check`.
+
+### The Thousand Bulbs Fair (`prairie_fair.py`)
+
+The great meadow of the island's centre-south, its fairground (« La Foire aux Mille Ampoules »,
+the notebook's `foire`) round (12330, 13500). `build` (SEED + 31000), after every other place:
+the fairground levelled at 69 px, the beds of the five tulip fields, the ramp's landing disc in
+the hollow (12560, 14330); the way from the village (11247, 11964) through the alley to the
+desert's road (15812, 13716), fording the brook; three farms with a path to every door
+(house_paths.py's check); groves, hay, stones and flowering patches in uneven groups. Roads'
+lights are kept off the fairground (UNLIT); `light` adds its layer to the glow map (one box
+more: 38). The wheel, the rides and the stalls are the game's own (engine/hub/fair/
+fair-layout.ts: the same numbers, compared by fair.spec.ts). check_island.py `check`.
+
+### Ixcalune, the lost city (`ixcalune.py`)
+
+The city in the middle of the eastern jungle (the notebook's `ixcalune`), round (19950, 10560).
+`build` (SEED + 34000), after every other place: its plaza levelled at 79 px (a rounded square),
+the sun disc's clearing at 82 px, the sacred well dug (deep in its middle, its north bank gentle
+to drive out), its ways (the paved avenue from the north road, the loop round the pyramid, the
+trail east to the river's), the great trees round it, torches, the archaeologists' camp, its
+beasts; `light` adds its layer to the glow map (one box more: 41). The pyramid, the disc, the
+ruins and the tower are the game's own (engine/hub/ixcalune/ixcalune-layout.ts: the same
+numbers, driven by ixcalune.spec.ts). check_island.py `check`.
+
+### The east coast (`east_coast.py`)
+
+Two places laid one after the other, after every other place, each with its own random numbers.
+
+- `cargo` (SEED + 36000): the stranded cargo plane's land, round (25800, 10640) (the notebook's
+  `avion-cargo`): the yard levelled at 52 px, the furrow it ploughed and the trees it threw down,
+  the wadeable pond under its nose, the level pads of the lost parcels, its two trails. `bare`
+  keeps every crown off the nose, the crab's hole and the lying wing's run-up and flight.
+- `black` (SEED + 36100): the Black Coast (`cote-noire`), round (26300, 4700): the `blacksand`
+  biome (the last of BIOMES) painted along the shore, the beds of the lava veins, the hot pools,
+  the level ground of the geysers, the lighthouse and the cabins, its trail, its organs
+  (`basaltprop`), its beasts. Scraps of jungle under `SCRAP` points against it turn to sand.
+- `cargo-ground.json`, `black-ground.json` (`src/app/engine/hub/eastcoast/`): the heights and
+  places read here and by the game: one set of numbers, driven by `east-coast.spec.ts`.
+- `cargo_light`, `black_light`: two more lights of the glow map.
+
+The plane, the arches, the lighthouse, the great organ and the geysers are the game's own.
+`check_island.py` runs its `check`: the yard, the pads, the pools, the trails dry, clear, gentle.
+
+### Highbough, the village in the trees (`canopy_village.py`)
+
+- SEED + 38000, after everything else, round (13500, 9300) in the central forest (the notebook's
+  `village-perche`): the yard levelled at 74 px, the pond under the rope bridge, its brook and a
+  second pool, three earth trails (to the mushroom forest's road at both ends of the village, to
+  the farms' track in the south; two haystacks there moved off it).
+- The undergrowth to 1080 px round it: bouquets (ferns, mushrooms, bushes, stumps, young trees)
+  thick or bare after a noise, fallen trunks by the trails, squirrels, owls, frogs. Nothing solid
+  grows under the walkways, nothing at all through their low ends.
+- `canopy-ground.json` (`src/app/engine/hub/canopy/`): every height and place, read by the game too
+  (giant trees, walkways, huts and slide are the game's).
+- `light`: one more light of the glow map.
+
+`check_island.py` runs its `check`: the yard, the pools, the trails dry, clear, gentle.
+
+### The World's End Orrery (`north_orrery.py`)
+
+- SEED + 40000, after Highbough, on the bare headland of the north (20250, 1660; the notebook's
+  `grand-planetaire`): the terrace levelled at 112 px, the runway's landing below it at 76 px, five
+  craters, three earth trails (east to the pirates' cove, south over the pass to the watchtower's
+  road, the short way back up from the landing).
+- Round it, to 930 px: moor in patches after a noise, bouquets, twisted pines, cairns, dry-stone
+  walls, sheep, ibexes, hares and foxes. Nothing solid on the terrace, the trails or the flight.
+- `orrery-ground.json` (`src/app/engine/hub/orrery/`): every place, read by the game too (dome,
+  planets, ring and runway are the game's). Its trails, craters and parapet are worked out by
+  `design/planetaire/chemins.py` on an island WITHOUT the orrery (`ILE=<folder>`).
+- `light`: one more light of the glow map.
+
+`check_island.py` runs its `check`: the terrace level, the trails dry, clear, gentle and joined.
+
+### The beavers' great dam (`beaver_dam.py`)
+
+- SEED + 41000, after everything else, round (7300, 7450) in the western forest (the notebook's
+  `grand-barrage`): two levels, the pond's bank upstream (88 px) and the yard downstream (74 px),
+  the step between them hidden under the dam's body; the pond, the pool under the leaks, the brook
+  (its bed falling to 62.8 px), its ford and its mere, all wadeable; the clearing the log flume
+  jumps into (66 px); the ground kept under the crest's ramps and the flume.
+- Three trails: to the dojo's (5990, 8320), under the dam by the ford, round to the lodge. The
+  circuit to the east (Forêt Potage) is left alone: no second way out.
+- The wood to 900 px round it: seven cut places (CUTS) of `beaverwood`, the one new prop type
+  (variants: 1 a stump cut like a pencil, 2 a pile of logs, 4 sticks, 8 chips), then Highbough's
+  bouquets after a noise, reeds, lilies, frogs, squirrels, owls.
+- `runs`: the jump's landing and run-out, the crest's two ends: nothing solid grows there
+  (`check`).
+- `dam-ground.json` (`src/app/engine/hub/dam/`): every height and place, read by the game too.
+- `light`: one more light of the glow map.
+
+`check_island.py` runs its `check`: the levels, the waters, the ground under the boards, the jump's
+way clear, the trails dry (but the ford), clear, gentle.
+
+### The giant sandcastle's beach (`sand_castle.py`)
+
+- SEED + 42000, after everything else, round (17100, 18830) on the desert's empty south coast (the
+  notebook's `chateau-de-sable`): the sand levelled at 10 px under the castle, the shovel and the
+  towel, eased out before the sea (`SHORE`: the shore's own slope stays); the rake's furrows (soft
+  bumps, one crest every 64 px); three tide pools, wadeable; the ground repainted `beach`.
+- Three trails: to the desert's trails in the north-east (18002, 18194) and in the north-west
+  (16448, 17728, down the west of the colossus's mesa), and the promenade round the towel. Only what `SMALL` lists is
+  ever cleared: a colossus or a ruin in the way stays.
+- The beach to 880 px round it: palms in clumps, `beachprop`, the one new prop type (variants: 1 a
+  parasol, 2 a surfboard, 4 a shell, 8 a failed castle, 16 driftwood, 32 a starfish), crabs,
+  turtles, gulls.
+- `runs`: the way in, the jump's flight, landing and run-out: nothing solid, no water (`check`).
+- `beach-ground.json` (`src/app/engine/hub/beach/`): every height and place, read by the game too.
+- `light`: one more light of the glow map.
+
+`check_island.py` runs its `check`: the castle's foot, the jump's way, the shell and the bar level,
+the pools wet, the trails dry, clear, gentle, joined.
+
+### The frogs' great orchestra (`frog_orchestra.py`)
+
+- SEED + 43000, after everything else, round (12750, 14640) in the empty middle of the southern
+  swamp (the notebook's `orchestre-grenouilles`): the mud levelled at 20 px, the pit's pool and a
+  pond (2 px deep, waded through everywhere). The creek and the lake of the north-east, the deep
+  lake of the south-east stay as they are, outside the levelled mud; the tuba sits in a puddle
+  that was already there. The fair's landing disc (`prairie_fair.TARGET`, just north-west) and the
+  old footbridge on the lake keep their ground; nothing is laid on the disc nor on its way on.
+- Three trails: from the end of the northern trail (12630, 14300) to the xylophone, the promenade
+  round the pit to the footbridge, and south round the deep lake to the fishing hut's trail
+  (13238, 16334).
+- Reeds in tufts round the waters, lilies, the public (frogs, ducks, flamingos, turtles),
+  will-o'-the-wisps, the swamp in thickets to 760 px. No new prop type.
+- `runs`: the run-up, the round of the five drums, the ways out: nothing solid (`check`).
+- `frogs-ground.json` (`src/app/engine/hub/frogs/`): every height and place, read by the game too.
+- `light`: one more light of the glow map.
+
+`check_island.py` runs its `check`: what stands there level, the drums and pools wet, the drums'
+way clear, the trails dry, clear, gentle, joined.
+
+### The jungle's undergrowth (`jungle_floor.py`)
+
+`sow` (SEED + 34500), the last of the props: uneven bouquets over the whole jungle, a slow noise
+making them thick or leaving clearings. One new type, `undergrowth` (variants: 1 great leaves,
+2 heliconias, 4 a thicket, 8 a mossy rock, the only one stopping the kart), with ferns, bamboo,
+trees, logs and flowers. Kept off the roads, the challenges' courses, the circuits, the arenas,
+the decks, the doors, the steles, the rare animals' spots, the water, the steep slopes and
+PLACES. At most 11 000 of a type on the island. check_island.py `check`.
+
+### The Alley of a Thousand Torii (`torii_coast.py`)
+
+The north-west's coast (x 6 700-10 250, y 1 100-2 700), empty until then (« L'Allée des Mille
+Toriis », the notebook's `mille-toriis`). `build` (SEED + 35000), after the fair: `WAY`, a
+terrace of its own at the heights written there, from the fox shrine's path (7085, 2668) round the
+bay to the fishermen's trail (10196, 2041); `SPUR`, off it to the pagoda's court then along the
+brink to the leaps' run-up; `ROUNDS`, the level places; `FORD`, a wadeable loop in the sea under
+the great torii; cherry trees, pines, bamboo, stones, flowers and animals in uneven groups.
+`light` adds its layer to the glow map (one box more). The torii, the sea stacks, the bridges, the
+bells and the lanterns are the game's own (src/app/engine/hub/torii/torii-layout.ts: the same
+numbers, compared by torii.spec.ts): move one, move the other. Its cranes are not counted by
+bamboo_biome.py (`TORII_LAND`). check_island.py `check`.
+
 ### The Azure Dragon's terrace (`dragon_terrace.py`)
 
 The sandstone pillars' boss arena (« Dragon azur », the notebook's « gres » zone): a flat
@@ -3523,6 +3797,36 @@ of its floor). boss_arenas.py levels and clears it (after the other three), then
 way up from the trail (the peaks' slopes round it are too steep for a kart). island.json's `bosses` gives its floor's height (`floor`): the rocks, the perches and
 the nest's spire standing on it are the game's own (src/app/engine/hub/boss/aerie.ts), not
 props. check_island.py `check`.
+
+### The Frost Colossus's arena (`frost_arena.py`)
+
+The tundra's boss (« Le Colosse de givre », place « Cirque des Blocs »): a floor of 300 px
+at (13 190, 4 800), chosen by hand, no naturally flat disc of that size being free there.
+
+- `build` (export, after every road and before their surfaces, SEED + 17000): the floor
+  levelled to 324 px and blended over 130, the taiga repainted in tundra within 470 px,
+  the plants removed, the trail from the end of Skjaldvik's to the south gate (the last of
+  the roads: no other index moves), then the ring (snowy boulders and stones, blue ice
+  spires on the north half only).
+- The rocks the Colossus charges into, and its fires, are the game's own
+  (src/app/engine/hub/boss/colosse.ts), not in island.json.
+- An island exported before this module has no such arena: the boss does not show up on it
+  (`hubDebug.boss("colosse")` then makes one round the kart). After the export: the far
+  terrain and the painted map again. check_island.py checks the floor and the trail.
+
+### The Harvester's close (`harvest_field.py`)
+
+The countryside's boss arena (« La Moissonneuse », place « Clos des Rocs », the notebook's
+« campagne » zone): a meadow of 300 px round (12640, 12120), south of the eastern farms, chosen
+by hand (460 px from any road, field, house, water or challenge).
+
+- `build` (SEED + 28000, after every other place and road) levels the floor to its own mean
+  and blends it over 120 px, clears the props, lays the trail (`WAY`) from the main road to the
+  north gate, between two houses, then dresses the ring: haystacks by groups, heaps of field
+  boulders, a few oaks and bushes, open at the gate.
+- The rocks she charges into are the game's own (src/app/engine/hub/boss/moissonneuse.ts).
+- An island exported before this module has no such arena (`hubDebug.boss("moissonneuse")` then
+  makes one round the kart). check_island.py `check`.
 
 ### Wukong's bamboo grove (`bamboo_grove.py`)
 

@@ -13,7 +13,15 @@ import type { HubReturn } from "../hub-state.service";
  *   (la course ne lui débloque rien) ; si le tracé demande une capacité, TOUS les
  *   participants (joueurs et IA) l'ont, prêtée le temps de la course (RaceLoan).
  */
-export type AbilityId = "amphibie" | "plongee" | "planeur" | "grimpeur";
+export type AbilityId =
+  | "amphibie"
+  | "plongee"
+  | "planeur"
+  | "grimpeur"
+  | "rapetisser"
+  | "crampons"
+  | "obsidienne"
+  | "lanterne";
 
 export interface KartAbility {
   id: AbilityId;
@@ -64,6 +72,45 @@ export const ABILITIES: readonly KartAbility[] = [
     textEn: "Climbs straight up the marked walls.",
     from: { kind: "boss", region: "les montagnes", boss: "aigle" },
   },
+  {
+    id: "rapetisser",
+    name: "Rapetisser",
+    nameEn: "Shrinking",
+    text: "Une touche, et le kart devient minuscule quelques secondes : terriers, trous de souris, tuyaux.",
+    textEn:
+      "One button and the kart turns tiny for a few seconds: burrows, mouse holes, pipes.",
+    from: {
+      kind: "boss",
+      region: "les forêts du nord",
+      boss: "roi-champignon",
+    },
+  },
+  {
+    id: "crampons",
+    name: "Pneus à crampons",
+    nameEn: "Studded tyres",
+    text: "Tient sur la glace et le verglas, et monte les langues de glace balisées de bleu.",
+    textEn: "Grips on ice, and climbs the frozen slopes marked in blue.",
+    from: { kind: "boss", region: "la toundra", boss: "colosse" },
+  },
+  {
+    id: "obsidienne",
+    name: "Roues d'obsidienne",
+    nameEn: "Obsidian wheels",
+    text: "Roule sur la lave quelques secondes : la jauge se vide, reviens sur la terre ferme.",
+    textEn:
+      "Drive on lava for a few seconds: the gauge drains, get back to solid ground.",
+    from: { kind: "boss", region: "le volcan", boss: "titan-lave" },
+  },
+  {
+    id: "lanterne",
+    name: "Lanterne spectrale",
+    nameEn: "Spectral lantern",
+    text: "La nuit, elle révèle autour du kart des ponts, des chemins et des coffres invisibles. Le jour, cherche les bornes qui luisent un peu.",
+    textEn:
+      "At night it reveals invisible bridges, paths and chests around the kart. By day, look for the faintly glowing markers.",
+    from: { kind: "boss", region: "le littoral", boss: "capitaine" },
+  },
 ];
 
 /**
@@ -98,11 +145,15 @@ export function lockedAt(
 
 /**
  * Les capacités qu'un tracé de course ou d'arène demande (son id : celui du circuit
- * ou de l'arène). Aucun encore (ex. un planeur pour un circuit dans les airs)
+ * ou de l'arène)
  */
 export const COURSE_NEEDS: Readonly<Record<string, readonly AbilityId[]>> = {
   // (sur la mer : les bouées à tous, waves/wave-course.ts)
   "wave-race": ["amphibie"],
+  // (entre les brins d'herbe : tous rapetissés, tiny/tiny-course.ts)
+  "tiny-race": ["rapetisser"],
+  // (sous la mer : tous plongent, deep/city/city-course.ts)
+  "sunken-city": ["plongee"],
   // (l'arène du Kraken, en pleine mer ; sa plongée : prêtée par le combat lui-même)
   kraken: ["amphibie"],
 };

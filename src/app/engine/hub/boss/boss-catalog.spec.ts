@@ -85,6 +85,13 @@ describe("boss-catalog", () => {
       ["kraken", "basalte"],
       ["dragon-azur", "gres"],
       ["aigle", "montagne"],
+      ["roi-champignon", "nord"],
+      ["colosse", "toundra"],
+      ["titan-lave", "volcan"],
+      ["capitaine", "cote"],
+      ["dj-neon", "ville"],
+      ["moissonneuse", "campagne"],
+      ["carpe-celeste", "sakura"],
     ]);
   });
 

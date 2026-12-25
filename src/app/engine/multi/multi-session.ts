@@ -15,6 +15,7 @@ import {
 import { EMOTE_COOLDOWN_HOST } from "./emotes";
 import { HostClock } from "./multi-race";
 import {
+  IsleMessage,
   KartLook,
   KartState,
   LeaveReason,
@@ -108,6 +109,10 @@ export interface SessionListener {
   emote?(id: string, emote: string): void;
   /** The host's clock and weather (a guest) */
   world?(world: WorldSync): void;
+  /** A guest welcomed, or back on a new link: what it misses to send again (the host) */
+  welcomed?(id: string): void;
+  /** A piece of one of the host's islands (a guest) */
+  isle?(message: IsleMessage): void;
   notice(notice: MultiNotice): void;
   /** The host lost: tried again until `until` (session's clock, ms); null: back */
   reconnecting?(until: number | null): void;
@@ -281,6 +286,16 @@ export class HostSession {
     for (const [id, guest] of this.guests) {
       if (!to || to.includes(id)) {
         guest.link.send(text);
+      }
+    }
+  }
+
+  /** Pieces of the host's islands, to this guest */
+  sendIsles(messages: readonly IsleMessage[], to: string) {
+    const guest = this.guests.get(to);
+    if (guest) {
+      for (const message of messages) {
+        this.send(guest.link, message);
       }
     }
   }
@@ -523,6 +538,7 @@ export class HostSession {
       players: this.players().map(infoOf),
       world: this.options.world?.() ?? { hours: 0, weather: null },
     });
+    this.listener.welcomed?.(id);
   }
 
   private receive(id: string, link: MultiLink, message: MultiMessage) {
@@ -1172,6 +1188,10 @@ export class GuestSession {
       }
       case "world": {
         this.listener.world?.(message.world);
+        break;
+      }
+      case "isle": {
+        this.listener.isle?.(message);
         break;
       }
       case "ping": {

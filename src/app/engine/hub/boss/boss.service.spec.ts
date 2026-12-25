@@ -2,6 +2,7 @@ import { signal } from "@angular/core";
 import { AudioService } from "../../services/audio.service";
 import { SettingsService } from "../../../shared/services/settings.service";
 import { TestBed } from "@angular/core/testing";
+import { ProgressService } from "../../../menu/progress.service";
 import { CarnetService, faunaRegion } from "../carnet/carnet.service";
 import {
   CARNET_COUNTED_SPECIES,
@@ -13,7 +14,7 @@ import { BOSSES_STORAGE_KEY, bossBeaten } from "./boss-catalog";
 import { AbilityService } from "../progression/ability.service";
 import { BOSS_RULE, BossService } from "./boss.service";
 
-/** The carnet of a zone all found (its places and its animals) */
+/** The carnet of a zone all found, as the former rule counted it */
 const zoneFound = (zone: string) => ({
   places: Object.fromEntries(
     CARNET_PLACES.filter((place) => place.region === zone).map((place) => [
@@ -216,7 +217,8 @@ describe("BossService", () => {
     TestBed.tick();
     medals.set({ "trial-sakura": 1, "drift-sakura": 1, "jump-sakura": 1 });
     TestBed.tick();
-    expect(bosses.unlocked()).toEqual([]);
+    // (les collines sakura ont leur boss à elles : la Carpe céleste)
+    expect(bosses.unlocked()).toEqual(["carpe-celeste"]);
     medals.set({ "trial-bambou": 1, "drift-bambou": 1, "jump-bambou": 1 });
     TestBed.tick();
     expect(bosses.unlocked()).toEqual(["wukong"]);
@@ -231,7 +233,7 @@ describe("BossService", () => {
     );
     const bosses = TestBed.inject(BossService);
     TestBed.tick();
-    expect(bosses.unlocked()).toEqual(["wukong"]);
+    expect(bosses.unlocked()).toEqual(["wukong", "carpe-celeste"]);
     const saved = JSON.parse(localStorage.getItem(BOSSES_STORAGE_KEY)!);
     expect(saved).toEqual(
       expect.objectContaining({ kept: ["wukong"], rule: BOSS_RULE })
@@ -256,23 +258,39 @@ describe("BossService", () => {
     expect(BOSS_RULE).toBe(3);
   });
 
-  it("a zone without a boss (the tundra) wakes none, its save kept as it is", () => {
-    localStorage.setItem(
-      BOSSES_STORAGE_KEY,
-      JSON.stringify({ beaten: [], announced: [], kept: [], rule: BOSS_RULE })
-    );
+  it("the countryside's challenges wake the Harvester, who gives the tractor", () => {
     const bosses = TestBed.inject(BossService);
+    const progress = TestBed.inject(ProgressService);
     TestBed.tick();
+    medals.set({ "trial-campagne": 1, "drift-campagne": 1 });
+    TestBed.tick();
+    expect(bosses.unlocked()).not.toContain("moissonneuse");
     medals.set({
-      "trial-toundra": 3,
-      "drift-toundra": 3,
-      "jump-toundra": 3,
+      "trial-campagne": 1,
+      "drift-campagne": 1,
+      "jump-campagne": 1,
     });
     TestBed.tick();
-    expect(bosses.unlocked()).toEqual([]);
-    expect(JSON.parse(localStorage.getItem(BOSSES_STORAGE_KEY)!)).toEqual(
-      expect.objectContaining({ kept: [], rule: BOSS_RULE })
+    expect(bosses.unlocked()).toContain("moissonneuse");
+    // (son véhicule s'ouvre au garage quand elle est battue, pas avant)
+    expect(progress.isUnlocked("boss:moissonneuse")).toBe(false);
+    const reward = bosses.defeated("moissonneuse", 130_000);
+    expect(reward).toEqual(
+      expect.objectContaining({ first: true, coins: 600 })
     );
+    TestBed.tick();
+    expect(progress.isUnlocked("boss:moissonneuse")).toBe(true);
+    TestBed.inject(NoticeService).clear();
+  });
+
+  it("the tundra's challenges wake the Frost Colossus, who gives the studded tyres", () => {
+    const bosses = TestBed.inject(BossService);
+    TestBed.tick();
+    medals.set({ "trial-toundra": 1, "drift-toundra": 1, "jump-toundra": 1 });
+    TestBed.tick();
+    expect(bosses.unlocked()).toContain("colosse");
+    const reward = bosses.defeated("colosse", 100_000);
+    expect(reward?.ability).toBe("Pneus à crampons");
   });
 
   it("the sandstone pillars' challenges wake the Azure Dragon, who gives the glider", () => {

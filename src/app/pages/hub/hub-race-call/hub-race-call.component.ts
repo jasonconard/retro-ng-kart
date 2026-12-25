@@ -17,6 +17,8 @@ import {
 } from "../../../engine/multi/multi-race";
 import { MultiService } from "../../../engine/multi/multi.service";
 import { RaceSettings } from "../../../engine/multi/multi-protocol";
+import { isPlot } from "../../../engine/hub/archipel/plot";
+import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import {
   I18nService,
@@ -104,7 +106,7 @@ interface Chip {
   selector: "app-hub-race-call",
   templateUrl: "./hub-race-call.component.html",
   styleUrl: "./hub-race-call.component.scss",
-  imports: [TranslatePipe],
+  imports: [PadButtonComponent, TranslatePipe],
 })
 export class HubRaceCallComponent {
   readonly multi = inject(MultiService);
@@ -118,6 +120,8 @@ export class HubRaceCallComponent {
   readonly distanceOf = input<(course: string) => number | null>(() => null);
   /** The keys shown (a keyboard) */
   readonly keys = input(false);
+  /** À la manette, par-dessus la construction d'une île : Select dit oui */
+  readonly select = input(false);
   /** « On y va tous »: the host's lobby opened for the proposal */
   readonly take = output<void>();
   private readonly now = signal(performance.now());
@@ -147,6 +151,8 @@ export class HubRaceCallComponent {
   });
 
   /** The proposal's circuit, how far from this player (« à 3,4 km de toi »), as it drives */
+  /** Une des îles construites de l'hôte (hub/archipel) */
+  readonly onIsle = isPlot;
   readonly distance = computed(() => {
     const proposal = this.proposal();
     this.now();

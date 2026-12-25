@@ -9,7 +9,10 @@ import {
   signal,
 } from "@angular/core";
 import { DIFFICULTIES } from "../../../menu/catalog";
+import { MenuStateService } from "../../../menu/menu-state.service";
 import { settingsLine } from "../hub-race-call/hub-race-call.component";
+import { LAPS as PLOT_LAPS } from "../../../engine/hub/archipel/archipel-save";
+import { isPlot } from "../../../engine/hub/archipel/plot";
 import { INVITE_WINDOW } from "../../../engine/multi/multi-race";
 import { MultiService } from "../../../engine/multi/multi.service";
 import { RaceSettings } from "../../../engine/multi/multi-protocol";
@@ -37,10 +40,14 @@ const LAPS = [1, 3, 5];
 export class HubRaceLobbyComponent {
   readonly multi = inject(MultiService);
   private readonly i18n = inject(I18nService);
+  private readonly state = inject(MenuStateService);
   private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly now = signal(performance.now());
   readonly classes = DIFFICULTIES;
-  readonly laps = LAPS;
+  /** (sur une île construite : ceux que son créateur peut choisir) */
+  readonly laps = computed<readonly number[]>(() =>
+    isPlot(this.multi.lobby()?.course ?? "") ? PLOT_LAPS : LAPS
+  );
 
   readonly lobby = this.multi.lobby;
   /** An arena's game (its settings chosen in the arena's menu): their line */
@@ -86,6 +93,11 @@ export class HubRaceLobbyComponent {
     const lobby = this.lobby();
     if (lobby && lobby.settings[key] !== value) {
       this.multi.setLobbySettings({ ...lobby.settings, [key]: value });
+    }
+    // (the class chosen kept for the next race, as alone)
+    const kept = key === "cc" && this.classes.find((c) => c.value === value);
+    if (kept) {
+      this.state.difficultyId.set(kept.id);
     }
   }
 

@@ -148,6 +148,53 @@ describe("hub features: the circuits' traps and belts on the island", () => {
     expect(scene.children.length).toBe(0);
   });
 
+  it("shows the built track's traps while its building is open, moving with the game paused", () => {
+    const scene = new Scene();
+    const features = new HubFeatures(scene, [], host(), 600);
+    const track = (id: string): HubCircuitFeatures => ({
+      ...circuit(),
+      id,
+      conveyors: [],
+      traps: [
+        {
+          type: "spikes",
+          x: 1200,
+          y: 1200,
+          width: 42,
+          depth: 40,
+          period: 2600,
+          on: 1000,
+        },
+      ],
+    });
+    // (building closed: only as the kart comes near, as any circuit's)
+    features.setBuilt(0, track("made"));
+    expect(features.live).toEqual([]);
+    features.building = true;
+    expect(features.live).toEqual(["made"]);
+    // (no tick: the spikes come out and go back all the same)
+    const player = kart(3000, 1200);
+    const heights = new Set<string>();
+    for (let now = 0; now < 2600; now += 100) {
+      features.render(now, player);
+      const scales: number[] = [];
+      scene.traverse(({ scale }) => scales.push(scale.z));
+      heights.add(scales.join(" "));
+    }
+    expect(heights.size).toBeGreaterThan(2);
+    // (a piece placed: the new ones there at once, the old ones gone)
+    const count = scene.children.length;
+    features.setBuilt(0, track("again"));
+    expect(features.live).toEqual(["again"]);
+    expect(scene.children.length).toBe(count);
+    features.building = false;
+    features.tick(500, player);
+    expect(features.live).toEqual([]);
+    features.setBuilt(0, null);
+    expect(scene.children.length).toBe(0);
+    features.dispose();
+  });
+
   it("spins out the kart a snowball runs into, as in the races", () => {
     const features = new HubFeatures(new Scene(), [circuit()], host(), 600);
     const player = kart(1160, 1200);

@@ -55,7 +55,7 @@
                 role="group"
                 [attr.aria-label]="'online.lobby.laps' | t"
               >
-                @for (count of laps; track count) {
+                @for (count of laps(); track count) {
                   <button
                     type="button"
                     data-nav

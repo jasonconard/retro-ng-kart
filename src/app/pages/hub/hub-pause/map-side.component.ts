@@ -9,6 +9,10 @@ import {
 import { HubService } from "../../../engine/hub/hub.service";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { CARNET_REGIONS } from "../../../engine/hub/carnet/carnet-catalog";
+import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
+import { PLOTS } from "../../../engine/hub/archipel/plot";
+import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
+import { BossService } from "../../../engine/hub/boss/boss.service";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import {
   CHALLENGES,
@@ -18,8 +22,6 @@ import {
 import { MultiService } from "../../../engine/multi/multi.service";
 import { weatherNameIn } from "../../../engine/hub/weather/hub-weather-catalog";
 import { MAX_PLAYERS } from "../../../engine/multi/multi-config";
-import { MenuStateService } from "../../../menu/menu-state.service";
-import { DIFFICULTIES } from "../../../menu/catalog";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { StaggerDirective } from "../../../shared/motion/stagger.directive";
@@ -47,7 +49,7 @@ const KIND_ICONS: Record<string, string> = {
 
 /**
  * The pause's Carte tab, beside the map (design/roam-riders.pen, « Carte (mix) »):
- * where the kart is (its area, its place, the hour, the weather, the cc), the island's
+ * where the kart is (its area, its place, the hour, the weather), the island's
  * progress, the challenge followed (« Voyage rapide »; on a tablet, a phone), the
  * online party (« Y aller » near a player), the challenges nearby (one picked: followed,
  * its bubble on the map).
@@ -63,24 +65,44 @@ export class MapSideComponent {
   readonly hub = inject(HubService);
   readonly carnet = inject(CarnetService);
   readonly challenges = inject(ChallengeService);
+  readonly islandPercent = inject(BossService).islandPercent;
   readonly multi = inject(MultiService);
-  private readonly state = inject(MenuStateService);
+  readonly archipelago = inject(ArchipelService);
+  readonly prelude = inject(PreludeService);
   private readonly i18n = inject(I18nService);
 
   /** « Voyage rapide » done: the pause to close */
   readonly travelled = output<void>();
+  /** Ses îles de l'archipel : les voir */
+  readonly archipel = output<void>();
   /** « Y aller » near a player (the map takes the kart there) */
   readonly goToPlayer = output<string>();
 
   readonly maxPlayers = MAX_PLAYERS;
+  /** Ses îles de l'archipel, leurs noms */
+  readonly isles = computed(() =>
+    this.i18n.t("arch.map.isles", {
+      n: this.archipelago.count(),
+      // (chez un ami : les siennes, sans celles à acheter)
+      total:
+        this.archipelago.host() === null
+          ? PLOTS.length
+          : this.archipelago.count(),
+      names: this.archipelago
+        .plots()
+        .map(({ name }) => name)
+        .join(", "),
+    })
+  );
   readonly busy = signal(false);
 
-  readonly cc = computed(
-    () =>
-      DIFFICULTIES.find((d) => d.id === this.state.difficultyId())?.label ?? ""
-  );
   readonly place = computed(() => {
     const hud = this.hub.hud();
+    // (sur une des îles construites : l'archipel, et son nom)
+    const plot = this.archipelago.plots()[this.hub.plotHere()];
+    if (plot) {
+      return { area: this.archipelago.title(), name: plot.name };
+    }
     return {
       area: hud.biome,
       name: hud.site?.name ?? this.i18n.t("island.islandOne"),

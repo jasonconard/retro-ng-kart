@@ -46,7 +46,7 @@
       >
         <app-icon [name]="item.icon" />
         <span class="label">{{ item.label | t }}</span>
-        @if (item.id === "carnet" && carnet.freshCount() > 0) {
+        @if (item.id === "progression" && carnet.freshCount() > 0) {
           <i
             class="badge"
             role="img"
@@ -95,7 +95,7 @@
           [class.wide]="mapWide()"
         >
           <div class="map-box">
-            <app-hub-map (closed)="mapClosed()" />
+            <app-hub-map (closed)="mapClosed()" (isles)="archipel.emit()" />
             <!-- Fold the column away, for a bigger map -->
             <button
               type="button"
@@ -117,21 +117,15 @@
             <app-map-side
               (travelled)="resume()"
               (goToPlayer)="goToPlayer($event)"
+              (archipel)="archipel.emit()"
             />
           }
         </div>
       }
     }
-    @case ("challenges") {
-      <app-challenges-panel
+    @case ("progression") {
+      <app-hub-progression
         [animate.enter]="enterClass()"
-        (travelled)="resume()"
-      />
-    }
-    @case ("carnet") {
-      <app-hub-carnet
-        [animate.enter]="enterClass()"
-        [embedded]="true"
         (closed)="resume()"
         (travelled)="resume()"
         (showOnMap)="showOnMap($event)"

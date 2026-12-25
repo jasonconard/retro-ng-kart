@@ -97,13 +97,15 @@ for spec in SPECS:
     veh = load(vid)
     bpy.context.view_layer.update()
     byname = {base(o.name): o for o in veh}
-    lift = RADIUS[wheel] - 0.22
+    # (on runners, « skis » as kart3d.ts: no wheel, the body never raised)
+    skis = byname["body"].get("skis", 0)
+    lift = 0 if skis else RADIUS[wheel] - 0.22
     mounts = {n: game(o) for n, o in byname.items() if n[:2] in ("m_", "w_")}
     scales = {n: o.matrix_world.to_scale() for n, o in byname.items() if n[:2] == "w_"}
     body = empty((0, 0, lift))
     place(veh, body)
     for n, p in mounts.items():
-        if n[:2] != "w_":
+        if n[:2] != "w_" or skis:
             continue
         s = scales[n]  # Blender axes: x, z (forward), y (up)
         # (as kart3d.ts: the radius asked by the mount, then the tyre's extra)

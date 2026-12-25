@@ -91,7 +91,7 @@ export const quad = (
 };
 
 /** Trois griffures en travers, au milieu de (x, z), devant la paroi */
-function slashes(b: LowPolyBuilder, x: number, z: number, size: number) {
+export function slashes(b: LowPolyBuilder, x: number, z: number, size: number) {
   for (const k of [-1, 0, 1]) {
     const long = size * (k === 0 ? 1 : 0.8);
     for (const [wide, y, color] of [
@@ -127,6 +127,9 @@ function post(b: LowPolyBuilder, x: number, z: number, side: number) {
   );
 }
 
+/** De combien le dessus d'un rocher adossé passe sous le sol (ClimbWall.ledge) */
+const DIVE = 1.5;
+
 export function wallRock(wall: ClimbWall, seed: number): BufferGeometry {
   const { rock, depth, height, width, look } = wall;
   const colors = { ...PALETTES[look], ...stoneOf(look, wall.stone) };
@@ -143,15 +146,24 @@ export function wallRock(wall: ClimbWall, seed: number): BufferGeometry {
     ring.push([band + ((half - band) * k) / cols, 0]);
   }
   const deep = Math.max(2, Math.round(depth / 20));
-  for (let k = 1; k <= deep; k++) {
-    ring.push([half, (depth * k) / deep]);
+  const { ledge = Infinity } = wall;
+  const backs = Array.from(
+    { length: deep },
+    (_, k) => (depth * (k + 1)) / deep
+  );
+  if (ledge < depth) {
+    backs.push(ledge, ledge + DIVE);
+    backs.sort((a, c) => a - c);
+  }
+  for (const y of backs) {
+    ring.push([half, y]);
   }
   const wide = Math.max(2, Math.round(rock / 20));
   for (let k = 1; k <= wide; k++) {
     ring.push([half - (rock * k) / wide, depth]);
   }
-  for (let k = 1; k < deep; k++) {
-    ring.push([-half, depth - (depth * k) / deep]);
+  for (const y of backs.slice(0, -1).reverse()) {
+    ring.push([-half, y]);
   }
   const rows = Math.max(3, Math.round(height / 20));
   const rowAt = (j: number) =>
@@ -160,7 +172,7 @@ export function wallRock(wall: ClimbWall, seed: number): BufferGeometry {
   const spot = (i: number, j: number): Vec => {
     const k = ((i % count) + count) % count;
     const [x, y] = ring[k];
-    const z = rowAt(j);
+    const z = rowAt(j) - (j === rows && y > ledge + 0.1 ? DIVE : 0);
     const front = y === 0;
     // (les coins et la bande restent droits : on roule contre ; le reste gonfle vers
     // le bas et se bosselle, jamais au-dessus du bord)
@@ -194,6 +206,34 @@ export function wallRock(wall: ClimbWall, seed: number): BufferGeometry {
       }
     }
     // Le dessus, à plat
+    if (ledge < depth) {
+      const steps: [number, number][] = [
+        [0, height],
+        [ledge, height],
+        [ledge + DIVE, height - DIVE],
+        [depth, height - DIVE],
+      ];
+      const cuts = 4;
+      for (let k = 0; k + 1 < steps.length; k++) {
+        const [[y0, z0], [y1, z1]] = [steps[k], steps[k + 1]];
+        for (let i = 0; i < cuts; i++) {
+          const [x0, x1] = [i, i + 1].map((n) => -half + (rock * n) / cuts);
+          quad(
+            b,
+            [
+              [x0, y0, z0],
+              [x1, y0, z0],
+              [x1, y1, z1],
+              [x0, y1, z1],
+            ],
+            pick(colors.top, i + k * 3),
+            pick(colors.top, i + k * 3 + 1)
+          );
+        }
+      }
+      marked(b, wall, colors.band, seed);
+      return;
+    }
     const middle: Vec = [0, depth / 2, height];
     for (let i = 0; i < count; i++) {
       const [a, c] = [spot(i, rows), spot(i + 1, rows)];
@@ -275,6 +315,13 @@ function marked(
   const marks = Math.max(1, Math.floor(height / 44));
   for (let k = 0; k < marks; k++) {
     slashes(b, k % 2 ? 6 : -6, (height * (k + 0.55)) / marks, 22);
+    if (width > 70) {
+      // (une bande large : des griffures jusqu'à ses bords)
+      for (const s of [-1, 1]) {
+        const z = (height * (k + (s > 0 ? 0.3 : 0.8))) / marks;
+        slashes(b, s * band * 0.66, z, 18);
+      }
+    }
   }
   // Ses bords, clairs, de bas en haut
   for (const side of [-1, 1]) {
@@ -292,7 +339,7 @@ function marked(
         CLAW_MARK
       );
     }
-    post(b, side * (band + 5), height, side);
+    post(b, side * Math.min(band + 5, wall.rock / 2 - 1.6), height, side);
   }
 }
 

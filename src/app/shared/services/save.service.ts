@@ -1,3 +1,4 @@
+import { isNativeApp, shareFile } from "../native";
 import { Injectable, inject } from "@angular/core";
 import { ProgressService } from "../../menu/progress.service";
 import { VehicleStoreService } from "../../menu/vehicle-store.service";
@@ -10,7 +11,13 @@ import { AbilityService } from "../../engine/hub/progression/ability.service";
 import { IsletService } from "../../engine/hub/islets/islet.service";
 import { DeepService } from "../../engine/hub/deep/deep.service";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
+import { TinyService } from "../../engine/hub/tiny/tiny.service";
+import { SanctuaryService } from "../../engine/hub/sanctuary/sanctuary.service";
 import { ClimbService } from "../../engine/hub/progression/climb.service";
+import { NookService } from "../../engine/hub/progression/nook.service";
+import { LavaFindService } from "../../engine/hub/progression/lava-find.service";
+import { GhostFindService } from "../../engine/hub/progression/ghost-find.service";
+import { TreasureService } from "../../engine/hub/treasures/treasure.service";
 import type { AbilityId } from "../../engine/hub/progression/abilities";
 import { WeaponSchoolService } from "../../engine/hub/school/weapon-school.service";
 import { BossService } from "../../engine/hub/boss/boss.service";
@@ -41,7 +48,13 @@ export class SaveService {
   private readonly islets = inject(IsletService);
   private readonly deep = inject(DeepService);
   private readonly climbs = inject(ClimbService);
+  private readonly nooks = inject(NookService);
+  private readonly lava = inject(LavaFindService);
+  private readonly ghosts = inject(GhostFindService);
+  private readonly treasures = inject(TreasureService);
   private readonly aloft = inject(AloftService);
+  private readonly tiny = inject(TinyService);
+  private readonly sanctuary = inject(SanctuaryService);
   private readonly school = inject(WeaponSchoolService);
   private readonly bosses = inject(BossService);
   private readonly prelude = inject(PreludeService);
@@ -73,8 +86,19 @@ export class SaveService {
       deep: this.deep.found(),
       // (les trésors en haut des parois marquées)
       climbs: this.climbs.found(),
+      nooks: this.nooks.found(),
+      // (le trésor de l'îlot du Titan)
+      lava: this.lava.found(),
+      // (les coffres que montre la lanterne spectrale)
+      lantern: this.ghosts.found(),
+      // (les trésors légendaires, au musée)
+      treasures: this.treasures.found(),
       // (les îles du ciel : leurs trésors, la Descente du Dragon)
       aloft: this.aloft.found(),
+      // (le village miniature : son trésor, la Tournée des loupiotes)
+      tiny: this.tiny.found(),
+      // (le sanctuaire des Quatre Sceaux : son étape, ses roues, son temps)
+      sanctuary: this.sanctuary.state(),
       // (étape 3 : les permis d'armes donnés d'ailleurs, le prélude ; les médailles
       // des examens sont dans `challenges`)
       school: this.school.snapshot(),
@@ -85,13 +109,17 @@ export class SaveService {
   /** The save downloaded as a file */
   exportSave() {
     const save = this.snapshot();
-    const blob = new Blob([JSON.stringify(save, null, 2)], {
-      type: "application/json",
-    });
+    const name = `roam-riders-sauvegarde-${save.at.slice(0, 10)}.json`;
+    const text = JSON.stringify(save, null, 2);
+    if (isNativeApp()) {
+      void shareFile(name, text);
+      return;
+    }
+    const blob = new Blob([text], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `roam-riders-sauvegarde-${save.at.slice(0, 10)}.json`;
+    link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -130,7 +158,13 @@ export class SaveService {
         this.islets.import(save["islets"]);
         this.deep.import(save["deep"]);
         this.climbs.import(save["climbs"]);
+        this.nooks.import(save["nooks"]);
+        this.lava.import(save["lava"]);
+        this.ghosts.import(save["lantern"]);
+        this.treasures.import(save["treasures"]);
         this.aloft.import(save["aloft"]);
+        this.tiny.import(save["tiny"]);
+        this.sanctuary.import(save["sanctuary"]);
       }
       if (save["bosses"]) {
         this.bosses.import(save["bosses"]);
@@ -168,7 +202,13 @@ export class SaveService {
       this.vehicles.reset();
       this.islets.reset();
       this.climbs.reset();
+      this.nooks.reset();
+      this.lava.reset();
+      this.ghosts.reset();
+      this.treasures.reset();
       this.aloft.reset();
+      this.tiny.reset();
+      this.sanctuary.reset();
       this.deep.restart();
     }
     if (target === "cups" || target === "all") {

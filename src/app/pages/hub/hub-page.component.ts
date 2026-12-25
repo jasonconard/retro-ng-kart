@@ -36,12 +36,18 @@ import { MenuStateService } from "../../menu/menu-state.service";
 import { ARENAS, CIRCUITS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
 import { DeepHudComponent } from "./deep/deep-hud.component";
+import { DiveHudComponent } from "./deep/dive-hud.component";
 import { AloftHudComponent } from "./aloft/aloft-hud.component";
+import { SanctuaryHudComponent } from "./sanctuary/sanctuary-hud.component";
+import { TinyHudComponent } from "./tiny/tiny-hud.component";
+import { LavaGaugeComponent } from "./lava-gauge/lava-gauge.component";
+import { ShrinkButtonComponent } from "./shrink/shrink-button.component";
 import { DeepNewsService } from "../../engine/hub/deep/deep-news.service";
 import { HubMapService } from "./hub-map/hub-map.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { VehicleShopService } from "../../menu/vehicle-shop.service";
 import { GARAGE_KEEPER } from "../../engine/hub/village/village-folk";
+import { FIELD_GARAGES } from "../../engine/hub/village/zone-folk";
 import { HubPauseComponent, PauseTabId } from "./hub-pause/hub-pause.component";
 import { RacePauseComponent } from "./race-pause/race-pause.component";
 import { PilotTagsComponent } from "../../shared/pilot-tags/pilot-tags.component";
@@ -72,11 +78,24 @@ import { CarnetPointerComponent } from "./hub-carnet/carnet-pointer.component";
 import { HubTalkComponent } from "./hub-talk/hub-talk.component";
 import { NoticePileComponent } from "./notice-pile/notice-pile.component";
 import { SteleCardComponent } from "./stele-card/stele-card.component";
+import { TreasureService } from "../../engine/hub/treasures/treasure.service";
+import { TreasureCardComponent } from "./treasure-card/treasure-card.component";
 import { HintSteleService } from "../../engine/hub/carnet/hint-steles";
 import { CoinGainComponent } from "./coin-gain/coin-gain.component";
 import { NoticeService } from "../../engine/hub/notices/notice.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { HubArenaChoiceComponent } from "./hub-arena-choice/hub-arena-choice.component";
+import { ArchipelBuildComponent } from "./archipel/archipel-build.component";
+import { ArchipelHomeComponent } from "./archipel/archipel-home.component";
+import {
+  ArchipelRaceComponent,
+  ArchipelRaceRules,
+} from "./archipel/archipel-race.component";
+import { ArchipelPartyService } from "../../engine/hub/archipel/archipel-party.service";
+import { ArchipelService } from "../../engine/hub/archipel/archipel.service";
+import { HOME, landing } from "../../engine/hub/archipel/ferry";
+import { PLOTS, isPlot } from "../../engine/hub/archipel/plot";
+import { HubRaceChoiceComponent } from "./hub-race-choice/hub-race-choice.component";
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
 import { BossHudComponent } from "./boss-hud/boss-hud.component";
 import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
@@ -120,9 +139,16 @@ const VIEW_LABEL_TIME = 1400;
 const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
 /**
  * The touch buttons' row (px, before its scale; the stylesheet's sizes): FREIN and
- * SAUT with their gap, a race's object, an online party's emotes, each with its gap
+ * SAUT with their gap, a race's object, an online party's emotes, the shrinking once
+ * won, each with its gap
  */
-export const TOUCH_ROW = { base: 64 + 12 + 84, item: 64 + 12, emote: 48 + 12 };
+export const TOUCH_ROW = {
+  base: 64 + 12 + 84,
+  item: 64 + 12,
+  emote: 48 + 12,
+  shrink: 48 + 12,
+  dive: 72 + 12,
+};
 
 /**
  * The hub: the island, driven freely. A small HUD (the island, the biome, the nearby
@@ -166,10 +192,18 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
   templateUrl: "./hub-page.component.html",
   styleUrls: ["./hub-page.component.scss", "./hub-page.roam-riders.scss"],
   imports: [
+    ArchipelBuildComponent,
+    ArchipelHomeComponent,
+    ArchipelRaceComponent,
     StickComponent,
     HubMinimapComponent,
     DeepHudComponent,
+    DiveHudComponent,
     AloftHudComponent,
+    TinyHudComponent,
+    SanctuaryHudComponent,
+    ShrinkButtonComponent,
+    LavaGaugeComponent,
     HubPauseComponent,
     RacePauseComponent,
     PilotTagsComponent,
@@ -181,8 +215,10 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     HubTalkComponent,
     NoticePileComponent,
     SteleCardComponent,
+    TreasureCardComponent,
     CoinGainComponent,
     HubArenaChoiceComponent,
+    HubRaceChoiceComponent,
     HubRaceHudComponent,
     BossHudComponent,
     ScoresComponent,
@@ -217,6 +253,7 @@ export class HubPageComponent implements OnDestroy {
   /** The island's notebook: its toasts, its badge on the pause button */
   readonly carnet = inject(CarnetService);
   readonly steles = inject(HintSteleService);
+  readonly treasures = inject(TreasureService);
   /** An online party: its chip in the HUD, its messages, its screens */
   readonly multi = inject(MultiService);
 
@@ -275,7 +312,9 @@ export class HubPageComponent implements OnDestroy {
     () =>
       TOUCH_ROW.base +
       (this.hub.raceHud()?.items ? TOUCH_ROW.item : 0) +
-      (this.canEmote() ? TOUCH_ROW.emote : 0)
+      (this.canEmote() ? TOUCH_ROW.emote : 0) +
+      (this.hub.shrinkHud() ? TOUCH_ROW.shrink : 0) +
+      (this.hub.diveHud() ? TOUCH_ROW.dive : 0)
   );
   /** The site near the kart, shown under the HUD's row (none in a race) */
   readonly freeSite = computed(() =>
@@ -287,13 +326,15 @@ export class HubPageComponent implements OnDestroy {
     return site && this.playable(site) ? site : null;
   });
   /**
-   * Beside the village's garage keeper, nothing else to start here: Enter (the pad's A,
+   * Beside a garage keeper (the village's, the zones'), nothing else to start here: Enter (the pad's A,
    * a touch) opens the garage's shop
    */
   readonly atGarage = computed(
     () =>
       !!this.hub.talk()?.on &&
-      this.hub.talk()?.npc.id === GARAGE_KEEPER &&
+      [GARAGE_KEEPER, ...FIELD_GARAGES].includes(
+        this.hub.talk()?.npc.id ?? ""
+      ) &&
       !this.hub.raceHud() &&
       !this.entrance() &&
       !this.challenges.nearby() &&
@@ -315,6 +356,12 @@ export class HubPageComponent implements OnDestroy {
   /** The wind indicator's bars (1-5) */
   readonly windBars = [1, 2, 3, 4, 5];
   readonly challenges = inject(ChallengeService);
+  readonly archipel = inject(ArchipelService);
+  /** En ligne : les îles de l'hôte pour tout le monde */
+  private readonly party = inject(ArchipelPartyService);
+  private readonly buildView = viewChild(ArchipelBuildComponent);
+  private readonly archipelHomeView = viewChild(ArchipelHomeComponent);
+  private readonly archipelRaceView = viewChild(ArchipelRaceComponent);
   private readonly bosses = inject(BossService);
   /** The prelude (its basin, its lessons, its fights: engine/hub/prelude) */
   readonly prelude = inject(PreludeService);
@@ -325,8 +372,8 @@ export class HubPageComponent implements OnDestroy {
   readonly bossReward = signal<BossReward | null>(null);
   private readonly notices = inject(NoticeService);
   private readonly resultView = viewChild(ChallengeResultComponent);
-  /** The island's progress: the notebook and the challenges' medals, in % */
-  readonly explored = this.challenges.islandPercent;
+  /** The island's progress: the menu Progression's percentage */
+  readonly explored = this.bosses.islandPercent;
   /** A race on the island or a challenge run: the reduced pause */
   readonly shortPause = computed(
     () => !!this.hub.raceHud() || !!this.challenges.run()
@@ -344,6 +391,13 @@ export class HubPageComponent implements OnDestroy {
   /** An arena's entrance: its game chosen over the frozen island (the arena) */
   readonly arenaChoice = signal<IslandSite | null>(null);
   private readonly arenaView = viewChild(HubArenaChoiceComponent);
+  /** Le départ d'une course : sa cylindrée choisie, l'île arrêtée (sinon : 200cc) */
+  readonly raceChoice = signal<IslandSite | null>(null);
+  private readonly raceView = viewChild(HubRaceChoiceComponent);
+  /** Un de ces deux panneaux ouvert */
+  private readonly choosing = computed(
+    () => !!this.arenaChoice() || !!this.raceChoice()
+  );
   /** The pilots' tags' layer (a race, a battle on the island): placed by the hub */
   private readonly tagsView = viewChild(PilotTagsComponent);
   /**
@@ -387,8 +441,18 @@ export class HubPageComponent implements OnDestroy {
       const arena = this.hub.arenaCourse(proposal.course)?.name ?? "";
       return `${arenaGameName(proposal.game)} · ${arena}`;
     }
-    return this.hub.raceCourse(proposal.course)?.name ?? "";
+    return (
+      this.hub.raceCourse(proposal.course)?.name ??
+      // (une île dont l'hôte vient de rouvrir la boucle)
+      this.plotAt(proposal.course)?.name ??
+      ""
+    );
   });
+  /** L'île construite qui a cet identifiant de course */
+  private plotAt(id: string) {
+    const at = PLOTS.findIndex((plot) => plot.id === id);
+    return this.archipel.plots()[at] ?? null;
+  }
   /** How far the kart is from a circuit's entrance (the proposal's card) */
   readonly distanceToSite = (id: string) => this.hub.distanceToSite(id);
   /**
@@ -400,9 +464,11 @@ export class HubPageComponent implements OnDestroy {
     if (this.multi.role() !== "guest" || !site) {
       return false;
     }
-    return site.kind === "arena"
-      ? this.hub.arenaCourse(site.id) !== null
-      : site.kind === "race" && this.hub.raceCourse(site.id) !== null;
+    if (site.kind === "arena") {
+      return this.hub.arenaCourse(site.id) !== null;
+    }
+    const course = this.hub.raceCourse(site.id);
+    return site.kind === "race" && course !== null && !course.solo;
   });
   /**
    * A race's scores (not a battle's): its circuit, the coins won (paid once, at the
@@ -453,6 +519,12 @@ export class HubPageComponent implements OnDestroy {
   /** Free ride: the place's name, big (its region above), « Île n°1 » off the sites */
   readonly spot = computed(() => {
     const hud = this.hub.hud();
+    if (this.hub.plotHere() >= 0) {
+      return {
+        eyebrow: this.archipel.title(),
+        name: this.archipel.name(),
+      };
+    }
     // (a touch screen has no site's pill: the place's kind over its name, top left)
     const kind =
       hud.site && this.showTouch() && !this.hub.raceHud()
@@ -481,6 +553,11 @@ export class HubPageComponent implements OnDestroy {
         lap: race.lap,
         laps: race.laps,
       });
+    }
+    if (this.hub.plotHere() >= 0) {
+      return [this.archipel.title(), this.archipel.name(), hud.clock]
+        .filter(Boolean)
+        .join(" · ");
     }
     return [
       this.i18n.t(this.hub.inDeep() ? "hud.deep.name" : "island.islandOne"),
@@ -568,6 +645,12 @@ export class HubPageComponent implements OnDestroy {
         name: hud.biome,
       };
     }
+    if (this.hub.plotHere() >= 0) {
+      return {
+        eyebrow: [this.archipel.title(), hud.clock].join(" · "),
+        name: this.archipel.name(),
+      };
+    }
     return {
       eyebrow: [hud.biome, hud.clock].filter(Boolean).join(" · "),
       name: hud.site?.name ?? this.i18n.t("island.islandOne"),
@@ -609,6 +692,25 @@ export class HubPageComponent implements OnDestroy {
 
   /** The keys: to the pause menu while it is open, else the island's ones */
   onKey(event: KeyboardEvent) {
+    if (this.archipel.building()) {
+      // (un ami propose une course : Entrée, sauf sur un bouton)
+      if (
+        event.key === "Enter" &&
+        event.isTrusted &&
+        this.calling() &&
+        !(event.target as Element | null)?.closest?.("button, input")
+      ) {
+        event.preventDefault();
+        this.callView()?.yes();
+        return;
+      }
+      (
+        this.buildView() ??
+        this.archipelRaceView() ??
+        this.archipelHomeView()
+      )?.onKey(event);
+      return;
+    }
     // (the host's lobby: its keys)
     if (this.lobbyOpen()) {
       this.lobbyView()?.onKey(event);
@@ -624,6 +726,10 @@ export class HubPageComponent implements OnDestroy {
     }
     if (this.arenaChoice()) {
       this.arenaView()?.onKey(event);
+      return;
+    }
+    if (this.raceChoice()) {
+      this.raceView()?.onKey(event);
       return;
     }
     if (this.challenges.result() && !this.pauseOpen()) {
@@ -647,6 +753,10 @@ export class HubPageComponent implements OnDestroy {
     } else if (event.key === "Enter" && this.calling()) {
       // (a race called: yes)
       this.callView()?.yes();
+    } else if (event.key === "Enter" && this.dock()) {
+      void this.board();
+    } else if (event.key === "Enter" && this.onArchipel()) {
+      this.actOnPlot();
     } else if (event.key === "Enter") {
       this.startHere();
     } else {
@@ -683,6 +793,15 @@ export class HubPageComponent implements OnDestroy {
 
   constructor() {
     this.deepNews.listen();
+    this.archipel.attach();
+    // Le kart arrive sur une de ses îles : c'est d'elle qu'on parle
+    effect(() => {
+      this.hub.hud();
+      const at = this.hub.plotHere();
+      if (at >= 0 && !this.archipel.building() && !this.hub.raceHud()) {
+        untracked(() => this.archipel.select(at));
+      }
+    });
     // Des pièces gagnées sur l'île : leur bruit
     effect(() => {
       if (this.challenges.coinGain()) {
@@ -702,20 +821,31 @@ export class HubPageComponent implements OnDestroy {
         }
         const hud = this.hub.raceHud();
         const times = result.lapTimes;
-        const coins = raceCoins(result.position);
-        this.challenges.earn(coins);
+        // (une piste construite : ses temps, ni pièces ni médailles ; celle d'un ami :
+        // ses temps non plus, les siens sont rangés sous le même nom)
+        const own = !!hud && isPlot(hud.id);
+        const timed = !own || this.archipel.host() === null;
+        const coins = own ? 0 : raceCoins(result.position);
+        if (!own) {
+          this.challenges.earn(coins);
+          this.shop.raceDone(hud?.id ?? "", result.position);
+        }
         this.raceScores.set({
           course: hud?.name ?? "",
           laps: hud?.laps ?? times.length,
           coins,
-          records: hud?.id
-            ? recordRace(
-                hud.id,
-                result.raceTime,
-                times.length > 0 ? Math.min(...times) : null
-              )
-            : null,
-          next: nextTier(result.position),
+          records:
+            hud?.id && timed
+              ? recordRace(
+                  hud.id,
+                  result.raceTime,
+                  times.length > 0 ? Math.min(...times) : null,
+                  own
+                    ? { of: this.archipel.trackOf(hud.id), laps: hud.laps }
+                    : undefined
+                )
+              : null,
+          next: own ? null : nextTier(result.position),
         });
       });
     });
@@ -738,9 +868,16 @@ export class HubPageComponent implements OnDestroy {
     effect(() => this.challenges.frozen.set(this.pauseOpen()));
     // The hint steles' cards: none during a challenge
     effect(() => this.steles.blocked.set(!!this.challenges.run()));
-    // The notifications' pile: paused under the pause and a challenge's result
+    // (a touch screen: one small card at a time)
+    this.notices.compact.set(this.isTouchScreen);
+    // The notifications' pile: paused under the pause, a challenge's result and a
+    // race's scores (a vehicle won by its place: told once they are closed)
     effect(() =>
-      this.notices.setPaused(this.pauseOpen() || !!this.challenges.result())
+      this.notices.setPaused(
+        this.pauseOpen() ||
+          !!this.challenges.result() ||
+          !!this.hub.raceResult()
+      )
     );
     // The pause menu: the menus' music under it (Lap of Leisure)
     effect(() => this.menuMusic.pauseMenu(this.pauseOpen()));
@@ -750,8 +887,9 @@ export class HubPageComponent implements OnDestroy {
       const open =
         this.pauseOpen() ||
         this.teleporting() ||
-        !!this.arenaChoice() ||
+        this.choosing() ||
         this.lobbyOpen() ||
+        this.archipel.building() ||
         !!this.hub.raceResult();
       this.pad.setOverlay("hub", open);
       // (the menus' sounds there too: the island's route is not a menu's)
@@ -794,7 +932,7 @@ export class HubPageComponent implements OnDestroy {
     // see the kart (its presence)
     effect(() => {
       const playing = this.playing();
-      const paused = this.pauseOpen();
+      const paused = this.pauseOpen() || this.archipel.building();
       untracked(() => this.presence(playing, paused));
     });
     // A party's link opened (…/#/rejoindre/CODE): its screen, once the island is there
@@ -842,8 +980,6 @@ export class HubPageComponent implements OnDestroy {
         this.lobbyWas = open;
       });
     });
-    // The cylinder class (the pause menu's): the island's kart at its speed at once
-    effect(() => this.hub.setDifficulty(this.state.difficulty().value));
     // The garage's look: the island's kart in 3D (vehicle, wheels, accessory, effects)
     // (online: the others see it too, at once)
     effect(() => {
@@ -918,6 +1054,7 @@ export class HubPageComponent implements OnDestroy {
 
   ngOnDestroy() {
     this.challenges.detach();
+    this.archipel.close();
     clearTimeout(this.teleportTimer);
     clearTimeout(this.presenceTimer);
     clearTimeout(this.viewLabelTimer);
@@ -967,10 +1104,19 @@ export class HubPageComponent implements OnDestroy {
   }
 
   /**
-   * A pad's button: Start pauses (or resumes), Select opens (or closes) the map, A at
-   * a race's entrance launches it (as Enter); the menus get their keys from the pad
+   * A pad's button: Start pauses (or resumes), Select opens (or closes) the map (on the
+   * archipelago: its ferry, its island's construction), A at a race's entrance launches
+   * it (as Enter); the menus get their keys from the pad
    */
   private padPress(button: number, driving: boolean) {
+    if (this.archipel.building()) {
+      // (ses écrans prennent leurs boutons eux-mêmes ; un ami propose une course :
+      // Select, A y pose une pièce)
+      if (button === PAD.SELECT && this.calling()) {
+        this.callView()?.yes();
+      }
+      return;
+    }
     if (this.hub.raceResult()) {
       // (its buttons are the pad's; Start: back to the island)
       if (button === PAD.START) {
@@ -978,9 +1124,10 @@ export class HubPageComponent implements OnDestroy {
       }
       return;
     }
-    if (this.arenaChoice()) {
+    if (this.choosing()) {
       // (its keys come from the pad: A launches, B closes; Start closes too)
       if (button === PAD.START) {
+        this.closeRace();
         this.closeArena();
       }
       return;
@@ -991,6 +1138,11 @@ export class HubPageComponent implements OnDestroy {
       } else {
         this.openPause();
       }
+    } else if (button === PAD.SELECT && driving && this.dock()) {
+      // (l'archipel, sur Select : A accélère, et l'on y roule partout)
+      void this.board();
+    } else if (button === PAD.SELECT && driving && this.onArchipel()) {
+      this.actOnPlot();
     } else if (button === PAD.SELECT) {
       // (Select: the pause on its Carte tab; again on that tab: back to the game)
       if (!this.pauseOpen()) {
@@ -1020,6 +1172,190 @@ export class HubPageComponent implements OnDestroy {
     }
   }
 
+  // ---- L'archipel (pages/hub/archipel) ----
+
+  /** Le kart se balade sur l'île construite : sa carte (construire, courir, rentrer) */
+  readonly onArchipel = computed(() => {
+    this.hub.hud();
+    return (
+      this.hub.plotHere() >= 0 &&
+      !this.dock() &&
+      !this.hub.raceHud() &&
+      !this.challenges.run() &&
+      !this.pauseOpen() &&
+      !this.teleporting() &&
+      !this.archipel.building()
+    );
+  });
+  /** Sur un ponton de la navette : lequel ; null : aucun, ou pas maintenant */
+  readonly dock = computed(() => {
+    this.hub.hud();
+    const free =
+      !this.hub.raceHud() &&
+      !this.challenges.run() &&
+      !this.pauseOpen() &&
+      !this.teleporting() &&
+      !this.archipel.building() &&
+      !this.prelude.active();
+    return free ? this.hub.dock() : null;
+  });
+
+  /**
+   * La navette : d'une île construite à la grande ; de la grande à la sienne, ou à
+   * l'accueil de l'archipel quand il faut choisir
+   */
+  async board() {
+    const dock = this.dock();
+    if (!dock) {
+      return;
+    }
+    if (dock !== HOME) {
+      if (await this.sail(HOME)) {
+        // (revenu par la mer : « Rentrer » n'a plus d'ancien endroit où ramener)
+        this.archipelFrom = null;
+      }
+    } else if (this.archipel.count() > 1) {
+      await this.openArchipelHome();
+    } else {
+      await this.toPlot(0);
+    }
+  }
+
+  /** Au pied de ce ponton ; false : pas maintenant */
+  private async sail(dock: string): Promise<boolean> {
+    const { x, y, rotation } = landing(dock);
+    this.teleporting.set(true);
+    const crossed = !!(await this.hub.teleport(x, y, rotation));
+    this.teleporting.set(false);
+    if (!crossed) {
+      this.sfx.play("back");
+    }
+    return crossed;
+  }
+
+  /** Sur une de ses îles (son rang), le kart au pied de son ponton */
+  async toPlot(at: number) {
+    // (« Rentrer » ramène d'où l'on vient ; de la navette, au pied de son ponton)
+    const from =
+      this.hub.plotHere() >= 0
+        ? null
+        : this.hub.dock() === HOME
+          ? landing(HOME)
+          : this.hub.position();
+    if (await this.sail(PLOTS[at].id)) {
+      this.archipel.select(at);
+      this.archipelFrom = from ?? this.archipelFrom;
+    }
+    this.archipel.close();
+  }
+
+  /** L'accueil de l'archipel : ses îles, celles à acheter */
+  async openArchipelHome() {
+    if (this.pauseOpen()) {
+      this.resume();
+    }
+    if (this.launching || this.hub.racing() || this.teleporting()) {
+      return;
+    }
+    if (!(await this.archipel.openHome())) {
+      this.sfx.play("back");
+    }
+  }
+
+  /** De l'accueil à la construction d'une de ses îles */
+  async buildPlot(at: number) {
+    this.archipel.select(at);
+    await this.openArchipel();
+  }
+
+  /** D'où le kart est venu : « Rentrer » l'y ramène */
+  private archipelFrom: { x: number; y: number; rotation: number } | null =
+    null;
+
+  /** Vers l'île construite : la construction, ou le départ de sa course */
+  async openArchipel(screen: "build" | "race" = "build") {
+    if (this.pauseOpen()) {
+      this.resume();
+    }
+    if (this.launching || this.hub.racing() || this.teleporting()) {
+      return;
+    }
+    const from = this.hub.plotHere() >= 0 ? null : this.hub.position();
+    this.teleporting.set(!!from);
+    const opened = await this.archipel.open(screen);
+    this.teleporting.set(false);
+    if (!opened) {
+      this.sfx.play("back");
+    } else if (from) {
+      this.archipelFrom = from;
+    }
+  }
+
+  /** Retour où le kart était avant l'île ; sinon au village */
+  async leaveArchipel() {
+    const { archipelFrom: from } = this;
+    this.archipelFrom = null;
+    const home = this.hub
+      .islandInfo()
+      ?.sites.find((site) => site.kind === "village");
+    const to = from ?? (home && { x: home.x, y: home.y, rotation: 0 });
+    if (to && !(await this.hub.teleport(to.x, to.y, to.rotation))) {
+      this.sfx.play("back");
+    }
+  }
+
+  /** Entrée, A sur une île : la construire ; chez un ami, proposer d'y courir */
+  private actOnPlot() {
+    if (this.archipel.host() === null) {
+      void this.openArchipel();
+    } else {
+      this.proposePlot();
+    }
+  }
+
+  /** « Courir » sur son île : avec ses amis s'il y en a, sinon le départ habituel */
+  raceArchipel() {
+    if (!this.openLobby(this.archipel.id())) {
+      void this.openArchipel("race");
+    }
+  }
+
+  /** Chez un ami : une course sur une de ses îles, proposée à l'hôte */
+  proposePlot(at = this.archipel.at()) {
+    const plot = this.archipel.plots()[at];
+    if (this.multi.role() !== "guest" || !this.archipel.raceable(at)) {
+      this.sfx.play("back");
+      return;
+    }
+    this.multi.propose(PLOTS[at].id, plot.circuit);
+  }
+
+  /** La course sur sa propre piste */
+  launchArchipel(rules: ArchipelRaceRules) {
+    const id = this.archipel.prepareRace();
+    if (!id || this.launching) {
+      this.sfx.play("back");
+      return;
+    }
+    // (le kart sur sa piste : c'est là qu'il revient après la course)
+    if (!this.archipel.tryTrack()) {
+      this.archipel.close();
+    }
+    // (des amis sur l'île : ils sont invités)
+    if (this.openLobby(id)) {
+      return;
+    }
+    this.launching = true;
+    void this.hub
+      .startRace(id, { ...this.state.raceRules(), ...rules })
+      .then((started) => {
+        this.launching = false;
+        if (!started) {
+          this.sfx.play("back");
+        }
+      });
+  }
+
   /** The next view (V, the pad's left stick, the touch button), its name a moment */
   cycleView() {
     if (this.hub.loading() || this.hub.error()) {
@@ -1037,11 +1373,11 @@ export class HubPageComponent implements OnDestroy {
   }
 
   /**
-   * At a race's entrance (or on its pad): off to it (the kart comes back here after);
-   * an arena's: its game chosen first (openArena)
+   * At a race's entrance (or on its pad): its class chosen first (raceChoice), then
+   * off to it (the kart comes back here after); an arena's: its game (openArena)
    */
   enter(site = this.entrance()) {
-    if (!site || this.launching || this.arenaChoice() || this.hub.racing()) {
+    if (!site || this.launching || this.choosing() || this.hub.racing()) {
       return;
     }
     if (site.kind === "arena") {
@@ -1051,7 +1387,32 @@ export class HubPageComponent implements OnDestroy {
     if (this.propose(site)) {
       return;
     }
-    this.launch(site);
+    // (an online party's host: its lobby has the class too)
+    if (this.hub.raceCourse(site.id) && this.openLobby(site.id)) {
+      clearTimeout(this.teleportTimer);
+      this.teleporting.set(false);
+      return;
+    }
+    clearTimeout(this.teleportTimer);
+    this.teleporting.set(false);
+    this.raceChoice.set(site);
+    this.hub.setPaused(true, true);
+  }
+
+  /** The race's class chosen: off to it, or back to the island */
+  launchRace() {
+    const site = this.raceChoice();
+    if (site) {
+      this.closeRace();
+      this.launch(site);
+    }
+  }
+
+  closeRace() {
+    if (this.raceChoice()) {
+      this.raceChoice.set(null);
+      this.hub.setPaused(false);
+    }
   }
 
   /** Enter, the pad's A: a race's entrance, else the challenge whose start it is */
@@ -1096,10 +1457,12 @@ export class HubPageComponent implements OnDestroy {
    * host (MP07), true; otherwise false
    */
   private propose(site: IslandSite): boolean {
+    const course = this.hub.raceCourse(site.id);
     if (
       this.multi.role() !== "guest" ||
       site.kind !== "race" ||
-      !this.hub.raceCourse(site.id)
+      !course ||
+      course.solo
     ) {
       return false;
     }
@@ -1191,16 +1554,10 @@ export class HubPageComponent implements OnDestroy {
 
   /**
    * The circuit's race run on the island (HubService.startRace): its own number of
-   * laps, the cylinder class chosen in the pause menu, its item boxes (the races'
+   * laps, the cylinder class chosen at its start, its item boxes (the races'
    * rules)
    */
   private launchOnIsland(site: IslandSite) {
-    // (an online party's host: its friends invited, its lobby first)
-    if (this.openLobby(site.id)) {
-      clearTimeout(this.teleportTimer);
-      this.teleporting.set(false);
-      return;
-    }
     this.launching = true;
     // (a race of the island alone: the menus' circuit left as it is, the races'
     // number of laps)
@@ -1258,24 +1615,28 @@ export class HubPageComponent implements OnDestroy {
    */
   private openLobby(id: string): boolean {
     const course = this.hub.raceCourse(id);
-    if (this.multi.role() !== "host" || !course) {
+    // (la Cité engloutie : chacun la court seul)
+    if (this.multi.role() !== "host" || !course || course.solo) {
       return false;
     }
     const listed = CIRCUITS.find((circuit) => circuit.id === id);
+    const plot = this.plotAt(id);
     const opened = this.multi.openLobby(
       id,
       course.name,
       {
         cc: this.state.difficulty().value,
-        laps: listed?.laps ?? RACE_RULES.laps ?? 3,
-        // (the objects: yes by default, as alone)
-        items: true,
-        ai: true,
+        laps: plot?.laps ?? listed?.laps ?? RACE_RULES.laps ?? 3,
+        // (the objects: yes by default, as alone; an island's: as its owner likes)
+        items: plot?.items ?? true,
+        ai: plot ? plot.opponents > 0 : true,
       },
       course.grid.length,
       (count, players) => this.hub.pickAis(count, players)
     );
     if (opened) {
+      // (une proposition prise pendant qu'on construisait)
+      this.archipel.close();
       this.hub.setPaused(true, true);
     }
     return opened;
@@ -1317,7 +1678,16 @@ export class HubPageComponent implements OnDestroy {
    */
   takeProposal() {
     const proposal = this.multi.takeProposal();
-    if (!proposal || this.hub.racing()) {
+    if (!proposal) {
+      return;
+    }
+    // (rien ne s'ouvre : son ami le sait)
+    const refuse = () => {
+      this.sfx.play("back");
+      this.multi.declineProposal(proposal);
+    };
+    if (this.hub.racing()) {
+      refuse();
       return;
     }
     if (proposal.game) {
@@ -1325,15 +1695,17 @@ export class HubPageComponent implements OnDestroy {
         .islandInfo()
         ?.sites.find((s) => s.id === proposal.course && s.kind === "arena");
       if (site && this.playable(site) && !this.arenaChoice()) {
+        // (prise en pleine construction : ses réglages par-dessus le jeu)
+        this.archipel.close();
         this.state.arenaGame.set(proposal.game);
         this.openArena(site);
       } else {
-        this.sfx.play("back");
+        refuse();
       }
       return;
     }
     if (!this.openLobby(proposal.course)) {
-      this.sfx.play("back");
+      refuse();
     }
   }
 
@@ -1349,12 +1721,16 @@ export class HubPageComponent implements OnDestroy {
     clearTimeout(this.teleportTimer);
     this.teleporting.set(false);
     this.arenaChoice.set(null);
+    this.raceChoice.set(null);
+    this.archipel.close();
     if (this.pauseOpen()) {
       this.resume();
     }
     if (this.hub.racing()) {
       this.hub.endRace();
     }
+    // (l'île de l'hôte telle qu'elle est maintenant)
+    this.party.settle();
     this.hub.setPaused(false);
     const together = {
       setup,
@@ -1471,7 +1847,7 @@ export class HubPageComponent implements OnDestroy {
   private pauseHidden() {
     if (
       this.pauseOpen() ||
-      this.arenaChoice() ||
+      this.choosing() ||
       this.launching ||
       this.teleporting() ||
       this.hub.loading() ||
@@ -1512,7 +1888,8 @@ export class HubPageComponent implements OnDestroy {
       this.pauseOpen() ||
       this.launching ||
       this.teleporting() ||
-      this.arenaChoice()
+      this.archipel.building() ||
+      this.choosing()
     ) {
       return;
     }
@@ -1617,6 +1994,12 @@ export class HubPageComponent implements OnDestroy {
     } else {
       view.release();
     }
+  }
+
+  /** The focus held: the camera on the last discovery */
+  focus(event: Event, held: boolean) {
+    event.preventDefault();
+    this.hub.holdFocus(held);
   }
 
   touch(event: Event, key: ControlsKey, pressed: boolean) {

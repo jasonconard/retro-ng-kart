@@ -1,0 +1,97 @@
+@use "build" as *;
+
+:host {
+  display: contents;
+}
+
+@include build-button;
+
+.tools {
+  position: absolute;
+  top: u(300);
+  left: max(#{u(32)}, var(--safe-left));
+  display: flex;
+  flex-direction: column;
+  gap: u(8);
+  padding: u(8);
+  border: 1.5px solid $rr-line;
+  border-radius: u(4) u(14) u(4) u(14);
+  background: $glass;
+
+  button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: u(6);
+    width: u(84);
+    height: u(76);
+    border: 1.5px solid transparent;
+    border-radius: u(10);
+    font-size: text(14);
+    font-weight: 700;
+
+    app-icon {
+      font-size: u(24);
+    }
+    span {
+      color: $rr-text-2;
+    }
+  }
+  .on {
+    border-color: $rr-gold;
+    background: $gold-tint;
+    color: $rr-gold;
+
+    span {
+      color: inherit;
+    }
+  }
+}
+
+@media #{$phone} {
+  .tools {
+    display: none;
+  }
+
+  // (en rangée : à la place du nom du circuit, ou juste au-dessus du tiroir)
+  .tools.small {
+    display: flex;
+    flex-direction: row;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 4px 12px 4px 12px;
+
+    button {
+      width: 44px;
+      height: 44px;
+
+      app-icon {
+        font-size: 20px;
+      }
+    }
+    // (son nom : aux lecteurs d'écran)
+    span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+}
+
+@media #{$landscape} {
+  .tools.small {
+    top: 12px;
+    left: calc(var(--column) + 12px);
+  }
+}
+
+@media #{$portrait} {
+  .tools.small {
+    top: auto;
+    bottom: calc(256px + var(--safe-bottom));
+    left: 12px;
+  }
+}

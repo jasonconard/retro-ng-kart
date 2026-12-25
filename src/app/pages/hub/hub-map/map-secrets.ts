@@ -5,6 +5,7 @@ import {
   deepZone,
   deepZoneName,
 } from "../../../engine/hub/deep/deep-layout";
+import { GROTTO_GATES } from "../../../engine/hub/grotto/grotto-deep";
 import {
   SKY_ISLETS,
   UPDRAFTS,
@@ -134,7 +135,7 @@ function disc(
 /** Les taches sombres des passages, un tourbillon pâle en leur milieu */
 export function drawPassages({ ctx, at, scale, ratio }: MapPen) {
   const r = Math.max(STAIN_LEAST * ratio, STAIN_RADIUS * scale);
-  for (const [n, { sea }] of DEEP_GATES.entries()) {
+  for (const [n, { sea }] of [...DEEP_GATES, GROTTO_GATES[0]].entries()) {
     const [x, y] = at(sea.x, sea.y);
     for (const [away, angle, size] of LOBES) {
       const a = angle + n * 1.7;

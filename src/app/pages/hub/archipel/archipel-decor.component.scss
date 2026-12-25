@@ -1,0 +1,105 @@
+@use "build" as *;
+
+// L'onglet Décor : une vignette par décor, un cadenas sur ceux d'un biome à découvrir
+
+@include build-land;
+@include build-gauge;
+
+.vignette {
+  background: none;
+
+  img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: contain;
+  }
+}
+
+.locked {
+  opacity: 0.55;
+
+  .vignette {
+    grid-template: 1fr auto / minmax(0, 1fr);
+    padding: u(8) 0 u(6);
+    background: #0b1826;
+  }
+  app-icon {
+    color: $rr-text-3;
+    font-size: u(26);
+  }
+  small {
+    max-width: 100%;
+    overflow: hidden;
+    color: $rr-text-2;
+    font-size: text(12);
+    font-style: normal;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.room .line {
+  margin: 0;
+}
+.room p {
+  margin: 0;
+  color: $rr-text-3;
+  font-size: text(14);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.variants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: u(8);
+
+  button {
+    display: grid;
+    place-items: center;
+    width: u(50);
+    height: u(50);
+    border: 1.5px solid $rr-line-2;
+    border-radius: u(10);
+    background: #0b1826;
+
+    &.on {
+      border-color: $rr-gold;
+      background: $gold-tint;
+    }
+  }
+  img {
+    width: 86%;
+    height: 86%;
+    object-fit: contain;
+  }
+}
+
+@media #{$phone} {
+  .locked .vignette {
+    padding: 4px 0 2px;
+  }
+  .locked app-icon {
+    font-size: 18px;
+  }
+  .variants {
+    margin: 8px 0;
+
+    button {
+      width: 40px;
+      height: 40px;
+    }
+  }
+  .room p {
+    display: none;
+  }
+}
+
+// (couché, la jauge tient sous les réglages)
+@media #{$landscape} {
+  .room .eyebrow {
+    display: none;
+  }
+}

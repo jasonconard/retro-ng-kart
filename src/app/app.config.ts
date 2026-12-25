@@ -15,6 +15,7 @@ import {
 import { firstValueFrom } from "rxjs";
 import { routes } from "./app.routes";
 import { InitService } from "./engine/services/init.service";
+import { isNativeApp } from "./shared/native";
 import { initPrelude } from "./engine/hub/prelude/prelude-catalog";
 
 // Zoneless (Angular's default): change detection runs on signal changes and template
@@ -35,9 +36,10 @@ export const appConfig: ApplicationConfig = {
     // Drivers and circuit loaded before the first page
     provideAppInitializer(() => firstValueFrom(inject(InitService).initData())),
     // Installable and playable offline (PWA): the service worker, built for
-    // production only, registered once the app is idle
+    // production only, registered once the app is idle (not in the Android app: its
+    // files are in the APK)
     provideServiceWorker("ngsw-worker.js", {
-      enabled: !isDevMode(),
+      enabled: !isDevMode() && !isNativeApp(),
       registrationStrategy: "registerWhenStable:30000",
     }),
   ],

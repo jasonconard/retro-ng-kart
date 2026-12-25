@@ -3,11 +3,14 @@ import {
   FAR_WATER,
   HubWater,
   WATER_TINTS,
+  WATER_UNIFORMS,
   gridLines,
   passageBox,
+  patchShore,
   seaWaveDrop,
   setWaterTints,
 } from "./hub-water";
+import type { ShorePatch } from "./archipel/plot";
 import type { IslandInfo } from "./island";
 
 describe("hub water: the tinted waters", () => {
@@ -146,5 +149,45 @@ describe("hub water: no sea over the pits and the passages under it", () => {
     made.follow(550, 1150, 60);
     expect(made.dryNow()).toEqual([500, 1000, 600, 1200]);
     made.dispose();
+  });
+});
+
+describe("hub water : le rivage des îles construites", () => {
+  it("écrit la plus proche côte de deux îles voisines, sans toucher au reste", () => {
+    WATER_UNIFORMS.uShoreScale.value.set(1 / 1280, 1 / 1280);
+    WATER_UNIFORMS.uShoreOffset.value.set(0, 0);
+    WATER_UNIFORMS.uShoreUnit.value = 4;
+    const size = 40;
+    const rgba = new Uint8ClampedArray(size * size * 4).fill(250);
+    const part = { rgba, left: 0, top: 0, width: size, height: size };
+    const isle = (x: number, y: number): ShorePatch => ({
+      box: [x - 400, y - 400, x + 400, y + 400],
+      distance: (px, py) => Math.hypot(px - x, py - y) - 100,
+    });
+    const isles = [isle(400, 640), isle(880, 640)];
+    for (const one of isles) {
+      patchShore(part, size, size, one);
+    }
+    const at = (x: number, y: number) =>
+      rgba[(Math.floor(y / 32) * size + Math.floor(x / 32)) * 4];
+    expect(at(400, 640)).toBeLessThan(128);
+    expect(at(880, 640)).toBeLessThan(128);
+    // (entre les deux : aussi loin de l'une que de l'autre)
+    expect(Math.abs(at(608, 640) - at(672, 640))).toBeLessThan(9);
+    expect(at(640, 640)).toBeGreaterThan(150);
+    expect(at(640, 20)).toBe(250);
+    // (un morceau de l'image : les mêmes valeurs, à leur place)
+    const small = { left: 10, top: 12, width: 9, height: 7 };
+    const piece = new Uint8ClampedArray(9 * 7 * 4).fill(250);
+    for (const one of isles) {
+      patchShore({ rgba: piece, ...small }, size, size, one);
+    }
+    for (let j = 0; j < 7; j++) {
+      for (let i = 0; i < 9; i++) {
+        expect(piece[(j * 9 + i) * 4]).toBe(
+          rgba[((j + 12) * size + i + 10) * 4]
+        );
+      }
+    }
   });
 });

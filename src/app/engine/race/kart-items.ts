@@ -1,3 +1,4 @@
+import { shrunkPace } from "../hub/progression/shrink";
 import { Actions } from "../ai/ai-driver";
 import { MoveAction, Racer } from "../models/racer";
 import { AIM_BACK, AIM_FORWARD, POWERS, PowerAim } from "../models/power";
@@ -171,7 +172,9 @@ export function topSpeed(racer: Racer): number {
       (racer.ai?.pace ?? 1) *
       (racer.ai?.stretch ?? 1) *
       (racer.paint ?? 1) *
-      (racer.surge ?? 1)) /
+      (racer.surge ?? 1) *
+      // (rapetissé : le circuit miniature)
+      (racer.size === undefined ? 1 : shrunkPace(racer.size))) /
     racer.difficulty
   );
 }

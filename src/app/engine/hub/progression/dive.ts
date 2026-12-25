@@ -1,3 +1,5 @@
+import { Difficulty } from "../../models/rules";
+import type { DriveActions } from "../../models/racer";
 import { MoveAction } from "../../models/racer";
 
 /**
@@ -8,7 +10,10 @@ import { MoveAction } from "../../models/racer";
  * Les touches de toujours (clavier, manette, tactile) :
  * - accélérer, freiner et reculer, tourner : comme à terre, avec l'inertie de l'eau ;
  * - SAUT GARDÉ : le kart monte ; relâché : il redescend doucement jusqu'au fond, où il
- *   roule. Pas de limite d'air ici (une règle de jeu l'ajoute si elle en veut une).
+ *   roule. Pas de limite d'air ici (une règle de jeu l'ajoute si elle en veut une) ;
+ * - PIQUER GARDÉ (C au clavier, LB à la manette, le bouton PIQUER au toucher) : il
+ *   descend quatre fois plus vite, le nez vers le bas, et freine juste avant le fond ;
+ *   les deux ensemble : il garde sa hauteur.
  *
  * S'en servir (un pas de physique : 1/60 s) :
  *
@@ -38,8 +43,19 @@ export const DIVE_TURN = { rate: 1.25, still: 0.6, ease: 0.12 } as const;
 /** Il monte (saut gardé), il redescend (relâché) : px par pas */
 export const DIVE_RISE = 0.62;
 export const DIVE_SINK = 0.24;
+/** Il pique (la touche gardée) : quatre fois plus vite qu'en se laissant couler */
+export const DIVE_PLUNGE = 1.06;
+/** En piqué, il freine sur les derniers px au-dessus du fond, jusqu'à cette part */
+const FLOOR_EASE = 26;
+const FLOOR_PACE = 0.2;
 /** Leur élan : part de l'écart rattrapée par pas (la descente vient doucement) */
-export const DIVE_LIFT_EASE = { up: 0.055, down: 0.02 } as const;
+export const DIVE_LIFT_EASE = {
+  up: 0.055,
+  down: 0.02,
+  plunge: 0.06,
+  /** Le piqué relâché : il se redresse, plus vite qu'il ne se laisse couler */
+  level: 0.05,
+} as const;
 /** Son toit reste à ça sous la surface (px) : il ne sort pas de l'eau tout seul */
 export const DIVE_ROOF = 6;
 /** La montée est freinée sur les derniers px sous la surface */
@@ -61,6 +77,10 @@ export interface DiveKeys {
   left: boolean;
   right: boolean;
   up: boolean;
+  /** Piquer vers le fond */
+  down: boolean;
+  /** Un stick : -1 à fond à gauche, 1 à droite (aucun : les touches, tout ou rien) */
+  steer?: number;
 }
 
 /** Une vitesse de l'eau (px par pas) */
@@ -139,12 +159,13 @@ export function noDiveKeys(): DiveKeys {
     left: false,
     right: false,
     up: false,
+    down: false,
   };
 }
 
 /** Les actions du jeu (ControlsService.getAction) lues comme touches de plongée */
 export function diveKeys(
-  actions: Partial<Record<MoveAction, boolean>>,
+  actions: DriveActions,
   out: DiveKeys = noDiveKeys()
 ): DiveKeys {
   out.forward = !!actions[MoveAction.go_forward];
@@ -153,6 +174,8 @@ export function diveKeys(
   out.left = !!actions[MoveAction.turn_left];
   out.right = !!actions[MoveAction.turn_right];
   out.up = !!actions[MoveAction.jump];
+  out.down = !!actions[MoveAction.dive];
+  out.steer = actions.steer;
   return out;
 }
 
@@ -180,33 +203,93 @@ function steer(
   body: DiveBody,
   motion: DiveMotion,
   keys: DiveKeys,
-  pace: number
+  pace: number,
+  nimble: number
 ) {
   let way = 0;
-  if (keys.left !== keys.right) {
+  if (keys.steer !== undefined) {
+    way = -keys.steer;
+  } else if (keys.left !== keys.right) {
     way = keys.left ? 1 : -1;
   }
   // (il pivote même arrêté : jamais coincé le nez contre un rocher)
   const reach = DIVE_TURN.still + (1 - DIVE_TURN.still) * Math.min(1, pace);
-  const rate = DIVE_TURN.rate * reach * (keys.brakeTurn ? DIVE_BRAKE.turn : 1);
+  const rate =
+    DIVE_TURN.rate * nimble * reach * (keys.brakeTurn ? DIVE_BRAKE.turn : 1);
   motion.turn += (way * rate - motion.turn) * DIVE_TURN.ease;
   body.rotation = (body.rotation + motion.turn + 360) % 360;
 }
 
-function lift(body: DiveBody, motion: DiveMotion, up: boolean, roof: number) {
-  let target = up ? DIVE_RISE : -DIVE_SINK;
+/** La vitesse voulue en hauteur, et la part de l'écart rattrapée */
+function wantedLift(
+  keys: DiveKeys,
+  vh: number,
+  over: number,
+  k: number
+): [number, number] {
+  if (keys.up && keys.down) {
+    return [0, DIVE_LIFT_EASE.up];
+  }
+  if (keys.up) {
+    return [DIVE_RISE * k, DIVE_LIFT_EASE.up];
+  }
+  if (keys.down) {
+    // (freiné juste au-dessus du fond : il s'y pose, sans choc)
+    const near = Math.max(FLOOR_PACE, Math.min(1, over / (FLOOR_EASE * k)));
+    return [
+      -DIVE_PLUNGE * k * near,
+      near < 1 ? DIVE_LIFT_EASE.plunge * 2.5 : DIVE_LIFT_EASE.plunge,
+    ];
+  }
+  const sink = -DIVE_SINK * k;
+  return [sink, vh < sink ? DIVE_LIFT_EASE.level : DIVE_LIFT_EASE.down];
+}
+
+function lift(
+  body: DiveBody,
+  motion: DiveMotion,
+  keys: DiveKeys,
+  water: DiveWater,
+  roof: number,
+  k: number
+) {
+  const over = keys.down
+    ? body.h - water.floorAt(body.x, body.y)
+    : Number.POSITIVE_INFINITY;
+  const wish = wantedLift(keys, motion.vh, over, k);
+  let target = wish[0];
   const left = roof - body.h;
   if (target > 0 && left < ROOF_EASE) {
     target *= Math.max(0, left / ROOF_EASE);
   }
-  motion.vh +=
-    (target - motion.vh) * (up ? DIVE_LIFT_EASE.up : DIVE_LIFT_EASE.down);
+  motion.vh += (target - motion.vh) * wish[1];
+}
+
+/**
+ * Plus vite en avant, plus vif en hauteur et en virage (mais moins que d'autant : le
+ * virage s'élargit) : sa vitesse de pointe comptée en DIVE_TOP
+ */
+const livelier = (top: number) => Math.sqrt(top / DIVE_TOP);
+
+/** La vitesse de pointe au grand fond, par cylindrée (px par pas) : la balade en 200cc */
+export function deepTop(difficulty: Difficulty): number {
+  switch (difficulty) {
+    case Difficulty.cc50:
+      return DIVE_TOP * 0.88;
+    case Difficulty.cc150:
+      return DIVE_TOP * 1.15;
+    case Difficulty.cc200:
+      return DIVE_TOP * 1.45;
+    default:
+      return DIVE_TOP;
+  }
 }
 
 /**
  * Un pas sous l'eau : `body` avancé (jamais sous le fond, jamais au-dessus de la
  * surface, jamais dans un mur), son élan tenu dans `motion`. `top` : sa vitesse de
- * pointe (px par pas). Rend ce qui vient d'arriver
+ * pointe (px par pas), qui l'aide aussi à virer et à monter (`livelier`). Rend ce qui
+ * vient d'arriver
  */
 export function diveStep(
   body: DiveBody,
@@ -216,7 +299,8 @@ export function diveStep(
   top = DIVE_TOP
 ): DiveEvent {
   body.prevH = body.h;
-  steer(body, motion, keys, Math.hypot(motion.vx, motion.vy) / top);
+  const k = livelier(top);
+  steer(body, motion, keys, Math.hypot(motion.vx, motion.vy) / top, k);
   const angle = body.rotation * RAD;
   const ax = Math.sin(angle);
   const ay = Math.cos(angle);
@@ -237,7 +321,7 @@ export function diveStep(
   flow.h += (asked.h - flow.h) * DIVE_CURRENT_EASE;
 
   const roof = water.surface - DIVE_ROOF;
-  lift(body, motion, keys.up, roof);
+  lift(body, motion, keys, water, roof, k);
 
   // En avant : tout droit, sinon le long du mur (un axe après l'autre)
   let event: DiveEvent = null;
@@ -302,7 +386,8 @@ export function diveStep(
 export function divePitch(motion: DiveMotion): number {
   const ahead = Math.max(0.5, Math.hypot(motion.vx, motion.vy));
   const pitch = motion.onFloor ? 0 : Math.atan2(motion.vh, ahead) * 0.7;
-  return Math.max(-0.45, Math.min(0.45, pitch));
+  // (en piqué, le nez plonge davantage)
+  return Math.max(-0.62, Math.min(0.45, pitch));
 }
 
 /** (positif : son côté gauche monte ; un virage à gauche le baisse) */

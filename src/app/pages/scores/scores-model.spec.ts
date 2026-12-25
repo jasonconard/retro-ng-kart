@@ -184,5 +184,8 @@ describe("scores' data", () => {
     expect(
       scoresRewards(20, none, { place: 3, coins: 40 }).map((r) => r.value)
     ).toEqual(["+20", "Top 3 · +40"]);
+    expect(scoresRewards(0, records, null).map((r) => r.kind)).toEqual([
+      "record",
+    ]);
   });
 });

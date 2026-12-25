@@ -1,0 +1,243 @@
+<!-- Les cinq emplacements, sur la mer que filme le jeu -->
+<svg
+  class="sea"
+  aria-hidden="true"
+  [attr.viewBox]="'0 0 ' + size().width + ' ' + size().height"
+>
+  <defs>
+    <radialGradient id="buoy-red" cx="0.36" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#ff8a72" />
+      <stop offset="0.45" stop-color="#e2452f" />
+      <stop offset="1" stop-color="#8e2216" />
+    </radialGradient>
+    <radialGradient id="buoy-white" cx="0.36" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#ffffff" />
+      <stop offset="0.5" stop-color="#f1ead8" />
+      <stop offset="1" stop-color="#a79f8c" />
+    </radialGradient>
+  </defs>
+  @for (spot of spots(); track spot.at) {
+    <polygon
+      class="spot"
+      [class]="spot.state"
+      [class.on]="spot.at === picked()"
+      [attr.points]="spot.outline"
+      (click)="pick(spot.at)"
+    />
+    @for (buoy of spot.buoys; track $index) {
+      <ellipse
+        class="shade"
+        [attr.cx]="buoy.x + buoy.r * 0.5"
+        [attr.cy]="buoy.y + buoy.r * 0.55"
+        [attr.rx]="buoy.r"
+        [attr.ry]="buoy.r * 0.7"
+      />
+      <circle
+        [attr.cx]="buoy.x"
+        [attr.cy]="buoy.y"
+        [attr.r]="buoy.r"
+        [attr.fill]="buoy.red ? 'url(#buoy-red)' : 'url(#buoy-white)'"
+      />
+    }
+  }
+</svg>
+
+@for (spot of spots(); track spot.at) {
+  <button
+    type="button"
+    class="tag"
+    data-sfx="none"
+    tabindex="-1"
+    [class]="spot.state"
+    [class.on]="spot.at === picked()"
+    [style.left.px]="spot.tag.x"
+    [style.top.px]="spot.tag.y"
+    (click)="pick(spot.at)"
+  >
+    <app-icon
+      [name]="
+        spot.state === 'own' ? 'flag' : spot.state === 'next' ? 'coins' : 'lock'
+      "
+    />
+    <span>
+      @if (isles()[spot.at]; as isle) {
+        <b>{{ isle.name }}</b>
+        <small>{{ isle.circuit }}</small>
+      } @else {
+        <b>{{ "arch.home.plot" | t: { n: spot.at + 1 } }}</b>
+        <small>{{
+          spot.state === "next"
+            ? ("arch.home.toBuy" | t: { price: priceOf(spot.at) })
+            : ("arch.home.after" | t: { n: spot.at })
+        }}</small>
+      }
+    </span>
+  </button>
+}
+
+<header #bar class="bar">
+  <button
+    class="round"
+    type="button"
+    data-sfx="back"
+    [attr.aria-label]="'arch.back' | t"
+    (click)="closed.emit()"
+  >
+    <app-icon name="arrow-left" />
+  </button>
+  <div class="title">
+    <span class="eyebrow">{{ "arch.home.sea" | t }}</span>
+    <h2>{{ archipel.title() }}</h2>
+  </div>
+  @if (archipel.host() === null) {
+    <span class="coins" [attr.aria-label]="'island.side.coins' | t"
+      ><app-icon name="coins" />{{ amount(challenges.coins()) }}</span
+    >
+  }
+</header>
+
+<div #side class="side">
+  @if (chosen(); as it) {
+    <section class="panel chosen" [class.own]="it.isle" aria-live="polite">
+      @if (it.isle) {
+        <span class="eyebrow">{{
+          (archipel.host() === null ? "arch.home.own" : "arch.home.plot")
+            | t: { n: it.at + 1 }
+        }}</span>
+        <h3>{{ it.isle.name }}</h3>
+        <p>{{ it.isle.circuit }}</p>
+        @if (archipel.host() === null) {
+          <button
+            class="gold"
+            type="button"
+            data-sfx="confirm"
+            (click)="built.emit(it.at)"
+          >
+            <app-icon name="hammer" />{{ "arch.site.build" | t }}
+          </button>
+          <button
+            class="dark"
+            type="button"
+            data-sfx="confirm"
+            (click)="travelled.emit(it.at)"
+          >
+            <app-icon name="navigation" />{{ "arch.map.go" | t }}
+          </button>
+        } @else {
+          <button
+            class="gold"
+            type="button"
+            data-sfx="confirm"
+            (click)="travelled.emit(it.at)"
+          >
+            <app-icon name="navigation" />{{ "arch.map.go" | t }}
+          </button>
+          @if (it.isle.raceable) {
+            <button
+              class="dark"
+              type="button"
+              data-sfx="confirm"
+              (click)="proposed.emit(it.at)"
+            >
+              <app-icon name="flag" />{{ "arch.site.propose" | t }}
+            </button>
+          }
+        }
+      } @else {
+        <span class="eyebrow">{{
+          (it.open ? "arch.home.free" : "arch.home.locked")
+            | t: { n: it.at + 1 }
+        }}</span>
+        <h3>{{ "arch.home.yours" | t }}</h3>
+        <p>
+          {{
+            it.open
+              ? ("arch.home.about" | t)
+              : ("arch.home.first" | t: { n: it.at })
+          }}
+        </p>
+        <div class="price">
+          <span>{{ "arch.home.price" | t }}</span>
+          <b><app-icon name="coins" />{{ it.price }}</b>
+        </div>
+        @if (it.missing) {
+          <p class="missing">
+            {{ "arch.home.missing" | t: { n: it.missing } }}
+          </p>
+        } @else if (it.open) {
+          @if (unkept()) {
+            <p class="missing" role="alert">{{ "arch.home.unkept" | t }}</p>
+          }
+          <button
+            class="gold"
+            type="button"
+            data-sfx="none"
+            [class.asking]="asking()"
+            (click)="buy()"
+          >
+            <app-icon [name]="asking() ? 'check' : 'shopping-bag'" />{{
+              (asking() ? "arch.home.sure" : "arch.home.buy") | t
+            }}
+          </button>
+        }
+      }
+    </section>
+  }
+
+  <section class="panel">
+    <span class="eyebrow">{{
+      archipel.host() === null
+        ? ("arch.home.isles" | t: { n: isles().length, total })
+        : ("arch.home.theirs" | t: { n: isles().length })
+    }}</span>
+    @for (isle of isles(); track isle.at) {
+      <div class="isle" [class.on]="isle.at === picked()">
+        <button
+          class="who"
+          type="button"
+          data-sfx="none"
+          (click)="pick(isle.at)"
+        >
+          <b>{{ isle.name }}</b>
+          <small>{{ isle.detail }}</small>
+        </button>
+        @if (archipel.host() === null) {
+          <button
+            class="square"
+            type="button"
+            data-sfx="confirm"
+            [attr.data-start]="isle.at === archipel.at() ? '' : null"
+            [attr.aria-label]="'arch.home.build' | t: { name: isle.name }"
+            (click)="built.emit(isle.at)"
+          >
+            <app-icon name="hammer" />
+          </button>
+        }
+        <button
+          class="square"
+          type="button"
+          data-sfx="confirm"
+          [attr.data-start]="
+            archipel.host() !== null && isle.at === archipel.at() ? '' : null
+          "
+          [attr.aria-label]="'arch.home.go' | t: { name: isle.name }"
+          (click)="travelled.emit(isle.at)"
+        >
+          <app-icon name="navigation" />
+        </button>
+      </div>
+    }
+  </section>
+
+  <!-- Ce que voient ses amis ; chez un ami, ce qu'on peut y faire -->
+  <section class="panel online">
+    <span class="eyebrow">{{ "arch.home.online" | t }}</span>
+    <p>
+      {{
+        archipel.host() === null
+          ? ("arch.home.share" | t)
+          : ("arch.home.visit" | t: { name: archipel.host()! })
+      }}
+    </p>
+  </section>
+</div>

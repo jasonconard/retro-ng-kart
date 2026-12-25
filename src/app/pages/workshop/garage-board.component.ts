@@ -1,3 +1,8 @@
+import {
+  openPilots,
+  PILOT_LOCKS,
+  pilotOpen,
+} from "../../engine/race/pilot-locks";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import {
   ChangeDetectionStrategy,
@@ -10,16 +15,17 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
   viewChild,
 } from "@angular/core";
 import { Driver } from "../../engine/models/driver";
 import { DriverService } from "../../engine/services/driver.service";
 import { CARNET_RARE_SPECIES } from "../../engine/hub/carnet/carnet-catalog";
+import { SanctuaryService } from "../../engine/hub/sanctuary/sanctuary.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { STICKERS, stickerUrl } from "../../engine/kart3d/stickers";
 import { pilotLook, portraitUrl } from "../../engine/kart3d/kart3d-looks";
 import {
-  DIFFICULTIES,
   EFFECTS,
   EFFECT_COLORS,
   EffectId,
@@ -32,7 +38,6 @@ import {
   VEHICLES,
 } from "../../menu/catalog";
 import {
-  DIFFICULTY_NAMES_EN,
   EFFECTS_EN,
   NICKNAMES_EN,
   PARTS_EN,
@@ -63,13 +68,12 @@ export interface GarageHint {
  * with ↑ ↓ (← → change them; Escape: back to the pilot)
  */
 export type GarageRow =
-  "pilot" | "vehicle" | "tyres" | "gadget" | "cc" | "custom" | "shop";
+  "pilot" | "vehicle" | "tyres" | "gadget" | "custom" | "shop";
 export const GARAGE_ROWS: GarageRow[] = [
   "pilot",
   "vehicle",
   "tyres",
   "gadget",
-  "cc",
   "custom",
   "shop",
 ];
@@ -157,6 +161,13 @@ export class GarageBoardComponent {
 
   readonly drivers = inject(DriverService).drivers;
   readonly driver = this.state.driver;
+  /** Un pilote à gagner (engine/race/pilot-locks.ts) : son ombre, et comment l'avoir */
+  readonly isOpen = (driver: Driver) => pilotOpen(driver.id);
+  readonly lockedPick = signal<string | null>(null);
+  readonly lockHint = computed(() => {
+    const hint = PILOT_LOCKS[this.lockedPick() ?? ""]?.hint;
+    return hint ? (this.english() ? hint.en : hint.fr) : null;
+  });
   /** The game in English: the catalogue's texts from catalog-en.ts */
   private readonly english = computed(() => this.i18n.language() === "en");
   /** The effects, their name and description in the game's language */
@@ -185,7 +196,8 @@ export class GarageBoardComponent {
   /** The vehicle looked at in the shop (its chosen one first), on the podium */
   readonly shopPick = linkedSignal<boolean, string>({
     source: this.shop.open,
-    computation: () => this.shopStart(),
+    // (once, as it opens: a purchase does not move it)
+    computation: () => untracked(() => this.shopStart()),
   });
   /** A window over the board (the effects, the shop): the keys are its own */
   readonly windowOpen = computed(() => this.effectsOpen() || this.shop.open());
@@ -193,18 +205,31 @@ export class GarageBoardComponent {
   readonly rowOpens = computed(
     () => this.row() === "custom" || this.row() === "shop"
   );
-  readonly podiumLook = computed(() =>
-    this.shop.open()
-      ? this.state.lookWith({ vehicle: this.shopPick() })
-      : this.state.kartLook()
+  readonly podiumLook = computed(() => {
+    if (!this.shop.open()) {
+      return this.state.kartLook();
+    }
+    // (an effects' colour: every effect lit with it, on the player's kart)
+    const color = this.pickedColor()?.color.color;
+    if (color) {
+      const lit = { on: true, color };
+      return this.state.lookWith({
+        effects: { flame: lit, neon: lit, trail: lit },
+      });
+    }
+    return this.state.lookWith({ vehicle: this.shopPick() });
+  });
+  private readonly pickedColor = computed(() =>
+    this.shop.colors().find((one) => one.color.id === this.shopPick())
   );
-  /** The podium shows a vehicle that is not the player's yet */
+  /** The podium shows a vehicle, or a colour, that is not the player's yet */
   readonly podiumLocked = computed(
     () =>
       this.shop.open() &&
-      this.shop
+      (this.shop
         .offers()
-        .some((o) => o.part.id === this.shopPick() && o.state !== "owned")
+        .some((o) => o.part.id === this.shopPick() && o.state !== "owned") ||
+        (!!this.pickedColor() && this.pickedColor()!.state !== "owned"))
   );
   readonly shopCoins = computed(() =>
     this.i18n.t("garage2.shop.balance", {
@@ -265,10 +290,12 @@ export class GarageBoardComponent {
         { key: "Échap", pad: ["B"], label: t("cancel") },
       ];
     }
-    const state = this.shop
-      .offers()
-      .find((o) => o.part.id === this.shopPick())?.state;
-    const enter = state === "owned" ? "take" : state === "buy" ? "buy" : null;
+    const color = this.pickedColor();
+    const state =
+      color?.state ??
+      this.shop.offers().find((o) => o.part.id === this.shopPick())?.state;
+    const enter =
+      state === "owned" && !color ? "take" : state === "buy" ? "buy" : null;
     return [
       { key: "↑ ↓", pad: cross, label: t("hint.pick") },
       ...(enter
@@ -344,6 +371,11 @@ export class GarageBoardComponent {
   readonly legend = computed(
     () => this.legendWon() && !!this.state.loadout().legend
   );
+  /** Les roues runiques : gagnées au cœur du sanctuaire des Quatre Sceaux */
+  readonly runesWon = inject(SanctuaryService).done;
+  readonly runes = computed(
+    () => this.runesWon() && !!this.state.loadout().runes
+  );
   readonly sticker = computed(() => this.state.loadout().sticker ?? null);
 
   /** The effects' line: how many are on */
@@ -374,13 +406,6 @@ export class GarageBoardComponent {
         position: `${index + 1}/${list.length}`,
       };
     };
-    const cc = Math.max(
-      0,
-      DIFFICULTIES.findIndex((d) => d.id === this.state.difficultyId())
-    );
-    const ccName =
-      (this.english() ? DIFFICULTY_NAMES_EN[DIFFICULTIES[cc].id] : null) ??
-      DIFFICULTIES[cc].name;
     return [
       line("vehicle", "garage.vehicle", VEHICLES, this.state.vehicle()),
       line("tyres", "garage.tyres", TYRES, this.state.tyres()),
@@ -390,14 +415,6 @@ export class GarageBoardComponent {
         this.state.gadgets(),
         this.state.gadget()
       ),
-      // (the cylinder class: the island's races, with the parts)
-      {
-        row: "cc",
-        label: "garage.ccRow",
-        icon: "gauge",
-        name: `${DIFFICULTIES[cc].label} · ${ccName}`,
-        position: `${cc + 1}/${DIFFICULTIES.length}`,
-      },
     ];
   });
 
@@ -431,12 +448,17 @@ export class GarageBoardComponent {
   });
 
   selectDriver(driver: Driver) {
-    this.state.selectDriver(driver);
+    this.pickDriver(driver);
     this.row.set("pilot");
   }
 
-  setDifficulty(id: string) {
-    this.state.difficultyId.set(id);
+  /** Pris, ou (à gagner) ce qu'il faut pour l'avoir */
+  private pickDriver(driver: Driver) {
+    const open = pilotOpen(driver.id);
+    this.lockedPick.set(open ? null : driver.id);
+    if (open) {
+      this.state.selectDriver(driver);
+    }
   }
 
   /** The next (1) or previous (-1) choice on a line */
@@ -444,8 +466,9 @@ export class GarageBoardComponent {
     this.row.set(row);
     switch (row) {
       case "pilot": {
-        const drivers = this.drivers();
+        const drivers = openPilots(this.drivers());
         const index = drivers.findIndex((d) => d.id === this.driver().id);
+        this.lockedPick.set(null);
         this.state.selectDriver(
           drivers[(index + direction + drivers.length) % drivers.length]
         );
@@ -469,15 +492,6 @@ export class GarageBoardComponent {
           (id) => this.state.setLoadout({ gadget: id })
         );
         break;
-      case "cc": {
-        const index = DIFFICULTIES.findIndex(
-          (d) => d.id === this.state.difficultyId()
-        );
-        const next =
-          (index + direction + DIFFICULTIES.length) % DIFFICULTIES.length;
-        this.setDifficulty(DIFFICULTIES[next].id);
-        break;
-      }
       case "custom":
         this.openEffects();
         break;
@@ -511,32 +525,39 @@ export class GarageBoardComponent {
     this.shop.open.set(true);
   }
 
-  /** The pilots' grid's columns (as laid out: 4 on a wide screen) */
+  /** The pilots' grid's columns (as laid out: 5 on a wide screen) */
   private gridColumns() {
     const grid = this.host.nativeElement.querySelector(".grid");
     const template = grid ? getComputedStyle(grid).gridTemplateColumns : "";
-    // (laid out: one width a column; not yet: « repeat(4, 1fr) »)
+    // (laid out: one width a column; not yet: « repeat(5, 1fr) »)
     const repeat = /repeat\((\d+)/.exec(template);
     const columns = repeat
       ? Number(repeat[1])
       : template.split(" ").filter(Boolean).length;
-    return Math.max(1, columns || 4);
+    return Math.max(1, columns || 5);
   }
 
   /** ↑ ↓ in the pilots' grid: a row up or down (Enter: on to the vehicle) */
   private pilotRow(direction: 1 | -1) {
     const drivers = this.drivers();
     const index = drivers.findIndex((d) => d.id === this.driver().id);
-    const next = index + direction * this.gridColumns();
+    const columns = this.gridColumns();
+    // (la dernière ligne, moins longue : sa dernière case)
+    const below =
+      Math.floor(index / columns) < Math.floor((drivers.length - 1) / columns);
+    const next =
+      direction > 0 && below
+        ? Math.min(index + columns, drivers.length - 1)
+        : index + direction * columns;
     if (next >= 0 && next < drivers.length) {
-      this.state.selectDriver(drivers[next]);
+      this.pickDriver(drivers[next]);
     }
   }
 
   /** The effects' window's keys: ↑ ↓ a line, ← → its colour, Enter on / off */
   private effectsKey(event: KeyboardEvent): boolean {
-    // (les effets, l'autocollant, la livrée légendaire, « Terminé »)
-    const last = EFFECTS.length + 2;
+    // (les effets, l'autocollant, la livrée légendaire, les roues runiques, « Terminé »)
+    const last = EFFECTS.length + 3;
     const index = this.fxIndex();
     const fx = EFFECTS[index];
     switch (event.key) {
@@ -559,6 +580,10 @@ export class GarageBoardComponent {
           this.toggleLegend();
           return true;
         }
+        if (index === EFFECTS.length + 2) {
+          this.toggleRunes();
+          return true;
+        }
         if (!fx) {
           return true;
         }
@@ -574,11 +599,25 @@ export class GarageBoardComponent {
       case " ":
         if (fx) {
           this.toggleEffect(fx.id);
-        } else if (index === EFFECTS.length + 1) {
-          this.toggleLegend();
-        } else if (index === last) {
-          this.effectsOpen.set(false);
-        }
+        } else
+          switch (index) {
+            case EFFECTS.length + 1: {
+              this.toggleLegend();
+
+              break;
+            }
+            case EFFECTS.length + 2: {
+              this.toggleRunes();
+
+              break;
+            }
+            case last: {
+              this.effectsOpen.set(false);
+
+              break;
+            }
+            // No default
+          }
         return true;
       case "Escape":
         this.effectsOpen.set(false);
@@ -602,6 +641,12 @@ export class GarageBoardComponent {
     }
   }
 
+  toggleRunes() {
+    if (this.runesWon()) {
+      this.state.setLoadout({ runes: !this.runes() || undefined });
+    }
+  }
+
   colorEffect(id: EffectId, color: string) {
     this.state.setEffect(id, { on: true, color });
   }
@@ -611,7 +656,7 @@ export class GarageBoardComponent {
     const pick = <T>(list: T[]) =>
       list[Math.floor(Math.random() * list.length)];
     const locked = (part: GaragePart) => this.state.isLocked(part);
-    this.state.selectDriver(pick(this.drivers()));
+    this.state.selectDriver(pick(openPilots(this.drivers())));
     this.state.setLoadout({
       vehicle: pick(usable(VEHICLES, locked)).id,
       tyres: pick(usable(TYRES, locked)).id,

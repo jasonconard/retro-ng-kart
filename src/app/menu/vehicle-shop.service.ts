@@ -1,15 +1,37 @@
-import { Injectable, computed, inject, signal } from "@angular/core";
+import {
+  Injectable,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from "@angular/core";
+import {
+  COSMETICS,
+  Cosmetic,
+} from "../engine/hub/challenges/challenge-catalog";
 import { ChallengeService } from "../engine/hub/challenges/challenge.service";
 import { addHubDebug } from "../engine/hub/hub-debug-views";
 import { HubService } from "../engine/hub/hub.service";
-import { VEHICLES } from "./catalog";
+import { NoticeService } from "../engine/hub/notices/notice.service";
+import { I18nService } from "../shared/i18n/i18n.service";
+import { GaragePart, VEHICLES } from "./catalog";
+import { PARTS_EN } from "./catalog-en";
 import { MenuStateService } from "./menu-state.service";
-import { offerOf, shopParts } from "./vehicle-shop";
+import { offerOf, shopParts, wonByMedals, wonByRace } from "./vehicle-shop";
 import { VehicleStoreService } from "./vehicle-store.service";
+
+/** Une couleur d'effets à vendre : à soi, à portée, ou des pièces manquent */
+export interface ColorOffer {
+  color: Cosmetic;
+  state: "owned" | "buy" | "short";
+  missing: number;
+}
 
 /**
  * La boutique des véhicules (vehicle-shop.ts) avec cette sauvegarde : le solde de
- * pièces, chaque offre, l'achat. Au garage (pages/workshop), et devant la garagiste
+ * pièces, chaque offre, l'achat, les véhicules gagnés par un exploit ; et les
+ * couleurs des effets. Au garage (pages/workshop), et devant la garagiste
  * du village (la page de l'île : `open`, la boutique ouverte avec le garage).
  */
 @Injectable({ providedIn: "root" })
@@ -18,6 +40,11 @@ export class VehicleShopService {
   private readonly state = inject(MenuStateService);
   private readonly store = inject(VehicleStoreService);
   private readonly hub = inject(HubService);
+  private readonly notices = inject(NoticeService);
+  private readonly i18n = inject(I18nService);
+
+  /** Les véhicules gagnés pas encore annoncés (l'île vide ses avis en se chargeant) */
+  private readonly untold = signal<readonly GaragePart[]>([]);
 
   readonly coins = this.challenges.coins;
   /** La boutique est ouverte dans le garage (la page de l'île peut l'ouvrir avec lui) */
@@ -30,7 +57,34 @@ export class VehicleShopService {
     );
   });
 
+  /** Les couleurs des effets (flammes, néons, traînées) */
+  readonly colors = computed<ColorOffer[]>(() =>
+    COSMETICS.map((color) => {
+      const missing = Math.max(0, color.price - this.coins());
+      return {
+        color,
+        state: this.challenges.owned().includes(color.id)
+          ? "owned"
+          : missing > 0
+            ? "short"
+            : "buy",
+        missing,
+      };
+    })
+  );
+
   constructor() {
+    // (une médaille d'avant cette version compte aussi : donné à l'ouverture de l'île)
+    effect(() => {
+      const won = wonByMedals(VEHICLES, this.challenges.medals());
+      untracked(() => this.win(won));
+    });
+    effect(() => {
+      const parts = this.untold();
+      if (parts.length > 0 && !this.hub.loading()) {
+        untracked(() => this.tell(parts));
+      }
+    });
     addHubDebug("vehicule", (id?: string) => this.debug(id));
     addHubDebug("pieces", (n = 1000) => {
       this.challenges.earn(n);
@@ -40,6 +94,9 @@ export class VehicleShopService {
 
   /** Un achat : vrai s'il s'est fait (ni en double, ni à découvert), le véhicule pris */
   buy(id: string): boolean {
+    if (COSMETICS.some((color) => color.id === id)) {
+      return this.challenges.buy(id);
+    }
     const offer = this.offers().find((one) => one.part.id === id);
     if (offer?.state !== "buy" || !this.challenges.spend(offer.part.price!)) {
       return false;
@@ -47,6 +104,37 @@ export class VehicleShopService {
     this.store.grant(id);
     this.state.setLoadout({ vehicle: id });
     return true;
+  }
+
+  /** Une course de l'île finie à cette place : son véhicule gagné, s'il y en a un */
+  raceDone(course: string, position: number) {
+    this.win(wonByRace(VEHICLES, course, position));
+  }
+
+  /** Gagnés par un exploit : gardés, annoncés une fois */
+  private win(parts: readonly GaragePart[]) {
+    const fresh = parts.filter((part) => !this.store.has(part.id));
+    if (fresh.length === 0) {
+      return;
+    }
+    fresh.forEach((part) => this.store.grant(part.id));
+    this.untold.update((list) => [...list, ...fresh]);
+  }
+
+  private tell(parts: readonly GaragePart[]) {
+    this.untold.set([]);
+    for (const part of parts) {
+      const name =
+        (this.i18n.language() === "en" ? PARTS_EN[part.id]?.name : null) ??
+        part.name;
+      const eyebrow = this.i18n.t("garage2.won.eyebrow");
+      this.notices.push({
+        kind: "success",
+        eyebrow,
+        name,
+        waiting: `${eyebrow} · ${name}`,
+      });
+    }
   }
 
   /**

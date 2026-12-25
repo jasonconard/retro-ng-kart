@@ -1,0 +1,102 @@
+@use "build" as *;
+
+@mixin track {
+  height: u(8);
+  border-radius: u(4);
+  // (plein jusqu'au milieu du bouton, qui ne sort pas de la barre)
+  background: linear-gradient(
+    to right,
+    $rr-gold calc(var(--thumb) / 2 + var(--at, 0) * (100% - var(--thumb))),
+    #24405c 0
+  );
+}
+
+@mixin thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 3px solid $rr-gold;
+  border-radius: 50%;
+  background: white;
+}
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: u(16);
+}
+
+label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: u(8);
+  color: $rr-text-2;
+  font-size: text(15);
+  font-weight: 600;
+  line-height: 1.2;
+
+  b {
+    color: $rr-text;
+    font-weight: 800;
+  }
+}
+
+input {
+  --thumb: max(#{u(18)}, 16px);
+
+  grid-column: 1 / -1;
+  width: 100%;
+  // (le doigt a plus que la barre, sans la déplacer)
+  height: calc(var(--thumb) + 14px);
+  margin: -7px 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  touch-action: none;
+
+  &::-webkit-slider-runnable-track {
+    @include track;
+  }
+  &::-moz-range-track {
+    @include track;
+  }
+  &::-webkit-slider-thumb {
+    @include thumb;
+    margin-top: calc((#{u(8)} - var(--thumb)) / 2);
+    appearance: none;
+  }
+  &::-moz-range-thumb {
+    @include thumb;
+  }
+  &:focus-visible {
+    border-radius: u(6);
+    outline: 2px solid $rr-cyan;
+  }
+}
+
+// Un téléphone : un curseur par ligne, haut de 44 px
+@media #{$phone} {
+  :host {
+    gap: 0;
+  }
+  label {
+    grid-template-columns: 76px 1fr 62px;
+    align-items: center;
+    height: 44px;
+    font-size: 13px;
+
+    b {
+      grid-column: 3;
+      grid-row: 1;
+      text-align: right;
+    }
+  }
+  input {
+    --thumb: 22px;
+
+    grid-column: 2;
+    grid-row: 1;
+    height: 44px;
+    margin: 0;
+  }
+}

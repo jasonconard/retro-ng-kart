@@ -3,12 +3,17 @@ import { signal } from "@angular/core";
 import { Router, provideRouter } from "@angular/router";
 import { HubPageComponent, TOUCH_ROW } from "./hub-page.component";
 import { HubService } from "../../engine/hub/hub.service";
+import type { ObsidianHud } from "../../engine/hub/progression/obsidian";
+import type { ShrinkHud } from "../../engine/hub/progression/kart-shrink";
+import type { DiveHud } from "../../engine/hub/deep/dive-gauge";
 import { FOCUS_ZOOM, HubMapService } from "./hub-map/hub-map.service";
 import { Driver } from "../../engine/models/driver";
 import { DriverService } from "../../engine/services/driver.service";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { SettingsService } from "../../shared/services/settings.service";
 import { DriverStats } from "../../engine/models/driverStats";
+import { landing } from "../../engine/hub/archipel/ferry";
+import { MultiService } from "../../engine/multi/multi.service";
 import { AudioService } from "../../engine/services/audio.service";
 import { CircuitService } from "../../engine/services/circuit.service";
 import { Difficulty, GameMode, Rules } from "../../engine/models/rules";
@@ -17,7 +22,10 @@ import { HubRaceHud } from "../../engine/hub/race/hub-race";
 import { RaceResult } from "../../engine/models/raceResult";
 import { IslandSite } from "../../engine/hub/island";
 import { HubTalkShown } from "../../engine/hub/hub-talk";
+import { GARAGE_KEEPER } from "../../engine/hub/village/village-folk";
+import { FIELD_GARAGES } from "../../engine/hub/village/zone-folk";
 import { of } from "rxjs";
+import { ControlsKey } from "../../engine/enums/controls";
 import { ControlsService } from "../../engine/services/controls.service";
 import { GamepadService, PAD } from "../../engine/services/gamepad.service";
 import {
@@ -78,9 +86,26 @@ class FakeHub {
   windArrow = signal(0);
   veil = signal(0);
   inDeep = signal(false);
+  /** L'île construite où est le kart (son rang) ; -1 : aucune */
+  plot = -1;
+  plotHere = () => this.plot;
+  ownPlots = vi.fn();
+  openPlots = vi.fn(async () => true);
+  stopBuilding = vi.fn();
+  distanceToSite = (): number | null => null;
+  setPlotLand = () => undefined;
+  setPlotDecor = () => undefined;
+  dock = (): string | null => null;
   deepVeil = signal(false);
   deepRound = signal(null);
+  raceComing = signal(false);
+  shrinkHud = signal<ShrinkHud | null>(null);
+  focusHud = signal<string | null>(null);
+  diveHud = signal<DiveHud | null>(null);
+  obsidianHud = signal<ObsidianHud | null>(null);
   aloft = { round: signal(null) };
+  tiny = { round: signal(null) };
+  sanctuary = { round: signal(null) };
   deepSpot = () => null;
   /** A talking character's bubble (HubService.talk): none by default */
   talk = signal<HubTalkShown | null>(null);
@@ -123,7 +148,6 @@ class FakeHub {
   objectKey = () => ({ fire: false, back: false, aim: null });
   spinPlayer = () => undefined;
   islandAsset = (name: string) => name;
-  setDifficulty = vi.fn();
   setLook = vi.fn();
   /** The bosses (HubService.setBosses, setGadget, bossEntered, startBoss) */
   setBosses = vi.fn();
@@ -266,6 +290,67 @@ describe("HubPageComponent: the pause menu", () => {
     expect(page.pauseWhere().eyebrow).toContain("Le grand fond");
   });
 
+  it("au bout du ponton : la navette passe d'une île à l'autre", async () => {
+    const page = fixture.componentInstance;
+    const teleport = vi.fn(async (x: number, y: number) => ({ x, y }));
+    Object.assign(hub, { teleport, dock: () => "home" });
+    // (pas de navette avant la fin du prélude)
+    expect(page.prelude.active()).toBe(true);
+    expect(page.dock()).toBeNull();
+    Object.assign(page.prelude, { active: () => false });
+    hub.hud.update((hud) => ({ ...hud }));
+    await fixture.whenStable();
+    expect(element.querySelector(".site b")?.textContent).toContain(
+      page.archipel.name()
+    );
+    await page.board();
+    const there = landing("archipel-1");
+    expect(teleport).toHaveBeenLastCalledWith(there.x, there.y, there.rotation);
+    // (« Rentrer » ramène au pied du ponton d'où l'on est parti)
+    await page.leaveArchipel();
+    const home = landing("home");
+    expect(teleport).toHaveBeenLastCalledWith(home.x, home.y, home.rotation);
+    // (une course en cours : pas de navette)
+    hub.raceHud.set(raceHud());
+    expect(page.dock()).toBeNull();
+  });
+
+  it("sur l'île construite : son nom, et sa carte pour construire ou courir", async () => {
+    const page = fixture.componentInstance;
+    expect(page.onArchipel()).toBe(false);
+    hub.plot = 0;
+    hub.hud.update((hud) => ({ ...hud }));
+    await fixture.whenStable();
+    expect(page.spot().name).toBe(page.archipel.name());
+    expect(page.place()).toContain(page.archipel.name());
+    expect(page.pauseWhere().name).toBe(page.archipel.name());
+    const card = element.querySelector(".site.plot");
+    expect(card?.textContent).toContain(page.archipel.name());
+    // (sans boucle fermée : construire ou rentrer, pas courir)
+    expect(card?.querySelectorAll("button")).toHaveLength(2);
+    hub.raceHud.set(raceHud());
+    await fixture.whenStable();
+    expect(element.querySelector(".site.plot")).toBeNull();
+  });
+
+  it("ouvre la boutique du garage près de chaque garagiste, pas des autres habitants", () => {
+    const page = fixture.componentInstance;
+    const near = (id: string) => {
+      hub.talk.set({
+        npc: { id, name: id, x: 0, y: 0, head: 7, view: [0, 0], lines: ["…"] },
+        line: "…",
+        lineEn: "…",
+        on: true,
+      });
+      return page.atGarage();
+    };
+    for (const id of [GARAGE_KEEPER, ...FIELD_GARAGES]) {
+      expect(near(id), id).toBe(true);
+    }
+    expect(near("indice-desert")).toBe(false);
+    hub.talk.set(null);
+  });
+
   it("shows a talking character's bubble, none in the pause nor a race", async () => {
     hub.talk.set({
       npc: {
@@ -373,21 +458,21 @@ describe("HubPageComponent: the pause menu", () => {
 
   it("leaves the notebook open over the pause when hidden", async () => {
     const page = fixture.componentInstance;
-    page.openPause(true, "carnet");
+    page.openPause(true, "progression");
     await fixture.whenStable();
     hub.setPaused.mockClear();
     setVisibility("hidden");
     setVisibility("visible");
     await fixture.whenStable();
-    expect(page.pauseTab()).toBe("carnet");
-    expect(element.querySelector("app-hub-carnet")).not.toBeNull();
+    expect(page.pauseTab()).toBe("progression");
+    expect(element.querySelector("app-hub-progression")).not.toBeNull();
     expect(page.pauseOpen()).toBe(true);
     expect(hub.setPaused).not.toHaveBeenCalled();
   });
 
   it("shows a notebook's place in the pause's Carte tab, zoomed in", async () => {
     const page = fixture.componentInstance;
-    page.openPause(true, "carnet");
+    page.openPause(true, "progression");
     await fixture.whenStable();
     fixture.debugElement
       .query((el) => el.name === "app-hub-pause")
@@ -401,7 +486,7 @@ describe("HubPageComponent: the pause menu", () => {
     });
     expect(page.pauseTab()).toBe("map");
     expect(element.querySelector("app-hub-pause app-hub-map")).not.toBeNull();
-    expect(element.querySelector("app-hub-carnet")).toBeNull();
+    expect(element.querySelector("app-hub-progression")).toBeNull();
     escape();
     await fixture.whenStable();
     expect(page.pauseOpen()).toBe(false);
@@ -483,16 +568,43 @@ describe("HubPageComponent: the pause menu", () => {
     expect(menu()).toBeNull();
   });
 
-  it("drives the island's kart at the cylinder class chosen, at once", async () => {
+  it("chooses the class at a race's start: ← →, kept for the next one, Escape back", async () => {
     const state = TestBed.inject(MenuStateService);
+    state.difficultyId.set("cc100");
+    const page = fixture.componentInstance;
+    const key = async (name: string) => {
+      page.onKey(new KeyboardEvent("keydown", { key: name }));
+      await fixture.whenStable();
+    };
+    hub.raceCourse.mockReturnValue({});
+    page.enter({
+      id: "tina",
+      kind: "race",
+      name: "Circuit Tina",
+    } as IslandSite);
     await fixture.whenStable();
-    expect(hub.setDifficulty).toHaveBeenLastCalledWith(Difficulty.cc100);
-    state.difficultyId.set("cc200");
+    const panel = () => element.querySelector("app-hub-race-choice");
+    expect(panel()?.textContent).toContain("Circuit Tina");
+    expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
+    expect(panel()?.querySelector(".class.on")?.textContent).toContain("100cc");
+    await key("ArrowRight");
+    expect(state.difficultyId()).toBe("cc150");
+    await key("ArrowRight");
+    await key("ArrowRight");
+    expect(panel()?.querySelector(".class.on")?.textContent).toContain("200cc");
+    await key("Escape");
+    expect(panel()).toBeNull();
+    expect(hub.setPaused).toHaveBeenLastCalledWith(false);
+    expect(hub.startRace).not.toHaveBeenCalled();
+    page.enter({
+      id: "tina",
+      kind: "race",
+      name: "Circuit Tina",
+    } as IslandSite);
     await fixture.whenStable();
-    expect(hub.setDifficulty).toHaveBeenLastCalledWith(Difficulty.cc200);
-    state.difficultyId.set("cc50");
-    await fixture.whenStable();
-    expect(hub.setDifficulty).toHaveBeenLastCalledWith(Difficulty.cc50);
+    await key("Enter");
+    expect(panel()).toBeNull();
+    expect(hub.startRace.mock.calls[0][1].difficulty).toBe(Difficulty.cc200);
   });
 
   it("starts a race from the island at the cylinder class chosen", async () => {
@@ -506,6 +618,7 @@ describe("HubPageComponent: the pause menu", () => {
     state.difficultyId.set("cc150");
     const site = { id: "city", kind: "race", name: "Retro City" };
     fixture.componentInstance.enter(site as IslandSite);
+    fixture.componentInstance.launchRace();
     expect(navigate).toHaveBeenCalledWith(["/course"]);
     // (the race page's rules: MenuStateService.raceRules)
     expect(state.circuitId()).toBe("city");
@@ -529,6 +642,7 @@ describe("HubPageComponent: the pause menu", () => {
       const state = TestBed.inject(MenuStateService);
       state.difficultyId.set("cc150");
       fixture.componentInstance.enter(site as IslandSite);
+      fixture.componentInstance.launchRace();
       await fixture.whenStable();
       expect(navigate).not.toHaveBeenCalled();
       expect(hub.startRace).toHaveBeenCalledTimes(1);
@@ -557,6 +671,7 @@ describe("HubPageComponent: the pause menu", () => {
 
     it("shows the races' HUD of the object held, the poison and the slipstream", async () => {
       fixture.componentInstance.enter(site as IslandSite);
+      fixture.componentInstance.launchRace();
       await fixture.whenStable();
       const slot = () => element.querySelector("app-power-slot.race-power");
       expect(slot()).not.toBeNull();
@@ -601,6 +716,7 @@ describe("HubPageComponent: the pause menu", () => {
         kind: "race",
         name: "Retro City",
       } as IslandSite);
+      fixture.componentInstance.launchRace();
       expect(hub.startRace).not.toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(["/course"]);
     });
@@ -610,10 +726,12 @@ describe("HubPageComponent: the pause menu", () => {
       await fixture.whenStable();
       expect(fixture.componentInstance.entrance()).not.toBeNull();
       fixture.componentInstance.enter();
+      fixture.componentInstance.launchRace();
       await fixture.whenStable();
       expect(fixture.componentInstance.entrance()).toBeNull();
       expect(element.querySelector(".site")).toBeNull();
       fixture.componentInstance.enter(site as IslandSite);
+      fixture.componentInstance.launchRace();
       expect(hub.startRace).toHaveBeenCalledTimes(1);
       fixture.componentInstance.openMapTab();
       expect(fixture.componentInstance.pauseOpen()).toBe(false);
@@ -621,6 +739,7 @@ describe("HubPageComponent: the pause menu", () => {
 
     it("« Abandonner » in the race's pause gives the race up", async () => {
       fixture.componentInstance.enter(site as IslandSite);
+      fixture.componentInstance.launchRace();
       await fixture.whenStable();
       escape();
       await fixture.whenStable();
@@ -643,6 +762,7 @@ describe("HubPageComponent: the pause menu", () => {
 
     it("shows the scores at the end: back to the island, or the race again", async () => {
       fixture.componentInstance.enter(site as IslandSite);
+      fixture.componentInstance.launchRace();
       await fixture.whenStable();
       let now = 1000;
       const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
@@ -938,6 +1058,74 @@ describe("HubPageComponent: a game pad", () => {
     expect(row()).toBe(`${TOUCH_ROW.base}px`);
   });
 
+  it("rapetisser : son bouton une fois gagné seulement, tactile ou touche affichée", async () => {
+    const button = () => element.querySelector("app-shrink-button button");
+    const cap = () => element.querySelector(".shrink-key kbd");
+    expect(element.querySelector("app-shrink-button")).toBeNull();
+    hub.shrinkHud.set({ small: false, gauge: 1, waiting: false });
+    await fixture.whenStable();
+    if (fixture.componentInstance.showTouch()) {
+      expect(button()?.getAttribute("aria-label")).toBe("Rapetisser");
+      const controls = TestBed.inject(ControlsService);
+      button()!.dispatchEvent(new Event("touchstart", { cancelable: true }));
+      expect(controls.isDown(ControlsKey.shrink)).toBe(true);
+      button()!.dispatchEvent(new Event("touchend", { cancelable: true }));
+      expect(controls.isDown(ControlsKey.shrink)).toBe(false);
+      hub.shrinkHud.set({ small: true, gauge: 0.5, waiting: false });
+      await fixture.whenStable();
+      expect(button()?.getAttribute("aria-label")).toBe("Regrandir");
+    } else {
+      expect(cap()?.textContent).toBe("E");
+    }
+    hub.shrinkHud.set(null);
+    await fixture.whenStable();
+    expect(element.querySelector("app-shrink-button")).toBeNull();
+  });
+
+  it("sous l'eau : le bouton qui pique à côté du saut, ou ses touches montrées", async () => {
+    const dive = () => element.querySelector(".touch-btn.dive");
+    expect(dive()).toBeNull();
+    expect(element.querySelector("app-dive-hud")).toBeNull();
+    hub.diveHud.set({ at: 0.5, aim: null, way: 0 });
+    await fixture.whenStable();
+    expect(element.querySelector("app-dive-hud .at")).not.toBeNull();
+    if (fixture.componentInstance.showTouch()) {
+      const controls = TestBed.inject(ControlsService);
+      dive()!.dispatchEvent(new Event("touchstart", { cancelable: true }));
+      expect(controls.isDown(ControlsKey.dive)).toBe(true);
+      dive()!.dispatchEvent(new Event("touchend", { cancelable: true }));
+      expect(controls.isDown(ControlsKey.dive)).toBe(false);
+      expect(
+        element.querySelector(".touch-btn.jump")?.textContent?.trim()
+      ).toBe("MONTER");
+    } else {
+      expect(
+        element.querySelector("app-dive-hud .keys")?.textContent
+      ).toContain("Piquer");
+    }
+    hub.diveHud.set(null);
+    await fixture.whenStable();
+    expect(dive()).toBeNull();
+  });
+
+  it("les roues d'obsidienne : leur jauge sur la lave, l'alerte, puis le repos", async () => {
+    const gauge = () => element.querySelector("app-lava-gauge .gauge");
+    expect(gauge()).toBeNull();
+    hub.obsidianHud.set({ gauge: 0.6, soon: false, on: true });
+    await fixture.whenStable();
+    expect(gauge()?.getAttribute("aria-valuenow")).toBe("60");
+    expect(gauge()?.textContent).toContain("Lave");
+    hub.obsidianHud.set({ gauge: 0.2, soon: true, on: true });
+    await fixture.whenStable();
+    expect(gauge()?.classList.contains("soon")).toBe(true);
+    hub.obsidianHud.set({ gauge: 0.4, soon: false, on: false });
+    await fixture.whenStable();
+    expect(gauge()?.textContent).toContain("refroidissent");
+    hub.obsidianHud.set(null);
+    await fixture.whenStable();
+    expect(gauge()).toBeNull();
+  });
+
   it("opens the pause with Start, goes back with B, resumes with Start", async () => {
     const page = fixture.componentInstance;
     await tap(PAD.START);
@@ -945,7 +1133,7 @@ describe("HubPageComponent: a game pad", () => {
     expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
     // (the pause's keys come from the pad: RB the next tab)
     await tap(PAD.RB);
-    expect(page.pauseTab()).toBe("challenges");
+    expect(page.pauseTab()).toBe("progression");
     expect(page.pauseOpen()).toBe(true);
     await tap(PAD.START);
     expect(page.pauseOpen()).toBe(false);
@@ -975,6 +1163,72 @@ describe("HubPageComponent: a game pad", () => {
     expect(fixture.componentInstance.pauseOpen()).toBe(false);
   });
 
+  it("l'archipel est sur Select : A accélère, et n'ouvre rien", async () => {
+    const page = fixture.componentInstance;
+    Object.assign(page.prelude, { active: () => false });
+    const open = vi.spyOn(page.archipel, "open").mockResolvedValue(true);
+    const board = vi.spyOn(page, "board").mockResolvedValue(undefined);
+    hub.plot = 0;
+    hub.hud.update((hud) => ({ ...hud }));
+    await fixture.whenStable();
+    await tap(PAD.A);
+    expect(open).not.toHaveBeenCalled();
+    await tap(PAD.SELECT);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(page.pauseOpen()).toBe(false);
+    // (au bout du ponton : la navette)
+    hub.dock = () => "archipel-1";
+    hub.hud.update((hud) => ({ ...hud }));
+    await fixture.whenStable();
+    await tap(PAD.A);
+    expect(board).not.toHaveBeenCalled();
+    await tap(PAD.SELECT);
+    expect(board).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("un ami propose une course pendant qu'on construit : Select ou Entrée, jamais A", async () => {
+    const page = fixture.componentInstance;
+    const multi = TestBed.inject(MultiService);
+    const proposal = {
+      from: "lou",
+      name: "Lou",
+      driver: "tooney",
+      course: "archipel-1",
+      until: performance.now() + 60_000,
+    };
+    const take = vi.spyOn(multi, "takeProposal").mockReturnValue(proposal);
+    const decline = vi.spyOn(multi, "declineProposal");
+    Object.assign(page.archipel, { building: () => true });
+    multi.role.set("guest");
+    multi.proposal.set(proposal);
+    await fixture.whenStable();
+    await tap(PAD.A);
+    expect(take).not.toHaveBeenCalled();
+    await tap(PAD.SELECT);
+    expect(take).toHaveBeenCalledTimes(1);
+    // (pas l'hôte ici : aucun salon ne s'ouvre, et l'ami le sait)
+    expect(decline).toHaveBeenLastCalledWith(proposal);
+    const enter = {
+      key: "Enter",
+      isTrusted: true,
+      target: document.body,
+      preventDefault: vi.fn(),
+    };
+    multi.proposal.set(proposal);
+    await fixture.whenStable();
+    page.onKey(enter as unknown as KeyboardEvent);
+    expect(take).toHaveBeenCalledTimes(2);
+    multi.proposal.set(proposal);
+    await fixture.whenStable();
+    // (sur un bouton, Entrée est à lui)
+    page.onKey({
+      ...enter,
+      target: document.createElement("button"),
+    } as unknown as KeyboardEvent);
+    expect(take).toHaveBeenCalledTimes(2);
+  });
+
   it("launches the race at its entrance with A, shown instead of Jouer", async () => {
     const navigate = vi
       .spyOn(TestBed.inject(Router), "navigate")
@@ -991,6 +1245,9 @@ describe("HubPageComponent: a game pad", () => {
     await tap(PAD.A);
     expect(element.querySelector(".play")).toBeNull();
     expect(element.querySelector(".go app-pad-button")).not.toBeNull();
+    // (its class first, A again: off)
+    expect(element.querySelector("app-hub-race-choice")).not.toBeNull();
+    await tap(PAD.A);
     expect(navigate).toHaveBeenCalledWith(["/course"]);
   });
 

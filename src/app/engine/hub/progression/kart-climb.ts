@@ -1,11 +1,29 @@
 import { Object3D, PerspectiveCamera, Scene, Vector3 } from "three";
 import type { Actions } from "../../ai/ai-driver";
 import { MoveAction, Racer } from "../../models/racer";
+import { canyonCrags } from "../canyon/canyon-layout";
+import { brumevaseCrags } from "../brumevase/brumevase-layout";
+import { toriiCrags } from "../torii/torii-layout";
+import { fairCrags } from "../fair/fair-layout";
+import { relayCrags } from "../relay/relay-layout";
+import { blackCrags } from "../eastcoast/black-layout";
+import { cargoCrags } from "../eastcoast/cargo-layout";
+import { canopyCrags } from "../canopy/canopy-layout";
+import { orreryCrags } from "../orrery/orrery-layout";
+import { golfCrags } from "../golf/golf-layout";
+import { sandwormCrags } from "../sandworm/sandworm-layout";
+import { ixcaluneCrags, ixcaluneRail } from "../ixcalune/ixcalune-layout";
+import { museumCrags } from "../museum/museum-layout";
+import { pillarCrags } from "../treasures/hideouts";
 import { CLIMB_WALLS } from "./climb-places";
 import { CLIMB_SITES, siteCrags } from "./climb-sites";
 import { ClimbSitesView } from "./climb-sites-view";
+import { frostCrags } from "./frost-runs";
+import { FrostRunsView } from "./frost-runs-view";
 import { ClimbRig, layOnWall } from "./climb-rig";
 import { ClimbView } from "./climb-view";
+import { TREE_WALLS } from "../oldtree/old-tree";
+import { SANCTUARY_WALLS } from "../sanctuary/sanctuary";
 import {
   CLAW_REACH,
   Climber,
@@ -24,9 +42,29 @@ const CRAG_STEP = 8;
 /** La clé des rochers de l'île dans `crags` ; celle d'une arène de boss */
 const ISLAND = "island";
 const ARENA = "arena";
+/** … celle d'un mur qui n'est là que pendant un combat (la cascade de la Carpe) */
+const FIGHT = "fight";
 const SITES = "sites";
+const FROST = "frost";
+const CANYON = "canyon";
+const BRUMEVASE = "brumevase";
+const TORIIS = "toriis";
+const FAIR = "foire";
+const GOLF = "golf";
+const SANDWORM = "dormeur";
+const IXCALUNE = "ixcalune";
+const CARGO = "cargo";
+const BLACK = "cote-noire";
+const CANOPY = "hautebranche";
+const RELAY = "relais";
+const ORRERY = "planetaire";
+const TREASURES = "tresors";
+const MUSEUM = "musee";
 
-const wallCrags = (walls: readonly ClimbWall[]): Crag[] =>
+/** Celles que leur lieu dessine : le vieil arbre, le sanctuaire */
+const BARE_WALLS = [...TREE_WALLS, ...SANCTUARY_WALLS];
+
+export const wallCrags = (walls: readonly ClimbWall[]): Crag[] =>
   walls.map((wall) => ({ kind: "wall", wall }));
 
 /**
@@ -40,17 +78,38 @@ export class KartClimb {
   readonly rig = new ClimbRig();
   view: ClimbView | null = null;
   private sites: ClimbSitesView | null = null;
+  /** Les langues de glace (les pneus à crampons, studs.ts) : du même sol */
+  private frost: FrostRunsView | null = null;
   /** Ses griffes sorties (0..1), pour le dessin */
   claws = 0;
   private walls: readonly ClimbWall[];
   private jumpHeld = false;
   private readonly spot = new Vector3();
 
-  constructor(island: readonly ClimbWall[] = CLIMB_WALLS) {
-    this.walls = island;
+  /** `more` : des parois sans rocher ni dessin à elles (`bare`) */
+  constructor(
+    island: readonly ClimbWall[] = CLIMB_WALLS,
+    more: readonly ClimbWall[] = island === CLIMB_WALLS ? BARE_WALLS : []
+  ) {
+    this.walls = [...island, ...more];
     this.climber = new Climber(this.walls);
     this.crags.set(ISLAND, wallCrags(island));
     this.crags.set(SITES, CLIMB_SITES.flatMap(siteCrags));
+    this.crags.set(FROST, frostCrags());
+    this.crags.set(CANYON, canyonCrags());
+    this.crags.set(BRUMEVASE, brumevaseCrags());
+    this.crags.set(TORIIS, toriiCrags());
+    this.crags.set(FAIR, fairCrags());
+    this.crags.set(GOLF, golfCrags());
+    this.crags.set(SANDWORM, sandwormCrags());
+    this.crags.set(IXCALUNE, ixcaluneCrags());
+    this.crags.set(CARGO, cargoCrags());
+    this.crags.set(BLACK, blackCrags());
+    this.crags.set(CANOPY, canopyCrags());
+    this.crags.set(RELAY, relayCrags());
+    this.crags.set(ORRERY, orreryCrags());
+    this.crags.set(TREASURES, pillarCrags());
+    this.crags.set(MUSEUM, museumCrags());
   }
 
   get on(): boolean {
@@ -59,8 +118,33 @@ export class KartClimb {
 
   /** Le repaire d'un boss : ses parois et ses rochers, en plus de ceux de l'île */
   setArena(walls: readonly ClimbWall[], crags: readonly Crag[]) {
-    this.climber.walls = [...this.walls, ...walls];
+    this.arenaWalls = walls;
+    this.climber.walls = [...this.walls, ...walls, ...this.fightWalls];
     this.crags.set(ARENA, [...wallCrags(walls), ...crags]);
+  }
+
+  private arenaWalls: readonly ClimbWall[] = [];
+  private fightWalls: readonly ClimbWall[] = [];
+
+  /** Un mur du combat en cours, ou aucun (null) : dit à chaque pas, posé une fois */
+  setFight(wall: ClimbWall | null) {
+    if ((this.fightWalls[0] ?? null) === wall) {
+      return;
+    }
+    this.fightWalls = wall ? [wall] : [];
+    this.climber.walls = [
+      ...this.walls,
+      ...this.arenaWalls,
+      ...this.fightWalls,
+    ];
+    this.crags.set(FIGHT, wallCrags(this.fightWalls));
+    if (
+      !wall &&
+      this.climber.climb &&
+      !this.climber.walls.includes(this.climber.climb.wall)
+    ) {
+      this.reset();
+    }
   }
 
   show(
@@ -74,17 +158,20 @@ export class KartClimb {
       scene,
       farScene,
       reach,
-      this.climber.walls,
+      this.climber.walls.filter((wall) => !wall.bare),
       found
     );
     this.sites?.dispose();
     this.sites = new ClimbSitesView(scene, farScene, reach);
+    this.frost?.dispose();
+    this.frost = new FrostRunsView(scene, farScene, reach, found);
   }
 
   /** Une image : les parois et les lieux, de près ou de loin de la caméra */
   render(dt: number, cameraX: number, cameraY: number) {
     this.view?.render(dt, cameraX, cameraY);
     this.sites?.render(dt, cameraX, cameraY);
+    this.frost?.render(dt, cameraX, cameraY);
   }
 
   /**
@@ -95,7 +182,9 @@ export class KartClimb {
   into(racer: Racer, x: number, y: number): boolean {
     const over = racer.h + CRAG_STEP;
     return (
-      this.crags.at(x, y) > over && !(this.crags.at(racer.x, racer.y) > over)
+      (this.crags.at(x, y) > over &&
+        !(this.crags.at(racer.x, racer.y) > over)) ||
+      ixcaluneRail(racer, racer.h, x, y)
     );
   }
 
@@ -228,7 +317,10 @@ export class KartClimb {
     this.view = null;
     this.sites?.dispose();
     this.sites = null;
+    this.frost?.dispose();
+    this.frost = null;
     // (l'île quittée accroché, ou dans le repaire d'un boss : rien n'en reste la fois d'après)
+    this.setFight(null);
     this.setArena([], []);
     this.reset();
     this.claws = 0;

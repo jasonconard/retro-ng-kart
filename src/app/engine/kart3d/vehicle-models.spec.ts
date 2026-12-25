@@ -66,6 +66,9 @@ describe("les modèles des véhicules", () => {
       .filter((n) => n.mesh !== undefined)
       .flatMap((n) => gltf.meshes[n.mesh!].primitives)
       .reduce((sum, p) => sum + gltf.accessors[p.indices].count / 3, 0);
-    expect(triangles).toBeLessThan(5200);
+    // (deux roues de plus : son corps d'autant plus léger, ~930 triangles la roue)
+    const six = names.includes("w_mid_R");
+    expect(names.includes("w_mid_L")).toBe(six);
+    expect(triangles).toBeLessThan(six ? 3340 : 5200);
   });
 });

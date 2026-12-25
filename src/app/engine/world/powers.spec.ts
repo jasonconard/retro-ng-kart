@@ -1100,3 +1100,54 @@ describe("objects", () => {
     });
   });
 });
+
+describe("the objects under the water (the Cité engloutie)", () => {
+  const swim = (items: (owner: Racer, other: Racer) => void) => {
+    const owner = kart(100, 100);
+    const other = kart(400, 400);
+    owner.h = -90;
+    other.h = -90;
+    items(owner, other);
+    const scene = new Scene();
+    const powers = new Powers(
+      scene,
+      [owner, other],
+      { ...host, heightAt: () => -100 },
+      null,
+      { levels: 40, water: true, spots: [] }
+    );
+    return { owner, other, scene, powers };
+  };
+  const meshes = (scene: Scene) =>
+    scene.children.filter((one): one is Mesh => one instanceof Mesh);
+
+  it("leaves the ink in a bubble at the kart's own height, not on the bottom", () => {
+    const { owner, scene, powers } = swim((racer) => {
+      racer.power = "oil";
+      racer.powerUses = 1;
+    });
+    powers.use(owner, 1000);
+    powers.render(3000);
+    const [bubble] = meshes(scene);
+    expect(Math.abs(bubble.position.z - -87)).toBeLessThan(2);
+    // (round, not flat)
+    expect(bubble.scale.z / bubble.scale.x).toBeGreaterThan(0.8);
+  });
+
+  it("bursts on the kart that touches it, not on one well over it", () => {
+    const { owner, other, scene, powers } = swim((racer) => {
+      racer.power = "oil";
+      racer.powerUses = 1;
+    });
+    powers.use(owner, 1000);
+    other.x = 100;
+    other.y = 86;
+    other.h = -40;
+    powers.update(3000);
+    expect(meshes(scene)).toHaveLength(1);
+    other.h = -92;
+    powers.update(3020);
+    expect(meshes(scene)).toHaveLength(0);
+    expect(other.spinUntil).toBeGreaterThan(3020);
+  });
+});

@@ -12,13 +12,13 @@ import type { ThemeFamily } from "./theme-courses";
  * | Campagne        | collecte (œufs échappés), précision (créneau au moulin)|
  * | Sakura          | duel (Kaede, la championne ninja)                     |
  * | Bambous         | poursuite (le voleur de lanternes), collecte (pousses)|
- * | Nord            | brouillard (la forêt dans la brume)                   |
+ * | Nord            | brouillard (la forêt dans la brume), duel (Sapinette) |
  * | Toundra         | fuite (l'avalanche), collecte (éclats d'aurore)       |
  * | Montagnes       | anneaux (anneaux des cimes), duel (Rocaille)          |
- * | Volcan          | fuite (la coulée de lave)                             |
+ * | Volcan          | fuite (la coulée de lave), duel (Braise)              |
  * | Basalte         | fuite (la marée montante), collecte (coquillages)     |
  * | Grès            | précision (pile sur le grès), anneaux (singes d'or)   |
- * | Désert          | poursuite (le pilleur de l'oasis)                     |
+ * | Désert          | poursuite (le pilleur de l'oasis), duel (Barkhane)    |
  * | Sud             | livraison (fiole du labo), brouillard (marais)        |
  * | Littoral        | duel (Capitaine Embrun), collecte (bouteilles à la mer)|
  *
@@ -34,12 +34,17 @@ export type ThemeLoot = "egg" | "shoot" | "shell" | "bottle" | "crystal";
 /** Le moment d'un parcours de nuit : la nuit, ou le brouillard */
 export type ThemeMood = "night" | "fog";
 
-/** Un donneur : son nom, ses répliques (FR, EN), ses couleurs (tunique, chapeau) */
+/**
+ * Un donneur : son nom, ses répliques (en anglais : celles qui en ont ; sinon le
+ * français), ses couleurs (tunique, chapeau)
+ */
 export interface ThemeGiver {
   name: string;
-  nameEn: string;
+  nameEn?: string;
   lines: string[];
-  linesEn: string[];
+  linesEn?: string[];
+  /** Un champion : ses répliques une fois son duel gagné (en français) */
+  beaten?: string[];
   /** Tunique, tunique sombre, chapeau (un pilote : sa caisse, son casque) */
   colors: [string, string, string];
   /** Un pilote (le champion d'un duel, un kart garé) plutôt qu'un villageois */
@@ -69,22 +74,20 @@ export const THEME_TABLE: Readonly<
   ville: [
     {
       family: "delivery",
-      // (2026-12-22, étape 3 : « du port » partait de Retro City, à 3,1 km de Neon
-      // Harbour ; le tracé reste, le défi est celui de la ville)
       name: "Colis fragile de Retro City",
       nameEn: "Fragile parcel from Retro City",
-      near: "neon-harbour",
+      near: "retro-city",
       cargo: "des néons en verre",
       cargoEn: "glass neon tubes",
       giver: {
         name: "Lucette la coursière",
         nameEn: "Lucette the courier",
         lines: [
-          "Ces néons en verre doivent arriver entiers à la Visite Urbaine. Pas un choc, hein !",
+          "Ces néons en verre doivent arriver entiers au nid de montgolfières. Pas un choc, hein !",
           "Trois chocs et c'est la casse… Roule en douceur !",
         ],
         linesEn: [
-          "These glass neons must reach Visite Urbaine in one piece. Not one bump!",
+          "These glass neons must reach the balloon nest in one piece. Not one bump!",
           "Three bumps and they break… Drive gently!",
         ],
         colors: ["#e0517a", "#b83c60", "#2b2b3a"],
@@ -95,7 +98,7 @@ export const THEME_TABLE: Readonly<
       name: "Néons de minuit",
       nameEn: "Midnight neons",
       mood: "night",
-      near: "toit-neon",
+      near: "retro-city",
       giver: {
         name: "Nox le noctambule",
         nameEn: "Nox the night owl",
@@ -170,6 +173,10 @@ export const THEME_TABLE: Readonly<
           "You want to race me? Keep up if you can!",
           "Nobody beats Kaede on her hills.",
         ],
+        beaten: [
+          "Battue sur mes propres collines… Joli pilotage !",
+          "Reviens quand tu veux : je m'entraîne chaque matin.",
+        ],
         colors: ["#e86a9a", "#b84a78", "#2a2a3a"],
         pilot: true,
       },
@@ -238,6 +245,26 @@ export const THEME_TABLE: Readonly<
         colors: ["#5a6a4a", "#46543a", "#8a7a5a"],
       },
     },
+    {
+      family: "duel",
+      name: "Duel contre Sapinette",
+      nameEn: "Duel against Sapinette",
+      pace: 1,
+      near: "chateau-ruine",
+      giver: {
+        name: "Sapinette, as des grands pins",
+        lines: [
+          "Un duel entre les arbres ? Attention, eux ne freinent pas !",
+          "Ici, je connais chaque racine par son petit nom.",
+        ],
+        beaten: [
+          "Tu m'as fait mordre la mousse. Bravo !",
+          "Une revanche ? Les arbres ont pris les paris.",
+        ],
+        colors: ["#2f7a4a", "#22593a", "#e8dcc0"],
+        pilot: true,
+      },
+    },
   ],
   toundra: [
     {
@@ -250,11 +277,11 @@ export const THEME_TABLE: Readonly<
         name: "Guetteuse Sigrid",
         nameEn: "Sigrid the lookout",
         lines: [
-          "La neige gronde là-haut… Si l'avalanche part, file jusqu'au refuge !",
+          "La neige gronde là-haut… Si l'avalanche part, file jusqu'à Frost Peak !",
           "Ne te retourne pas : roule !",
         ],
         linesEn: [
-          "The snow rumbles up there… If it slides, race to the shelter!",
+          "The snow rumbles up there… If it slides, race to Frost Peak!",
           "Don't look back: drive!",
         ],
         colors: ["#4a7ab8", "#3a5e8e", "#e8e8f0"],
@@ -318,6 +345,10 @@ export const THEME_TABLE: Readonly<
           "The mountain is my ground. Ready to lose?",
           "I know every turn by heart.",
         ],
+        beaten: [
+          "Bon. La montagne a deux champions, alors.",
+          "Tu connais mes virages par cœur, maintenant. Vexant.",
+        ],
         colors: ["#6a7a8a", "#4a5a6a", "#e0c030"],
         pilot: true,
       },
@@ -334,14 +365,34 @@ export const THEME_TABLE: Readonly<
         name: "Volcanologue Ambre",
         nameEn: "Amber the volcanologist",
         lines: [
-          "Le volcan crache une coulée ! Fonce avant qu'elle te rattrape !",
+          "Le volcan crache une coulée ! Fonce à la Cabane du Guetteur avant qu'elle te rattrape !",
           "La lave avance plus vite qu'on croit…",
         ],
         linesEn: [
-          "The volcano spits a lava flow! Race before it catches you!",
+          "The volcano spits a lava flow! Race to the Lookout's Hut before it catches you!",
           "Lava moves faster than you'd think…",
         ],
         colors: ["#d0a040", "#a8802e", "#6a3a2a"],
+      },
+    },
+    {
+      family: "duel",
+      name: "Duel contre Braise",
+      nameEn: "Duel against Braise",
+      pace: 1.01,
+      near: "forges",
+      giver: {
+        name: "Braise, as du volcan",
+        lines: [
+          "Un duel ? Parfait, j'ai déjà le moteur chaud. Tout est chaud, ici.",
+          "Si ça sent le brûlé, c'est moi qui passe devant !",
+        ],
+        beaten: [
+          "Là, tu m'as laissé en cendres. Chapeau !",
+          "Une revanche ? Le moteur est encore chaud. Évidemment.",
+        ],
+        colors: ["#e8622a", "#b0431a", "#2a2024"],
+        pilot: true,
       },
     },
   ],
@@ -356,11 +407,11 @@ export const THEME_TABLE: Readonly<
         name: "Pêcheur Yvon",
         nameEn: "Yvon the fisherman",
         lines: [
-          "La marée monte au galop ici ! Remonte avant d'être noyé !",
+          "La marée monte au galop ici ! Remonte sur la lande avant d'être noyé !",
           "La mer n'attend personne.",
         ],
         linesEn: [
-          "The tide rushes in here! Get up before you drown!",
+          "The tide rushes in here! Get up to the moor before you drown!",
           "The sea waits for no one.",
         ],
         colors: ["#e8c030", "#c0a028", "#2a3a5a"],
@@ -432,7 +483,7 @@ export const THEME_TABLE: Readonly<
       family: "chase",
       name: "Le pilleur de l'oasis",
       nameEn: "The oasis raider",
-      pace: 1.04,
+      pace: 1,
       near: "oasis",
       giver: {
         name: "Gardienne Samira",
@@ -448,6 +499,26 @@ export const THEME_TABLE: Readonly<
         colors: ["#e8d8b0", "#c8b890", "#3a6ab0"],
       },
     },
+    {
+      family: "duel",
+      name: "Duel contre Barkhane",
+      nameEn: "Duel against Barkhane",
+      pace: 0.96,
+      near: "ruines",
+      giver: {
+        name: "Barkhane, as des dunes",
+        lines: [
+          "Un duel ? Le perdant vide le sable des deux karts !",
+          "Ici, même le vent me suit de loin.",
+        ],
+        beaten: [
+          "J'ai vidé le sable des deux karts, comme promis. Il y en avait beaucoup.",
+          "Même le vent demande ton autographe.",
+        ],
+        colors: ["#d99a3a", "#a8742a", "#2f6f8a"],
+        pilot: true,
+      },
+    },
   ],
   sud: [
     {
@@ -461,11 +532,11 @@ export const THEME_TABLE: Readonly<
         name: "Docteur Fiel",
         nameEn: "Doctor Fiel",
         lines: [
-          "Cette fiole est très instable. Évite les chocs, je t'en supplie !",
+          "Cette fiole est très instable. Livre-la aux Voitures plantées, sans un choc, je t'en supplie !",
           "Trois chocs et… boum. Je préfère ne pas y penser.",
         ],
         linesEn: [
-          "This flask is very unstable. Avoid bumps, please!",
+          "This flask is very unstable. Take it to the Planted Cars, without a bump, please!",
           "Three bumps and… boom. I'd rather not think about it.",
         ],
         colors: ["#e8e8e8", "#c8c8c8", "#6ad03a"],
@@ -509,6 +580,10 @@ export const THEME_TABLE: Readonly<
         linesEn: [
           "A duel, deckhand? First to the end of the road!",
           "My kart sails like a tall ship!",
+        ],
+        beaten: [
+          "Battu à plate couture, moussaillon ! Enfin… moussaillon, plus maintenant.",
+          "Je te dois un duel. La mer aussi veut sa revanche !",
         ],
         colors: ["#2a3a6a", "#1e2a4e", "#c03030"],
         pilot: true,

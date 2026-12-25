@@ -76,7 +76,27 @@ from crystal_trails import lay_crystal_trails
 from crystal_waste import carve_crystal_waste, place_crystal_waste_props
 from desert_sites import place_desert_sites
 from boss_arenas import place_boss_arenas, place_dragon_terrace
+import frost_arena
+import carp_falls
+import ghost_beach
+import prairie_fair
+import harvest_field
 import kraken_cove
+import titan_crater
+import wind_canyon
+import brumevase
+import giants_golf
+import east_coast
+import canopy_village
+import north_orrery
+import beaver_dam
+import sand_castle
+import frog_orchestra
+import ixcalune
+import sandworm
+import wind_relay
+import jungle_floor
+import torii_coast
 import bamboo_biome
 import tundra_biome
 import basalt_biome
@@ -320,6 +340,9 @@ BIOMES = {
     # (the sandstone pillars on the new land of the south-east, raised in the sea after
     # everything else, sandstone_biome.py, no seed; last: the others keep their index)
     "sandstone": (112, 152, 72),
+    # (the Black Coast's sand, under the volcano's east flank: the shore repainted after every
+    # other place, east_coast.py; last: the others keep their index)
+    "blacksand": (62, 58, 60),
 }
 SEEDS = [
     ("city", 0.12, 0.52), ("city", 0.13, 0.63),
@@ -1315,7 +1338,7 @@ GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
           "mushroom": 0.88, "gorge": 0.9, "redcanyon": 0.86,
           "crystalwaste": 0.9, "forgevalley": 0.9, "helcrater": 0.9,
           "bamboo": 0.9, "tundra": 0.88, "basalt": 0.9,
-          "sandstone": 0.9}
+          "sandstone": 0.9, "blacksand": 0.9}
 BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prairie",
                 "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
                 "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
@@ -1326,7 +1349,8 @@ BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prai
                 "forgevalley": "Vallée des forges",
                 "helcrater": "Cratère du Valhalla",
                 "bamboo": "Bambouseraie", "tundra": "Toundra",
-                "basalt": "Côte de basalte", "sandstone": "Piliers de grès"}
+                "basalt": "Côte de basalte", "sandstone": "Piliers de grès",
+                "blacksand": "Sable noir"}
 ROAD_COLOR = (118, 110, 104)
 BRIDGE_COLOR = (164, 116, 72)
 LAVA_COLOR = (255, 104, 28)
@@ -1648,7 +1672,16 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # faisceaux des phares : night_marks.py)
               "raceedge", "lightbeam",
               # (les balustrades de la Patinoire Glacier, circuits.py)
-              "rinkboard"]
+              "rinkboard",
+              # (le sous-bois de la jungle : grandes feuilles, héliconias, fourrés, rochers
+              # moussus : variantes, jungle_floor.py)
+              "undergrowth",
+              # (le bois rongé du Grand Barrage des castors : souches en crayon, tas de
+              # rondins, branches, copeaux : variantes, beaver_dam.py)
+              "beaverwood",
+              # (la Plage du Château de sable : parasols, planches de surf, coquillages, châteaux
+              # ratés, bois flotté, étoiles de mer : variantes, sand_castle.py)
+              "beachprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["lightbeam", "colossus", "colossushead", "lighthouse", "alienship",
@@ -4569,6 +4602,240 @@ def export(data, out_dir, holes=()):
         road_halves.append(half)
         road_styles.append("trail")
         house_ways.append(pts)
+    # L'arène du Colosse de givre (frost_arena.py : un grand sol plat au sud de la toundra,
+    # ses rochers, son sentier depuis Skjaldvik, le dernier des chemins)
+    frost = frost_arena.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                              HEIGHT_UNIT, SEED + 17000)
+    hq, biomes, props = (frost[k] for k in ("hq", "biomes", "props"))
+    boss_arenas = boss_arenas + [frost["arena"]]
+    all_roads.append(frost["way"][0])
+    road_halves.append(frost["way"][1])
+    road_styles.append("trail")
+    house_ways.append(frost["way"][0])
+    # The Lava Titan's crater (titan_crater.py: a small crater of its own at the volcano's
+    # south foot, its lake of lava, its ledge, its breach and its trail; its own random
+    # numbers, after every place and path: nothing else moves)
+    titan = titan_crater.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                               HEIGHT_UNIT, SEED + 19200)
+    hq, attrs, biomes, props = (titan[k] for k in ("hq", "attrs", "biomes", "props"))
+    boss_arenas = boss_arenas + [titan["arena"]]
+    for pts, half, style in titan["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    # La Grève aux Fantômes (ghost_beach.py : l'arène du Capitaine fantôme, sous le camp des
+    # Nomades, son sable aplani, son sentier ; après tout le reste, son propre aléatoire)
+    ghost = ghost_beach.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                              HEIGHT_UNIT, SEED + 21000)
+    hq, biomes, props = (ghost[k] for k in ("hq", "biomes", "props"))
+    boss_arenas = boss_arenas + [ghost["arena"]]
+    all_roads.append(ghost["way"][0])
+    road_halves.append(ghost["way"][1])
+    road_styles.append("trail")
+    house_ways.append(ghost["way"][0])
+    # Le Grand Canyon des Vents (wind_canyon.py : le relief d'un canyon à traverser en
+    # planeur, au nord du canyon rouge, son sentier et sa bouche, après tout le reste)
+    canyon = wind_canyon.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                               HEIGHT_UNIT, SEED + 23000, all_roads)
+    hq, biomes, props = (canyon[k] for k in ("hq", "biomes", "props"))
+    for pts, half, style in canyon["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    # Le Clos des Rocs (harvest_field.py : l'arène de la Moissonneuse, au sud des fermes de
+    # l'est, son pré aplani, ses meules, son sentier ; après tout le reste)
+    close = harvest_field.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                                HEIGHT_UNIT, SEED + 28000)
+    hq, props = close["hq"], close["props"]
+    boss_arenas = boss_arenas + [close["arena"]]
+    all_roads.append(close["way"][0])
+    road_halves.append(close["way"][1])
+    road_styles.append("trail")
+    house_ways.append(close["way"][0])
+    # Le Bassin de la Carpe (carp_falls.py : l'arène de la Carpe céleste au pied de la crête du
+    # Sémaphore, sa falaise, sa chute, son bassin et le ruisseau qui donne sa source au grand
+    # fleuve, son sentier ; après tout le reste, son propre aléatoire)
+    carp = carp_falls.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                            HEIGHT_UNIT, SEED + 29000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (carp[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                         "props"))
+    boss_arenas = boss_arenas + [carp["arena"]]
+    all_roads.append(carp["way"][0])
+    road_halves.append(carp["way"][1])
+    road_styles.append("trail")
+    house_ways.append(carp["way"][0])
+    # Les Pilotis de Brumevase (brumevase.py : la lagune du village sur pilotis du marais du
+    # sud-ouest, ses sentiers, ses arbres, ses lumières ; après tout le reste, son propre
+    # aléatoire : le village lui-même est posé par le jeu)
+    fishers = brumevase.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                              HEIGHT_UNIT, SEED + 32000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (fishers[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                            "props"))
+    for pts, half, style in fishers["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(brumevase.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # La Foire aux Mille Ampoules (prairie_fair.py : la grande prairie du centre-sud, son sol
+    # aplani, ses champs, ses fermes, ses chemins vers le village et vers la route du désert ;
+    # après tout le reste, son propre aléatoire)
+    fair = prairie_fair.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                              HEIGHT_UNIT, SEED + 31000)
+    hq, props = fair["hq"], fair["props"]
+    for pts, half, style in fair["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(prairie_fair.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Le Golf des Géants (giants_golf.py : le sol du mini-golf des karts dans la prairie de
+    # l'ouest, ses trois chemins, les fermes, les mares, les haies tout autour ; après tout le
+    # reste, son propre aléatoire : le golf lui-même est posé par le jeu)
+    golf = giants_golf.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                             HEIGHT_UNIT, SEED + 33000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (golf[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                          "props"))
+    for pts, half, style in golf["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(giants_golf.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Ixcalune, la cité perdue (ixcalune.py : le sol, le puits, l'allée pavée et les sentiers de
+    # la cité de la jungle du centre-est ; après tout le reste, son propre aléatoire : la
+    # pyramide et les ruines sont posées par le jeu)
+    lost = ixcalune.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                          HEIGHT_UNIT, SEED + 34000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (lost[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                         "props"))
+    for pts, half, look in lost["ways"]:
+        own_surfaces[len(all_roads)] = look
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append("trail")
+        house_ways.append(pts)
+    fin["glow_layers"].append(ixcalune.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # L'Allée des Mille Toriis (torii_coast.py : la côte nord-ouest, son allée en terrasse, son
+    # gué, la cour de sa pagode ; après tout le reste, son propre aléatoire : les portiques,
+    # les rochers et les ponts sont posés par le jeu)
+    torii = torii_coast.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                              HEIGHT_UNIT, SEED + 35000, shore_field, wade_bits)
+    hq, attrs, shore, props = (torii[k] for k in ("hq", "attrs", "shore", "props"))
+    for pts, half, style in torii["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(torii_coast.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # La côte est (east_coast.py : l'avion-cargo échoué dans la jungle, puis la Côte noire sous
+    # le volcan ; après tout le reste, chacun son propre aléatoire : l'avion, les arches, le
+    # phare et les geysers sont posés par le jeu)
+    for lay, more in ((east_coast.cargo, 36000), (east_coast.black, 36100)):
+        shored = lay(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL, HEIGHT_UNIT,
+                     SEED + more, shore_field, wade_bits)
+        hq, attrs, biomes, shore, props = (shored[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                               "props"))
+        for pts, half, style in shored["ways"]:
+            all_roads.append(pts)
+            road_halves.append(half)
+            road_styles.append(style)
+            house_ways.append(pts)
+    fin["glow_layers"].append(east_coast.cargo_light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    fin["glow_layers"].append(east_coast.black_light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Le Grand Dormeur (sandworm.py : la cuvette du ver des sables dans le désert du centre, ses
+    # deux lignes de dunes, ses oasis, ses pistes vers le caravansérail et le vaisseau écrasé ;
+    # après tout le reste, son propre aléatoire : le ver et le campement sont posés par le jeu)
+    sleeper = sandworm.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                             HEIGHT_UNIT, SEED + 37000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (sleeper[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                            "props"))
+    for pts, half, style in sleeper["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(sandworm.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Hautebranche, le village perché (canopy_village.py : son sol, ses mares, ses sentiers et le
+    # sous-bois de la forêt du centre ; après tout le reste, son propre aléatoire : les arbres
+    # géants, les passerelles et les cabanes sont posés par le jeu)
+    perched = canopy_village.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                                   HEIGHT_UNIT, SEED + 38000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (perched[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                            "props"))
+    for pts, half, style in perched["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(canopy_village.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Le Relais des Quatre Vents (wind_relay.py : la terrasse, les allées et le parking du relais
+    # du carrefour central, les quatre paysages autour ; après tout le reste, son propre
+    # aléatoire : le grand poteau, l'auberge et la station sont posés par le jeu)
+    relay = wind_relay.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                             HEIGHT_UNIT, SEED + 39000, all_roads, road_halves)
+    hq, biomes, props = (relay[k] for k in ("hq", "biomes", "props"))
+    for pts, half, look in relay["ways"]:
+        own_surfaces[len(all_roads)] = look
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append("trail")
+        house_ways.append(pts)
+    fin["glow_layers"].append(wind_relay.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Le Grand Planétaire du Bout du Monde (north_orrery.py : sa terrasse taillée dans le cap
+    # rocheux du nord, ses pistes, ses cratères de météorites et la lande autour ; après tout le
+    # reste, son propre aléatoire : la coupole, les planètes et l'anneau sont posés par le jeu)
+    orrery = north_orrery.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                                HEIGHT_UNIT, SEED + 40000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (orrery[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                           "props"))
+    for pts, half, style in orrery["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(north_orrery.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Le Grand Barrage des castors (beaver_dam.py : ses deux niveaux, l'étang, le ruisseau et son
+    # gué, la clairière du saut, les sentiers, le bois coupé autour ; après tout le reste, son
+    # propre aléatoire : le barrage, la gouttière, la hutte et les castors sont posés par le jeu)
+    dam = beaver_dam.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                           HEIGHT_UNIT, SEED + 41000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (dam[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                        "props"))
+    for pts, half, style in dam["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(beaver_dam.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # La Plage du Château de sable (sand_castle.py : le sable aplani, les sillons du râteau, les
+    # mares, les sentiers, la plage semée autour ; après tout le reste, son propre aléatoire : le
+    # château, la pelle, la serviette et les vacanciers sont posés par le jeu)
+    sand = sand_castle.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                             HEIGHT_UNIT, SEED + 42000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (sand[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                         "props"))
+    for pts, half, style in sand["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(sand_castle.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Le Grand Orchestre des Grenouilles (frog_orchestra.py : la vase aplanie, la fosse et la mare
+    # où l'on patauge, les sentiers, le marais semé autour ; après tout le reste, son propre
+    # aléatoire : le chef, les musiciens, les tambours et le xylophone sont posés par le jeu)
+    frogs = frog_orchestra.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                                 HEIGHT_UNIT, SEED + 43000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (frogs[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                          "props"))
+    for pts, half, style in frogs["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(frog_orchestra.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,
@@ -4605,7 +4872,9 @@ def export(data, out_dir, holes=()):
         # (ni dans les bâtiments et les fosses des circuits, ni au prélude)
         [robot_factory.HALL, *gala["halls"], *champi["halls"], toxic_lab.pit(),
          *mine["halls"], *quarters[1]["halls"], toxic_lab.entrance_box()[:4],
-         crystal_mine.entrance_box()[:4], pre["prelude"]["box"]],
+         crystal_mine.entrance_box()[:4], pre["prelude"]["box"], *prairie_fair.UNLIT, *wind_relay.UNLIT,
+         *north_orrery.UNLIT, *beaver_dam.UNLIT, *sand_castle.UNLIT,
+         *frog_orchestra.UNLIT],
         lit, CELL, SEED + 2263, street_kit.Streets(street_plan).edge)
     props = lights["props"]
     # Les bords de piste illisibles de nuit, les faisceaux des phares (night_marks.py)
@@ -4628,6 +4897,14 @@ def export(data, out_dir, holes=()):
                                               GLOW_EXPOSURE))
     print("luminaires des routes : %d (%s)" % (len(lights["spots"]), ", ".join(
         "%s %d" % c for c in sorted(lights["counts"].items(), key=lambda c: -c[1]))))
+    # Le sous-bois de toute la jungle (jungle_floor.py : des bouquets et des clairières, le
+    # dernier des décors, son propre aléatoire : rien d'autre ne bouge)
+    props = jungle_floor.sow(
+        props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, biomes, names, fin["circuit"], all_roads,
+        road_halves, [d["line"] for d in decks if "line" in d],
+        [door for *_, door, _ in house_paths.homes(props, PROP_TYPES)],
+        [spot[:2] for one in more_rares for spot in one["spots"]],
+        [(a["x"], a["y"], a["radius"]) for a in boss_arenas], CELL, SEED + 34500)
     # La mise à l'échelle (world_scale.py, sa table world_scale.json : les personnages,
     # les bêtes et le mobilier trop grands ramenés à leur taille ; rien ne bouge)
     props = world_scale.apply(props, PROP_TYPES)

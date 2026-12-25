@@ -29,7 +29,10 @@ import { noticeEn } from "./notice-en";
   imports: [IconComponent, TranslatePipe],
   templateUrl: "./notice-pile.component.html",
   styleUrls: ["./notice-pile.component.scss"],
-  host: { "[class.paused]": "notices.paused()" },
+  host: {
+    "[class.paused]": "notices.paused()",
+    "[class.compact]": "notices.compact()",
+  },
 })
 export class NoticePileComponent {
   readonly notices = inject(NoticeService);
@@ -76,10 +79,6 @@ export class NoticePileComponent {
   }
 
   icon(notice: Notice): string {
-    // (a discovery's photo taken again)
-    if (notice.toast?.retake) {
-      return "camera";
-    }
     switch (this.look(notice)) {
       case "success":
         return "trophy";

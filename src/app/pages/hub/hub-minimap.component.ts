@@ -1,20 +1,32 @@
-import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   OnDestroy,
   afterNextRender,
+  computed,
+  effect,
   inject,
   viewChild,
 } from "@angular/core";
+import type { IslandInfo } from "../../engine/hub/island";
 import { HubService } from "../../engine/hub/hub.service";
 import { MultiService } from "../../engine/multi/multi.service";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
-import { IslandSite } from "../../engine/hub/island";
-import { ProgressionService } from "../../engine/hub/progression/progression.service";
-import { SCHOOL_SITE } from "../../engine/hub/school/exam-specs";
-import { siteMapSpot } from "./hub-map/map-poi";
+import { AloftService } from "../../engine/hub/aloft/aloft.service";
+import { ArchipelService } from "../../engine/hub/archipel/archipel.service";
+import {
+  PRELUDE_PLACES,
+  insidePrelude,
+} from "../../engine/hub/prelude/prelude-catalog";
+import { PreludeService } from "../../engine/hub/prelude/prelude.service";
+import { POI_COLORS, POI_ICONS } from "./hub-map/map-icons";
+import { MapPointsService } from "./hub-map/map-points.service";
+import type { MapPoi, PoiKind } from "./hub-map/map-poi";
+import { SEA } from "./hub-map/map-tiles";
+import { MiniBackdrop } from "./hub-map/mini-backdrop";
+import { MiniInterior } from "./hub-map/mini-interior";
+import { miniPois } from "./hub-map/mini-pois";
 import { SettingsService } from "../../shared/services/settings.service";
 import {
   HubRaceMapFrame,
@@ -31,7 +43,9 @@ import {
   deepMapImage,
   drawArrow,
   drawGate,
+  drawStart,
 } from "../../engine/hub/deep/deep-map";
+import { START_ARCH } from "../../engine/hub/deep/city/city-course";
 import { DEEP_SIZE, shownLifts } from "../../engine/hub/deep/deep-layout";
 import { DeepService } from "../../engine/hub/deep/deep.service";
 import type { MinimapPaint } from "../../engine/arena/arena-mode";
@@ -42,22 +56,22 @@ const VIEW_RADIUS = 3200;
 const DEEP_VIEW = 620;
 /** Canvas size (CSS px) */
 const SIZE = 168;
-/** The sites' dots: the races' entrances pink, the village gold, a place green */
-const SITE_DOTS: Record<IslandSite["kind"], string> = {
-  race: "#ec3c78",
-  arena: "#ec3c78",
-  village: "#ffd640",
-  place: "#9be07a",
-};
-/** The weapons school's dot, the open relays' (the big map's colours) */
-const SCHOOL_DOT = "#e8732c";
-const RELAY_DOT = "#7a6cff";
+/** Une icône (px CSS), l'écart entre deux (px de carte : elles ne se touchent pas) */
+const ICON = 15;
+const ICON_APART = 620;
+/** Le défi suivi, le boss ouvert : jamais plus loin du milieu (part du rayon) */
+const RIM = 0.8;
+/** Autour d'un plan : la roche */
+const INSIDE = "#151c2c";
 
 /**
  * The island's map around the kart, scrolling with it, north up or turning with the
- * kart (the setting minimapTurn: its way up), the north's « N » on the rim: the races'
- * entrances (pink, the village gold, a place green) and the kart (an arrow its way);
- * an online party's other players, a dot of their colour (on the rim when farther).
+ * kart (the setting minimapTurn: its way up), the north's « N » on the rim. The pause's
+ * painted map and its rules (hub-map/): the same tiles, borders and icons, the kinds its
+ * legend hides hidden here too, the secrets once found; the challenge followed always
+ * shown (on the rim when farther). Under a roof: the plan of the floor the kart is on
+ * (engine/hub/interiors/), its ways out and its climbs. An online party's other
+ * players, a dot of their colour (on the rim when farther).
  * While a race is run on the island: that race's mini-map instead (its track, a dot
  * per kart).
  */
@@ -93,15 +107,31 @@ const PAINT_RGB: readonly (readonly number[])[] = [
   `,
 })
 export class HubMinimapComponent implements OnDestroy {
-  private readonly carnet = inject(CarnetService);
   private hub = inject(HubService);
   private multi = inject(MultiService);
   private readonly challenges = inject(ChallengeService);
-  private readonly progression = inject(ProgressionService);
+  private readonly points = inject(MapPointsService);
+  private readonly prelude = inject(PreludeService);
+  private readonly aloft = inject(AloftService);
+  private readonly archipel = inject(ArchipelService);
   private settings = inject(SettingsService).settings;
   private readonly canvas =
     viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
-  private image: HTMLImageElement | null = null;
+  private backdrop: MiniBackdrop | null = null;
+  private readonly interior = new MiniInterior();
+  /** Les icônes à montrer : choisies quand les points changent, pas à chaque image */
+  private readonly icons = computed(() => {
+    const veiled = this.prelude.active();
+    return miniPois(
+      veiled
+        ? this.points.pois().filter((poi) => insidePrelude(poi.x, poi.y))
+        : this.points.pois(),
+      this.points.hidden(),
+      this.points.trackedId(),
+      ICON_APART
+    );
+  });
+  private readonly sprites = new Map<PoiKind, HTMLCanvasElement>();
   private readonly deep = inject(DeepService);
   /** La carte du grand fond, dessinée une fois (encore, le village trouvé) */
   private deepImage: { image: HTMLCanvasElement; village: boolean } | null =
@@ -128,6 +158,14 @@ export class HubMinimapComponent implements OnDestroy {
   } | null = null;
 
   constructor() {
+    // (un filtre de la légende, un trésor du ciel, la fin du prélude : le fond refait)
+    effect(() => {
+      this.points.hidden();
+      this.aloft.chests();
+      this.prelude.active();
+      this.archipel.sketches();
+      this.backdrop?.touch();
+    });
     afterNextRender(() => {
       const canvas = this.canvas().nativeElement;
       const ratio = Math.min(2, window.devicePixelRatio || 1);
@@ -139,6 +177,7 @@ export class HubMinimapComponent implements OnDestroy {
 
   ngOnDestroy() {
     cancelAnimationFrame(this.frame);
+    this.backdrop?.dispose();
   }
 
   private readonly draw = () => {
@@ -161,18 +200,16 @@ export class HubMinimapComponent implements OnDestroy {
       this.drawDeep(ctx, canvas.width, deep);
       return;
     }
-    if (!this.image) {
-      this.image = new Image();
-      this.image.src = this.hub.islandAsset(info.minimap);
-    }
     const w = canvas.width;
     const c = w / 2;
-    const scale = w / (VIEW_RADIUS * 2);
+    const plan = this.hub.interior();
+    const radius = plan?.view ?? VIEW_RADIUS;
+    const scale = w / (radius * 2);
     const heading = (at.rotation * Math.PI) / 180;
     // (turning with the kart: the map turned about the kart, its way up — the
     // rotation 0 is south, so heading − π)
     const turn = this.settings().minimapTurn === "kart" ? heading - Math.PI : 0;
-    ctx.fillStyle = "#2a5f99";
+    ctx.fillStyle = plan ? INSIDE : SEA;
     ctx.fillRect(0, 0, w, w);
     ctx.save();
     if (turn) {
@@ -180,55 +217,21 @@ export class HubMinimapComponent implements OnDestroy {
       ctx.rotate(turn);
       ctx.translate(-c, -c);
     }
-    // (turned: the square drawn wider, its corners never bare)
-    const reach = turn ? VIEW_RADIUS * Math.SQRT2 : VIEW_RADIUS;
-    const pad = (reach - VIEW_RADIUS) * scale;
-    if (this.image.complete && this.image.naturalWidth > 0) {
-      const s = info.minimapScale;
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(
-        this.image,
-        (at.x - reach) / s,
-        (at.y - reach) / s,
-        (reach * 2) / s,
-        (reach * 2) / s,
-        -pad,
-        -pad,
-        w + pad * 2,
-        w + pad * 2
-      );
-    }
     const toCanvas = (x: number, y: number): [number, number] => [
-      (x - at.x + VIEW_RADIUS) * scale,
-      (y - at.y + VIEW_RADIUS) * scale,
+      (x - at.x + radius) * scale,
+      (y - at.y + radius) * scale,
     ];
-    const dot = (x: number, y: number, color: string) => {
-      const [sx, sy] = toCanvas(x, y);
-      if (Math.hypot(sx - c, sy - c) > c + 10) {
-        return;
-      }
-      ctx.beginPath();
-      ctx.arc(sx, sy, w * 0.035, 0, Math.PI * 2);
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.lineWidth = w * 0.012;
-      ctx.strokeStyle = "#140c1e";
-      ctx.stroke();
-    };
-    const found = this.carnet.places();
-    for (const site of info.sites) {
-      if (site.secret && !(site.secret in found)) {
-        continue;
-      }
-      const spot = siteMapSpot(info, site);
-      dot(spot.x, spot.y, SITE_DOTS[site.kind]);
+    ctx.save();
+    ctx.translate(c, c);
+    if (plan) {
+      this.interior.draw(ctx, w, plan, at.x, at.y, turn);
+    } else {
+      this.drawBackdrop(ctx, info, at.x, at.y, scale, w);
     }
-    // (the weapons school's range, the zones' relays open)
-    dot(SCHOOL_SITE.x, SCHOOL_SITE.y, SCHOOL_DOT);
-    for (const zone of this.progression.openRelays()) {
-      const relay = this.progression.relayOf(zone);
-      if (relay) {
-        dot(relay.x, relay.y, RELAY_DOT);
+    ctx.restore();
+    if (!plan) {
+      for (const poi of this.icons()) {
+        this.drawPoi(ctx, w, poi, ...toCanvas(poi.x, poi.y), turn);
       }
     }
     // An online party's players: their colour's dot (farther: on the rim, smaller)
@@ -253,18 +256,21 @@ export class HubMinimapComponent implements OnDestroy {
       }
     }
     // The open boss's arena: a red sign with a pulsing wave (out of sight: on the rim)
-    const boss = this.challenges.bossGuide();
+    const boss = plan ? null : this.challenges.bossGuide();
     if (boss) {
       let [bx, by] = toCanvas(boss.x, boss.y);
       const far = Math.hypot(bx - c, by - c);
-      if (far > c * 0.8) {
-        bx = c + ((bx - c) * c * 0.8) / far;
-        by = c + ((by - c) * c * 0.8) / far;
+      if (far > c * RIM) {
+        bx = c + ((bx - c) * c * RIM) / far;
+        by = c + ((by - c) * c * RIM) / far;
       }
       this.drawBossSign(ctx, w, bx, by, turn);
     }
     ctx.restore();
     this.drawNorth(ctx, w, turn);
+    if (plan && plan.storey[1] > 1) {
+      this.drawStorey(ctx, w, plan.storey);
+    }
     // The kart: an arrow its way (rotation 0: south, 90: east; turned: up)
     const angle = turn ? Math.PI : heading;
     const dx = Math.sin(angle);
@@ -282,6 +288,123 @@ export class HubMinimapComponent implements OnDestroy {
     ctx.strokeStyle = "#ff4fa0";
     ctx.stroke();
   };
+
+  /** La carte peinte de la pause, sous le kart (au point (0, 0) du canevas) */
+  private drawBackdrop(
+    ctx: CanvasRenderingContext2D,
+    info: IslandInfo,
+    x: number,
+    y: number,
+    scale: number,
+    w: number
+  ) {
+    if (!this.backdrop) {
+      this.backdrop = new MiniBackdrop(
+        VIEW_RADIUS * Math.SQRT2,
+        scale,
+        w / SIZE
+      );
+      if (info.mapTiles) {
+        void this.backdrop.load(info.mapTiles, (path) =>
+          this.hub.islandAsset(path)
+        );
+      }
+    }
+    const hidden = this.points.hidden();
+    this.backdrop.draw(ctx, x, y, {
+      passages: !hidden.has("deep"),
+      sky: !hidden.has("sky"),
+      awake: (treasure) => this.aloft.chests().has(treasure),
+      plots: info.id === "island1" ? this.archipel.sketches() : [],
+      veil: this.prelude.active() ? PRELUDE_PLACES.box : null,
+    });
+  }
+
+  /** Une icône de la grande carte ; le défi suivi reste au bord, cerclé d'or */
+  private drawPoi(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    poi: MapPoi,
+    x: number,
+    y: number,
+    turn: number
+  ) {
+    const c = w / 2;
+    const tracked = poi.id === this.points.trackedId();
+    const size = (ICON * w) / SIZE;
+    const far = Math.hypot(x - c, y - c);
+    if (far > c + size && !tracked) {
+      return;
+    }
+    if (tracked && far > c * RIM) {
+      x = c + ((x - c) * c * RIM) / far;
+      y = c + ((y - c) * c * RIM) / far;
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    // (droite, quel que soit le sens de la carte)
+    ctx.rotate(-turn);
+    if (tracked) {
+      ctx.beginPath();
+      ctx.arc(0, 0, size * 0.66, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffc83d";
+      ctx.fill();
+    }
+    ctx.drawImage(this.sprite(poi.kind), -size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
+
+  /** L'icône d'un genre, dessinée une fois */
+  private sprite(kind: PoiKind): HTMLCanvasElement {
+    let sprite = this.sprites.get(kind);
+    if (!sprite) {
+      sprite = document.createElement("canvas");
+      sprite.width = sprite.height = 48;
+      const pen = sprite.getContext("2d");
+      if (pen) {
+        pen.beginPath();
+        pen.arc(24, 24, 21.5, 0, Math.PI * 2);
+        pen.fillStyle = POI_COLORS[kind];
+        pen.fill();
+        pen.lineWidth = 5;
+        pen.strokeStyle = "#140c1e";
+        pen.stroke();
+        pen.translate(10.8, 10.8);
+        pen.scale(1.1, 1.1);
+        pen.lineWidth = 2.6;
+        pen.lineCap = "round";
+        pen.lineJoin = "round";
+        pen.stroke(new Path2D(POI_ICONS[kind]));
+      }
+      this.sprites.set(kind, sprite);
+    }
+    return sprite;
+  }
+
+  /** L'étage où l'on est, en bas du rond : « 2/3 » */
+  private drawStorey(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    [storey, count]: readonly [number, number]
+  ) {
+    const size = w * 0.085;
+    const y = w * 0.9;
+    ctx.beginPath();
+    ctx.roundRect(
+      w / 2 - size * 1.35,
+      y - size * 0.75,
+      size * 2.7,
+      size * 1.5,
+      size
+    );
+    ctx.fillStyle = "rgba(8, 18, 29, 0.86)";
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `900 ${Math.round(size)}px "Exo 2", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${storey}/${count}`, w / 2, y + size * 0.05);
+  }
 
   /** Le grand fond : sa carte autour du kart, ses colonnes de bulles */
   private drawDeep(
@@ -314,6 +437,12 @@ export class HubMinimapComponent implements OnDestroy {
         size
       );
     }
+    drawStart(
+      ctx,
+      (START_ARCH.u - at.u) * scale,
+      (START_ARCH.v - at.v) * scale,
+      w * 0.04
+    );
     for (const gate of shownLifts(this.deep.zones())) {
       // (hors de vue : sur le bord, plus petite)
       const x = (gate.u - at.u) * scale;
@@ -445,7 +574,10 @@ export class HubMinimapComponent implements OnDestroy {
     if (track?.id !== course.id || track.image.width !== canvas.width) {
       // (as it is seen: up the gorge's wall on its face, not in its sheet)
       const line = course.mapLine ?? course.racingLine.points;
-      const frame = frameRaceMap(line, canvas.width);
+      const ways = (course.ways ?? []).map(({ from, to, line: way }) =>
+        way.points.slice(from, to + 1)
+      );
+      const frame = frameRaceMap([...line, ...ways.flat()], canvas.width);
       const image = document.createElement("canvas");
       image.width = canvas.width;
       image.height = canvas.width;
@@ -459,7 +591,8 @@ export class HubMinimapComponent implements OnDestroy {
           frame,
           line,
           course.checkpoints.at(-1) ?? null,
-          course.over
+          course.over,
+          ways
         );
       }
       track = this.raceTrack = { id: course.id, image, frame };

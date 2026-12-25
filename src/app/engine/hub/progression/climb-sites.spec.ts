@@ -2,7 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { Driver } from "../../models/driver";
 import { DriverJson } from "../../models/gameData";
 import { MoveAction, Racer, RotateDirection } from "../../models/racer";
-import { Difficulty } from "../../models/rules";
+import { ROAM_CLASS } from "../../models/rules";
 import { gridRacer } from "../../race/starting-grid";
 import { AudioService } from "../../services/audio.service";
 import { DriverService } from "../../services/driver.service";
@@ -147,7 +147,7 @@ describe("les lieux à grimper", () => {
 
   function put(site: ClimbSite, x: number, y: number, turn: number) {
     const at = onMap(site, x, y);
-    racer = gridRacer([], Difficulty.cc100, driver, at, wayOf(site, turn), {});
+    racer = gridRacer([], ROAM_CLASS, driver, at, wayOf(site, turn), {});
     racer.x = racer.prevX = at.x;
     racer.y = racer.prevY = at.y;
     service.resetHeight(racer);
@@ -195,16 +195,39 @@ describe("les lieux à grimper", () => {
     CLIMB_WALLS.find((wall) => wall.id === id)!;
 
   /**
-   * Un pilote qui suit le chemin d'un lieu. `slow` : il ne regarde que tous les tant de
+   * La montée d'un bon pilote : la trajectoire jouée en jeu à la manette (27,0 s en 100cc, 22 en 200cc) — large
+   * avant chaque paroi, et droit dedans sans s'arrêter pour s'aligner
+   */
+  const TIDY: Way = [
+    "ermitage-1",
+    [70, 45],
+    [200, 120],
+    [262, 205],
+    [256, 262],
+    "ermitage-2",
+    [70, 262],
+    [-60, 215],
+    [-120, 205],
+    [-152, 245],
+    "ermitage-3",
+    [-168, 360],
+    [-184, 405],
+    [-168, 440],
+    "ermitage-4",
+    [-48, 455],
+  ];
+
+  /**
+   * Un pilote qui suit le chemin d'un lieu (`tidy` : la trajectoire d'un bon pilote). `slow` : il ne regarde que tous les tant de
    * pas ; `wild` : il vise de travers d'autant (degrés, px). Rend ses pas, −1 : pas arrivé
    */
   function climbUp(
     site: ClimbSite,
-    pilot: { slow: number; wild: number; luck: () => number },
+    pilot: { slow: number; wild: number; luck: () => number; tidy?: boolean },
     most = 60 * 150,
     each?: () => boolean
   ): number {
-    const way = WAYS[site.id];
+    const way = pilot.tidy ? TIDY : WAYS[site.id];
     let at = 0;
     let held = NOTHING;
     let error = 0;
@@ -245,9 +268,15 @@ describe("les lieux à grimper", () => {
       if (k % pilot.slow === 0) {
         error = (pilot.luck() - 0.5) * 2 * pilot.wild;
         let left: number;
+        // (loin de quoi : le rayon du virage qu'il lui reste à faire)
+        let far = 60;
         if (climber.climb) {
           const { u, dir } = climber.climb;
           left = Math.max(-30, Math.min(30, -u * 2)) + error - dir;
+        } else if (wall && pilot.tidy) {
+          const { u } = wallPoint(wall, racer.x, racer.y);
+          const turn = Math.max(-25, Math.min(25, u * 1.2));
+          left = wrap(wall.way - turn - racer.rotation);
         } else {
           let target: { x: number; y: number };
           if (wall) {
@@ -267,10 +296,19 @@ describe("les lieux à grimper", () => {
             (Math.atan2(target.x - racer.x, target.y - racer.y) * 180) /
             Math.PI;
           left = wrap(aim + error - racer.rotation);
+          far = Math.hypot(target.x - racer.x, target.y - racer.y);
         }
+        // (en 200cc il lève le pied avant un virage serré, et freine s'il va trop vite)
+        const bend =
+          0.035 *
+          (far /
+            (2 * Math.max(0.05, Math.sin((Math.abs(left) * Math.PI) / 180))));
+        const allowed = Math.max(0.55, (bend * 0.5) / (1 + bend / 12));
         held = {
           ...NOTHING,
-          forward: Math.abs(left) < 75 || climber.on,
+          forward:
+            climber.on || (Math.abs(left) < 75 && racer.speed <= allowed),
+          back: !climber.on && !racer.airborne && racer.speed > allowed * 1.2,
           left: left > 4,
           right: left < -4,
         };
@@ -703,6 +741,7 @@ describe("les lieux à grimper", () => {
       slow: number;
       wild: number;
       luck: () => number;
+      tidy?: boolean;
     }) => {
       put(site, 0, -88, 0);
       const progress = new TrialProgress(run, run.finish.half);
@@ -714,12 +753,13 @@ describe("les lieux à grimper", () => {
       expect(end).toBe(true);
       return ticks / 60;
     };
-    const clean = ride({ slow: 1, wild: 0, luck: luckOf(1) });
+    const clean = ride({ slow: 1, wild: 0, luck: luckOf(1), tidy: true });
     const plain = Array.from({ length: 12 }, (_, k) =>
       ride({ slow: 14, wild: 24, luck: luckOf(k * 101 + 9) })
     ).sort((a, b) => a - b);
-    console.log("ascension", clean, plain);
-    expect(Math.abs(clean - run.time)).toBeLessThan(4);
+    expect(Math.abs(clean - run.time)).toBeLessThan(2);
+    // (l'or se mérite : pas pour un pilote distrait)
+    expect(plain[0]).toBeGreaterThan(run.time * CLIMB_MEDALS[2]);
     expect(plain[8]).toBeLessThan(run.time * CLIMB_MEDALS[0]);
     expect(CLIMB_MEDALS[2]).toBeGreaterThan(1.05);
   });

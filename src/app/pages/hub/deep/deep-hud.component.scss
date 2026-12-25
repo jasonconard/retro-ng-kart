@@ -45,3 +45,11 @@
     font-size: 22px;
   }
 }
+
+// (une fenêtre étroite : sous la barre du haut, comme le panneau des défis, jamais sur
+// le nom du lieu ni sur l'heure)
+@media (max-width: 1280px) {
+  :host-context(.hub:not(.touch)) {
+    top: calc(var(--safe-top) + 70px);
+  }
+}

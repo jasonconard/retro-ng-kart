@@ -63,6 +63,69 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "A shadow sweeps over the peaks…",
     tip: "Keep a missile for when it lands. Its shadow freezes: move away. The wind rises: get behind a rock! On the way up, change lanes as soon as a stone is announced, then ram it in its nest.",
   },
+  "roi-champignon": {
+    defeat: "THE KING GOT YOU",
+    tagline:
+      "He rules the mushroom forest and never sits still. No item can reach him: aim for his crown.",
+    boxes: "shields and boosts",
+    weakness: "land on his crown",
+    noticeTitle: "The mushroom ring is waking up…",
+    tip: "Drive onto a cap of his ring, facing him: you land on his crown. Three kings? The real one is the only one with a shadow. As a giant, his steps send out waves: jump. Once he is tiny, catch him when he trips.",
+  },
+  colosse: {
+    defeat: "THE COLOSSUS FROZE YOU",
+    tagline:
+      "A walking mountain that charges without looking. Its ice armour stops everything: shatter it.",
+    boxes: "shields, boosts, a few missiles",
+    weakness: "its heart, once it is down",
+    noticeTitle: "A mountain has stood up in the tundra…",
+    tip: "When it paws the ground, put a rock between the two of you: it shatters against it, then ram its heart twice. In the blizzard, look for its glow and light three fires. At the end your studs grip the ice: catch its heart.",
+  },
+  "titan-lave": {
+    defeat: "THE TITAN GOT YOU",
+    tagline:
+      "He sleeps in his lake of lava, at the foot of the volcano. His fists are as hard as rock… until steam cools them down.",
+    boxes: "missiles, shields and boosts",
+    weakness: "a fist frozen by a geyser",
+    noticeTitle: "The ground rumbles at the foot of the volcano…",
+    tip: "Stay on a geyser until his circle turns blue, then get away: his fist freezes, ram it. The lava rises? Climb onto a mound. At the end, take the ledge and never slow down.",
+  },
+  capitaine: {
+    defeat: "THE CAPTAIN SANK YOU",
+    tagline:
+      "His galleon broke apart on the shore, but he is still in command. Send his barrels back, then board him.",
+    boxes: "shields, boosts, a few missiles",
+    weakness: "when he is dazed or stuck",
+    noticeTitle: "A green glow on the shore…",
+    tip: "Ram a barrel while facing the cannons: it flies back into the hull. Two barrels from the fuse-bearers and the gate opens: climb the ramp. Jump the anchor's chain, then ram him while the anchor is stuck. On deck, get into the green lane.",
+  },
+  "dj-neon": {
+    defeat: "DJ NÉON THREW YOU OFF BEAT",
+    tagline:
+      "He plays so loud that the whole city dances and never sleeps. Steal his rhythm, then unplug his speakers.",
+    boxes: "shields, boosts, a few missiles",
+    weakness: "when his image scrambles",
+    noticeTitle: "Music on the rooftops…",
+    tip: "On the strong beat, be on a golden tile, never on a red one. Steal enough rhythm and his plugs drop onto the floor: drive into them, one after the other. His image scrambles: ram him twice, and he switches tracks. Jump the lasers, or let them pass inside the green ring.",
+  },
+  moissonneuse: {
+    defeat: "THE HARVESTER MOWED YOU DOWN",
+    tagline:
+      "She left her farm one night, and took the village tractor with her. She charges anything that moves, head down… without looking where she is going.",
+    boxes: "shields, boosts, a few missiles",
+    weakness: "when she has stalled, from behind",
+    noticeTitle: "An engine rumbles behind the fields…",
+    tip: "When she lowers her head, put a boulder between the two of you: she rams it. Three crashes break her blades; after that she stalls, and you get two hits on her engine, at the back. Once she runs wild, only a whole boulder stops her.",
+  },
+  "carpe-celeste": {
+    defeat: "THE CARP SWEPT YOU AWAY",
+    tagline:
+      "She swims in the sky, and in the earth as if it were water. They say she once climbed the great waterfall, only once.",
+    boxes: "shields, boosts, a few missiles",
+    weakness: "her golden scales, when she drinks",
+    noticeTitle: "A huge shadow swims over the cherry trees…",
+    tip: "Her shadow follows you: the moment it freezes, change course. When she is thirsty, drive along her back and tear off her golden scales, two at most before she leaves. Caught in a bubble? Tap jump fast. At the end your claws grip the water: climb, and go through the gaps in the waves.",
+  },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:

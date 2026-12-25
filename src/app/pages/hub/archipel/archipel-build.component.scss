@@ -1,0 +1,414 @@
+@use "build" as *;
+
+// L'écran de la construction : la vue du ciel, la barre, les onglets, annuler et
+// refaire, Essayer. Ce que partagent les onglets : _build.scss.
+
+:host {
+  --u: clamp(0.64px, min(100vw / 1920, 100dvh / 1080), 1.2px);
+
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  color: $rr-text;
+  font-family: $rr-font;
+  text-shadow: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@include build-button;
+@include build-eyebrow;
+@include build-pad-key;
+@include build-name;
+
+.sky {
+  position: absolute;
+  inset: 0;
+  outline: none;
+  touch-action: none;
+  cursor: crosshair;
+
+  &.erase {
+    cursor: not-allowed;
+  }
+}
+
+.reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px rgba(8, 18, 29, 0.6),
+    inset 0 0 0 2px rgba(8, 18, 29, 0.6);
+  pointer-events: none;
+}
+
+// ---- La barre ----
+
+.bar {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: u(14);
+  height: u(96);
+  padding: 0 max(#{u(56)}, var(--safe-right)) 0 max(#{u(56)}, var(--safe-left));
+  border-bottom: 2px solid $rr-gold;
+  background: $glass;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: u(46);
+  height: u(46);
+  border: 1.5px solid $rr-line;
+  border-radius: 50%;
+  background: #0b1826;
+  font-size: u(22);
+
+  &:disabled {
+    color: $rr-text-3;
+  }
+}
+
+// (son mot : un téléphone couché seulement, au bas de la colonne)
+.back span {
+  display: none;
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  .small {
+    display: none;
+  }
+}
+
+.tabs {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: u(8);
+  height: u(96);
+  transform: translateX(-50%);
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: u(10);
+  height: 100%;
+  padding: 0 u(22);
+  color: $rr-text-2;
+  font-size: text(20);
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+
+  app-icon {
+    font-size: u(24);
+  }
+  &.on {
+    border-bottom: 4px solid $rr-gold;
+    background: linear-gradient(
+      to top,
+      rgba(255, 200, 61, 0.2),
+      rgba(255, 200, 61, 0)
+    );
+    color: $rr-gold;
+  }
+}
+
+.history {
+  position: absolute;
+  top: u(25);
+  right: calc(max(#{u(56)}, var(--safe-right)) + #{u(156)});
+  display: flex;
+  gap: u(12);
+
+  .paint {
+    display: none;
+    color: $rr-gold;
+  }
+}
+
+.try {
+  @include rr-button-gold;
+  position: absolute;
+  top: u(22);
+  right: max(#{u(56)}, var(--safe-right));
+  width: u(144);
+  height: u(52);
+  min-height: 0;
+  padding: 0;
+  border-radius: u(26);
+  font-size: text(18);
+
+  &:disabled {
+    filter: grayscale(0.8) brightness(0.7);
+  }
+}
+
+.race {
+  @include rr-button-gold;
+  position: absolute;
+  right: max(#{u(32)}, var(--safe-right));
+  bottom: calc(#{u(280)});
+  width: u(380);
+  height: u(56);
+  min-height: 0;
+  border-radius: u(4) u(14) u(4) u(14);
+  font-size: text(20);
+}
+
+.fault {
+  position: absolute;
+  top: u(112);
+  left: 50%;
+  margin: 0;
+  padding: u(8) u(18);
+  border: 1.5px solid $rr-red;
+  border-radius: 999px;
+  background: rgba(8, 18, 29, 0.95);
+  font-size: text(15);
+  font-weight: 700;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+// ---- Un téléphone ----
+
+@media #{$phone} {
+  :host {
+    --u: 1px;
+  }
+
+  .history {
+    gap: 8px;
+
+    .round {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: $glass;
+      font-size: 20px;
+    }
+    .paint {
+      display: grid;
+    }
+  }
+
+  .fault {
+    top: auto;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .tab {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 700;
+    font-style: normal;
+    text-transform: none;
+
+    app-icon {
+      font-size: 22px;
+    }
+  }
+}
+
+@media #{$landscape} {
+  :host {
+    --column: calc(76px + var(--safe-left));
+  }
+
+  .bar {
+    display: contents;
+  }
+  .title {
+    display: none;
+  }
+
+  // La colonne : Essayer, les onglets, Quitter
+  .try {
+    top: 0;
+    right: auto;
+    left: 0;
+    flex-direction: column;
+    gap: 4px;
+    width: var(--column);
+    height: 70px;
+    padding-left: var(--safe-left);
+    border: 0;
+    border-radius: 0;
+    font-size: 13px;
+    text-transform: none;
+
+    app-icon {
+      font-size: 22px;
+    }
+  }
+  .tabs {
+    top: 70px;
+    bottom: 64px;
+    left: 0;
+    flex-direction: column;
+    gap: 0;
+    width: var(--column);
+    height: auto;
+    padding-left: var(--safe-left);
+    border-right: 1.5px solid $rr-line;
+    background: $rr-bg;
+    transform: none;
+  }
+  .tab {
+    flex: 1;
+    width: 100%;
+
+    &.on {
+      border-bottom: 0;
+      border-left: 4px solid $rr-gold;
+      padding-right: 4px;
+      background: $gold-tint;
+    }
+  }
+  .back {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: var(--column);
+    height: 64px;
+    padding-left: var(--safe-left);
+    border: 0;
+    border-right: 1.5px solid $rr-line;
+    border-radius: 0;
+    background: $rr-bg;
+    color: $rr-text-2;
+    align-content: center;
+    gap: 4px;
+
+    span {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+    }
+  }
+
+  .history {
+    top: 12px;
+    right: max(8px, var(--safe-right));
+  }
+  .fault {
+    bottom: calc(118px + var(--safe-bottom));
+  }
+  .race {
+    right: max(68px, calc(var(--safe-right) + 60px));
+    bottom: calc(118px + var(--safe-bottom));
+    width: 150px;
+    height: 46px;
+    font-size: 16px;
+  }
+}
+
+@media #{$portrait} {
+  .bar {
+    gap: 10px;
+    height: calc(64px + var(--safe-top));
+    padding: var(--safe-top) 12px 0;
+  }
+  .round.back {
+    width: 44px;
+    height: 44px;
+    background: $glass;
+    font-size: 20px;
+  }
+  .title {
+    flex: 1;
+    margin-right: 127px;
+
+    .wide {
+      display: none;
+    }
+    .small {
+      display: block;
+      overflow: hidden;
+      letter-spacing: 0;
+      text-overflow: ellipsis;
+      text-transform: none;
+      white-space: nowrap;
+    }
+    .name {
+      width: 100%;
+      font-size: 20px;
+    }
+  }
+  .try {
+    top: calc(10px + var(--safe-top));
+    right: 12px;
+    width: 117px;
+    height: 44px;
+    border-radius: 22px;
+    font-size: 15px;
+  }
+  .history {
+    top: calc(76px + var(--safe-top));
+    right: auto;
+    left: 12px;
+  }
+  .fault {
+    bottom: calc(320px + var(--safe-bottom));
+  }
+  .race {
+    top: calc(76px + var(--safe-top));
+    right: 12px;
+    bottom: auto;
+    width: 130px;
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .tabs {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    gap: 0;
+    height: calc(64px + var(--safe-bottom));
+    padding-bottom: var(--safe-bottom);
+    border-top: 1.5px solid $rr-line;
+    background: $rr-bg;
+    transform: none;
+  }
+  .tab {
+    flex: 1;
+
+    &.on {
+      border-top: 3px solid $rr-gold;
+      border-bottom: 0;
+      background: $gold-tint;
+    }
+  }
+}

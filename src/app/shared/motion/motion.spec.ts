@@ -58,10 +58,12 @@ describe("menu motion", () => {
   it("brings a tab's content from the side of the tab chosen", () => {
     const order = PAUSE_TABS.map((t) => t.id);
     expect(tabEnterClass(order, undefined, "map")).toBe("mm-content-in");
-    expect(tabEnterClass(order, "map", "challenges")).toBe("mm-from-right");
+    expect(tabEnterClass(order, "map", "progression")).toBe("mm-from-right");
     expect(tabEnterClass(order, "options", "map")).toBe("mm-from-left");
-    expect(tabEnterClass(order, "garage", "carnet")).toBe("mm-from-left");
-    expect(tabEnterClass(order, "carnet", "options")).toBe("mm-from-right");
+    expect(tabEnterClass(order, "garage", "progression")).toBe("mm-from-left");
+    expect(tabEnterClass(order, "progression", "options")).toBe(
+      "mm-from-right"
+    );
   });
 
   it("tells the garage's stats that went up or down", () => {

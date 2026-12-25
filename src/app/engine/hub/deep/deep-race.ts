@@ -21,11 +21,11 @@ export const RING_COUNT = 12;
 export const RING_RADIUS = 21;
 /** Au-delà : la ronde est abandonnée (s) */
 export const ROUND_LIMIT = 90;
-/** Les médailles (s) et leurs pièces */
+/** Les médailles (s) et leurs pièces, pour la balade en 200cc (deepTop) */
 export const ROUND_MEDALS = [
-  { id: "or", time: 22, coins: 300 },
-  { id: "argent", time: 27, coins: 150 },
-  { id: "bronze", time: 40, coins: 80 },
+  { id: "or", time: 17, coins: 300 },
+  { id: "argent", time: 22, coins: 150 },
+  { id: "bronze", time: 34, coins: 80 },
 ] as const;
 export type RoundMedal = (typeof ROUND_MEDALS)[number]["id"];
 

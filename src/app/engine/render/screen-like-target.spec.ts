@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bgraToRgba, likeScreen } from "./screen-like-target";
+import { likeScreen } from "./screen-like-target";
 
 const target = () => ({
   samples: 0,
@@ -63,13 +63,5 @@ describe("Les constructions TSL partagées avec l'écran", () => {
     expect(contexts.get(like).stateKey).toBe("default");
     expect(contexts.get(other).stateKey).toBe("other");
     expect(contexts.get(null).stateKey).toBe("default");
-  });
-});
-
-describe("bgraToRgba", () => {
-  it("swaps red and blue", () => {
-    expect([...bgraToRgba(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]))]).toEqual([
-      3, 2, 1, 4, 7, 6, 5, 8,
-    ]);
   });
 });

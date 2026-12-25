@@ -8,7 +8,9 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint",
-    "lint:fix": "ng lint --fix"
+    "lint:fix": "ng lint --fix",
+    "apk": "ng build && cap sync android && node tools/android/build-apk.mjs",
+    "apk:install": "adb install -r dist/roam-riders.apk"
   },
   "private": true,
   "engines": {
@@ -22,6 +24,8 @@
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
     "@angular/service-worker": "^22.3.0",
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0",
     "@lucide/angular": "^1.84.0",
     "peerjs": "^1.5.5",
     "rxjs": "~7.8.2",
@@ -36,6 +40,7 @@
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
+    "@capacitor/cli": "9.2.0",
     "@elevenlabs/elevenlabs-js": "^2.85.0",
     "@eslint/js": "^9.39.5",
     "@types/three": "^0.187.0",

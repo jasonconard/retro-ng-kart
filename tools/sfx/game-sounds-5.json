@@ -1,0 +1,722 @@
+[
+ {
+  "group": "Le Roi champignon",
+  "sounds": [
+   {
+    "id": "roi-grogne",
+    "name": "Le roi grogne",
+    "when": "À chaque nouvelle phase : un vieux champignon bourru",
+    "versions": [
+     [
+      {
+       "fs": 842313,
+       "long": 1.5,
+       "pitch": -4,
+       "fx": "lowpass=f=3500"
+      }
+     ],
+     [
+      {
+       "fs": 801959,
+       "long": 1.3,
+       "pitch": -3,
+       "fx": "lowpass=f=3500"
+      }
+     ],
+     [
+      {
+       "fs": 612686,
+       "long": 1.7,
+       "pitch": -5,
+       "fx": "lowpass=f=3500"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "roi-bond",
+    "name": "Il prépare son bond",
+    "when": "Le pied se tasse avant le saut ; part dès l'annonce",
+    "versions": [
+     [
+      {
+       "fs": 501012,
+       "long": 1.1,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 664929,
+       "long": 1.1,
+       "pitch": -2,
+       "at": 3.2,
+       "fx": "lowpass=f=4000"
+      }
+     ],
+     [
+      {
+       "fs": 501015,
+       "long": 0.9,
+       "pitch": -2
+      },
+      {
+       "fs": 676988,
+       "long": 0.9,
+       "pitch": -7,
+       "gain": 0.35,
+       "fx": "lowpass=f=3000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "roi-retombe",
+    "name": "Il retombe",
+    "when": "Mou et lourd, après un bond",
+    "versions": [
+     [
+      {
+       "fs": 504626,
+       "long": 1.0,
+       "pitch": -5,
+       "at": 0.25
+      },
+      {
+       "fs": 728541,
+       "long": 0.6,
+       "pitch": -4,
+       "gain": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 388021,
+       "long": 1.0,
+       "pitch": -5
+      },
+      {
+       "fs": 248253,
+       "long": 0.7,
+       "pitch": -5,
+       "gain": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 732783,
+       "long": 1.1,
+       "pitch": -2,
+       "fx": "lowpass=f=2500"
+      },
+      {
+       "fs": 344669,
+       "long": 0.5,
+       "pitch": -5,
+       "gain": 0.7
+      }
+     ]
+    ]
+   },
+   {
+    "id": "roi-touche",
+    "name": "Coup sur la couronne",
+    "when": "On retombe sur son chapeau : un point de vie en moins",
+    "versions": [
+     [
+      {
+       "fs": 456444,
+       "long": 0.5,
+       "pitch": -2,
+       "at": 0.5
+      },
+      {
+       "fs": 442907,
+       "long": 0.4,
+       "pitch": -8,
+       "gain": 0.6,
+       "delay": 0.1,
+       "fx": "lowpass=f=3500"
+      }
+     ],
+     [
+      {
+       "fs": 319785,
+       "long": 0.5,
+       "pitch": -3
+      },
+      {
+       "fs": 852641,
+       "long": 0.6,
+       "pitch": -6,
+       "gain": 0.6,
+       "delay": 0.1,
+       "fx": "lowpass=f=3500"
+      }
+     ],
+     [
+      {
+       "fs": 388035,
+       "long": 0.6,
+       "pitch": -2
+      },
+      {
+       "fs": 801959,
+       "long": 0.6,
+       "pitch": 1,
+       "gain": 0.6,
+       "delay": 0.1,
+       "fx": "lowpass=f=3500"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "roi-grandit",
+    "name": "Il grandit",
+    "when": "Il devient géant (phase 3)",
+    "versions": [
+     [
+      {
+       "fs": 479160,
+       "long": 1.6,
+       "pitch": -5,
+       "fx": "lowpass=f=4500"
+      }
+     ],
+     [
+      {
+       "fs": 233201,
+       "long": 2.2,
+       "pitch": -5,
+       "fx": "lowpass=f=4000"
+      }
+     ],
+     [
+      {
+       "fs": 469427,
+       "long": 1.6,
+       "pitch": -4
+      },
+      {
+       "fs": 501012,
+       "long": 1.8,
+       "pitch": -7,
+       "gain": 0.6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "roi-pas",
+    "name": "Pas de géant",
+    "when": "Chaque pas, et l'onde à sauter",
+    "versions": [
+     [
+      {
+       "fs": 732783,
+       "long": 1.0,
+       "pitch": -6,
+       "fx": "lowpass=f=1800"
+      }
+     ],
+     [
+      {
+       "fs": 395025,
+       "long": 1.0,
+       "pitch": -5
+      },
+      {
+       "fs": 348946,
+       "long": 0.8,
+       "pitch": -10,
+       "gain": 0.2,
+       "delay": 0.05,
+       "fx": "lowpass=f=3000"
+      }
+     ],
+     [
+      {
+       "fs": 504617,
+       "long": 0.9,
+       "pitch": -5
+      },
+      {
+       "fs": 728541,
+       "long": 0.6,
+       "pitch": -7,
+       "gain": 0.8
+      }
+     ]
+    ]
+   },
+   {
+    "id": "roi-trebuche",
+    "name": "Il trébuche",
+    "when": "Le géant touché s'écroule",
+    "versions": [
+     [
+      {
+       "fs": 504627,
+       "long": 1.6,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 210867,
+       "long": 2.2,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 664929,
+       "long": 0.8,
+       "pitch": -4,
+       "at": 3.75,
+       "gain": 0.6,
+       "fx": "lowpass=f=3500"
+      },
+      {
+       "fs": 504626,
+       "long": 1.1,
+       "pitch": -7,
+       "at": 0.3,
+       "delay": 0.6
+      },
+      {
+       "fs": 388021,
+       "long": 0.9,
+       "pitch": -7,
+       "gain": 0.7,
+       "delay": 0.75
+      }
+     ]
+    ]
+   },
+   {
+    "id": "roi-fuite",
+    "name": "Le petit roi s'enfuit",
+    "when": "Battu, tout petit, dans l'herbe",
+    "versions": [
+     [
+      {
+       "fs": 781080,
+       "long": 1.8,
+       "pitch": 5
+      },
+      {
+       "fs": 442907,
+       "long": 0.35,
+       "pitch": 2,
+       "gain": 0.5,
+       "fx": "lowpass=f=5000"
+      },
+      {
+       "fs": 442907,
+       "long": 0.35,
+       "pitch": 4,
+       "gain": 0.4,
+       "delay": 0.7,
+       "fx": "lowpass=f=5000"
+      }
+     ],
+     [
+      {
+       "fs": 392495,
+       "long": 0.8,
+       "pitch": -3,
+       "fx": "lowpass=f=6000"
+      },
+      {
+       "fs": 852641,
+       "long": 0.5,
+       "pitch": 2,
+       "gain": 0.5
+      },
+      {
+       "fs": 489936,
+       "long": 0.4,
+       "gain": 0.4,
+       "delay": 0.6
+      }
+     ],
+     [
+      {
+       "fs": 878726,
+       "long": 1.8,
+       "pitch": 6,
+       "fx": "lowpass=f=6000"
+      },
+      {
+       "fs": 801959,
+       "long": 0.45,
+       "pitch": 7,
+       "gain": 0.5
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Les chapeaux, les spores et les faux rois",
+  "sounds": [
+   {
+    "id": "roi-chapeaux",
+    "name": "Des chapeaux sortent de terre",
+    "when": "La ronde de champignons à rebonds",
+    "versions": [
+     [
+      {
+       "fs": 387083,
+       "long": 0.4,
+       "pitch": -4
+      },
+      {
+       "fs": 380324,
+       "long": 0.5,
+       "pitch": 2,
+       "gain": 0.7,
+       "delay": 0.18
+      }
+     ],
+     [
+      {
+       "fs": 651293,
+       "long": 0.6,
+       "pitch": -6,
+       "fx": "lowpass=f=4000"
+      },
+      {
+       "fs": 622150,
+       "long": 0.3,
+       "pitch": -4,
+       "gain": 0.7,
+       "delay": 0.25
+      }
+     ],
+     [
+      {
+       "fs": 348946,
+       "long": 0.9,
+       "pitch": -8,
+       "gain": 0.6,
+       "fx": "lowpass=f=4000"
+      },
+      {
+       "fs": 164684,
+       "long": 0.4,
+       "pitch": -3,
+       "delay": 0.15
+      },
+      {
+       "fs": 164684,
+       "long": 0.4,
+       "pitch": 1,
+       "gain": 0.7,
+       "delay": 0.4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "roi-rebond",
+    "name": "Rebond sur un chapeau",
+    "when": "Plus haut que sur les champignons de la forêt",
+    "versions": [
+     [
+      {
+       "fs": 878410,
+       "long": 0.6,
+       "pitch": -2
+      }
+     ],
+     [
+      {
+       "fs": 718596,
+       "long": 0.6
+      },
+      {
+       "fs": 319785,
+       "long": 0.4,
+       "gain": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 241869,
+       "long": 0.4,
+       "pitch": -2
+      },
+      {
+       "fs": 380324,
+       "long": 0.5,
+       "pitch": -2,
+       "gain": 0.7
+      }
+     ]
+    ]
+   },
+   {
+    "id": "roi-spores",
+    "name": "Souffle de spores",
+    "when": "Un nuage est annoncé, puis sort",
+    "versions": [
+     [
+      {
+       "fs": 532234,
+       "long": 0.8,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 368498,
+       "long": 1.15,
+       "pitch": -6,
+       "fx": "lowpass=f=3500"
+      }
+     ],
+     [
+      {
+       "fs": 446482,
+       "long": 0.9,
+       "pitch": -6,
+       "fx": "lowpass=f=4000"
+      },
+      {
+       "fs": 494789,
+       "long": 0.7,
+       "pitch": -3,
+       "gain": 0.6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "roi-disparait",
+    "name": "Il disparaît, il reparaît",
+    "when": "Les trois rois se mélangent ; le même son pour les deux",
+    "versions": [
+     [
+      {
+       "fs": 208111,
+       "long": 0.8,
+       "fx": "highpass=f=90"
+      }
+     ],
+     [
+      {
+       "fs": 643876,
+       "long": 0.8,
+       "pitch": -2
+      }
+     ],
+     [
+      {
+       "fs": 494788,
+       "long": 0.7,
+       "pitch": -2
+      },
+      {
+       "fs": 344669,
+       "long": 0.5,
+       "pitch": -2,
+       "gain": 0.8,
+       "delay": 0.2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "roi-faux",
+    "name": "Un faux roi éclate",
+    "when": "Il n'avait pas d'ombre : il part en spores",
+    "versions": [
+     [
+      {
+       "fs": 248253,
+       "long": 0.6,
+       "pitch": 2
+      },
+      {
+       "fs": 532234,
+       "long": 0.8,
+       "pitch": -2,
+       "gain": 0.8,
+       "delay": 0.06
+      }
+     ],
+     [
+      {
+       "fs": 159646,
+       "long": 0.45,
+       "pitch": -2,
+       "at": 0.17,
+       "fx": "lowpass=f=5000"
+      },
+      {
+       "fs": 446482,
+       "long": 0.8,
+       "pitch": -4,
+       "gain": 0.6,
+       "delay": 0.08,
+       "fx": "lowpass=f=4500"
+      }
+     ],
+     [
+      {
+       "fs": 202230,
+       "long": 0.3,
+       "pitch": -7
+      },
+      {
+       "fs": 532234,
+       "long": 0.8,
+       "pitch": -5,
+       "delay": 0.04
+      },
+      {
+       "fs": 755503,
+       "long": 0.6,
+       "pitch": -3,
+       "at": 0.7,
+       "gain": 0.25,
+       "delay": 0.15,
+       "fx": "lowpass=f=5000"
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Rapetisser (en balade)",
+  "sounds": [
+   {
+    "id": "kart-rapetisse",
+    "name": "Le kart rapetisse",
+    "when": "La touche ; environ 8 secondes tout petit",
+    "versions": [
+     [
+      {
+       "fs": 765811,
+       "long": 0.6,
+       "pitch": -2,
+       "fx": "lowpass=f=4500"
+      },
+      {
+       "fs": 609207,
+       "long": 0.2,
+       "pitch": 2,
+       "gain": 0.8,
+       "delay": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 691796,
+       "long": 0.35
+      },
+      {
+       "fs": 691778,
+       "long": 0.35,
+       "gain": 0.95,
+       "delay": 0.1
+      },
+      {
+       "fs": 441138,
+       "long": 0.35,
+       "pitch": 3,
+       "gain": 0.9,
+       "delay": 0.2
+      },
+      {
+       "fs": 441138,
+       "long": 0.6,
+       "gain": 0.9,
+       "delay": 0.3
+      }
+     ],
+     [
+      {
+       "fs": 82124,
+       "long": 0.7,
+       "pitch": -3,
+       "fx": "lowpass=f=4500"
+      },
+      {
+       "fs": 447910,
+       "long": 0.2,
+       "pitch": -3,
+       "gain": 0.7,
+       "delay": 0.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-regrandit",
+    "name": "Le kart regrandit",
+    "when": "Il reprend sa taille, là où il y a la place",
+    "versions": [
+     [
+      {
+       "fs": 732685,
+       "long": 0.7,
+       "fx": "lowpass=f=4500"
+      },
+      {
+       "fs": 609207,
+       "long": 0.2,
+       "pitch": -5,
+       "gain": 0.8,
+       "delay": 0.6
+      }
+     ],
+     [
+      {
+       "fs": 441138,
+       "long": 0.35
+      },
+      {
+       "fs": 441138,
+       "long": 0.35,
+       "pitch": 3,
+       "gain": 0.9,
+       "delay": 0.1
+      },
+      {
+       "fs": 691778,
+       "long": 0.35,
+       "gain": 0.95,
+       "delay": 0.2
+      },
+      {
+       "fs": 691796,
+       "long": 0.7,
+       "delay": 0.3
+      }
+     ],
+     [
+      {
+       "fs": 82155,
+       "long": 0.8,
+       "pitch": -3,
+       "fx": "lowpass=f=4000"
+      },
+      {
+       "fs": 380324,
+       "long": 0.5,
+       "pitch": 1,
+       "gain": 0.8,
+       "delay": 0.55
+      }
+     ]
+    ]
+   }
+  ]
+ }
+]

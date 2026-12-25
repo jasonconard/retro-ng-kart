@@ -33,7 +33,6 @@ import type { PowerId } from "../models/power";
  * The heat haze: `hubDebug.haze(1)` (forced, 0..1; no argument: the lava's).
  * Lava Works' rising lava: `hubDebug.lava("warn")` ("low", "warn", "high"; no
  * argument: its cycle's again).
- * The notebook's photos: `hubDebug.photo("village")` (taken again now, its view).
  * The hint steles: `hubDebug.stele()` (the kart on the road in front of the first one,
  * facing it: its card opens).
  * The measures: `await hubDebug.perfSweep()` (the cost layer by layer, a text to
@@ -64,9 +63,40 @@ export interface HubDebugView {
    * plate-forme : le vaisseau mère du Vaisseau alien, en l'air) ; aucune : le sol
    */
   h?: number;
+  /**
+   * La caméra posée ici (px de la carte, hauteur) et ce qu'elle regarde, au lieu de
+   * derrière le kart (les photos du carnet des lieux en l'air)
+   */
+  eye?: readonly [number, number, number];
+  aim?: readonly [number, number, number];
 }
 
 export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
+  // Les passages du kart rapetissé (progression/nooks.ts) : les photos du carnet
+  {
+    name: "terriers",
+    label: "Le terrier du blaireau, de près",
+    x: 10_522,
+    y: 8144,
+    lookX: 10_422,
+    lookY: 8102,
+    hour: 10,
+    weather: "sunny",
+    eye: [10_468.8, 8080.2, 82.4],
+    aim: [10_460, 8083.8, 81.9],
+  },
+  {
+    name: "tuyaux",
+    label: "Le tuyau de Retro City, de près",
+    x: 3538,
+    y: 12_034,
+    lookX: 3580,
+    lookY: 11_934,
+    hour: 10,
+    weather: "sunny",
+    eye: [3601.5, 11_979.5, 16],
+    aim: [3597.8, 11_972.5, 15.5],
+  },
   // L'éclairage des routes (tools/hub/road_lights.py), un milieu chacune, à 22 h
   {
     name: "nuit-foret",
@@ -1409,15 +1439,13 @@ export interface HubDebugHost {
    */
   debugShip(where: string): Promise<string>;
   debugStation(where: string): Promise<string>;
-  /** A place's discovery photo taken again now (none: the nearest place found) */
-  debugPhoto(id: string | null): string;
 }
 
 /**
  * Commands of the hub's other services (the challenges': `hubDebug.defi("drift-desert")`),
  * added to window.hubDebug now and at each install
  */
-const HUB_DEBUG_EXTRAS: Record<string, unknown> = {};
+export const HUB_DEBUG_EXTRAS: Record<string, unknown> = {};
 
 export function addHubDebug(name: string, command: unknown) {
   HUB_DEBUG_EXTRAS[name] = command;
@@ -1522,9 +1550,6 @@ export function installHubDebug(host: HubDebugHost) {
     // "spirale", "looping", "tordue", "arrivee", "tube" ; "vaisseau" : devant le socle du
     // téléporteur dans le hangar)
     station: (where = "depart") => host.debugStation(where),
-    // (a place's notebook photo taken again now, its view: `hubDebug.photo("village")`;
-    // no argument: the nearest place found; a species': at its next sighting)
-    photo: (id: string | null = null) => host.debugPhoto(id),
     // (the GPU's time: its timestamp queries, the island reloaded)
     perfGpu: (on = true) => {
       if (on) {

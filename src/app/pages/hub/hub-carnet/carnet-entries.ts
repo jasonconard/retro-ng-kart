@@ -16,6 +16,7 @@ import {
 import {
   CarnetSave,
   placeThumb,
+  speciesImage,
 } from "../../../engine/hub/carnet/carnet.service";
 
 /** The island's size (map px): the map's markers in % */
@@ -36,12 +37,9 @@ export interface CarnetEntry {
   /** When found (ms), 0: not yet */
   at: number;
   thumb?: string;
-  /** Its discovery photo (the device's), in place of its thumbnail, its picto */
+  /** An animal found: its picture, in place of its picto */
   photo?: string;
-  /** Its photo's date (ms) */
-  photoAt?: number;
-  /** « Reprendre la photo »: a new one at its next visit */
-  retake?: boolean;
+
   picto?: CarnetPicto;
   tint?: string;
   /** Animals seen */
@@ -151,31 +149,13 @@ export function longDate(
 
 const REGION_NAMES = new Map(CARNET_REGIONS.map((r) => [r.id, r.name]));
 
-/** A discovery's photo on the device (its URL), null: none */
-export type CarnetPhotoOf = (id: string) => string | null;
-
-/** A found record's photo fields (none: its drawing) */
-function photoFields(
-  id: string,
-  record: { photoAt?: number; retake?: boolean } | undefined,
-  photoOf: CarnetPhotoOf
-): Pick<CarnetEntry, "photo" | "photoAt" | "retake"> {
-  const photo = record ? photoOf(id) : null;
-  return {
-    ...(photo && record?.photoAt ? { photo, photoAt: record.photoAt } : {}),
-    ...(record?.retake ? { retake: true } : {}),
-  };
-}
-
 export function placeEntries(
   save: Pick<CarnetSave, "places" | "species">,
-  now = Date.now(),
-  photoOf: CarnetPhotoOf = () => null
+  now = Date.now()
 ): CarnetEntry[] {
   return CARNET_PLACES.map((place) => {
     const record = save.places[place.id];
     return {
-      ...photoFields(place.id, record, photoOf),
       id: place.id,
       kind: "place",
       name: place.name,
@@ -235,7 +215,6 @@ export function speciesEntries(
   save: Pick<CarnetSave, "places" | "species">,
   now = Date.now(),
   hints: ReadonlySet<string> = new Set(),
-  photoOf: CarnetPhotoOf = () => null,
   language: CarnetLanguage = "fr"
 ): CarnetEntry[] {
   return CARNET_SPECIES.map((species) => {
@@ -253,7 +232,7 @@ export function speciesEntries(
           }
         : undefined;
     return {
-      ...photoFields(species.id, record, photoOf),
+      ...(record ? { photo: speciesImage(species.id) } : {}),
       id: species.id,
       kind: "species",
       name: species.name,

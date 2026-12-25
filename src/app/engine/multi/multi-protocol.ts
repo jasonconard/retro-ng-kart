@@ -1,4 +1,5 @@
 import { MAX_PLAYERS, NAME_MAX } from "./multi-config";
+import { ISLES_MAX, ISLE_CHUNK, ISLE_CHUNKS_MAX } from "./multi-isles";
 import { EMOTE_IDS } from "./emotes";
 import { POWER_IDS, PowerId } from "../models/power";
 import { ArenaGame, BattleRules } from "../models/rules";
@@ -77,9 +78,11 @@ import { ArenaFacts } from "../models/raceResult";
  *    the potion whose puddle contaminates), the karts contaminated so and each one's
  *    contaminations so in its state (`p`, `b`) and its scores' facts (`potions`,
  *    `byPotion`).
+ * 14: the host's built islands (`isle`: one island's text, in pieces, sent again when
+ *     it changes: multi-isles.ts); a race on one of them (its id: hub/archipel/plot.ts).
  */
 
-export const PROTOCOL = 13;
+export const PROTOCOL = 14;
 
 /**
  * What a player looks like: the driver and the garage's parts (ids). An id this version
@@ -96,6 +99,8 @@ export interface KartLook {
   sticker?: string;
   /** Sa livrée légendaire (absente : celle de son pilote) */
   legend?: boolean;
+  /** Les roues runiques */
+  runes?: boolean;
 }
 
 /** Where a player is: on the island, in a race, in an arena's game, away (a long pause) */
@@ -151,8 +156,14 @@ export const KART_FLAGS = {
   flip: 16,
   /** Its glider's sail open (hub/progression/glider.ts) */
   glide: 32,
+  /** Shrunk (hub/progression/shrink.ts) */
+  small: 64,
   /** On a marked wall, its claw tyres out (hub/progression/climber.ts) */
   climb: 128,
+  /** Its wheels of obsidian, black and aglow (hub/progression/obsidian.ts) */
+  lava: 256,
+  /** Its spectral lantern hung out, lit (hub/progression/spectral.ts) */
+  lantern: 512,
 } as const;
 
 /**
@@ -368,7 +379,23 @@ export type MultiMessage =
    */
   | { t: "paint"; c: string; r?: number }
   /** The arena game over: its scores, the same for all */
-  | { t: "arena-end"; e: ArenaEnd };
+  | { t: "arena-end"; e: ArenaEnd }
+  /**
+   * One of the host's built islands: its place (`at`) among so many (`of`), its
+   * sending (`v`), its piece `i` of `n`, that piece's text (multi-isles.ts)
+   */
+  | {
+      t: "isle";
+      at: number;
+      of: number;
+      v: number;
+      i: number;
+      n: number;
+      c: string;
+    };
+
+/** A piece of one of the host's islands (multi-isles.ts) */
+export type IsleMessage = Extract<MultiMessage, { t: "isle" }>;
 
 /** The races' messages (between the session and the game's race) */
 export type RaceMessage = Extract<
@@ -492,6 +519,7 @@ function readLook(value: unknown): KartLook | null {
       ? { sticker: look.sticker }
       : {}),
     ...(look.legend === true ? { legend: true } : {}),
+    ...(look.runes === true ? { runes: true } : {}),
   };
 }
 
@@ -539,6 +567,25 @@ function readKart(value: unknown): KartState | null {
     return null;
   }
   return value as KartState;
+}
+
+/** A whole number from `min` up to `max`, not reached */
+function isRank(value: unknown, min: number, max: number): value is number {
+  return (
+    isNumber(value) && Number.isInteger(value) && value >= min && value < max
+  );
+}
+
+function readIsle(data: Record<string, unknown>): IsleMessage | null {
+  const { at, of, v, i, n, c } = data;
+  return isRank(of, 1, ISLES_MAX + 1) &&
+    isRank(at, 0, of) &&
+    isRank(v, 0, Number.MAX_SAFE_INTEGER) &&
+    isRank(n, 1, ISLE_CHUNKS_MAX + 1) &&
+    isRank(i, 0, n) &&
+    shortText(c, ISLE_CHUNK)
+    ? { t: "isle", at, of, v, i, n, c }
+    : null;
 }
 
 /** The cylinder classes (Difficulty's values: engine/models/rules.ts) */
@@ -981,6 +1028,9 @@ export function decode(text: unknown): MultiMessage | null {
       return r
         ? { t: "kart", id: data["id"], s, r }
         : { t: "kart", id: data["id"], s };
+    }
+    case "isle": {
+      return readIsle(data);
     }
     case "invite": {
       const offer = readOffer(data["offer"]);

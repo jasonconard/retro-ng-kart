@@ -1,0 +1,76 @@
+@use "build" as *;
+
+:host {
+  display: contents;
+}
+
+@include build-button;
+@include build-pad-key;
+
+.families {
+  display: flex;
+  align-items: center;
+  gap: u(8);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  button {
+    flex: none;
+    height: u(34);
+    padding: 0 u(16);
+    border: 1.5px solid $rr-line;
+    border-radius: u(17);
+    background: $rr-panel;
+    color: $rr-text-2;
+    font-size: text(14);
+    font-weight: 800;
+  }
+  .on {
+    border-color: $rr-gold;
+    background: $rr-gold;
+    color: $rr-ink;
+  }
+}
+
+.next-family {
+  display: none;
+}
+
+@media #{$landscape} {
+  .families {
+    display: none;
+  }
+  .next-family {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 52px;
+    height: 88px;
+    border: 1.5px solid $rr-line;
+    border-radius: 10px;
+    background: $glass;
+    color: $rr-gold;
+    font-size: 20px;
+  }
+}
+
+@media #{$portrait} {
+  // (le doigt a 44 px, autour d'une pastille de 32)
+  .families {
+    margin: -6px 0;
+    padding: 6px 12px;
+
+    button {
+      position: relative;
+      height: 32px;
+      padding: 0 12px;
+      font-size: 13px;
+
+      &::after {
+        position: absolute;
+        inset: -6px -4px;
+        content: "";
+      }
+    }
+  }
+}

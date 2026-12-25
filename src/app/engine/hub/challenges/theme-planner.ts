@@ -128,11 +128,12 @@ export function reachableFrom(
 
 /** Les tremplins d'un défi d'anneaux : leur nombre, l'élan, l'atterrissage */
 export const RINGS_PLAN = {
-  count: 4,
-  minCount: 3,
-  runUp: 210,
-  landing: 220,
-  band: 52,
+  // (2026-12-25, 200cc : six tremplins, et ~285 px de vol à fond)
+  count: 6,
+  minCount: 4,
+  runUp: 190,
+  landing: 310,
+  band: 40,
   reach: 2600,
 };
 
@@ -150,7 +151,7 @@ export function planRings(
   y: number,
   plan = RINGS_PLAN
 ): Pick<ThemeCourse, "start" | "ramps" | "rings"> | null {
-  let budget = 30_000;
+  let budget = 90_000;
   const jumpPlan = {
     runUp: plan.runUp,
     landing: plan.landing,
@@ -170,20 +171,19 @@ export function planRings(
       let foot: [number, number] = [cx, cy];
       while (units.length < plan.count && budget-- > 0) {
         let unit: JumpCourse | null = null;
-        for (const turn of units.length === 0 ? [0] : RING_TURNS) {
-          const h = heading + turn;
-          const [fx, fy] = forwardOf(h);
-          const at: [number, number] =
-            units.length === 0
-              ? foot
-              : [
-                  foot[0] + fx * (plan.landing + plan.runUp),
-                  foot[1] + fy * (plan.landing + plan.runUp),
-                ];
-          const tried = jumpAt(ground, at[0], at[1], h, jumpPlan);
-          if (tried && !overlaps(units, tried)) {
+        for (const next of units.length === 0
+          ? [{ at: foot, heading }]
+          : ringLegs(foot, heading, plan)) {
+          const tried = jumpAt(
+            ground,
+            next.at[0],
+            next.at[1],
+            next.heading,
+            jumpPlan
+          );
+          if (tried && !overlaps(units, tried, plan)) {
             unit = tried;
-            heading = h;
+            heading = next.heading;
             break;
           }
         }
@@ -201,15 +201,57 @@ export function planRings(
   return null;
 }
 
-/** Un tremplin qui ne vient pas sur un autre (son élan, son atterrissage) */
-function overlaps(units: JumpCourse[], unit: JumpCourse): boolean {
-  return units
-    .slice(0, -1)
-    .some(
-      (u) =>
-        Math.hypot(u.ramp.a[0] - unit.ramp.a[0], u.ramp.a[1] - unit.ramp.a[1]) <
-        RINGS_PLAN.runUp + RINGS_PLAN.landing
+/**
+ * Où poser le tremplin suivant : droit devant ou un peu tourné, sinon demi-tour après
+ * l'atterrissage, sur une file parallèle (un plateau étroit : les piliers de grès)
+ */
+function ringLegs(
+  foot: [number, number],
+  heading: number,
+  plan: typeof RINGS_PLAN
+): { at: [number, number]; heading: number }[] {
+  const ahead = RING_TURNS.map((turn) => {
+    const [fx, fy] = forwardOf(heading + turn);
+    const d = plan.landing + plan.runUp;
+    return {
+      at: [foot[0] + fx * d, foot[1] + fy * d] as [number, number],
+      heading: heading + turn,
+    };
+  });
+  const [fx, fy] = forwardOf(heading);
+  const back = [240, -240, 300, -300, 380, -380].map((side) => ({
+    at: [
+      foot[0] + fx * (plan.landing - plan.runUp) - fy * side,
+      foot[1] + fy * (plan.landing - plan.runUp) + fx * side,
+    ] as [number, number],
+    heading: heading + 180,
+  }));
+  return [...ahead, ...back];
+}
+
+/** Un tremplin dont l'élan ou l'atterrissage vient sur ceux d'un autre */
+function overlaps(
+  units: JumpCourse[],
+  unit: JumpCourse,
+  plan: typeof RINGS_PLAN
+): boolean {
+  const lane = ({ ramp: { a, b } }: JumpCourse, from: number, to: number) => {
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const [fx, fy] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
+    const points: [number, number][] = [];
+    for (let d = from; d <= to; d += 40) {
+      points.push([a[0] + fx * d, a[1] + fy * d]);
+    }
+    return points;
+  };
+  const mine = lane(unit, -plan.runUp, plan.landing);
+  return units.some((other, i) => {
+    // (le précédent : son atterrissage touche notre élan, c'est voulu)
+    const last = i === units.length - 1;
+    return lane(other, last ? 0 : -plan.runUp, last ? 200 : plan.landing).some(
+      ([x, y]) => mine.some(([mx, my]) => Math.hypot(mx - x, my - y) < 150)
     );
+  });
 }
 
 function ringsOf(
@@ -248,12 +290,13 @@ function ringsOf(
 // ---- La précision ----
 
 export const PADS_PLAN = {
-  count: 4,
-  step: 300,
+  // (2026-12-25, 200cc : cinq cibles, 60 px pour s'arrêter à fond)
+  count: 5,
+  step: 380,
   /** Le dégagé autour d'une cible (px de plus que son rayon), la bande entre deux */
   clear: 26,
   band: 40,
-  runUp: 220,
+  runUp: 260,
   reach: 2000,
 };
 
@@ -329,8 +372,8 @@ export function planPads(
 export const ITEMS_PLAN = {
   count: 8,
   /** Les objets dans ce rayon du départ (px), à cette distance l'un de l'autre au moins */
-  radius: 1000,
-  apart: 220,
+  radius: 1400,
+  apart: 300,
   /** Pas trop près du départ */
   near: 160,
   clear: 22,

@@ -1,0 +1,155 @@
+<!-- L'île vue du ciel (le jeu dessous) : ses gestes -->
+<div
+  #sky
+  class="sky"
+  tabindex="0"
+  role="application"
+  [class.erase]="erasing()"
+  [attr.aria-label]="archipel.name()"
+  (mousedown)="$event.button === 1 && $event.preventDefault()"
+  (pointerdown)="down($event)"
+  (pointermove)="over($event)"
+  (pointerup)="up($event)"
+  (pointercancel)="up($event)"
+  (pointerleave)="out()"
+  (wheel)="wheel($event)"
+  (contextmenu)="$event.preventDefault()"
+></div>
+@if (pad.active()) {
+  <div class="reticle" aria-hidden="true"></div>
+}
+
+<header class="bar">
+  <button
+    class="round back"
+    type="button"
+    data-sfx="back"
+    [attr.aria-label]="'arch.back' | t"
+    (click)="closed.emit()"
+  >
+    <app-icon name="arrow-left" />
+    <span>{{ "arch.back" | t }}</span>
+  </button>
+  <div class="title">
+    <span class="eyebrow wide">{{ "arch.mine" | t }}</span>
+    <span class="eyebrow small">{{
+      archipel.tab() === "track"
+        ? (state().short | t: { length: built() })
+        : ("arch.mine" | t)
+    }}</span>
+    <input
+      class="name"
+      maxlength="24"
+      spellcheck="false"
+      autocomplete="off"
+      [attr.aria-label]="'arch.islandName' | t"
+      [value]="archipel.name()"
+      (change)="archipel.rename(islandName.value)"
+      #islandName
+    />
+  </div>
+</header>
+
+<nav class="tabs">
+  <span class="pad-key" aria-hidden="true">LB</span>
+  @for (tab of tabs; track tab.id) {
+    <button
+      type="button"
+      class="tab"
+      data-sfx="none"
+      [class.on]="tab.id === archipel.tab()"
+      [attr.aria-current]="tab.id === archipel.tab() ? 'page' : null"
+      (click)="setTab(tab.id)"
+    >
+      <app-icon [name]="tab.icon" />
+      <span>{{ tab.label | t }}</span>
+    </button>
+  }
+  <span class="pad-key" aria-hidden="true">RB</span>
+</nav>
+
+<div class="history">
+  <button
+    class="round"
+    type="button"
+    data-sfx="none"
+    [disabled]="!archipel.canUndo()"
+    [attr.aria-label]="'arch.undo' | t"
+    (click)="undo()"
+  >
+    <app-icon name="undo-2" />
+  </button>
+  <button
+    class="round"
+    type="button"
+    data-sfx="none"
+    [disabled]="!archipel.canRedo()"
+    [attr.aria-label]="'arch.redo' | t"
+    (click)="redo()"
+  >
+    <app-icon name="redo-2" />
+  </button>
+  <button
+    class="round paint"
+    type="button"
+    data-sfx="move"
+    [attr.aria-label]="
+      (archipel.tab() === 'track' ? 'arch.style' : 'arch.settings') | t
+    "
+    [attr.aria-expanded]="open()"
+    (click)="open.set(!open())"
+  >
+    <app-icon
+      [name]="
+        archipel.tab() === 'track' ? 'paint-roller' : 'sliders-horizontal'
+      "
+    />
+  </button>
+</div>
+
+<button
+  class="try"
+  type="button"
+  data-sfx="none"
+  [disabled]="archipel.pieces().length === 0"
+  (click)="try()"
+>
+  @if (pad.active()) {
+    <app-pad-button glyph="Start" />
+  } @else {
+    <app-icon name="play" />
+  }
+  <span>{{ "arch.try" | t }}</span>
+</button>
+
+<!-- L'onglet : ses outils, ses panneaux, son tiroir -->
+@switch (archipel.tab()) {
+  @case ("relief") {
+    <app-archipel-relief [open]="open()" />
+  }
+  @case ("biomes") {
+    <app-archipel-biomes [open]="open()" />
+  }
+  @case ("decor") {
+    <app-archipel-decor [open]="open()" />
+  }
+  @default {
+    <app-archipel-track [(open)]="open" />
+  }
+}
+
+@if (faultText(); as text) {
+  <p class="fault" role="status">{{ text | t }}</p>
+}
+
+<!-- La boucle fermée : au départ -->
+@if (archipel.tab() === "track" && archipel.ready() && !open()) {
+  <button class="race" type="button" data-sfx="none" (click)="race()">
+    @if (pad.active()) {
+      <app-pad-button glyph="Select" />
+    } @else {
+      <app-icon name="flag" />
+    }
+    <span>{{ "arch.race.go" | t }}</span>
+  </button>
+}

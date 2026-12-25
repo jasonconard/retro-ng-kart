@@ -1,0 +1,16 @@
+[
+{"place": "perche", "eye": [13560, 10150, 560], "look": [13530, 9330, 90], "out": "haut.png", "fov": 60, "res": [1400, 900]},
+{"place": "perche", "eye": [13530, 9470, 84], "look": [13265, 9360, 105], "out": "pied.png", "fov": 80},
+{"place": "perche", "eye": [13420, 9428, 82], "look": [13300, 9418, 86], "out": "entree.png", "fov": 90},
+{"place": "perche", "eye": [13280, 9265, 140], "look": [13480, 9262, 130], "out": "haut-spirale.png", "fov": 90},
+{"place": "perche", "eye": [13450, 9240, 136], "look": [13560, 9235, 126], "out": "anneau.png", "fov": 90},
+{"place": "perche", "eye": [13590, 9180, 136], "look": [13730, 9170, 128], "out": "nord.png", "fov": 90},
+{"place": "perche", "eye": [13716, 9388, 136], "look": [13580, 9430, 122], "out": "corde.png", "fov": 90},
+{"place": "perche", "eye": [14230, 9250, 110], "look": [13950, 9400, 100], "out": "toboggan2.png", "fov": 70},
+{"place": "perche", "eye": [13500, 9720, 90], "look": [13520, 9300, 160], "out": "sud.png", "fov": 75},
+{"place": "perche", "eye": [13780, 9020, 95], "look": [13560, 9280, 150], "out": "nord-est.png", "fov": 75},
+{"place": "perche", "eye": [13500, 9540, 235], "look": [13500, 9300, 240], "out": "hibou.png", "fov": 50, "res": [900, 700]},
+{"place": "perche", "eye": [13560, 9960, 290], "look": [13520, 9300, 120], "out": "carnet.png", "fov": 60, "res": [1280, 720]},
+{"place": "percheloin", "eye": [13500, 11500, 130], "look": [13500, 9300, 170], "out": "loin.png", "fov": 50},
+{"place": "perche", "eye": [13790, 9310, 150], "look": [13900, 9370, 116], "out": "toboggan.png", "fov": 80}
+]

@@ -7,6 +7,10 @@ import { TrafficNet } from "./traffic/traffic-net";
 import type { IslandTunnel } from "./hub-tunnels";
 import { CITY_SOLIDS } from "./props/city-shops";
 import { ROAD_LIGHT_SOLIDS } from "./props/road-lights";
+import { BEACH_PROP_SOLIDS } from "./props/beachprop";
+import { BEAVER_WOOD_SOLIDS } from "./props/beaverwood";
+import { UNDERGROWTH_SOLIDS } from "./props/undergrowth";
+import { islandClearings } from "./boss/mushroom-glade";
 
 /**
  * An island of the hub, as tools/hub/island1_map.py exports it: a grid of points every
@@ -1209,6 +1213,12 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   bamboogrove: [14, 12.5],
   // (la toundra, tundra_biome.py : sa tente ; les autres pièces par leur variante)
   tundraprop: 7.5,
+  // (le sous-bois de la jungle : seuls ses rochers, par leur variante)
+  undergrowth: 3.6,
+  // (le bois rongé du Grand Barrage : souches et tas de bois, par leur variante)
+  beaverwood: 6.2,
+  // (la Plage du Château de sable : parasols, planches, châteaux ratés, par leur variante)
+  beachprop: 3.6,
   // (la côte de basalte, basalt_biome.py : ses orgues ; les autres pièces par leur
   // variante)
   basaltprop: 8,
@@ -2028,6 +2038,9 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   // (la toundra : on traverse les bouleaux nains, les bois et les linaigrettes ; le
   // rocher à lichens et la tente arrêtent le kart)
   tundraprop: { 1: 0, 2: 3.2, 4: 0, 8: 7.5, 16: 0 },
+  undergrowth: UNDERGROWTH_SOLIDS,
+  beaverwood: BEAVER_WOOD_SOLIDS,
+  beachprop: BEACH_PROP_SOLIDS,
   // (la côte de basalte : les orgues, les souches de colonnes et les blocs à lichens
   // arrêtent le kart, les filets par leurs perches ; on roule sur les pavés de la
   // chaussée et à travers l'armérie)
@@ -2249,6 +2262,50 @@ export function solidBoxes(shape: SolidShape): number[][] {
   return (gap > 0 ? [1, -1] : [0]).map((side) => [side * gap, 0, hx, hy]);
 }
 
+/** Un terrain fabriqué sur l'appareil (archipel/plot.ts), grand comme une région, à son format */
+export interface LocalRegion {
+  heights: Int16Array;
+  attrs: Uint16Array;
+  shore: Int8Array;
+  /** Ses décors, comme dans `.props.json` : type, x, y, échelle (%), cap, variante */
+  props: number[][];
+}
+
+/** Un terrain fabriqué, posé sur la mer à cheval sur les régions qu'il touche */
+interface Patch {
+  /** Son coin nord-ouest (points de la carte) */
+  i: number;
+  j: number;
+  make: () => LocalRegion;
+  /** Le dernier fait ; null : à refaire quand une région le demande */
+  last: LocalRegion | null;
+}
+
+/** Une région telle qu'elle est exportée, sous les terrains posés dessus */
+interface BareRegion {
+  heights: Int16Array;
+  attrs: Uint16Array;
+  shore: Int8Array | null;
+  props: IslandProp[];
+}
+
+/** Un décor lu dans sa ligne (`.props.json`) */
+export const islandProp = ([
+  type,
+  x,
+  y,
+  scale,
+  rot,
+  hue,
+]: readonly number[]): IslandProp => ({
+  hue,
+  type,
+  x,
+  y,
+  scale: (scale / 100) * HUB_PROP_SCALE,
+  rotation: (rot * Math.PI) / 180,
+});
+
 export class IslandRegion {
   /**
    * Solid props by bucket (every bucket each one covers, the island's bucket keys:
@@ -2297,6 +2354,10 @@ export class Island implements TerrainProvider {
   /** The snow biome's index: its water is ice (the chunks draw it so, chunks.ts) */
   private readonly snowBiome: number;
   private readonly loading = new Map<number, Promise<IslandRegion | null>>();
+  /** Les îles construites posées sur la mer (setPatch) */
+  private readonly patches = new Map<string, Patch>();
+  /** Sous elles, les régions telles qu'exportées */
+  private readonly bare = new Map<number, BareRegion>();
   private readonly solidShape: SolidShape[];
   /** The types' variants' own solids (SOLID_VARIANTS), by their hue */
   private readonly solidVariants: (Record<number, SolidShape> | undefined)[];
@@ -2363,6 +2424,66 @@ export class Island implements TerrainProvider {
     return this.regions.get(this.key(rx, ry));
   }
 
+  /**
+   * Une île construite posée sur la mer, son coin nord-ouest au point (`i`, `j`) de la
+   * carte. Les régions déjà chargées restent la mer jusqu'à `refreshPatch`
+   */
+  setPatch(id: string, i: number, j: number, make: () => LocalRegion) {
+    this.patches.set(id, { i, j, make, last: null });
+  }
+
+  /** Le terrain de cette île tel qu'il est posé ; null : pas encore */
+  patch(id: string): LocalRegion | null {
+    return this.patches.get(id)?.last ?? null;
+  }
+
+  /**
+   * Cette île construite a changé : les régions qu'elle touche refaites sur place, tout
+   * de suite, si elles étaient chargées (false : aucune, elles le seront à neuf). Qui en
+   * a tiré son dessin le refait
+   */
+  refreshPatch(id: string): boolean {
+    const patch = this.patches.get(id);
+    if (!patch) {
+      return false;
+    }
+    patch.last = null;
+    return this.relay(patch);
+  }
+
+  /** Cette île n'est plus là : la mer d'origine à sa place (false : rien de chargé) */
+  removePatch(id: string): boolean {
+    const patch = this.patches.get(id);
+    this.patches.delete(id);
+    return !!patch && this.relay(patch);
+  }
+
+  /** Les régions chargées sous ce terrain, refaites */
+  private relay(patch: Patch): boolean {
+    const { region: size, regionCols, regionRows } = this.info;
+    const over = (from: number, count: number) => [
+      Math.max(0, Math.floor(from / size)),
+      Math.min(count - 1, Math.floor((from + size) / size)),
+    ];
+    const [rx0, rx1] = over(patch.i, regionCols);
+    const [ry0, ry1] = over(patch.j, regionRows);
+    let laid = false;
+    for (let ry = ry0; ry <= ry1; ry++) {
+      for (let rx = rx0; rx <= rx1; rx++) {
+        const key = this.key(rx, ry);
+        const region = this.regions.get(key);
+        if (region) {
+          // (jamais rien posé dessus : elle est encore telle qu'exportée)
+          const bare = this.bare.get(key) ?? region;
+          this.bare.set(key, bare);
+          this.regions.set(key, this.patched(rx, ry, bare));
+          laid = true;
+        }
+      }
+    }
+    return laid;
+  }
+
   /** Loads a region (its points and props), once */
   ensureRegion(rx: number, ry: number): Promise<IslandRegion | null> {
     const { regionCols, regionRows } = this.info;
@@ -2405,17 +2526,74 @@ export class Island implements TerrainProvider {
       this.side,
       this.info.format
     );
-    const region = new IslandRegion(heights, attrs, shore);
-    region.props = (props as number[][]).map(
-      ([type, x, y, scale, rot, hue]) => ({
-        hue,
-        type,
-        x,
-        y,
-        scale: (scale / 100) * HUB_PROP_SCALE,
-        rotation: (rot * Math.PI) / 180,
-      })
+    // (la clairière du Roi champignon : rien n'y pousse)
+    const cleared = islandClearings(this.info.id);
+    const kept = (props as number[][]).filter(
+      ([, x, y]) => !cleared.some((c) => Math.hypot(x - c.x, y - c.y) < c.r)
     );
+    const bare = { heights, attrs, shore, props: kept.map(islandProp) };
+    if (this.patchesOn(rx, ry).length === 0) {
+      return this.regionOf(bare);
+    }
+    this.bare.set(this.key(rx, ry), bare);
+    return this.patched(rx, ry, bare);
+  }
+
+  /** Les îles construites qui débordent sur cette région */
+  private patchesOn(rx: number, ry: number): Patch[] {
+    const size = this.info.region;
+    return [...this.patches.values()].filter(
+      ({ i, j }) =>
+        Math.abs(i - rx * size) <= size && Math.abs(j - ry * size) <= size
+    );
+  }
+
+  /** Une région et ce que les îles construites y posent, la mer d'origine dessous */
+  private patched(rx: number, ry: number, bare: BareRegion): IslandRegion {
+    const { side } = this;
+    const { region: size, cell, biomes } = this.info;
+    const heights = Int16Array.from(bare.heights);
+    const attrs = Uint16Array.from(bare.attrs);
+    const shore = bare.shore ? Int8Array.from(bare.shore) : null;
+    const props = [...bare.props];
+    const sea = ATTR_WATER | biomes.findIndex(({ id }) => id === "sea");
+    for (const patch of this.patchesOn(rx, ry)) {
+      const land = (patch.last ??= patch.make());
+      // (du point de la région à celui de l'île)
+      const di = rx * size - patch.i;
+      const dj = ry * size - patch.j;
+      for (let j = Math.max(0, -dj); j < Math.min(side, side - dj); j++) {
+        for (let i = Math.max(0, -di); i < Math.min(side, side - di); i++) {
+          const at = j * side + i;
+          const from = (j + dj) * side + i + di;
+          // (en mer : la côte la plus proche, la sienne ou celle d'à côté)
+          const open =
+            (land.attrs[from] & (ATTR_WATER | ATTR_BIOME)) === sea &&
+            land.shore[from] >= (shore?.[at] ?? 127);
+          if (!open) {
+            heights[at] = land.heights[from];
+            attrs[at] = land.attrs[from];
+            if (shore) {
+              shore[at] = land.shore[from];
+            }
+          }
+        }
+      }
+      for (const row of land.props) {
+        const [, x, y] = row;
+        const reach = size * cell;
+        if (Math.floor(x / reach) === rx && Math.floor(y / reach) === ry) {
+          props.push(islandProp(row));
+        }
+      }
+    }
+    return this.regionOf({ heights, attrs, shore, props });
+  }
+
+  /** Une région, ses décors et leurs obstacles rangés */
+  private regionOf({ heights, attrs, shore, props }: BareRegion): IslandRegion {
+    const region = new IslandRegion(heights, attrs, shore);
+    region.props = props;
     for (const prop of region.props) {
       this.addSolid(region, prop);
       this.addFloor(region, prop);

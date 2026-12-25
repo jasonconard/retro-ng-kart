@@ -20,9 +20,15 @@ import { VehicleStoreService } from "../../menu/vehicle-store.service";
 import { DEEP_CHESTS } from "../../engine/hub/deep/deep-layout";
 import { VEHICLES } from "../../menu/catalog";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
+import { TinyService } from "../../engine/hub/tiny/tiny.service";
+import { SanctuaryService } from "../../engine/hub/sanctuary/sanctuary.service";
 import { ClimbService } from "../../engine/hub/progression/climb.service";
+import { NookService } from "../../engine/hub/progression/nook.service";
+import { LavaFindService } from "../../engine/hub/progression/lava-find.service";
+import { GhostFindService } from "../../engine/hub/progression/ghost-find.service";
 import { CLIMB_WALLS } from "../../engine/hub/progression/climb-places";
 import { DeepService } from "../../engine/hub/deep/deep.service";
+import { TreasureService } from "../../engine/hub/treasures/treasure.service";
 
 describe("SaveService (Options › Données)", () => {
   /** The hub: anything asked of it answered by a spy; the kart on the big island */
@@ -69,10 +75,15 @@ describe("SaveService (Options › Données)", () => {
     const ability = ABILITIES[0].id;
     const file = {
       ...saves.snapshot(),
+      challenges: {
+        ...TestBed.inject(ChallengeService).snapshot(),
+        best: { "trial-ville": 30 },
+      },
       prelude: finishedPrelude(),
       school: { version: 1, grants: { shuriken: 3 } },
       bosses: { beaten: [boss], best: { [boss]: 61_000 }, announced: [boss] },
-      ghosts: { "trial-ville": "abc" },
+      // (le second : son record remis à zéro, le fantôme part avec)
+      ghosts: { "trial-ville": "abc", "trial-nord": "abc" },
       abilities: [ability, "inconnue"],
       islets: ["coffre", "inconnu"],
     };
@@ -89,6 +100,7 @@ describe("SaveService (Options › Données)", () => {
     expect(school.missile).toBe(1);
     expect(TestBed.inject(BossService).beaten()).toEqual([boss]);
     expect(TestBed.inject(ChallengeService).hasGhost("trial-ville")).toBe(true);
+    expect(TestBed.inject(ChallengeService).hasGhost("trial-nord")).toBe(false);
     expect(TestBed.inject(AbilityService).owned()).toEqual([ability]);
     expect(TestBed.inject(IsletService).found()).toEqual(["coffre"]);
     saves.reset("challenges");
@@ -138,12 +150,70 @@ describe("SaveService (Options › Données)", () => {
     expect(aloft.chests().has("nid")).toBe(true);
   });
 
+  it("le village miniature : exporté, rechargé avec les pièces, remis à zéro ; un fichier d'avant lui reste valide", () => {
+    const tiny = TestBed.inject(TinyService);
+    expect(tiny.claim()).toBe(true);
+    expect(tiny.claim()).toBe(false);
+    expect(tiny.record(12)).toBeNull();
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    expect(file.tiny).toEqual({ treasure: true, best: 12 });
+    saves.reset("all");
+    expect(tiny.found()).toEqual({ treasure: false, best: null });
+    saves.importData(file);
+    expect(tiny.found()).toEqual({ treasure: true, best: 12 });
+    delete file.tiny;
+    saves.importData(file);
+    expect(tiny.found()).toEqual({ treasure: false, best: null });
+  });
+
+  it("le sanctuaire : exporté, rechargé avec les pièces, remis à zéro ; un fichier d'avant lui reste valide", () => {
+    const place = TestBed.inject(SanctuaryService);
+    place.reach(2);
+    expect(place.finish()).toBe(true);
+    expect(place.finish()).toBe(false);
+    expect(place.record(70)).toBeNull();
+    expect(place.record(90)).toBe(70);
+    place.reach(1);
+    const kept = { seals: 1, done: true, best: 70 };
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    expect(file.sanctuary).toEqual(kept);
+    saves.reset("challenges");
+    expect(place.state()).toEqual({ seals: 0, done: false, best: null });
+    saves.importData(file);
+    expect(place.state()).toEqual(kept);
+    saves.importData({
+      ...file,
+      sanctuary: { seals: 9, done: "oui", best: -3 },
+    });
+    expect(place.state()).toEqual({ seals: 0, done: false, best: null });
+    delete file.sanctuary;
+    saves.importData(file);
+    expect(place.done()).toBe(false);
+  });
+
+  it("les trésors légendaires : exportés, rechargés, remis à zéro ; un fichier d'avant eux reste valide", () => {
+    const treasures = TestBed.inject(TreasureService);
+    expect(treasures.claim("gres")).toBe(true);
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    expect(file.treasures).toEqual(["gres"]);
+    saves.reset("challenges");
+    expect(treasures.count()).toBe(0);
+    saves.importData(file);
+    expect(treasures.has("gres")).toBe(true);
+    delete file.treasures;
+    saves.importData(file);
+    expect(treasures.count()).toBe(0);
+  });
+
   it("les défis remis à zéro : tout trésor qui a donné des pièces se regagne, d'une seule règle", () => {
     const challenges = TestBed.inject(ChallengeService);
     const deep = TestBed.inject(DeepService);
     const islets = TestBed.inject(IsletService);
     const climbs = TestBed.inject(ClimbService);
     const aloft = TestBed.inject(AloftService);
+    const nooks = TestBed.inject(NookService);
+    const lava = TestBed.inject(LavaFindService);
+    const ghosts = TestBed.inject(GhostFindService);
     const wall = CLIMB_WALLS.find((one) => one.treasure)!.id;
     const fill = () => {
       challenges.earn(500);
@@ -153,6 +223,9 @@ describe("SaveService (Options › Données)", () => {
       deep.round(30);
       islets.find("coffre");
       expect(climbs.claim(wall)).toBe(true);
+      expect(nooks.claim("terrier-foret")).toBe(true);
+      expect(lava.claim("ilot-titan")).toBe(true);
+      expect(ghosts.claim("noyes")).toBe(true);
       expect(aloft.claim("gres-temple")).toBe(true);
     };
     fill();
@@ -170,13 +243,25 @@ describe("SaveService (Options › Données)", () => {
     });
     expect(islets.count()).toBe(0);
     expect(climbs.found()).toEqual([]);
+    expect(nooks.found()).toEqual([]);
+    expect(lava.found()).toEqual([]);
+    expect(ghosts.found()).toEqual([]);
     expect(aloft.found()).toEqual({ chests: [], best: null });
     // (et se regagne vraiment)
     fill();
     expect(challenges.coins()).toBe(500);
     // Un fichier d'avant ces trésors : ses pièces, donc aucun d'eux
     const file = JSON.parse(JSON.stringify(saves.snapshot()));
-    for (const part of ["deep", "islets", "climbs", "aloft"]) {
+    for (const part of [
+      "deep",
+      "islets",
+      "climbs",
+      "nooks",
+      "lava",
+      "lantern",
+      "aloft",
+      "tiny",
+    ]) {
       delete file[part];
     }
     saves.importData(file);
@@ -184,6 +269,9 @@ describe("SaveService (Options › Données)", () => {
       deep.chests().size +
         islets.count() +
         climbs.found().length +
+        nooks.found().length +
+        lava.found().length +
+        ghosts.found().length +
         aloft.chests().size
     ).toBe(0);
     saves.reset("all");

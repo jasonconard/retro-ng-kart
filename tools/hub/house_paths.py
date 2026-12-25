@@ -53,11 +53,17 @@ HOMES = {
 DOOR_SIDE = {"watermill": (-1, 0)}
 #: Les maisons laissées sans chemin, justifiées (check) : [(x, y, rayon px, pourquoi)]
 EXCEPTIONS = [
+    (26618, 5210, 150, "les cabanes de pêche de la Côte noire, sur le sable au bord du sentier"),
+    (20560, 10630, 110, "les tentes des archéologues d'Ixcalune, sur l'herbe de leur camp"),
     (24521, 8850, 320, "les huttes du circuit de la jungle, au bord de sa piste"),
     (16500, 6150, 900, "les chalets du circuit Frost Peak, au bord de sa piste"),
     (19050, 6500, 400, "le cottage dans l'arène de la Patinoire Glacier"),
     (18056, 17088, 40, "une tourelle de Gorge rouage perchée sur sa terrasse"),
     (18152, 17254, 40, "une tourelle de Gorge rouage perchée sur sa terrasse"),
+    (8090, 18330, 40, "une cabane isolée du marais de Brumevase : on y vient en barque"),
+    (7452, 18672, 40, "la cabane du cimetière des barques, sur la plage de Brumevase"),
+    (9070, 18742, 40, "une cabane isolée du marais de Brumevase : on y vient en barque"),
+    (8540, 19040, 40, "une cabane isolée de la côte de Brumevase : on y vient en barque"),
 ]
 
 #: Les rues tracées d'abord : (centre x, y, rayon px, angle de départ, d'arrivée (degrés,

@@ -12,6 +12,18 @@
  * the villages, oases, colossi... of a place).
  */
 
+import {
+  BRANCH,
+  FLOORS,
+  OLD_TREE,
+  VILLAGE,
+  fromTree,
+  treeH,
+} from "../oldtree/old-tree";
+import { SANCTUARY, STAGES, onIsland } from "../sanctuary/sanctuary";
+import { fromNook, NOOKS } from "../progression/nooks";
+import { TINY_WORLD } from "../progression/shrink";
+import { fromVillage, TINY_VILLAGE } from "../tiny/tiny-village";
 import { IslandPlaceType, islandPlaceNear } from "./island-places";
 // The names of src/data/lieux.json laid over before islandPlaceNear reads them
 import "./place-names";
@@ -89,6 +101,8 @@ export interface CarnetPoint {
   name?: string;
   /** Found from this height only (px over the sea: the sky's islands) */
   min?: number;
+  /** Not found from over this height (px: under the giant mushroom's cap, not on it) */
+  max?: number;
 }
 
 export interface CarnetPlace {
@@ -140,6 +154,13 @@ const at = (type: IslandPlaceType, x: number, y: number): CarnetPoint =>
 /** A place's name on the map (its only point's), else its own */
 const nameAt = (type: IslandPlaceType, x: number, y: number, own: string) =>
   islandPlaceNear(type, x, y)?.name ?? own;
+
+/** Une étape du sanctuaire, et la hauteur qu'on y a (px) */
+function sealStage(k: number, room: number) {
+  const { x, y } = onIsland(STAGES[k]);
+  const h = SANCTUARY.base + STAGES[k].z;
+  return { x, y, min: h - 6, max: h + room };
+}
 
 export const CARNET_PLACES: readonly CarnetPlace[] = [
   // ---- Retro City et le port ----
@@ -267,6 +288,17 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(7968, 13_856)],
     radius: M,
   },
+  // La foire (fair/ ; tools/hub/prairie_fair.py) : son allée, son vallon
+  {
+    id: "foire",
+    name: "La Foire aux Mille Ampoules",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Elle devait rester trois jours, elle est là depuis douze ans. La grande roue emporte les karts, le manège aussi, et sous le chapiteau dix quilles attendent leur kart. La nuit, on la voit depuis le désert.",
+    points: [p(12_330, 13_500)],
+    radius: 300,
+  },
   {
     id: "rucher-pres",
     name: "Rucher des Prés",
@@ -326,6 +358,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
       "On y monte sous une rangée de torii vermillon. En haut, deux renards blancs gardent le petit sanctuaire, ses lanternes et ses plaquettes de vœux.",
     points: [p(6950, 2500)],
     radius: M,
+  },
+  // L'Allée des Mille Toriis (torii/ ; tools/hub/torii_coast.py) : la descente, la pagode,
+  // la plage et son torii géant
+  {
+    id: "mille-toriis",
+    name: "L'Allée des Mille Toriis",
+    region: "sakura",
+    biome: "sakura",
+    description:
+      "Un chemin de côte sous des dizaines de portes rouges, dont une les pieds dans la mer. Sept cloches y attendent qu'on les réveille. La nuit, des lanternes de papier dérivent sur l'eau.",
+    points: [p(8765, 1215), p(7280, 1998), p(6860, 1888)],
+    radius: 190,
   },
   {
     id: "semaphore-crete",
@@ -1238,6 +1282,49 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: S,
     apart: true,
   },
+  // Les passages du kart rapetissé (progression/nooks.ts) : trouvés de l'intérieur
+  {
+    id: "terriers",
+    name: "Terriers et trous de souris",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Des portes de la taille d'une carotte, avec un fanion devant. Les locataires sont sortis, leurs économies non. Un tampon par terrier.",
+    points: NOOKS.filter((nook) => nook.treasure).map((nook) => ({
+      ...fromNook(nook, 0, 42),
+      name: nook.name,
+    })),
+    radius: 12 * TINY_WORLD,
+    stamps: true,
+    apart: true,
+  },
+  {
+    id: "tuyaux",
+    name: "Les petits tuyaux",
+    region: "ville",
+    biome: "city",
+    description:
+      "On entre par un bout, on ressort loin de là, et personne au service des eaux ne sait expliquer comment.",
+    points: NOOKS.filter((nook) => nook.to).map((nook) => ({
+      ...fromNook(nook, 0, 24),
+      name: nook.name,
+    })),
+    radius: 9 * TINY_WORLD,
+    stamps: true,
+    apart: true,
+  },
+  // Le village du petit peuple (tiny/tiny-village.ts) : trouvé de l'intérieur
+  {
+    id: TINY_VILLAGE.id,
+    name: TINY_VILLAGE.name,
+    region: "nord",
+    biome: TINY_VILLAGE.biome,
+    description:
+      "Quarante-deux habitants, une mairie, une boulangerie, le tout sous un seul chapeau. Essuie tes roues avant d'entrer, et ne regrandis pas.",
+    points: [{ ...fromVillage(0, -20), max: TINY_VILLAGE.base + 5 }],
+    radius: 34 * TINY_WORLD,
+    apart: true,
+  },
   // Les îles du ciel (aloft/) : on ne les découvre qu'à leur hauteur
   {
     id: "archipel-ciel",
@@ -1289,6 +1376,230 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
       "Au-dessus du canyon, une professeure range les nuages par ressemblance. Le rayon « karts » est presque plein.",
     points: [{ ...p(22_560, 13_420), min: 320 }],
     radius: 110,
+    apart: true,
+  },
+  // Le Grand Canyon des Vents (canyon/) : trouvé d'en bas, ou en y planant
+  {
+    id: "canyon-vents",
+    name: "Le Grand Canyon des Vents",
+    region: "desert",
+    biome: "redcanyon",
+    description:
+      "Le vent a mis un million d'années à le creuser, et il n'a toujours pas trouvé la sortie. Elle est à la bouche, au nord-est. Ne le lui dis pas.",
+    points: [{ ...p(21_930, 11_880), max: 262 }],
+    radius: M,
+    apart: true,
+  },
+  // La Grotte engloutie (grotto/) : trouvée du dedans, le kart sorti de l'eau
+  {
+    id: "grotte-engloutie",
+    name: "La Grotte engloutie",
+    region: "nord",
+    biome: "taiga",
+    description:
+      "Une plage, un puits de lumière, une chaloupe dont le fanal brûle encore. L'équipage a cherché la porte pendant trois ans. Elle était sous l'eau.",
+    points: [{ ...p(9760, 830), max: 160 }],
+    radius: 132,
+    apart: true,
+  },
+  // Le vieil arbre (oldtree/) : son pied, son village et sa branche
+  {
+    id: OLD_TREE.id,
+    name: OLD_TREE.name,
+    region: "nord",
+    biome: OLD_TREE.biome,
+    description:
+      "Il était là avant la forêt, et il compte bien rester après. Entre ses racines, on dit qu'une fente mène à un village où l'on paie son loyer en miettes.",
+    points: [
+      { ...fromTree(-100, -325), name: "Au pied de l'arbre", max: treeH(30) },
+      {
+        ...fromTree(VILLAGE.u, VILLAGE.v - 14),
+        name: OLD_TREE.village,
+        min: treeH(0),
+        max: treeH(30),
+      },
+      {
+        ...fromTree(...BRANCH.points[4]),
+        name: "La branche du grillon",
+        min: treeH(FLOORS[2] - 20),
+        max: treeH(FLOORS[2] + 60),
+      },
+    ],
+    radius: 28,
+    stamps: true,
+    apart: true,
+  },
+  // Le sanctuaire des Quatre Sceaux (sanctuary/) : son parvis, sa cour, sa tour
+  {
+    id: SANCTUARY.id,
+    name: SANCTUARY.name,
+    region: "volcan",
+    biome: SANCTUARY.biome,
+    description:
+      "Sa porte n'a ni serrure ni poignée, seulement quatre signes. L'eau, la pierre, le vent, et presque rien : au bout, une salle où aucun géant n'est jamais entré.",
+    points: [
+      { ...sealStage(0, 30), name: "Le parvis des quatre stèles" },
+      { ...sealStage(1, 12), name: "La cour aux griffures" },
+      { ...sealStage(3, 30), name: "La tour du petit temple" },
+    ],
+    radius: 38,
+    stamps: true,
+    apart: true,
+  },
+  // Les Pilotis de Brumevase (brumevase/) : trouvé en y roulant ; son îlot, en flottant
+  {
+    id: "brumevase",
+    name: "Les Pilotis de Brumevase",
+    region: "sud",
+    biome: "swamp",
+    description:
+      "Quatorze maisons de travers, une vigie qui penche, et pas un seul mur droit : le charpentier était pêcheur. On y vend des anguilles et on y achète des bottes.",
+    points: [p(8350, 18_640)],
+    radius: 190,
+    apart: true,
+  },
+  // Le Golf des Géants (golf/) : trouvé en y roulant
+  {
+    id: "golf-geants",
+    name: "Le Golf des Géants",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Six trous, un moulin, un évier. Les géants ont laissé leur drapeau et leurs balles ; les gens du coin y jouent depuis, avec des clubs normaux et beaucoup de patience.",
+    points: [p(7860, 9672)],
+    radius: 260,
+    apart: true,
+  },
+  // Ixcalune (ixcalune/) : trouvée au pied de la pyramide
+  {
+    id: "ixcalune",
+    name: "Ixcalune, la cité perdue",
+    region: "volcan",
+    biome: "jungle",
+    description:
+      "Mille ans que la jungle essaie de la faire disparaître, liane après liane. Les anciens montaient au temple à pied ; les archéologues ont mesuré les rampes, et elles font pile la largeur d'un kart.",
+    points: [p(19_720, 10_220)],
+    radius: 190,
+    apart: true,
+  },
+  // L'avion-cargo (eastcoast/) : trouvé devant l'entrée de sa soute
+  {
+    id: "avion-cargo",
+    name: "Le Pélican posé",
+    region: "volcan",
+    biome: "jungle",
+    description:
+      "Quarante tonnes d'oreillers à bord : l'atterrissage le plus moelleux de l'histoire de l'aviation. L'équipage va très bien, merci, et n'est pas pressé qu'on vienne le chercher.",
+    points: [p(25_690, 10_690)],
+    radius: 170,
+    apart: true,
+  },
+  // La Côte noire (eastcoast/) : trouvée au pied du Phare de Suie
+  {
+    id: "cote-noire",
+    name: "La Côte noire",
+    region: "volcan",
+    biome: "blacksand",
+    description:
+      "Le volcan est allé jusqu'à la mer, et la mer a répondu en vapeur. Le sable tient chaud aux pieds, les geysers sont ponctuels, et le phare brûle sans que personne ait jamais acheté d'huile.",
+    points: [p(26_372, 4800)],
+    radius: 190,
+    apart: true,
+  },
+  // Le Grand Dormeur (sandworm/) : trouvé en y roulant
+  {
+    id: "grand-dormeur",
+    name: "Le Grand Dormeur",
+    region: "desert",
+    biome: "desert",
+    description:
+      "Un ver des sables long d'un demi-kilomètre, endormi depuis mille ans. Les nomades ont accroché des lanternes à ses flancs : c'est plus prudent que de le contourner à tâtons.",
+    points: [p(17_600, 13_850)],
+    radius: 320,
+    apart: true,
+  },
+  // Hautebranche, le village perché (canopy/) : trouvé au pied de sa spirale
+  {
+    id: "village-perche",
+    name: "Hautebranche",
+    region: "nord",
+    biome: "forest",
+    description:
+      "Un village où l'on descend voir les voisins du dessous et où l'on monte faire ses courses. Le Grand Hibou garde les sept cloches, tourne la tête sans prévenir et n'a jamais dit bonjour le premier.",
+    points: [p(13_380, 9420)],
+    radius: 190,
+    apart: true,
+  },
+  // Le Musée des Trésors (museum/) : trouvé en y entrant
+  {
+    id: "musee-tresors",
+    name: "Le Musée des Trésors",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Treize socles, et souvent treize plaques sans rien dessus. Le gardien assure que c'est de l'art moderne. On visite en kart, au pas, et l'on ne klaxonne pas devant les vitrines : il n'y a pas de vitrines.",
+    points: [p(11_550, 12_260)],
+    radius: 90,
+    apart: true,
+  },
+  // Le Relais des Quatre Vents (relay/) : trouvé dans sa cour
+  {
+    id: "relais-vents",
+    name: "Le Relais des Quatre Vents",
+    region: "campagne",
+    biome: "forest",
+    description:
+      "Une auberge, trois pompes et un poteau haut comme une cathédrale, dont chaque flèche dit la vérité. L'herbe, les champignons, le sable et les rochers s'y donnent rendez-vous ; le vent, lui, habite sur place.",
+    points: [p(15_510, 10_525)],
+    radius: 200,
+    apart: true,
+  },
+  // Le Grand Planétaire du Bout du Monde (orrery/) : trouvé au pied de son anneau
+  {
+    id: "grand-planetaire",
+    name: "Le Grand Planétaire",
+    region: "montagne",
+    biome: "rock",
+    description:
+      "Au bout du bout de la montagne, une lunette grande comme un clocher regarde le ciel pendant que les planètes tournent dehors. Les astronomes dorment le jour, comptent la nuit, et perdent toujours le compte vers quatre mille.",
+    points: [p(20_420, 1690)],
+    radius: 230,
+    apart: true,
+  },
+  // Le Grand Barrage des castors (dam/) : trouvé au pied de la rampe de l'ouest
+  {
+    id: "grand-barrage",
+    name: "Le Grand Barrage",
+    region: "nord",
+    biome: "forest",
+    description:
+      "Quatre mille rondins, aucun clou, et des castors grands comme des granges. L'un dort, l'autre fait des claques dans l'eau, le troisième taille des crayons ; le barrage, lui, tient par politesse.",
+    points: [p(6860, 7620)],
+    radius: 190,
+    apart: true,
+  },
+  // La Plage du Château de sable (beach/) : trouvée devant la rampe du château
+  {
+    id: "chateau-de-sable",
+    name: "La Plage du Château de sable",
+    region: "desert",
+    biome: "beach",
+    description:
+      "Un château de sable qu'un enfant très, très grand a laissé là pour aller goûter. Le seau, le râteau et la pelle attendent toujours ; la marée aussi, par politesse.",
+    points: [p(17_108, 18_688)],
+    radius: 190,
+    apart: true,
+  },
+  // Le Grand Orchestre des Grenouilles (frogs/) : trouvé sur la promenade, devant la fosse
+  {
+    id: "orchestre-grenouilles",
+    name: "Le Grand Orchestre des Grenouilles",
+    region: "sud",
+    biome: "swamp",
+    description:
+      "Un chef haut comme un immeuble, quatre musiciens, un seul morceau, commencé il y a onze ans. Les tambours sont ouverts au public.",
+    points: [p(12_750, 14_480)],
+    radius: 190,
     apart: true,
   },
 ];

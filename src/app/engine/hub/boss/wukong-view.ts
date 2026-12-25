@@ -58,6 +58,7 @@ import {
   spikePoints,
 } from "./wukong";
 import { SurfMotion, stepSurf, surfMotion, turnTo } from "./wukong-surf";
+import { frameStep } from "./frame-step";
 
 /**
  * Wukong drawn (wukong.ts tells where he is and what he does), the Pencil mock-ups
@@ -925,8 +926,7 @@ export class WukongView {
   /** Every screen frame: him (his clones), his cloud, the ground's warnings, his staff */
   render(now: number, camera: { x: number; y: number; z: number } | null) {
     const wukong = this.wukong;
-    const dt =
-      this.lastRender < 0 ? 0 : Math.min(0.1, (now - this.lastRender) / 1000);
+    const dt = frameStep(now, this.lastRender, 0.1);
     this.lastRender = now;
     if (camera) {
       this.camera.set(camera.x, camera.y, camera.z);

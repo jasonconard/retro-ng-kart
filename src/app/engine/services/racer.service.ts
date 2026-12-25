@@ -1,3 +1,4 @@
+import { shrunkPedals } from "../hub/progression/shrink";
 import {
   CREST_BREAK,
   CREST_LAUNCH,
@@ -448,7 +449,7 @@ export class RacerService {
    * steep slope
    */
   public slopeSlide(racer: Racer) {
-    if (racer.airborne || racer.fallStart >= 0) {
+    if (racer.airborne || racer.studs || racer.fallStart >= 0) {
       return;
     }
     const [gx, gy] = this.gradientAt(racer.x, racer.y);
@@ -502,7 +503,10 @@ export class RacerService {
     }
     if (impact) {
       // A hit (not a kart already stopped against the wall)
-      if (!racer.againstWall && Math.abs(racer.speed) > WALL_HIT_SPEED) {
+      if (
+        !racer.againstWall &&
+        Math.abs(racer.speed) > WALL_HIT_SPEED * shrunkPedals(racer.size ?? 1)
+      ) {
         racer.wallHits++;
       }
       racer.againstWall = true;
@@ -556,11 +560,15 @@ export class RacerService {
     if (step === 0) {
       return false;
     }
+    // (minuscule : le mur sondé et longé à sa taille)
+    const small = shrunkPedals(racer.size ?? 1);
     const n = surfaceNormal(
       impact.x,
       impact.y,
       (x, y) => this.blocked(racer, x, y),
-      WALL_NORMAL_RINGS,
+      small < 1
+        ? WALL_NORMAL_RINGS.map((ring) => ring * small)
+        : WALL_NORMAL_RINGS,
       WALL_NORMAL_SAMPLES
     );
     if (!n) {
@@ -583,8 +591,8 @@ export class RacerService {
     let moved = false;
     for (const share of [1, 0.5]) {
       for (const push of [0, WALL_PUSH, 2 * WALL_PUSH]) {
-        const x = racer.x + tx * share + n.x * push;
-        const y = racer.y + ty * share + n.y * push;
+        const x = racer.x + tx * share + n.x * push * small;
+        const y = racer.y + ty * share + n.y * push * small;
         if (!this.pathBlocked(racer, x, y)) {
           this.manageCheckpoints(racer, x, y);
           racer.x = x;
@@ -738,7 +746,8 @@ export class RacerService {
    * climbs no faster nor higher than driving up it).
    */
   public slopePull(racer: Racer, level: number): number {
-    if (racer.airborne) {
+    // (its studs in the ice: nothing pulls it back)
+    if (racer.airborne || racer.studs) {
       return level;
     }
     const grade = this.gradeAhead(racer);
@@ -793,7 +802,9 @@ export class RacerService {
         (this.terrain.grip ?? 1) *
         (this.afloat(racer)
           ? FLOAT_GRIP
-          : (this.terrain.gripAt?.(racer.x, racer.y) ?? 1))
+          : racer.studs
+            ? 1
+            : (this.terrain.gripAt?.(racer.x, racer.y) ?? 1))
       : (this.circuitService.weather?.grip ?? 1) *
         this.circuitService.gripAt(racer.x, racer.y);
     if (weatherGrip >= 1) {
@@ -1121,7 +1132,7 @@ export class RacerService {
         racer.groundBeforeJump = null;
         if (
           !fireHop &&
-          racer.speed > DRIFT_MIN_SPEED &&
+          racer.speed > DRIFT_MIN_SPEED * shrunkPedals(racer.size ?? 1) &&
           racer.rotateDirection !== RotateDirection.front
         ) {
           racer.driftDirection = racer.rotateDirection;
@@ -1145,7 +1156,8 @@ export class RacerService {
   /** Height of the kart over the ground during a jump: up, short hold, down. */
   public getJumpHeight(racer: Racer, now: number): number {
     // (a heavy hit: thrown up, its somersault)
-    const flip = flipPose(racer, now).lift;
+    const size = racer.size ?? 1;
+    const flip = flipPose(racer, now).lift * size;
     if (racer.jumpStart < 0) {
       return flip;
     }
@@ -1159,7 +1171,7 @@ export class RacerService {
       const down = t - JUMP_DOWN_START;
       hop = down < JUMP_UP_TIME ? JUMP_HEIGHT * (1 - down / JUMP_UP_TIME) : 0;
     }
-    return Math.max(hop, flip);
+    return Math.max(hop * size, flip);
   }
 
   /** Sparks of the drift: charged by drifting long */

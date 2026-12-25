@@ -1,0 +1,1996 @@
+[
+ {
+  "group": "Le Colosse de givre et les pneus à crampons",
+  "sounds": [
+   {
+    "id": "colosse-grogne",
+    "name": "Le Colosse grogne (une phase, il se relève)",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 718009,
+       "long": 2.0,
+       "pitch": -5,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": "lowpass=f=2600"
+      },
+      {
+       "fs": 667283,
+       "long": 1.2,
+       "pitch": -9,
+       "gain": 0.4,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 559957,
+       "long": 1.4,
+       "pitch": -6,
+       "fx": "lowpass=f=2600"
+      }
+     ],
+     [
+      {
+       "fs": 235177,
+       "long": 2.0,
+       "pitch": -5,
+       "fx": "lowpass=f=2600"
+      },
+      {
+       "fs": 667284,
+       "long": 1.0,
+       "pitch": -9,
+       "gain": 0.35
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-rugit",
+    "name": "Le Colosse hurle : le blizzard se lève",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 204912,
+       "long": 2.8,
+       "pitch": -3,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": "lowpass=f=3200"
+      },
+      {
+       "fs": 718007,
+       "long": 2.6,
+       "pitch": -7,
+       "gain": 0.5,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 354182,
+       "long": 2.8,
+       "pitch": -6,
+       "fx": "lowpass=f=3000"
+      }
+     ],
+     [
+      {
+       "fs": 222523,
+       "long": 3.0,
+       "pitch": -3,
+       "fx": "lowpass=f=3000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-pas",
+    "name": "Un pas du Colosse",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 364690,
+       "long": 0.7,
+       "pitch": -8,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 389618,
+       "long": 0.7,
+       "pitch": -9,
+       "gain": 0.5,
+       "delay": 0.0,
+       "fx": "lowpass=f=1800"
+      }
+     ],
+     [
+      {
+       "fs": 669714,
+       "long": 0.9,
+       "pitch": -5
+      },
+      {
+       "fs": 369778,
+       "long": 0.4,
+       "pitch": -6,
+       "gain": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 536766,
+       "long": 0.5,
+       "pitch": -9
+      },
+      {
+       "fs": 369777,
+       "long": 0.4,
+       "pitch": -8,
+       "gain": 0.7
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-leve",
+    "name": "Il arrache un bloc de glace",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 262633,
+       "long": 1.3,
+       "pitch": -5,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 667284,
+       "long": 0.9,
+       "pitch": -6,
+       "gain": 0.6,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 177219,
+       "long": 1.5,
+       "pitch": -6
+      }
+     ],
+     [
+      {
+       "fs": 591152,
+       "long": 0.9,
+       "pitch": -7
+      },
+      {
+       "fs": 558216,
+       "long": 1.4,
+       "pitch": -4,
+       "gain": 0.7
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-lance",
+    "name": "Il lance ses blocs",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 485245,
+       "long": 0.9,
+       "pitch": -5,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 485242,
+       "long": 0.9,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 475131,
+       "long": 0.6,
+       "pitch": -6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-eclat",
+    "name": "Un bloc de glace se brise",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 719973,
+       "long": 0.9,
+       "pitch": -2,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 422625,
+       "long": 1.1,
+       "pitch": -4,
+       "gain": 0.6,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 764657,
+       "long": 1.2,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 668786,
+       "long": 0.5,
+       "pitch": -3
+      },
+      {
+       "fs": 422633,
+       "long": 1.0,
+       "pitch": -5,
+       "gain": 0.6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-glisse",
+    "name": "Un bloc glisse au ras du sol",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 488508,
+       "long": 1.1,
+       "pitch": -5,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 321488,
+       "long": 1.2,
+       "pitch": -4,
+       "gain": 0.4,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 558254,
+       "long": 1.1,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 666481,
+       "long": 1.5,
+       "pitch": -5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-poings",
+    "name": "Ses poings frappent le sol",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 364690,
+       "long": 0.8,
+       "pitch": -10,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 567250,
+       "long": 1.4,
+       "pitch": -6,
+       "gain": 0.6,
+       "delay": 0.04,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 669714,
+       "long": 1.4,
+       "pitch": -7
+      }
+     ],
+     [
+      {
+       "fs": 569509,
+       "long": 1.0,
+       "pitch": -8
+      },
+      {
+       "fs": 536766,
+       "long": 0.5,
+       "pitch": -10,
+       "gain": 0.8
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-verglas",
+    "name": "Le verglas prend",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 844260,
+       "long": 1.8,
+       "pitch": 0,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 262634,
+       "long": 1.0,
+       "pitch": 2,
+       "gain": 0.5,
+       "delay": 0.2,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 263924,
+       "long": 2.4,
+       "pitch": -2
+      }
+     ],
+     [
+      {
+       "fs": 844261,
+       "long": 2.2,
+       "pitch": -2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-vise",
+    "name": "Il gratte le sol avant de charger",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 667284,
+       "long": 1.1,
+       "pitch": -7,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 77632,
+       "long": 1.4,
+       "pitch": -7,
+       "gain": 0.7,
+       "delay": 0.1,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 558216,
+       "long": 1.6,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 700537,
+       "long": 1.6,
+       "pitch": -6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-charge",
+    "name": "Il charge",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 576105,
+       "long": 2.2,
+       "pitch": -8,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": "lowpass=f=1500"
+      },
+      {
+       "fs": 718006,
+       "long": 1.6,
+       "pitch": -6,
+       "gain": 0.6,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 350425,
+       "long": 2.4,
+       "pitch": -7,
+       "fx": "lowpass=f=1800"
+      }
+     ],
+     [
+      {
+       "fs": 669714,
+       "long": 1.0,
+       "pitch": -8
+      },
+      {
+       "fs": 269592,
+       "long": 1.2,
+       "pitch": -3,
+       "gain": 0.8
+      },
+      {
+       "fs": 669714,
+       "long": 1.0,
+       "pitch": -9,
+       "gain": 0.8,
+       "delay": 0.6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-ecroule",
+    "name": "Il se brise contre un rocher et s'écroule",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 567249,
+       "long": 2.8,
+       "pitch": -6,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 422624,
+       "long": 1.8,
+       "pitch": -4,
+       "gain": 0.8,
+       "delay": 0.03,
+       "fx": ""
+      },
+      {
+       "fs": 364690,
+       "long": 0.8,
+       "pitch": -10,
+       "gain": 0.7,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 162668,
+       "long": 2.8,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 567250,
+       "long": 2.6,
+       "pitch": -6
+      },
+      {
+       "fs": 764657,
+       "long": 1.2,
+       "pitch": -5,
+       "gain": 0.7,
+       "delay": 0.05
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-coeur",
+    "name": "Coup sur son cœur de glace",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 865789,
+       "long": 0.9,
+       "pitch": -3,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 422669,
+       "long": 0.4,
+       "pitch": -1,
+       "gain": 0.9,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 562196,
+       "long": 1.3,
+       "pitch": -5,
+       "gain": 0.4,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 148103,
+       "long": 1.4,
+       "pitch": 0
+      }
+     ],
+     [
+      {
+       "fs": 150455,
+       "long": 1.3,
+       "pitch": -2
+      },
+      {
+       "fs": 668786,
+       "long": 0.5,
+       "pitch": 0,
+       "gain": 0.6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-rebati",
+    "name": "Ses morceaux reviennent à lui",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 530988,
+       "long": 2.3,
+       "pitch": -5,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 489642,
+       "long": 2.2,
+       "pitch": -5,
+       "gain": 0.6,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 489639,
+       "long": 2.4,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 666481,
+       "long": 1.7,
+       "pitch": -6
+      },
+      {
+       "fs": 489641,
+       "long": 1.5,
+       "pitch": -6,
+       "gain": 0.7,
+       "delay": 0.6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-blizzard",
+    "name": "Le blizzard souffle (en boucle)",
+    "when": "La version A est déjà dans la branche de nuit",
+    "loop": 6,
+    "versions": [
+     [
+      {
+       "fs": 875997,
+       "long": 14,
+       "pitch": 0,
+       "at": 8,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 546871,
+       "long": 20,
+       "pitch": 0,
+       "even": true
+      }
+     ],
+     [
+      {
+       "fs": 259968,
+       "long": 20,
+       "pitch": 0,
+       "even": true
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-feu",
+    "name": "Un feu se rallume",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 739471,
+       "long": 0.9,
+       "pitch": -5,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": "lowpass=f=4500"
+      },
+      {
+       "fs": 398448,
+       "long": 0.8,
+       "pitch": -2,
+       "gain": 0.7,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 386385,
+       "long": 0.8,
+       "pitch": -4,
+       "fx": "lowpass=f=4500"
+      }
+     ],
+     [
+      {
+       "fs": 386379,
+       "long": 0.8,
+       "pitch": -6,
+       "fx": "lowpass=f=4500"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-meurt",
+    "name": "Le Colosse se défait pour de bon",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 748550,
+       "long": 3.4,
+       "pitch": -4,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": "lowpass=f=3000"
+      },
+      {
+       "fs": 567251,
+       "long": 3.2,
+       "pitch": -5,
+       "gain": 0.6,
+       "delay": 0.5,
+       "fx": ""
+      },
+      {
+       "fs": 562196,
+       "long": 1.6,
+       "pitch": -7,
+       "gain": 0.5,
+       "delay": 1.6,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 162671,
+       "long": 3.6,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 162673,
+       "long": 3.4,
+       "pitch": -7
+      },
+      {
+       "fs": 150455,
+       "long": 1.8,
+       "pitch": -7,
+       "gain": 0.4,
+       "delay": 1.4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "colosse-rocher",
+    "name": "Un rocher repousse",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 576106,
+       "long": 1.3,
+       "pitch": -7,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": "lowpass=f=2400"
+      }
+     ],
+     [
+      {
+       "fs": 558254,
+       "long": 1.1,
+       "pitch": -7
+      }
+     ],
+     [
+      {
+       "fs": 489640,
+       "long": 1.3,
+       "pitch": -7
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-crampons",
+    "name": "Les crampons mordent la glace",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 422669,
+       "long": 0.3,
+       "pitch": 4,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 262635,
+       "long": 0.5,
+       "pitch": 3,
+       "gain": 0.5,
+       "delay": 0.05,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 624163,
+       "long": 0.4,
+       "pitch": 2
+      }
+     ],
+     [
+      {
+       "fs": 621138,
+       "long": 0.4,
+       "pitch": 2
+      },
+      {
+       "fs": 369779,
+       "long": 0.3,
+       "pitch": 3,
+       "gain": 0.5
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Le Capitaine fantôme et la lanterne spectrale",
+  "sounds": [
+   {
+    "id": "capitaine-ordre",
+    "name": "Le Capitaine lève son sabre : feu !",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 471147,
+       "long": 1.2,
+       "pitch": -6,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 353233,
+       "long": 1.6,
+       "pitch": -9,
+       "gain": 0.35,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 577619,
+       "long": 1.5,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 844257,
+       "long": 1.4,
+       "pitch": -4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-canon",
+    "name": "Un canon tire",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 467883,
+       "long": 1.4,
+       "pitch": -7,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": "lowpass=f=3400"
+      }
+     ],
+     [
+      {
+       "fs": 184650,
+       "long": 1.4,
+       "pitch": -5,
+       "fx": "lowpass=f=3400"
+      }
+     ],
+     [
+      {
+       "fs": 184649,
+       "long": 1.4,
+       "pitch": -6,
+       "fx": "lowpass=f=3000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-boulet",
+    "name": "Un boulet s'enfonce dans le sable",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 536766,
+       "long": 0.5,
+       "pitch": -6,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 340313,
+       "long": 0.9,
+       "pitch": -8,
+       "gain": 0.6,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 158466,
+       "long": 0.9,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 340313,
+       "long": 1.0,
+       "pitch": -6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-baril",
+    "name": "Un baril retombe sur la grève",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 520144,
+       "long": 0.7,
+       "pitch": -5,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 536766,
+       "long": 0.4,
+       "pitch": -9,
+       "gain": 0.6,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 520143,
+       "long": 1.0,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 723568,
+       "long": 0.9,
+       "pitch": -6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-pousse",
+    "name": "Un baril part, poussé par le kart",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 520140,
+       "long": 0.7,
+       "pitch": -4,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 485245,
+       "long": 0.9,
+       "pitch": -7,
+       "gain": 0.7,
+       "delay": 0.05,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 520141,
+       "long": 0.6,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 449955,
+       "long": 0.5,
+       "pitch": -4
+      },
+      {
+       "fs": 485240,
+       "long": 0.8,
+       "pitch": -7,
+       "gain": 0.6,
+       "delay": 0.05
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-coque",
+    "name": "Un baril saute dans la batterie",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 563010,
+       "long": 2.4,
+       "pitch": -7,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": "lowpass=f=4200"
+      },
+      {
+       "fs": 669453,
+       "long": 1.8,
+       "pitch": -5,
+       "gain": 0.8,
+       "delay": 0.06,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 669456,
+       "long": 1.9,
+       "pitch": -6
+      },
+      {
+       "fs": 184650,
+       "long": 1.2,
+       "pitch": -8,
+       "gain": 0.6
+      }
+     ],
+     [
+      {
+       "fs": 553886,
+       "long": 2.0,
+       "pitch": -7
+      },
+      {
+       "fs": 66771,
+       "long": 1.4,
+       "pitch": -6,
+       "gain": 0.8,
+       "delay": 0.05
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-explose",
+    "name": "Un baril saute pour rien",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 186957,
+       "long": 0.9,
+       "pitch": -5,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 66769,
+       "long": 1.1,
+       "pitch": -7,
+       "gain": 0.6,
+       "delay": 0.03,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 66771,
+       "long": 1.3,
+       "pitch": -5
+      },
+      {
+       "fs": 536766,
+       "long": 0.5,
+       "pitch": -6,
+       "gain": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 315826,
+       "long": 1.0,
+       "pitch": -6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-marin",
+    "name": "Un marin sort du sable",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 349457,
+       "long": 1.0,
+       "pitch": -7,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 762890,
+       "long": 0.8,
+       "pitch": -12,
+       "gain": 0.4,
+       "delay": 0.3,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 349456,
+       "long": 1.5,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 651293,
+       "long": 0.7,
+       "pitch": -6
+      },
+      {
+       "fs": 762887,
+       "long": 1.2,
+       "pitch": -9,
+       "gain": 0.35,
+       "delay": 0.3
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-os",
+    "name": "Un marin tombe en morceaux",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 762888,
+       "long": 1.0,
+       "pitch": -7,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 788380,
+       "long": 1.0,
+       "pitch": -8,
+       "gain": 0.6,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 202091,
+       "long": 1.8,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 349271,
+       "long": 1.6,
+       "pitch": 2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-lame",
+    "name": "Un coup de sabre d'un marin",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 733889,
+       "long": 0.3,
+       "pitch": -4,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 59992,
+       "long": 0.4,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 277322,
+       "long": 0.3,
+       "pitch": -3
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-meche",
+    "name": "Un boutefeu allume sa mèche",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 237407,
+       "long": 1.0,
+       "pitch": -7,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 237402,
+       "long": 1.2,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 372186,
+       "long": 1.4,
+       "pitch": -5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-tombe",
+    "name": "Il tombe sur le pont",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 504626,
+       "long": 1.3,
+       "pitch": -6,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 343164,
+       "long": 1.8,
+       "pitch": -9,
+       "gain": 0.7,
+       "delay": 0.05,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 417994,
+       "long": 1.4,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 422869,
+       "long": 1.0,
+       "pitch": -6
+      },
+      {
+       "fs": 449955,
+       "long": 0.5,
+       "pitch": -7,
+       "gain": 0.8
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-grille",
+    "name": "La grille spectrale bouge",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 691474,
+       "long": 1.6,
+       "pitch": -8,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 359153,
+       "long": 1.8,
+       "pitch": -10,
+       "gain": 0.5,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 399451,
+       "long": 2.0,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 483166,
+       "long": 2.2,
+       "pitch": -6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-souffle",
+    "name": "Il souffle le kart hors du pont",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 471854,
+       "long": 2.6,
+       "pitch": -5,
+       "at": 0.6,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 379463,
+       "long": 2.6,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 742955,
+       "long": 1.2,
+       "pitch": -7
+      },
+      {
+       "fs": 379467,
+       "long": 2.2,
+       "pitch": -5,
+       "gain": 0.6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-rire",
+    "name": "Il rit : une phase commence",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 267639,
+       "long": 3.0,
+       "pitch": -7,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 786073,
+       "long": 2.6,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 840341,
+       "long": 3.0,
+       "pitch": -2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-bond",
+    "name": "Il bondit",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 522693,
+       "long": 1.3,
+       "pitch": -6,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 494788,
+       "long": 0.8,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 494789,
+       "long": 0.8,
+       "pitch": -6
+      },
+      {
+       "fs": 485241,
+       "long": 0.7,
+       "pitch": -6,
+       "gain": 0.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-atterrit",
+    "name": "Il retombe",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 504626,
+       "long": 1.2,
+       "pitch": -4,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 340313,
+       "long": 1.0,
+       "pitch": -7,
+       "gain": 0.6,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 669714,
+       "long": 1.2,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 325267,
+       "long": 1.0,
+       "pitch": -7
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-tourne",
+    "name": "L'ancre passe au bout de sa chaîne",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 485247,
+       "long": 1.1,
+       "pitch": -5,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": "lowpass=f=1800"
+      },
+      {
+       "fs": 386174,
+       "long": 0.9,
+       "pitch": -13,
+       "gain": 0.5,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 485240,
+       "long": 0.9,
+       "pitch": -6
+      },
+      {
+       "fs": 405417,
+       "long": 1.0,
+       "pitch": -6,
+       "gain": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 742833,
+       "long": 1.1,
+       "pitch": -7
+      },
+      {
+       "fs": 830322,
+       "long": 1.0,
+       "pitch": -7,
+       "gain": 0.5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-lance",
+    "name": "L'ancre file, sa chaîne se déroule",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 485246,
+       "long": 0.8,
+       "pitch": -4,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 871036,
+       "long": 1.3,
+       "pitch": -7,
+       "gain": 0.8,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 405417,
+       "long": 1.4,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 167913,
+       "long": 1.8,
+       "pitch": -5
+      },
+      {
+       "fs": 485242,
+       "long": 0.8,
+       "pitch": -5,
+       "gain": 0.7
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-plante",
+    "name": "L'ancre se plante",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 813054,
+       "long": 1.3,
+       "pitch": -6,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 340313,
+       "long": 1.0,
+       "pitch": -7,
+       "gain": 0.7,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 638613,
+       "long": 0.9,
+       "pitch": -6
+      },
+      {
+       "fs": 158466,
+       "long": 0.8,
+       "pitch": -6,
+       "gain": 0.7
+      }
+     ],
+     [
+      {
+       "fs": 640204,
+       "long": 0.7,
+       "pitch": -6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-tire",
+    "name": "Il arrache l'ancre",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 871035,
+       "long": 1.2,
+       "pitch": -5,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 349459,
+       "long": 0.6,
+       "pitch": -8,
+       "gain": 0.7,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 405416,
+       "long": 1.3,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 386174,
+       "long": 1.4,
+       "pitch": -7
+      },
+      {
+       "fs": 651293,
+       "long": 0.6,
+       "pitch": -7,
+       "gain": 0.6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-sabre",
+    "name": "Sa lame verte balaie le pont",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 724716,
+       "long": 0.4,
+       "pitch": -4,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 485243,
+       "long": 1.1,
+       "pitch": -7,
+       "gain": 0.6,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 367182,
+       "long": 0.6,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 485243,
+       "long": 1.0,
+       "pitch": -4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-charge",
+    "name": "Il charge",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 485262,
+       "long": 1.1,
+       "pitch": -4,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 522693,
+       "long": 1.2,
+       "pitch": -9,
+       "gain": 0.6,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 742955,
+       "long": 1.1,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 742943,
+       "long": 0.7,
+       "pitch": -7
+      },
+      {
+       "fs": 494790,
+       "long": 0.8,
+       "pitch": -6,
+       "gain": 0.6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-pont",
+    "name": "Sa lame se plante dans le pont",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 536736,
+       "long": 0.5,
+       "pitch": -4,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 271663,
+       "long": 0.9,
+       "pitch": -5,
+       "gain": 0.8,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 452554,
+       "long": 0.6,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 521451,
+       "long": 0.9,
+       "pitch": -5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-roule",
+    "name": "Un baril roule sur le pont",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 103998,
+       "long": 1.8,
+       "pitch": -8,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": "lowpass=f=1600"
+      }
+     ],
+     [
+      {
+       "fs": 512215,
+       "long": 2.0,
+       "pitch": -5,
+       "fx": "lowpass=f=1600"
+      }
+     ],
+     [
+      {
+       "fs": 194695,
+       "long": 1.8,
+       "pitch": -7,
+       "fx": "lowpass=f=2000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-touche",
+    "name": "Le Capitaine prend un coup",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 762885,
+       "long": 1.0,
+       "pitch": -6,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 865789,
+       "long": 0.7,
+       "pitch": -9,
+       "gain": 0.5,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 762888,
+       "long": 1.0,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 630594,
+       "long": 0.4,
+       "pitch": -6
+      },
+      {
+       "fs": 449955,
+       "long": 0.5,
+       "pitch": -6,
+       "gain": 0.7
+      }
+     ]
+    ]
+   },
+   {
+    "id": "capitaine-meurt",
+    "name": "Le Capitaine s'en va",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 329519,
+       "long": 2.9,
+       "pitch": -6,
+       "gain": 1.0,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 359153,
+       "long": 2.4,
+       "pitch": -9,
+       "gain": 0.6,
+       "delay": 0.9,
+       "fx": ""
+      },
+      {
+       "fs": 353233,
+       "long": 3.2,
+       "pitch": -10,
+       "gain": 0.5,
+       "delay": 1.4,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 643741,
+       "long": 3.0,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 204966,
+       "long": 3.0,
+       "pitch": -5
+      },
+      {
+       "fs": 202091,
+       "long": 1.5,
+       "pitch": -6,
+       "gain": 0.4,
+       "delay": 1.2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "kart-lanterne",
+    "name": "La lanterne spectrale révèle un passage",
+    "when": "La version A est déjà dans la branche de nuit",
+    "versions": [
+     [
+      {
+       "fs": 448754,
+       "long": 1.6,
+       "pitch": -11,
+       "gain": 0.5,
+       "delay": 0.0,
+       "fx": ""
+      },
+      {
+       "fs": 353233,
+       "long": 1.8,
+       "pitch": -12,
+       "gain": 0.45,
+       "delay": 0.0,
+       "fx": ""
+      }
+     ],
+     [
+      {
+       "fs": 879797,
+       "long": 1.8,
+       "pitch": -9,
+       "gain": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 376747,
+       "long": 1.4,
+       "pitch": -9
+      }
+     ]
+    ]
+   }
+  ]
+ }
+]

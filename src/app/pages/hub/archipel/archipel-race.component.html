@@ -1,0 +1,76 @@
+<header class="bar">
+  <button
+    class="round"
+    type="button"
+    data-sfx="back"
+    [attr.aria-label]="'arch.back' | t"
+    (click)="closed.emit()"
+  >
+    <app-icon name="arrow-left" />
+  </button>
+  <div class="title">
+    <span class="eyebrow">{{ archipel.name() }}</span>
+    <h2>{{ archipel.circuit() }}</h2>
+  </div>
+</header>
+
+<div class="side">
+  <section class="panel">
+    <span class="eyebrow">{{ "arch.race.title" | t }}</span>
+    @for (choice of choices(); track choice.id) {
+      <div class="choice">
+        <span>{{ choice.label | t }}</span>
+        <div
+          role="radiogroup"
+          [attr.aria-label]="choice.label | t"
+          [attr.data-row]="choice.id"
+        >
+          @for (option of choice.options; track $index) {
+            <button
+              type="button"
+              role="radio"
+              data-sfx="move"
+              [class.on]="option.on"
+              [attr.aria-checked]="option.on"
+              [attr.tabindex]="option.on ? 0 : -1"
+              (click)="option.pick()"
+            >
+              {{ option.key ? (option.key | t) : option.text }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+    <button
+      class="go"
+      type="button"
+      data-sfx="confirm"
+      data-row="go"
+      (click)="go()"
+    >
+      <app-icon name="flag" />{{ "arch.race.go" | t }}
+    </button>
+    <button
+      class="trial"
+      type="button"
+      data-sfx="confirm"
+      data-row="trial"
+      (click)="go(true)"
+    >
+      <app-icon name="timer" />{{ "arch.race.trial" | t }}
+    </button>
+  </section>
+
+  <section class="panel records">
+    <span class="eyebrow">{{ "arch.race.best" | t }}</span>
+    <p class="record">
+      <span>{{ "arch.race.you" | t }}</span>
+      @if (best) {
+        <b>{{ best }}</b>
+      } @else {
+        <span class="none">{{ "arch.race.none" | t }}</span>
+      }
+    </p>
+    <small>{{ "arch.race.noCoins" | t }}</small>
+  </section>
+</div>

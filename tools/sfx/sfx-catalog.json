@@ -5162,5 +5162,3578 @@
       }
     ],
     "integration": "en jeu : assets/sfx/jeu/kraken-gerbe.mp3 (gardé par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-grogne",
+    "name": "Le roi grogne",
+    "text": "(tools/sfx/game-sounds.py 5, version c)",
+    "duration": 1.67,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 612686,
+        "title": "Pig_Grunt_04.flac",
+        "author": "wwstudioswastaken",
+        "url": "https://freesound.org/s/612686/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-grogne.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-bond",
+    "name": "Il prépare son bond",
+    "text": "(tools/sfx/game-sounds.py 5, version a)",
+    "duration": 1.07,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 501012,
+        "title": "Leather Stress 4 (Long)",
+        "author": "Crinkem",
+        "url": "https://freesound.org/s/501012/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-bond.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-retombe",
+    "name": "Il retombe",
+    "text": "(tools/sfx/game-sounds.py 5, version c)",
+    "duration": 0.98,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 732783,
+        "title": "One Heavy Thud",
+        "author": "AVstudent",
+        "url": "https://freesound.org/s/732783/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 344669,
+        "title": "Pillow Smash.mp3",
+        "author": "daymonjlong",
+        "url": "https://freesound.org/s/344669/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-retombe.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-touche",
+    "name": "Coup sur la couronne",
+    "text": "(tools/sfx/game-sounds.py 5, version a)",
+    "duration": 0.45,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 456444,
+        "title": "Pumpkin Banging",
+        "author": "brandonmoeller",
+        "url": "https://freesound.org/s/456444/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 442907,
+        "title": "Pig Grunt",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/442907/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-touche.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-grandit",
+    "name": "Il grandit",
+    "text": "(tools/sfx/game-sounds.py 5, version b)",
+    "duration": 2.17,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 233201,
+        "title": "Growing bulbous nose",
+        "author": "basoap",
+        "url": "https://freesound.org/s/233201/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-grandit.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-pas",
+    "name": "Pas de géant",
+    "text": "(tools/sfx/game-sounds.py 5, version a)",
+    "duration": 0.92,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 732783,
+        "title": "One Heavy Thud",
+        "author": "AVstudent",
+        "url": "https://freesound.org/s/732783/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-pas.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-trebuche",
+    "name": "Il trébuche",
+    "text": "(tools/sfx/game-sounds.py 5, version c)",
+    "duration": 1.61,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 664929,
+        "title": "rope leathery creaking.wav",
+        "author": "vestibule-door",
+        "url": "https://freesound.org/s/664929/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 504626,
+        "title": "BODY FALL - V HVY - DIRT",
+        "author": "leonelmail",
+        "url": "https://freesound.org/s/504626/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 388021,
+        "title": "Big Pillow Hit.wav",
+        "author": "saturdaysoundguy",
+        "url": "https://freesound.org/s/388021/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-trebuche.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-fuite",
+    "name": "Le petit roi s'enfuit",
+    "text": "(tools/sfx/game-sounds.py 5, version c)",
+    "duration": 1.73,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 878726,
+        "title": "Running in Grass Crocs",
+        "author": "Robo9418",
+        "url": "https://freesound.org/s/878726/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 801959,
+        "title": "Camelids - Dromedary; Single; Close Perspective",
+        "author": "TheKingOfGeeks360",
+        "url": "https://freesound.org/s/801959/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-fuite.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-chapeaux",
+    "name": "Des chapeaux sortent de terre",
+    "text": "(tools/sfx/game-sounds.py 5, version b)",
+    "duration": 0.58,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 651293,
+        "title": "Digging in wet course sand (2)",
+        "author": "f3bbbo",
+        "url": "https://freesound.org/s/651293/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 622150,
+        "title": "Popping Cork",
+        "author": "milcahrawr",
+        "url": "https://freesound.org/s/622150/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-chapeaux.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-rebond",
+    "name": "Rebond sur un chapeau",
+    "text": "(tools/sfx/game-sounds.py 5, version b)",
+    "duration": 0.52,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 718596,
+        "title": "Rubber band twang",
+        "author": "JoMungus",
+        "url": "https://freesound.org/s/718596/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 319785,
+        "title": "Basketball 3",
+        "author": "zmobie",
+        "url": "https://freesound.org/s/319785/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-rebond.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-spores",
+    "name": "Souffle de spores",
+    "text": "(tools/sfx/game-sounds.py 5, version c)",
+    "duration": 0.85,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 446482,
+        "title": "24-Sacando_aire.wav",
+        "author": "UsuarioLeal",
+        "url": "https://freesound.org/s/446482/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 494789,
+        "title": "Jacket/Cloth Rustle 3",
+        "author": "brandondelehoy",
+        "url": "https://freesound.org/s/494789/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-spores.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-disparait",
+    "name": "Il disparaît, il reparaît",
+    "text": "(tools/sfx/game-sounds.py 5, version b)",
+    "duration": 0.61,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 643876,
+        "title": "Smoke Poof",
+        "author": "sushiman2000",
+        "url": "https://freesound.org/s/643876/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-disparait.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-roi-faux",
+    "name": "Un faux roi éclate",
+    "text": "(tools/sfx/game-sounds.py 5, version b)",
+    "duration": 0.83,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 159646,
+        "title": "Watermelon_Crack4.wav",
+        "author": "lolamadeus",
+        "url": "https://freesound.org/s/159646/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 446482,
+        "title": "24-Sacando_aire.wav",
+        "author": "UsuarioLeal",
+        "url": "https://freesound.org/s/446482/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/roi-faux.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-rapetisse",
+    "name": "Le kart rapetisse",
+    "text": "(tools/sfx/game-sounds.py 5, version a)",
+    "duration": 0.58,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 765811,
+        "title": "Balloon Deflate",
+        "author": "Ow.ethan.james",
+        "url": "https://freesound.org/s/765811/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 609207,
+        "title": "Blop sound",
+        "author": "helloIJustWantSomeSounds",
+        "url": "https://freesound.org/s/609207/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-rapetisse.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-regrandit",
+    "name": "Le kart regrandit",
+    "text": "(tools/sfx/game-sounds.py 5, version a)",
+    "duration": 0.7,
+    "loop": false,
+    "round": 5,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 732685,
+        "title": "9_inch_inflate",
+        "author": "tix99",
+        "url": "https://freesound.org/s/732685/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 609207,
+        "title": "Blop sound",
+        "author": "helloIJustWantSomeSounds",
+        "url": "https://freesound.org/s/609207/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-regrandit.mp3 (choisi par le joueur le 2026-12-24)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-grogne",
+    "name": "Le Colosse grogne (une phase, il se relève)",
+    "text": "(tools/sfx/game-sounds.py 7, version c)",
+    "duration": 1.98,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 235177,
+        "title": "Monster Growl",
+        "author": "StormKat2035",
+        "url": "https://freesound.org/s/235177/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 667284,
+        "title": "Stone Scrape",
+        "author": "alegemaate",
+        "url": "https://freesound.org/s/667284/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-grogne.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-rugit",
+    "name": "Le Colosse hurle : le blizzard se lève",
+    "text": "(tools/sfx/game-sounds.py 7, version c)",
+    "duration": 2.97,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 222523,
+        "title": "Deep Monster Growl",
+        "author": "uagadugu",
+        "url": "https://freesound.org/s/222523/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-rugit.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-pas",
+    "name": "Un pas du Colosse",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 0.86,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 669714,
+        "title": "single big impact, large creature jumping down.wav",
+        "author": "vestibule-door",
+        "url": "https://freesound.org/s/669714/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 369778,
+        "title": "Snow Step 2.wav",
+        "author": "morganpurkis",
+        "url": "https://freesound.org/s/369778/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-pas.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-leve",
+    "name": "Il arrache un bloc de glace",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 1.38,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 177219,
+        "title": "Ice Crack 9.wav",
+        "author": "ecfike",
+        "url": "https://freesound.org/s/177219/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-leve.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-lance",
+    "name": "Il lance ses blocs",
+    "text": "(tools/sfx/game-sounds.py 7, version c)",
+    "duration": 0.52,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 475131,
+        "title": "FX - Swoosh - Super Heavy (for swords, sticks, punches, etc)",
+        "author": "bolkmar",
+        "url": "https://freesound.org/s/475131/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-lance.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-eclat",
+    "name": "Un bloc de glace se brise",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 1.03,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 719973,
+        "title": "ICEBrk_Break04_InMotionAudio_FREESampleSunday",
+        "author": "InMotionAudio",
+        "url": "https://freesound.org/s/719973/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 422625,
+        "title": "Breaking ice - medium 2",
+        "author": "Aurelon",
+        "url": "https://freesound.org/s/422625/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-eclat.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-glisse",
+    "name": "Un bloc glisse au ras du sol",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 1.0,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 558254,
+        "title": "Heavy Stone Push",
+        "author": "msavioti",
+        "url": "https://freesound.org/s/558254/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-glisse.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-poings",
+    "name": "Ses poings frappent le sol",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 1.42,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 364690,
+        "title": "Human Impact on Ground",
+        "author": "alegemaate",
+        "url": "https://freesound.org/s/364690/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 567250,
+        "title": "Dropping Rocks",
+        "author": "iwanPlays",
+        "url": "https://freesound.org/s/567250/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-poings.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-verglas",
+    "name": "Le verglas prend",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 2.36,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 263924,
+        "title": "Ice 4 - Reverse",
+        "author": "JarredGibb",
+        "url": "https://freesound.org/s/263924/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-verglas.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-vise",
+    "name": "Il gratte le sol avant de charger",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 1.47,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 667284,
+        "title": "Stone Scrape",
+        "author": "alegemaate",
+        "url": "https://freesound.org/s/667284/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 77632,
+        "title": "growl1.wav",
+        "author": "lendrick",
+        "url": "https://freesound.org/s/77632/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-vise.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-charge",
+    "name": "Il charge",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 2.07,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 576105,
+        "title": "S_O_1_Rocks_Falling_02.wav",
+        "author": "Tim_Verberne",
+        "url": "https://freesound.org/s/576105/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 718006,
+        "title": "MonsterSynthesizedGrowl_01",
+        "author": "Johnny25225",
+        "url": "https://freesound.org/s/718006/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-charge.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-ecroule",
+    "name": "Il se brise contre un rocher et s'écroule",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 2.75,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 567249,
+        "title": "Bricks/Stones/Rocks/Gravel Falling",
+        "author": "iwanPlays",
+        "url": "https://freesound.org/s/567249/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 422624,
+        "title": "Breaking ice - medium 1",
+        "author": "Aurelon",
+        "url": "https://freesound.org/s/422624/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 364690,
+        "title": "Human Impact on Ground",
+        "author": "alegemaate",
+        "url": "https://freesound.org/s/364690/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-ecroule.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-coeur",
+    "name": "Coup sur son cœur de glace",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 1.13,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 865789,
+        "title": "Classic Glass Hit-C6",
+        "author": "CAT-FOX_ALEX",
+        "url": "https://freesound.org/s/865789/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 422669,
+        "title": "Ice Break With Hand.wav",
+        "author": "Lynx_5969",
+        "url": "https://freesound.org/s/422669/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 562196,
+        "title": "snd_fragment_retrieve.wav",
+        "author": "gristi",
+        "url": "https://freesound.org/s/562196/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-coeur.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-rebati",
+    "name": "Ses morceaux reviennent à lui",
+    "text": "(tools/sfx/game-sounds.py 7, version c)",
+    "duration": 2.04,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 666481,
+        "title": "Rocks on Ice",
+        "author": "giwake",
+        "url": "https://freesound.org/s/666481/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 489641,
+        "title": "RockSlide16",
+        "author": "falcospizaetus",
+        "url": "https://freesound.org/s/489641/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-rebati.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-blizzard",
+    "name": "Le blizzard souffle (en boucle)",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 6.0,
+    "loop": true,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 875997,
+        "title": "Storm_Boelo_Heavy_Wind_Gusts_Whistling_5",
+        "author": "SignatureSoundsOrg",
+        "url": "https://freesound.org/s/875997/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-blizzard.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-feu",
+    "name": "Un feu se rallume",
+    "text": "(tools/sfx/game-sounds.py 7, version c)",
+    "duration": 0.38,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 386379,
+        "title": "Torch - Ignite flame on",
+        "author": "ldezem",
+        "url": "https://freesound.org/s/386379/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-feu.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-meurt",
+    "name": "Le Colosse se défait pour de bon",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 3.67,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 748550,
+        "title": "Cyan Titan - Giant or Monster death sound 1A",
+        "author": "CyanKingstonLBP",
+        "url": "https://freesound.org/s/748550/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 567251,
+        "title": "Stones Falling",
+        "author": "iwanPlays",
+        "url": "https://freesound.org/s/567251/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 562196,
+        "title": "snd_fragment_retrieve.wav",
+        "author": "gristi",
+        "url": "https://freesound.org/s/562196/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-meurt.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-colosse-rocher",
+    "name": "Un rocher repousse",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 1.28,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 576106,
+        "title": "S_O_1_Rocks_Falling_01.wav",
+        "author": "Tim_Verberne",
+        "url": "https://freesound.org/s/576106/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/colosse-rocher.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-crampons",
+    "name": "Les crampons mordent la glace",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 0.49,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 422669,
+        "title": "Ice Break With Hand.wav",
+        "author": "Lynx_5969",
+        "url": "https://freesound.org/s/422669/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 262635,
+        "title": "Ice Crack 1",
+        "author": "j_p_higgins",
+        "url": "https://freesound.org/s/262635/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-crampons.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-titan-rugit",
+    "name": "Il rugit",
+    "text": "(tools/sfx/game-sounds.py 6, version b)",
+    "duration": 2.38,
+    "loop": false,
+    "round": 6,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 354182,
+        "title": "Creature Roar",
+        "author": "Jofae",
+        "url": "https://freesound.org/s/354182/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/titan-rugit.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-titan-leve",
+    "name": "Il lève le poing",
+    "text": "(tools/sfx/game-sounds.py 6, version b)",
+    "duration": 1.24,
+    "loop": false,
+    "round": 6,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 530987,
+        "title": "stone door close.wav",
+        "author": "patchytherat",
+        "url": "https://freesound.org/s/530987/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/titan-leve.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-titan-poing",
+    "name": "Le poing tombe",
+    "text": "(tools/sfx/game-sounds.py 6, version a)",
+    "duration": 1.07,
+    "loop": false,
+    "round": 6,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 522099,
+        "title": "Concrete SMASH 2",
+        "author": "magnuswaker",
+        "url": "https://freesound.org/s/522099/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 799230,
+        "title": "tom 1960 1a long",
+        "author": "Logicogonist",
+        "url": "https://freesound.org/s/799230/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/titan-poing.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-titan-fissure",
+    "name": "Les fissures éclatent",
+    "text": "(tools/sfx/game-sounds.py 6, version a)",
+    "duration": 1.11,
+    "loop": false,
+    "round": 6,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 719973,
+        "title": "ICEBrk_Break04_InMotionAudio_FREESampleSunday",
+        "author": "InMotionAudio",
+        "url": "https://freesound.org/s/719973/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 252092,
+        "title": "fireball_impact2.wav",
+        "author": "pepingrillin",
+        "url": "https://freesound.org/s/252092/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/titan-fissure.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-titan-vapeur",
+    "name": "Le geyser souffle",
+    "text": "(tools/sfx/game-sounds.py 6, version a)",
+    "duration": 1.71,
+    "loop": false,
+    "round": 6,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 398077,
+        "title": "Steam.wav",
+        "author": "SukritSen",
+        "url": "https://freesound.org/s/398077/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/titan-vapeur.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-titan-brise",
+    "name": "Le poing gelé éclate",
+    "text": "(tools/sfx/game-sounds.py 6, version a)",
+    "duration": 0.87,
+    "loop": false,
+    "round": 6,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 422633,
+        "title": "Break something (ice/glass/...)",
+        "author": "Aurelon",
+        "url": "https://freesound.org/s/422633/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 522099,
+        "title": "Concrete SMASH 2",
+        "author": "magnuswaker",
+        "url": "https://freesound.org/s/522099/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/titan-brise.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-titan-maree",
+    "name": "La lave monte",
+    "text": "(tools/sfx/game-sounds.py 6, version b)",
+    "duration": 2.78,
+    "loop": false,
+    "round": 6,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 456806,
+        "title": "Hot Bubbling Mud",
+        "author": "Breviceps",
+        "url": "https://freesound.org/s/456806/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/titan-maree.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-titan-braise",
+    "name": "Une braise tombe",
+    "text": "(tools/sfx/game-sounds.py 6, version a)",
+    "duration": 0.78,
+    "loop": false,
+    "round": 6,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 252092,
+        "title": "fireball_impact2.wav",
+        "author": "pepingrillin",
+        "url": "https://freesound.org/s/252092/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/titan-braise.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-titan-dalle",
+    "name": "Une dalle à ressort lance le kart",
+    "text": "(tools/sfx/game-sounds.py 6, version c)",
+    "duration": 0.76,
+    "loop": false,
+    "round": 6,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 882272,
+        "title": "Cartoon Boing",
+        "author": "Qvantor",
+        "url": "https://freesound.org/s/882272/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/titan-dalle.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-titan-brule",
+    "name": "Le kart touche la lave",
+    "text": "(tools/sfx/game-sounds.py 6, version a)",
+    "duration": 0.86,
+    "loop": false,
+    "round": 6,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 155660,
+        "title": "cig_extinguish.wav",
+        "author": "the_semen_incident",
+        "url": "https://freesound.org/s/155660/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 436791,
+        "title": "Sizzle",
+        "author": "roboroo",
+        "url": "https://freesound.org/s/436791/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/titan-brule.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-titan-corniche",
+    "name": "La corniche s'effondre",
+    "text": "(tools/sfx/game-sounds.py 6, version a)",
+    "duration": 2.57,
+    "loop": false,
+    "round": 6,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 567249,
+        "title": "Bricks/Stones/Rocks/Gravel Falling",
+        "author": "iwanPlays",
+        "url": "https://freesound.org/s/567249/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/titan-corniche.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-titan-meurt",
+    "name": "Il s'effondre dans son lac",
+    "text": "(tools/sfx/game-sounds.py 6, version a)",
+    "duration": 2.76,
+    "loop": false,
+    "round": 6,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 567250,
+        "title": "Dropping Rocks",
+        "author": "iwanPlays",
+        "url": "https://freesound.org/s/567250/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 398077,
+        "title": "Steam.wav",
+        "author": "SukritSen",
+        "url": "https://freesound.org/s/398077/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/titan-meurt.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-lave",
+    "name": "Le kart quitte la terre pour la lave (roues d'obsidienne)",
+    "text": "(tools/sfx/game-sounds.py 6, version c)",
+    "duration": 0.86,
+    "loop": false,
+    "round": 6,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 252092,
+        "title": "fireball_impact2.wav",
+        "author": "pepingrillin",
+        "url": "https://freesound.org/s/252092/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-lave.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-lave-fin",
+    "name": "Les roues d'obsidienne vont lâcher",
+    "text": "(tools/sfx/game-sounds.py 6, version b)",
+    "duration": 0.68,
+    "loop": false,
+    "round": 6,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 361211,
+        "title": "8 Bit Sizzle",
+        "author": "Jofae",
+        "url": "https://freesound.org/s/361211/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-lave-fin.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-ordre",
+    "name": "Le Capitaine lève son sabre : feu !",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 1.36,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 577619,
+        "title": "Sword Drawing 1.wav",
+        "author": "paulfabb",
+        "url": "https://freesound.org/s/577619/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-ordre.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-canon",
+    "name": "Un canon tire",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 1.34,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 184650,
+        "title": "Cannon1.wav",
+        "author": "Isaac200000",
+        "url": "https://freesound.org/s/184650/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-canon.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-boulet",
+    "name": "Un boulet s'enfonce dans le sable",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 0.7,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 158466,
+        "title": "rcok falls in to sand.mp3",
+        "author": "SoundCollectah",
+        "url": "https://freesound.org/s/158466/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-boulet.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-baril",
+    "name": "Un baril retombe sur la grève",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 0.32,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 520144,
+        "title": "Wooden-Barrel_One-Hit_7",
+        "author": "cwmcnutt",
+        "url": "https://freesound.org/s/520144/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 536766,
+        "title": "Thud.ogg",
+        "author": "egomassive",
+        "url": "https://freesound.org/s/536766/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-baril.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-pousse",
+    "name": "Un baril part, poussé par le kart",
+    "text": "(tools/sfx/game-sounds.py 7, version c)",
+    "duration": 0.45,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 449955,
+        "title": "Wooden Thud (Mono)",
+        "author": "Breviceps",
+        "url": "https://freesound.org/s/449955/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 485240,
+        "title": "Boomy Whoosh 1_3",
+        "author": "Joao_Janz",
+        "url": "https://freesound.org/s/485240/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-pousse.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-coque",
+    "name": "Un baril saute dans la batterie",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 2.36,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 563010,
+        "title": "Explosion.mp3",
+        "author": "florianreichelt",
+        "url": "https://freesound.org/s/563010/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 669453,
+        "title": "SFX_wood_crack_destroy_burst_03.wav",
+        "author": "EricsSoundschmiede",
+        "url": "https://freesound.org/s/669453/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-coque.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-explose",
+    "name": "Un baril saute pour rien",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 1.22,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 66771,
+        "title": "Barrel Break 3.wav",
+        "author": "kevinkace",
+        "url": "https://freesound.org/s/66771/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 536766,
+        "title": "Thud.ogg",
+        "author": "egomassive",
+        "url": "https://freesound.org/s/536766/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-explose.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-marin",
+    "name": "Un marin sort du sable",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 0.97,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 349457,
+        "title": "Dig wet sand-02.wav",
+        "author": "RUncELL",
+        "url": "https://freesound.org/s/349457/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 762890,
+        "title": "Bones Breaking",
+        "author": "FelixL-H",
+        "url": "https://freesound.org/s/762890/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-marin.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-os",
+    "name": "Un marin tombe en morceaux",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 0.8,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 762888,
+        "title": "Bones Breaking",
+        "author": "FelixL-H",
+        "url": "https://freesound.org/s/762888/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 788380,
+        "title": "Wood Sticks Throwing",
+        "author": "Zeinel-2-and-Hope-sounds-3",
+        "url": "https://freesound.org/s/788380/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-os.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-lame",
+    "name": "Un coup de sabre d'un marin",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 0.36,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 59992,
+        "title": "Swosh Sword Swing",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/59992/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-lame.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-meche",
+    "name": "Un boutefeu allume sa mèche",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 0.88,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 237407,
+        "title": "Match Sizzle 02",
+        "author": "squareal",
+        "url": "https://freesound.org/s/237407/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-meche.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-tombe",
+    "name": "Il tombe sur le pont",
+    "text": "(tools/sfx/game-sounds.py 7, version c)",
+    "duration": 0.71,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 422869,
+        "title": "Jump_Landing_Wood_02.wav",
+        "author": "IPaddeh",
+        "url": "https://freesound.org/s/422869/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 449955,
+        "title": "Wooden Thud (Mono)",
+        "author": "Breviceps",
+        "url": "https://freesound.org/s/449955/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-tombe.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-grille",
+    "name": "La grille spectrale bouge",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 1.75,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 691474,
+        "title": "gate.ogg",
+        "author": "saha213131",
+        "url": "https://freesound.org/s/691474/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 359153,
+        "title": "Ghostly Sigh.wav",
+        "author": "HorrorAudio",
+        "url": "https://freesound.org/s/359153/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-grille.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-souffle",
+    "name": "Il souffle le kart hors du pont",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 2.57,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 379463,
+        "title": "Wind1.ogg",
+        "author": "vandale",
+        "url": "https://freesound.org/s/379463/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-souffle.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-rire",
+    "name": "Il rit : une phase commence",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 2.54,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 786073,
+        "title": "Taunting Evil Laughter",
+        "author": "amauri8BIT",
+        "url": "https://freesound.org/s/786073/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-rire.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-bond",
+    "name": "Il bondit",
+    "text": "(tools/sfx/game-sounds.py 7, version c)",
+    "duration": 0.65,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 494789,
+        "title": "Jacket/Cloth Rustle 3",
+        "author": "brandondelehoy",
+        "url": "https://freesound.org/s/494789/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 485241,
+        "title": "Boomy Whoosh 1_2",
+        "author": "Joao_Janz",
+        "url": "https://freesound.org/s/485241/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-bond.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-atterrit",
+    "name": "Il retombe",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 1.12,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 504626,
+        "title": "BODY FALL - V HVY - DIRT",
+        "author": "leonelmail",
+        "url": "https://freesound.org/s/504626/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 340313,
+        "title": "OsVaDuImDustImpact.wav",
+        "author": "The_Sean_",
+        "url": "https://freesound.org/s/340313/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-atterrit.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-tourne",
+    "name": "L'ancre passe au bout de sa chaîne",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 0.94,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 485240,
+        "title": "Boomy Whoosh 1_3",
+        "author": "Joao_Janz",
+        "url": "https://freesound.org/s/485240/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 405417,
+        "title": "Pulling Chain.wav",
+        "author": "Mrthenoronha",
+        "url": "https://freesound.org/s/405417/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-tourne.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-lance",
+    "name": "L'ancre file, sa chaîne se déroule",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 1.17,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 405417,
+        "title": "Pulling Chain.wav",
+        "author": "Mrthenoronha",
+        "url": "https://freesound.org/s/405417/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-lance.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-plante",
+    "name": "L'ancre se plante",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 0.84,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 638613,
+        "title": "metal-thud.wav",
+        "author": "CaptainYulef",
+        "url": "https://freesound.org/s/638613/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 158466,
+        "title": "rcok falls in to sand.mp3",
+        "author": "SoundCollectah",
+        "url": "https://freesound.org/s/158466/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-plante.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-tire",
+    "name": "Il arrache l'ancre",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 0.78,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 405416,
+        "title": "Pulling Hand Brake Single.wav",
+        "author": "Mrthenoronha",
+        "url": "https://freesound.org/s/405416/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-tire.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-sabre",
+    "name": "Sa lame verte balaie le pont",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 0.26,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 724716,
+        "title": "sword slash energy wave",
+        "author": "greyfeather",
+        "url": "https://freesound.org/s/724716/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 485243,
+        "title": "Heavy Swing 1_4",
+        "author": "Joao_Janz",
+        "url": "https://freesound.org/s/485243/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-sabre.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-charge",
+    "name": "Il charge",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 1.15,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 485262,
+        "title": "Heavy Swing 1_8",
+        "author": "Joao_Janz",
+        "url": "https://freesound.org/s/485262/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 522693,
+        "title": "Woosh, Ghost, Arrow pass, Fast, Curse, short",
+        "author": "julianmateo_",
+        "url": "https://freesound.org/s/522693/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-charge.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-pont",
+    "name": "Sa lame se plante dans le pont",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 0.47,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 452554,
+        "title": "axe chop into wood little debris.wav",
+        "author": "kyles",
+        "url": "https://freesound.org/s/452554/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-pont.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-roule",
+    "name": "Un baril roule sur le pont",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 1.96,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 512215,
+        "title": "Rolling Metal Barrel",
+        "author": "Mateusz_Chenc",
+        "url": "https://freesound.org/s/512215/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-roule.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-touche",
+    "name": "Le Capitaine prend un coup",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 0.72,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 762888,
+        "title": "Bones Breaking",
+        "author": "FelixL-H",
+        "url": "https://freesound.org/s/762888/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-touche.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-capitaine-meurt",
+    "name": "Le Capitaine s'en va",
+    "text": "(tools/sfx/game-sounds.py 7, version b)",
+    "duration": 2.96,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 643741,
+        "title": "Ghostly Moan.mp3",
+        "author": "SnowFightStudios",
+        "url": "https://freesound.org/s/643741/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/capitaine-meurt.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-kart-lanterne",
+    "name": "La lanterne spectrale révèle un passage",
+    "text": "(tools/sfx/game-sounds.py 7, version a)",
+    "duration": 1.73,
+    "loop": false,
+    "round": 7,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 448754,
+        "title": "Sad Ghost 01.wav",
+        "author": "LilMati",
+        "url": "https://freesound.org/s/448754/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 353233,
+        "title": "Ship Bell Single Ring",
+        "author": "Sojan",
+        "url": "https://freesound.org/s/353233/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/kart-lanterne.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-ombre",
+    "name": "Son ombre se fige sous le kart",
+    "text": "(tools/sfx/game-sounds.py 10, version a)",
+    "duration": 1.39,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 877977,
+        "title": "Whoosh Deep Heavy",
+        "author": "Qvantor",
+        "url": "https://freesound.org/s/877977/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-ombre.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-plonge",
+    "name": "Elle plonge dans la prairie",
+    "text": "(tools/sfx/game-sounds.py 10, version b)",
+    "duration": 1.74,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 676380,
+        "title": "Văng Nước - Lớn Tiếng - Đơn Kênh",
+        "author": "SieuAmThanh",
+        "url": "https://freesound.org/s/676380/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-plonge.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-surgit",
+    "name": "Elle surgit, ou retombe de son bond",
+    "text": "(tools/sfx/game-sounds.py 10, version a)",
+    "duration": 1.53,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 316744,
+        "title": "Big Splash.wav",
+        "author": "Bird_man",
+        "url": "https://freesound.org/s/316744/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 166972,
+        "title": "Slap_002.wav",
+        "author": "jamesabels",
+        "url": "https://freesound.org/s/166972/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-surgit.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-chant",
+    "name": "Son chant",
+    "text": "(tools/sfx/game-sounds.py 10, version c)",
+    "duration": 3.17,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 810426,
+        "title": "temple bowl",
+        "author": "midge-f",
+        "url": "https://freesound.org/s/810426/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-chant.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-boit",
+    "name": "Elle boit",
+    "text": "(tools/sfx/game-sounds.py 10, version a)",
+    "duration": 0.98,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 166158,
+        "title": "Slurp.wav",
+        "author": "deleted_user_2104797",
+        "url": "https://freesound.org/s/166158/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 840042,
+        "title": "Bubbles",
+        "author": "hotpin7",
+        "url": "https://freesound.org/s/840042/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-boit.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-ecaille",
+    "name": "Une écaille d'or arrachée",
+    "text": "(tools/sfx/game-sounds.py 10, version a)",
+    "duration": 1.11,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 398661,
+        "title": "Chime.wav",
+        "author": "Psykoosiossi",
+        "url": "https://freesound.org/s/398661/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 532139,
+        "title": "wet_plastic_hit.wav",
+        "author": "j1987",
+        "url": "https://freesound.org/s/532139/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-ecaille.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-souffle",
+    "name": "Elle souffle ses bulles prison",
+    "text": "(tools/sfx/game-sounds.py 10, version c)",
+    "duration": 1.57,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 398029,
+        "title": "raw_bubblingdrink5.ogg",
+        "author": "swordofkings128",
+        "url": "https://freesound.org/s/398029/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-souffle.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-prison",
+    "name": "Le kart est pris dans une bulle",
+    "text": "(tools/sfx/game-sounds.py 10, version a)",
+    "duration": 0.53,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 96125,
+        "title": "Bubbles_Single2.wav",
+        "author": "BMacZero",
+        "url": "https://freesound.org/s/96125/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 330246,
+        "title": "Rubber squeeze 1.wav",
+        "author": "deleted_user_2104797",
+        "url": "https://freesound.org/s/330246/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-prison.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-creve",
+    "name": "Une bulle crève",
+    "text": "(tools/sfx/game-sounds.py 10, version c)",
+    "duration": 0.2,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 669918,
+        "title": "The Best Bubble Pop Sound For Game and UI",
+        "author": "el_boss",
+        "url": "https://freesound.org/s/669918/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 495117,
+        "title": "Wet Splat 2.mp3",
+        "author": "nebulasnails",
+        "url": "https://freesound.org/s/495117/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-creve.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-queue",
+    "name": "Coup de queue",
+    "text": "(tools/sfx/game-sounds.py 10, version b)",
+    "duration": 0.58,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 532140,
+        "title": "wet_plastic_slap.wav",
+        "author": "j1987",
+        "url": "https://freesound.org/s/532140/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 166976,
+        "title": "Slap_006.wav",
+        "author": "jamesabels",
+        "url": "https://freesound.org/s/166976/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-queue.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-cascade",
+    "name": "La cascade tombe du ciel",
+    "text": "(tools/sfx/game-sounds.py 10, version c)",
+    "duration": 3.88,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 727861,
+        "title": "WATRFall_Turbulent River Waterfall_FC_MUMLAVA_8040.ORTF.MED",
+        "author": "zazz.sound.design",
+        "url": "https://freesound.org/s/727861/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-cascade.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-vague",
+    "name": "Une vague descend la cascade",
+    "text": "(tools/sfx/game-sounds.py 10, version a)",
+    "duration": 2.36,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 441852,
+        "title": "W_1 Wave.wav",
+        "author": "Yarmonics",
+        "url": "https://freesound.org/s/441852/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-vague.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-descend",
+    "name": "Elle dévale la cascade",
+    "text": "(tools/sfx/game-sounds.py 10, version b)",
+    "duration": 1.39,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 171255,
+        "title": "Sliding Trailer Woosh",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/171255/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 166967,
+        "title": "Splash_003.wav",
+        "author": "jamesabels",
+        "url": "https://freesound.org/s/166967/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-descend.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-sommet",
+    "name": "Une halte passée, la Source atteinte",
+    "text": "(tools/sfx/game-sounds.py 10, version b)",
+    "duration": 2.11,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 175672,
+        "title": "Koto Hit",
+        "author": "Mondschein90",
+        "url": "https://freesound.org/s/175672/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-sommet.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-carpe-meurt",
+    "name": "Elle s'apaise et remonte au ciel",
+    "text": "(tools/sfx/game-sounds.py 10, version a)",
+    "duration": 4.47,
+    "loop": false,
+    "round": 10,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 361494,
+        "title": "Gong 002.wav",
+        "author": "tec_studio",
+        "url": "https://freesound.org/s/361494/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/carpe-meurt.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-dalles",
+    "name": "Des dalles virent au rouge",
+    "text": "(tools/sfx/game-sounds.py 8, version a)",
+    "duration": 0.88,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 222679,
+        "title": "AC-buzz 02",
+        "author": "unfa",
+        "url": "https://freesound.org/s/222679/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-dalles.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-claque",
+    "name": "Les dalles rouges claquent",
+    "text": "(tools/sfx/game-sounds.py 8, version b)",
+    "duration": 0.38,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 94128,
+        "title": "ContinuousSpark.wav",
+        "author": "BMacZero",
+        "url": "https://freesound.org/s/94128/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 59537,
+        "title": "sub bass 1 seconddddd.wav",
+        "author": "uzerx",
+        "url": "https://freesound.org/s/59537/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-claque.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-dore",
+    "name": "Une dalle dorée prise",
+    "text": "(tools/sfx/game-sounds.py 8, version b)",
+    "duration": 0.75,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 691804,
+        "title": "G4 hard - kalimba",
+        "author": "hollandm",
+        "url": "https://freesound.org/s/691804/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-dore.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-rate",
+    "name": "La dalle dorée manquée",
+    "text": "(tools/sfx/game-sounds.py 8, version a)",
+    "duration": 0.2,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 527375,
+        "title": "DJ Scratch 2.wav",
+        "author": "Trapmusicallstar",
+        "url": "https://freesound.org/s/527375/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-rate.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-prises",
+    "name": "Ses prises tombent sur la piste",
+    "text": "(tools/sfx/game-sounds.py 8, version a)",
+    "duration": 1.12,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 697092,
+        "title": "hollow plastic box, dropped",
+        "author": "Lemato",
+        "url": "https://freesound.org/s/697092/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 697091,
+        "title": "hollow plastic box, dropped (2)",
+        "author": "Lemato",
+        "url": "https://freesound.org/s/697091/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 443465,
+        "title": "sci fi device powers down",
+        "author": "squidge316",
+        "url": "https://freesound.org/s/443465/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-prises.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-arrache",
+    "name": "Une prise arrachée",
+    "text": "(tools/sfx/game-sounds.py 8, version a)",
+    "duration": 0.88,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 594300,
+        "title": "Pulling Out the Plug from Electrical Socket",
+        "author": "_MC5_",
+        "url": "https://freesound.org/s/594300/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 170378,
+        "title": "Plug OUT",
+        "author": "unfa",
+        "url": "https://freesound.org/s/170378/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 853286,
+        "title": "Tesla Tower Zap - Electric Zap Short - Game SFX",
+        "author": "el_boss",
+        "url": "https://freesound.org/s/853286/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-arrache.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-rebranche",
+    "name": "Il rebranche ses enceintes",
+    "text": "(tools/sfx/game-sounds.py 8, version a)",
+    "duration": 1.65,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 837808,
+        "title": "The plug was pulled out of the socket",
+        "author": "Pixel_Stick",
+        "url": "https://freesound.org/s/837808/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 532290,
+        "title": "Power on",
+        "author": "colorsCrimsonTears",
+        "url": "https://freesound.org/s/532290/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-rebranche.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-brouille",
+    "name": "Plus de son : son image se brouille",
+    "text": "(tools/sfx/game-sounds.py 8, version b)",
+    "duration": 1.66,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 159399,
+        "title": "Power Down",
+        "author": "noirenex",
+        "url": "https://freesound.org/s/159399/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 264935,
+        "title": "VHS Glitch",
+        "author": "Sassaby",
+        "url": "https://freesound.org/s/264935/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-brouille.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-touche",
+    "name": "DJ Néon prend un coup",
+    "text": "(tools/sfx/game-sounds.py 8, version c)",
+    "duration": 0.69,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 402692,
+        "title": "[SFX] Short Bassy Industrial Hit",
+        "author": "waveplaySFX",
+        "url": "https://freesound.org/s/402692/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-touche.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-saute",
+    "name": "Il reparaît ailleurs",
+    "text": "(tools/sfx/game-sounds.py 8, version a)",
+    "duration": 0.48,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 842582,
+        "title": "Vinyl Rewind Dark 01",
+        "author": "loganzsound",
+        "url": "https://freesound.org/s/842582/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-saute.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-scratch",
+    "name": "Il change de morceau",
+    "text": "(tools/sfx/game-sounds.py 8, version c)",
+    "duration": 0.81,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 431773,
+        "title": "Record Scratch #2",
+        "author": "musicvision31",
+        "url": "https://freesound.org/s/431773/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-scratch.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-vinyle",
+    "name": "Un vinyle géant roule",
+    "text": "(tools/sfx/game-sounds.py 8, version a)",
+    "duration": 1.74,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 103998,
+        "title": "Wood_Knocks.aif",
+        "author": "RutgerMuller",
+        "url": "https://freesound.org/s/103998/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 456281,
+        "title": "Vinyl  Needle Drop 01.wav",
+        "author": "Stratocube",
+        "url": "https://freesound.org/s/456281/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-vinyle.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-vise",
+    "name": "Les lasers se préparent",
+    "text": "(tools/sfx/game-sounds.py 8, version a)",
+    "duration": 1.07,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 592573,
+        "title": "Laser Charge Up (Stronger)",
+        "author": "magnuswaker",
+        "url": "https://freesound.org/s/592573/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-vise.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-laser",
+    "name": "Les lasers s'allument",
+    "text": "(tools/sfx/game-sounds.py 8, version a)",
+    "duration": 0.99,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 166098,
+        "title": "Laser/Machine humming",
+        "author": "Shredster7",
+        "url": "https://freesound.org/s/166098/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-laser.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-meurt",
+    "name": "DJ Néon s'éteint",
+    "text": "(tools/sfx/game-sounds.py 8, version a)",
+    "duration": 3.58,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 326418,
+        "title": "pauseStart.wav",
+        "author": "Wagna",
+        "url": "https://freesound.org/s/326418/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 636578,
+        "title": "Cutting Power",
+        "author": "swag1773",
+        "url": "https://freesound.org/s/636578/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 371603,
+        "title": "Odd glitch .wav",
+        "author": "JacksonMiller0",
+        "url": "https://freesound.org/s/371603/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/neon-meurt.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-neon-musique",
+    "name": "La boucle du combat",
+    "text": "(tools/sfx/game-sounds.py 8, version a)",
+    "duration": 34.8,
+    "loop": false,
+    "round": 8,
+    "status": "ok",
+    "generated": true,
+    "sources": [
+      {
+        "from": "synthèse",
+        "script": "tools/sfx/neon-music.mjs"
+      }
+    ],
+    "integration": "en jeu : jouée en direct, sans fichier (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moto-moteur",
+    "name": "Le moteur de la moto",
+    "text": "(tools/sfx/game-sounds.py 8, version c)",
+    "duration": 3,
+    "loop": true,
+    "round": 8,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 647663,
+        "title": "Electric Train Motor Idle - Loop (New Generation Rollingstock).wav",
+        "author": "JotrainG",
+        "url": "https://freesound.org/s/647663/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 349704,
+        "title": "short deep humming.mp3",
+        "author": "Mikes-MultiMedia",
+        "url": "https://freesound.org/s/349704/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moto-moteur.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-beugle",
+    "name": "Elle beugle",
+    "text": "(tools/sfx/game-sounds.py 9, version b)",
+    "duration": 1.75,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 768389,
+        "title": "Bovines - Cattle; Bull Bellowing",
+        "author": "TheKingOfGeeks360",
+        "url": "https://freesound.org/s/768389/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 414208,
+        "title": "Airhorn",
+        "author": "jacksonacademyashmore",
+        "url": "https://freesound.org/s/414208/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-beugle.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-moteur",
+    "name": "Son moteur tourne",
+    "text": "(tools/sfx/game-sounds.py 9, version a)",
+    "duration": 5.0,
+    "loop": true,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 637883,
+        "title": "tractor idle engine motor close1.flac",
+        "author": "kyles",
+        "url": "https://freesound.org/s/637883/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-moteur.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-vise",
+    "name": "Elle baisse la tête et emballe son moteur",
+    "text": "(tools/sfx/game-sounds.py 9, version a)",
+    "duration": 1.56,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 478125,
+        "title": "Truck-Diesel 07Dodge Rev.mp3",
+        "author": "canucklovingbrit",
+        "url": "https://freesound.org/s/478125/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-vise.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-charge",
+    "name": "Elle charge",
+    "text": "(tools/sfx/game-sounds.py 9, version a)",
+    "duration": 1.98,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 663369,
+        "title": "PassingFulltrailer13.wav",
+        "author": "JuhaniSankari",
+        "url": "https://freesound.org/s/663369/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-charge.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-freine",
+    "name": "Elle freine au bord",
+    "text": "(tools/sfx/game-sounds.py 9, version b)",
+    "duration": 1.06,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 801435,
+        "title": "air brake sound effect",
+        "author": "okpato123",
+        "url": "https://freesound.org/s/801435/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 637161,
+        "title": "auto car or van stop brake skid gravel short.flac",
+        "author": "kyles",
+        "url": "https://freesound.org/s/637161/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-freine.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-ecorne",
+    "name": "Un roc écorné",
+    "text": "(tools/sfx/game-sounds.py 9, version b)",
+    "duration": 0.93,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 105280,
+        "title": "Stein Aufschlag mit langem Decay 03.wav",
+        "author": "mbezzola",
+        "url": "https://freesound.org/s/105280/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-ecorne.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-choc",
+    "name": "Elle s'écrase contre un roc",
+    "text": "(tools/sfx/game-sounds.py 9, version b)",
+    "duration": 1.75,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 726486,
+        "title": "Impact on metal",
+        "author": "JoMungus",
+        "url": "https://freesound.org/s/726486/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 567249,
+        "title": "Bricks/Stones/Rocks/Gravel Falling",
+        "author": "iwanPlays",
+        "url": "https://freesound.org/s/567249/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-choc.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-lame",
+    "name": "Un tiers de ses lames casse",
+    "text": "(tools/sfx/game-sounds.py 9, version c)",
+    "duration": 1.11,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 363458,
+        "title": "#2 Scrap Stab.wav",
+        "author": "LittleLuigi",
+        "url": "https://freesound.org/s/363458/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-lame.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-cale",
+    "name": "Elle cale",
+    "text": "(tools/sfx/game-sounds.py 9, version a)",
+    "duration": 1.55,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 105351,
+        "title": "BACKFIRE.ogg",
+        "author": "CeebFrack",
+        "url": "https://freesound.org/s/105351/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 827934,
+        "title": "oilburner_sputter.wav",
+        "author": "Mihacappy",
+        "url": "https://freesound.org/s/827934/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-cale.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-capot",
+    "name": "Son capot s'ouvre",
+    "text": "(tools/sfx/game-sounds.py 9, version b)",
+    "duration": 1.15,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 842382,
+        "title": "furnace_open.wav",
+        "author": "Mihacappy",
+        "url": "https://freesound.org/s/842382/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 398077,
+        "title": "Steam.wav",
+        "author": "SukritSen",
+        "url": "https://freesound.org/s/398077/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-capot.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-touche",
+    "name": "Son moteur prend un coup",
+    "text": "(tools/sfx/game-sounds.py 9, version a)",
+    "duration": 1.01,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 488589,
+        "title": "Hard metal impact",
+        "author": "ronnyver",
+        "url": "https://freesound.org/s/488589/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 234782,
+        "title": "Steam/hiss",
+        "author": "wubitog",
+        "url": "https://freesound.org/s/234782/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-touche.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-redemarre",
+    "name": "Elle redémarre",
+    "text": "(tools/sfx/game-sounds.py 9, version a)",
+    "duration": 1.77,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 707744,
+        "title": "tractor engine start",
+        "author": "lauderson",
+        "url": "https://freesound.org/s/707744/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-redemarre.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-hisse",
+    "name": "Elle charge ses bottes",
+    "text": "(tools/sfx/game-sounds.py 9, version c)",
+    "duration": 0.97,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 871229,
+        "title": "Short Machine Sound 5 (nuckan sample)",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/871229/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 816652,
+        "title": "Closing the metal drawer 006",
+        "author": "AudioPapkin",
+        "url": "https://freesound.org/s/816652/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-hisse.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-lance",
+    "name": "Elle lance ses bottes",
+    "text": "(tools/sfx/game-sounds.py 9, version a)",
+    "duration": 0.96,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 479921,
+        "title": "R01-03-Catapult Launch and Hit Target.wav",
+        "author": "craigsmith",
+        "url": "https://freesound.org/s/479921/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-lance.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-botte",
+    "name": "Une botte tombe",
+    "text": "(tools/sfx/game-sounds.py 9, version a)",
+    "duration": 0.65,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 434781,
+        "title": "Luggage Drop 1.wav",
+        "author": "stephenbist",
+        "url": "https://freesound.org/s/434781/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 319206,
+        "title": "Dry Grass Crunch.wav",
+        "author": "worthahep88",
+        "url": "https://freesound.org/s/319206/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-botte.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-roule",
+    "name": "Ses bottes roulent",
+    "text": "(tools/sfx/game-sounds.py 9, version b)",
+    "duration": 1.57,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 94160,
+        "title": "roll1.wav",
+        "author": "Ayliffe",
+        "url": "https://freesound.org/s/94160/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 319206,
+        "title": "Dry Grass Crunch.wav",
+        "author": "worthahep88",
+        "url": "https://freesound.org/s/319206/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-roule.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-flamme",
+    "name": "Une botte prend feu au sol",
+    "text": "(tools/sfx/game-sounds.py 9, version c)",
+    "duration": 1.18,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 244926,
+        "title": "fire-whoosh.wav",
+        "author": "hnhnh",
+        "url": "https://freesound.org/s/244926/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-flamme.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-roc",
+    "name": "Un roc neuf sort de terre",
+    "text": "(tools/sfx/game-sounds.py 9, version c)",
+    "duration": 1.38,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 82722,
+        "title": "Digging.wav",
+        "author": "prozaciswack",
+        "url": "https://freesound.org/s/82722/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-roc.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-moissonneuse-meurt",
+    "name": "Elle rend l'âme",
+    "text": "(tools/sfx/game-sounds.py 9, version a)",
+    "duration": 3.28,
+    "loop": false,
+    "round": 9,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 466210,
+        "title": "MotorDieing-Plane.wav",
+        "author": "Harrisando",
+        "url": "https://freesound.org/s/466210/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      },
+      {
+        "from": "Freesound",
+        "id": 378670,
+        "title": "Falling scrap metal",
+        "author": "13FPanská_Tolar_David",
+        "url": "https://freesound.org/s/378670/",
+        "licence": "CC0",
+        "taken": "2026-12-24"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/moissonneuse-meurt.mp3 (choisi par le joueur le 2026-12-25)"
   }
 ]

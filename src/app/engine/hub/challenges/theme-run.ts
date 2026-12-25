@@ -1,4 +1,4 @@
-import type { Challenge } from "./challenge-catalog";
+import { type Challenge, referenceOf } from "./challenge-catalog";
 import {
   ChaseRules,
   CollectRules,
@@ -31,13 +31,18 @@ export function themeRules(
   }
   const { course, entry } = theme;
   const route = course.route;
+  const reference = route ? referenceOf(course.id, route.length) : 0;
   switch (course.family) {
     case "duel":
-      return route ? new DuelRules(route, entry.pace ?? 1, course.grip) : null;
+      return route
+        ? new DuelRules(route, entry.pace, course.grip, reference)
+        : null;
     case "chase":
-      return route ? new ChaseRules(route, entry.pace ?? 1, course.grip) : null;
+      return route
+        ? new ChaseRules(route, entry.pace, course.grip, reference)
+        : null;
     case "escape":
-      return route ? new EscapeRules(route, course.grip) : null;
+      return route ? new EscapeRules(route, course.grip, reference) : null;
     case "delivery":
       return route ? new DeliveryRules(route, challenge.window) : null;
     case "night":

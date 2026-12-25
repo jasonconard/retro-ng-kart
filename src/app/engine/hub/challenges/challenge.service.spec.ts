@@ -1,7 +1,12 @@
+import { FORMER_MEDALS } from "./challenge-former-medals.data";
 import { TestBed } from "@angular/core/testing";
 import { signal } from "@angular/core";
 import { EXAM_CHALLENGES } from "../school/exam-specs";
-import { CHALLENGES_STORAGE_KEY, ChallengeService } from "./challenge.service";
+import {
+  CHALLENGES_STORAGE_KEY,
+  ChallengeMarks,
+  ChallengeService,
+} from "./challenge.service";
 import {
   BASE_KINDS,
   CHALLENGES,
@@ -13,6 +18,7 @@ import {
   ofPlace,
 } from "./challenge-catalog";
 import { DRIFT_POINTS } from "./challenge-rules";
+import { RoutePath } from "./theme-rules";
 import { CourseGate, forwardOf } from "./challenge-courses";
 import { HubService } from "../hub.service";
 import { CarnetService } from "../carnet/carnet.service";
@@ -48,15 +54,15 @@ describe("challenge catalog", () => {
     const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
     // (the clearing, now the bamboo grove's, still the sakura time trial's start)
     expect(of("trial-sakura").start?.name).toBe("Clairière des bambous");
-    expect(of("drift-sakura").start?.name).toBe("Château du Dédale Ninja");
+    expect(of("drift-sakura").start?.name).toBe("Dojo Sakura");
     expect(of("jump-sakura").start?.name).toBe("Dojo Sakura");
-    // (the bamboo grove's: from its alley to its oratory, a drift at its fountain,
-    // a jump from its oratory; never from Wukong's arena)
+    // (the bamboo grove's: from its alley to its oratory, its drift and
+    // its jump at the fountain; never from Wukong's arena)
     expect(of("trial-bambou").name).toBe(
       "Allée des Lanternes → Oratoire du Roi singe"
     );
-    expect(of("drift-bambou").start?.name).toBe("Fontaine des Moines");
-    expect(of("jump-bambou").start?.name).toBe("Allée des Lanternes");
+    expect(of("drift-bambou").start?.name).toBe("Oratoire du Roi singe");
+    expect(of("jump-bambou").start?.name).toBe("Fontaine des Moines");
     expect(of("carnet-bambou").medals).toEqual([1, 3, 4]);
   });
 
@@ -115,9 +121,8 @@ describe("challenge catalog", () => {
 
   it("names the challenges with their places elided (no « Saut de Oratoire »)", () => {
     const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
-    // (reposé dans la bambouseraie, près de l'Allée des Lanternes : étape 2)
-    expect(of("jump-bambou").name).toBe("Saut de l'Allée des Lanternes");
-    expect(of("drift-bambou").name).toBe("Drift de la Fontaine des Moines");
+    expect(of("jump-bambou").name).toBe("Saut de la Fontaine des Moines");
+    expect(of("drift-bambou").name).toBe("Drift de l'Oratoire du Roi singe");
     for (const challenge of CHALLENGES) {
       expect(challenge.name).not.toMatch(/ de [AEIOUYaeiouyÂÈÉÊÎÔâèéêîô]/);
       expect(challenge.name).not.toMatch(/ de (Le|La|Les) /);
@@ -127,29 +132,31 @@ describe("challenge catalog", () => {
   it("gives the tundra its three challenges from its own places", () => {
     const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
     // (étape 2 : un contre-la-montre plus court, drift et saut plus près des lieux)
-    expect(of("trial-toundra").name).toBe("Camp du Gardien → Col des Aurores");
+    expect(of("trial-toundra").name).toBe(
+      "Camp du Gardien → Cercle des Aurores"
+    );
     expect(of("drift-toundra").name).toBe("Drift du Camp du Gardien");
     expect(of("jump-toundra").name).toBe("Saut de la Combe des Bois de renne");
     expect(of("carnet-toundra").medals).toEqual([1, 2, 3]);
   });
 
-  it("gives the basalt coast its three challenges, the jump down the Giant's Steps", () => {
+  it("gives the basalt coast its three challenges, the jump on the moor", () => {
     const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
     expect(of("trial-basalte").name).toBe(
       "Cabane du Guetteur → Marches du Géant"
     );
     expect(of("drift-basalte").name).toBe("Drift de la Lande des Macareux");
-    expect(of("jump-basalte").name).toBe("Saut des Marches du Géant");
+    expect(of("jump-basalte").name).toBe("Saut de la Lande des Macareux");
     expect(of("carnet-basalte").medals).toEqual([1, 2, 3]);
   });
 
-  it("gives the sandstone pillars their three challenges, the jump over the Tiger's cleft", () => {
+  it("gives the sandstone pillars their three challenges", () => {
     const of = (id: string) => CHALLENGES.find((c) => c.id === id)!;
     expect(of("trial-gres").name).toBe(
       "Corniche des Singes d'or → Faille du Tigre"
     );
-    expect(of("drift-gres").name).toBe("Drift de la Corniche des Singes d'or");
-    expect(of("jump-gres").name).toBe("Saut de la Faille du Tigre");
+    expect(of("drift-gres").name).toBe("Drift de la Cascade du Dragon");
+    expect(of("jump-gres").name).toBe("Saut de la Corniche des Singes d'or");
     expect(of("carnet-gres").medals).toEqual([1, 3, 4]);
   });
 
@@ -206,6 +213,7 @@ describe("ChallengeService", () => {
     teleport: vi.fn(async (x: number, y: number) => ({ x, y })),
     moveWithin: vi.fn(async (x: number, y: number) => ({ x, y })),
     onTravel: null as (() => void) | null,
+    giverLines: null as ((id: string) => readonly string[] | null) | null,
     bearingTo: () => 0,
     showChallenge: vi.fn(),
     setPermits: vi.fn(),
@@ -382,6 +390,43 @@ describe("ChallengeService", () => {
     expect(BASE_KINDS).not.toContain(night.kind);
   });
 
+  it("un duel : perdu puis gagné, ses pièces une seule fois, le champion s'incline", () => {
+    const duel = CHALLENGES.find((c) => c.id === "duel-desert")!;
+    const route = duel.theme!.course.route!;
+    /** Le kart le long du tracé à `speed` px/s, jusqu'à la fin */
+    const race = (speed: number) => {
+      const path = new RoutePath(route.path);
+      kart.x = duel.start!.x;
+      kart.y = duel.start!.y;
+      go(duel);
+      // (le champion attend sur la ligne pendant le décompte)
+      const marks = hub.showChallenge.mock.lastCall?.[0] as ChallengeMarks;
+      expect(marks.theme?.rival).not.toBeNull();
+      for (let s = 0; service.run() && s < path.length + 400; s += speed / 20) {
+        const at = path.at(s);
+        kart.x = at.x;
+        kart.y = at.y;
+        service.tick(0.05);
+      }
+      return service.result()!;
+    };
+    const lost = race(50);
+    expect(lost.medal).toBe(0);
+    expect(lost.coins).toBe(0);
+    expect(hub.giverLines?.(duel.id)).toBeNull();
+    const won = race(170);
+    expect(won.value).toBeLessThan(-2);
+    expect(won.medal).toBe(3);
+    expect(won.coins).toBeGreaterThan(0);
+    expect(service.coins()).toBe(won.coins);
+    expect(hub.giverLines?.(duel.id)).toEqual(duel.theme!.entry.giver.beaten);
+    // (rejoué : pas de pièces en plus)
+    expect(race(170).coins).toBe(0);
+    expect(service.coins()).toBe(won.coins);
+    // (les autres donneurs gardent leurs répliques)
+    expect(hub.giverLines?.("chase-desert")).toBeNull();
+  });
+
   it("calls the fog for a fog course, gives the weather back after it", () => {
     const fog = CHALLENGES.find((c) => c.theme?.entry.mood === "fog")!;
     kart.x = fog.start!.x;
@@ -491,12 +536,56 @@ describe("ChallengeService", () => {
     expect(service.coins()).toBe(50);
     // (a new record under the new rules: its medal if better, no coins for the kept)
     const save = service.snapshot();
-    expect(save.rule).toBe(2);
+    expect(save.rule).toBe(3);
     service.import(save);
     expect(service.kept()[drift.id]).toBe(2);
     service.import({ ...save, best: { [drift.id]: 99_999 } });
     expect(service.medals()[drift.id]).toBe(3);
     expect(service.best()[drift.id]).toBe(99_999);
+  });
+
+  it("passe les records de 100cc en 200cc : médailles gagnées gardées, records à zéro", () => {
+    // (une sauvegarde de la règle 2 : la médaille d'alors, d'après ses propres barèmes)
+    const former = (id: string) => FORMER_MEDALS[id];
+    const route = CHALLENGES.find((c) => c.kind === "route")!;
+    const duel = CHALLENGES.find((c) => c.kind === "duel")!;
+    const carnet = CHALLENGES.find((c) => c.kind === "carnet")!;
+    const exam = EXAM_CHALLENGES[0];
+    service.import({
+      best: {
+        [trial.id]: former(trial.id)[2],
+        [drift.id]: former(drift.id)[1],
+        [jump.id]: former(jump.id)[0],
+        [route.id]: former(route.id)[1],
+        [duel.id]: former(duel.id)[2],
+        [carnet.id]: carnet.medals[0],
+        [exam.id]: exam.medals[1],
+      },
+      coins: 730,
+      rule: 2,
+    });
+    const medals = {
+      [trial.id]: 3,
+      [drift.id]: 2,
+      [jump.id]: 1,
+      [route.id]: 2,
+      [duel.id]: 3,
+    };
+    expect(service.kept()).toEqual(medals);
+    expect(service.medals()).toMatchObject(medals);
+    expect(service.coins()).toBe(730);
+    // (l'école et le carnet ne dépendent pas de la cylindrée : gardés tels quels)
+    expect(service.best()).toEqual({
+      [carnet.id]: carnet.medals[0],
+      [exam.id]: exam.medals[1],
+    });
+    // (une médaille déjà gardée d'avant ne se perd pas non plus)
+    service.import({ kept: { [trial.id]: 3 }, best: {}, rule: 2 });
+    expect(service.medals()[trial.id]).toBe(3);
+    // (relue, la sauvegarde ne bouge plus)
+    const save = service.snapshot();
+    service.import(save);
+    expect(service.snapshot()).toEqual(save);
   });
 
   it("keeps no record of a run without points, pays no kept medal twice", () => {
@@ -539,12 +628,10 @@ describe("ChallengeService", () => {
     expect(service.buy(COSMETICS[1].id)).toBe(false);
   });
 
-  it("follows a challenge, and the island's progress counts its medals", () => {
+  it("follows a challenge, and counts its medals", () => {
     service.track(trial);
     expect(service.tracked()?.id).toBe(trial.id);
-    const before = service.islandPercent();
-    service.import({ best: { [trial.id]: 1 }, rule: 2 });
-    expect(service.islandPercent()).toBeGreaterThanOrEqual(before);
+    service.import({ best: { [trial.id]: 1 }, rule: 3 });
     expect(service.medalCounts().gold).toBe(1);
   });
 

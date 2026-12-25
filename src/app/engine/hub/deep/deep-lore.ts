@@ -293,6 +293,14 @@ export const DEEP_PAGES: readonly DeepPage[] = [
     r: 110,
   },
   {
+    id: "cite",
+    name: "La Cité engloutie",
+    text: "Ses habitants entraient chez eux par la fenêtre, à la nage. Depuis, on y fait la course : trois tours, une spirale, et un aqueduc où l'eau coule encore, même sous l'eau.",
+    u: 2090,
+    v: 1140,
+    r: 130,
+  },
+  {
     id: "mosaique",
     name: "La mosaïque du Soleil",
     text: "Un soleil au fond de la mer : ceux qui l'ont posée le voyaient donc encore. Huit poissons rouges en font le tour.",

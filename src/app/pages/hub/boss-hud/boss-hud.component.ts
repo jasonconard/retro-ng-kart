@@ -19,6 +19,8 @@ import { HubService } from "../../../engine/hub/hub.service";
 import { bossInfo } from "../../../engine/hub/boss/boss-catalog";
 import type { BossReward } from "../../../engine/hub/boss/boss.service";
 import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
+import { VEHICLES } from "../../../menu/catalog";
+import { PARTS_EN } from "../../../menu/catalog-en";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { heartsShown } from "../../../shared/hearts-arc/hearts-arc";
 import { HeartsArcComponent } from "../../../shared/hearts-arc/hearts-arc.component";
@@ -26,6 +28,13 @@ import { fightTexts } from "../../../engine/hub/boss/boss-catalog-en";
 import { BUBBLES } from "../../../engine/hub/boss/wukong";
 import { SEA_BUBBLES } from "../../../engine/hub/boss/kraken";
 import { EAGLE_BUBBLES } from "../../../engine/hub/boss/aigle";
+import { COLOSSE_BUBBLES } from "../../../engine/hub/boss/colosse";
+import { KING_BUBBLES } from "../../../engine/hub/boss/roi-champignon";
+import { TITAN_BUBBLES } from "../../../engine/hub/boss/titan-lave";
+import { CAPITAINE_BUBBLES } from "../../../engine/hub/boss/capitaine-lines";
+import { NEON_BUBBLES } from "../../../engine/hub/boss/dj-neon-lines";
+import { MOISSONNEUSE_BUBBLES } from "../../../engine/hub/boss/moissonneuse";
+import { CARPE_BUBBLES } from "../../../engine/hub/boss/carpe-lines";
 import { MERGE_BUBBLE, SLIME_BUBBLES } from "../../../engine/hub/boss/bourbeux";
 import { DRAGON_BUBBLES } from "../../../engine/hub/boss/azure-dragon";
 import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
@@ -63,6 +72,33 @@ const BUBBLE_KEYS = new Map<string, HudKey>([
     text,
     `hud.boss.eagle.${id}` as HudKey,
   ]),
+  ...Object.entries(KING_BUBBLES).map(([id, text]): [string, HudKey] => [
+    text,
+    `hud.boss.king.${id}` as HudKey,
+  ]),
+  ...Object.entries(COLOSSE_BUBBLES).map(([id, text]): [string, HudKey] => [
+    text,
+    `hud.boss.colosse.${id}` as HudKey,
+  ]),
+  ...Object.entries(TITAN_BUBBLES).map(([id, text]): [string, HudKey] => [
+    text,
+    `hud.boss.titan.${id}` as HudKey,
+  ]),
+  ...Object.entries(CAPITAINE_BUBBLES).map(([id, text]): [string, HudKey] => [
+    text,
+    `hud.boss.capitaine.${id}` as HudKey,
+  ]),
+  ...Object.entries(NEON_BUBBLES).map(([id, text]): [string, HudKey] => [
+    text,
+    `hud.boss.neon.${id}` as HudKey,
+  ]),
+  ...Object.entries(MOISSONNEUSE_BUBBLES).map(
+    ([id, text]): [string, HudKey] => [text, `hud.boss.moisson.${id}` as HudKey]
+  ),
+  ...Object.entries(CARPE_BUBBLES).map(([id, text]): [string, HudKey] => [
+    text,
+    `hud.boss.carpe.${id}` as HudKey,
+  ]),
 ]);
 
 /** Each boss's phases' banners' texts as they begin (the first: none) */
@@ -89,6 +125,43 @@ const PHASE_BANNERS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
     "hud.boss.dragon.4",
   ],
   aigle: [null, "hud.boss.aigle.2", "hud.boss.aigle.3", "hud.boss.aigle.4"],
+  "roi-champignon": [
+    null,
+    "hud.boss.roi.2",
+    "hud.boss.roi.3",
+    "hud.boss.roi.4",
+  ],
+  colosse: [
+    null,
+    "hud.boss.colosse.2",
+    "hud.boss.colosse.3",
+    "hud.boss.colosse.4",
+  ],
+  "titan-lave": [
+    null,
+    "hud.boss.titanP.2",
+    "hud.boss.titanP.3",
+    "hud.boss.titanP.4",
+  ],
+  capitaine: [
+    null,
+    "hud.boss.capitaineP.2",
+    "hud.boss.capitaineP.3",
+    "hud.boss.capitaineP.4",
+  ],
+  "dj-neon": [null, "hud.boss.neonP.2", "hud.boss.neonP.3", "hud.boss.neonP.4"],
+  moissonneuse: [
+    null,
+    "hud.boss.moissonP.2",
+    "hud.boss.moissonP.3",
+    "hud.boss.moissonP.4",
+  ],
+  "carpe-celeste": [
+    null,
+    "hud.boss.carpeP.2",
+    "hud.boss.carpeP.3",
+    "hud.boss.carpeP.4",
+  ],
 };
 
 /** Each boss's phases' tags on its gauge (none: « ENRAGÉ » on the last) */
@@ -98,6 +171,38 @@ const PHASE_TAGS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
   kraken: [null, null, null, "hud.boss.whirlpool", "hud.boss.abyss"],
   "dragon-azur": [null, null, null, "hud.boss.onBack"],
   aigle: [null, null, "hud.boss.storm", "hud.boss.nest"],
+  "roi-champignon": [null, "hud.boss.trio", "hud.boss.giant", "hud.boss.tiny"],
+  colosse: [null, "hud.boss.frost", "hud.boss.blizzard", "hud.boss.heart"],
+  "titan-lave": [
+    null,
+    "hud.boss.titanP.tide",
+    "hud.boss.titanP.embers",
+    "hud.boss.titanP.flight",
+  ],
+  capitaine: [
+    null,
+    "hud.boss.capitaineP.crew",
+    "hud.boss.capitaineP.anchor",
+    "hud.boss.capitaineP.duel",
+  ],
+  "dj-neon": [
+    null,
+    "hud.boss.neonP.vinyls",
+    "hud.boss.neonP.lasers",
+    "hud.boss.neonP.finale",
+  ],
+  moissonneuse: [
+    null,
+    "hud.boss.moissonP.engine",
+    "hud.boss.moissonP.wild",
+    "hud.boss.moissonP.fire",
+  ],
+  "carpe-celeste": [
+    null,
+    "hud.boss.carpeP.bubbles",
+    "hud.boss.carpeP.leaps",
+    "hud.boss.carpeP.climb",
+  ],
 };
 
 /** The « Touchable » sights at most (Wukong and his two clones) */
@@ -140,9 +245,15 @@ const PICTURE_TONES: Readonly<Record<string, string>> = {
   bourbeux: "#123f3f",
   "dragon-azur": "#2c4f86",
   aigle: "#3a5f8c",
+  "roi-champignon": "#3d2a5c",
+  colosse: "#3f5f86",
   gardien: "#2b4a63",
   "prelude-range": "#2b4a63",
   kraken: "#143a5c",
+  capitaine: "#1d4450",
+  "dj-neon": "#2a1f5e",
+  moissonneuse: "#6b4a24",
+  "carpe-celeste": "#2f6f8f",
 };
 
 @Component({
@@ -177,8 +288,13 @@ export class BossHudComponent {
   readonly quit = output<void>();
   /** The icon of the ability a boss gives (the others: the buoy) */
   protected readonly ABILITY_ICONS: Partial<
-    Record<string, "wind" | "mountain">
-  > = { "dragon-azur": "wind", aigle: "mountain" };
+    Record<string, "wind" | "mountain" | "shrink" | "snowflake">
+  > = {
+    "dragon-azur": "wind",
+    aigle: "mountain",
+    "roi-champignon": "shrink",
+    colosse: "snowflake",
+  };
 
   private readonly targets = viewChildren<ElementRef<HTMLElement>>("target");
   private readonly tagSlot = viewChild<ElementRef<HTMLElement>>("tagSlot");
@@ -197,6 +313,20 @@ export class BossHudComponent {
   readonly texts = computed(() => {
     const info = this.info();
     return info ? fightTexts(info, this.i18n.language()) : null;
+  });
+  /** Le véhicule qu'il donne au garage (menu/catalog.ts), if any */
+  readonly vehicle = computed(() => {
+    const part = VEHICLES.find(
+      (one) => one.unlockKey === `boss:${this.boss().id}`
+    );
+    if (!part) {
+      return null;
+    }
+    const english = this.i18n.language() === "en";
+    return {
+      icon: part.icon,
+      name: english ? (PARTS_EN[part.id]?.name ?? part.name) : part.name,
+    };
   });
   /** The card: shown while counting down */
   readonly showIntro = computed(() => {

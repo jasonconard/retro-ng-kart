@@ -14,4 +14,8 @@ export enum ControlsKey {
   obj,
   /** Looks behind (the camera turns round) */
   look_back,
+  /** Rapetisse, ou regrandit (la capacité, en balade : hub/progression/shrink.ts) */
+  shrink,
+  /** Sous l'eau : pique vers le fond, tant qu'elle est gardée (progression/dive.ts) */
+  dive,
 }

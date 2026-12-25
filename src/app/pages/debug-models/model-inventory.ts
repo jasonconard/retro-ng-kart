@@ -1,3 +1,4 @@
+import { PILOT_LOCKS } from "../../engine/race/pilot-locks";
 import {
   SPLIT_VARIANTS,
   hasFarModel,
@@ -137,6 +138,21 @@ export const BOSS_MODELS: readonly (readonly [string, string])[] = [
   ["boss-dragon-azur", "Dragon azur"],
   ["boss-aigle", "L'Aigle des cimes"],
   ["boss-aigle-far", "L'Aigle des cimes (lointain)"],
+  ["boss-roi-champignon", "Le Roi champignon"],
+  ["boss-roi-champignon-far", "Le Roi champignon (lointain)"],
+  ["boss-colosse", "Le Colosse de givre"],
+  ["boss-colosse-far", "Le Colosse de givre (lointain)"],
+  ["boss-titan-lave", "Le Titan de lave"],
+  ["boss-titan-lave-far", "Le Titan de lave (lointain)"],
+  ["boss-capitaine", "Le Capitaine fantôme"],
+  ["boss-capitaine-galion", "Le galion fantôme"],
+  ["boss-capitaine-galion-far", "Le galion fantôme (lointain)"],
+  ["boss-dj-neon", "DJ Néon"],
+  ["boss-dj-neon-far", "DJ Néon (lointain)"],
+  ["boss-moissonneuse", "La Moissonneuse"],
+  ["boss-moissonneuse-far", "La Moissonneuse (lointain)"],
+  ["boss-carpe-celeste", "La Carpe céleste"],
+  ["boss-carpe-celeste-far", "La Carpe céleste (lointain)"],
 ];
 
 const NO_PLACE = "Hors de l'île (non placés)";
@@ -168,6 +184,7 @@ function kartLook(change: Partial<Kart3dLook>): Kart3dLook {
 }
 
 const pilotName = (id: string) =>
+  PILOT_LOCKS[id]?.name ??
   id
     .split("-")
     .map((word) => word[0].toUpperCase() + word.slice(1))

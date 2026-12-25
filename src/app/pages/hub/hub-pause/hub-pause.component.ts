@@ -22,6 +22,7 @@ import {
   PadGlyph,
 } from "../../../shared/pad-key/pad-key.component";
 import { GamepadService } from "../../../engine/services/gamepad.service";
+import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import {
   I18nService,
@@ -32,24 +33,22 @@ import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 import { GarageBoardComponent } from "../../workshop/garage-board.component";
 import { HubMapComponent } from "../hub-map/hub-map.component";
 import { HubMapService } from "../hub-map/hub-map.service";
-import { HubCarnetComponent } from "../hub-carnet/hub-carnet.component";
+import { HubProgressionComponent } from "../hub-progression/hub-progression.component";
+import type { ProgressionView } from "../hub-progression/hub-progression.component";
 import { CarnetMapTarget } from "../hub-carnet/carnet-page.component";
 import { HubMultiComponent } from "../hub-multi/hub-multi.component";
 import { OptionsPanelComponent } from "./options-panel.component";
-import { ChallengesPanelComponent } from "./challenges-panel.component";
 import { HubService } from "../../../engine/hub/hub.service";
 import { MapSideComponent } from "./map-side.component";
 import { DeepMapComponent } from "../deep/deep-map.component";
-import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import { tabEnterClass } from "../../../shared/motion/pause-tabs";
 
 export type PauseTabId =
-  "map" | "challenges" | "carnet" | "garage" | "online" | "options";
+  "map" | "progression" | "garage" | "online" | "options";
 
 export const PAUSE_TABS: { id: PauseTabId; icon: string; label: TextKey }[] = [
   { id: "map", icon: "map", label: "pause.tab.map" },
-  { id: "challenges", icon: "target", label: "pause.tab.challenges" },
-  { id: "carnet", icon: "book-open", label: "pause.tab.carnet" },
+  { id: "progression", icon: "trophy", label: "pause.tab.progression" },
   { id: "garage", icon: "wrench", label: "pause.tab.garage" },
   { id: "online", icon: "users", label: "pause.tab.online" },
   { id: "options", icon: "settings", label: "pause.tab.options" },
@@ -81,17 +80,12 @@ const PAUSE_HINTS: Record<PauseTabId, PauseHint[]> = {
   map: [
     { key: "↵", pad: ["A"], label: "pause.hint.travel" },
     { key: "C", pad: ["Y"], label: "pause.hint.center" },
+    { key: "I", pad: ["X"], label: "pause.hint.isles" },
     RESUME,
   ],
-  challenges: [
-    { key: "↵", pad: ["A"], label: "pause.hint.travel" },
-    { key: "C", pad: ["Y"], label: "pause.hint.follow" },
-    { key: "← →", pad: [], label: "pause.hint.region" },
-    RESUME,
-  ],
-  carnet: [
-    { key: "↵", pad: ["A"], label: "pause.hint.open" },
-    { key: "F", pad: ["X"], label: "pause.hint.placesAnimals" },
+  progression: [
+    { key: "↵", pad: ["A"], label: "prog.hint.openZone" },
+    { key: "F", pad: ["X"], label: "pause.hint.showOnMap" },
     RESUME,
   ],
   garage: [
@@ -127,20 +121,35 @@ const HELP_HINTS: Record<"list" | "card", PauseHint[]> = {
   ],
 };
 
-/** A notebook's page open */
-const CARNET_PAGE_HINTS: PauseHint[] = [
-  { key: "Échap", pad: ["B"], label: "pause.hint.backToCarnet" },
-  { key: "← →", pad: [], label: "pause.hint.prevNext" },
-  { key: "↵", pad: ["A"], label: "pause.hint.showOnMap" },
-  { key: "V", pad: [], label: "pause.hint.travel" },
-];
+/** Progression: a zone open, a challenge's panel over it, a notebook's page */
+const PROGRESSION_HINTS: Record<
+  Exclude<ProgressionView, "zones">,
+  PauseHint[]
+> = {
+  zone: [
+    { key: "↵", pad: ["A"], label: "pause.hint.open" },
+    { key: "F", pad: ["X"], label: "pause.hint.showOnMap" },
+    { key: "Échap", pad: ["B"], label: "prog.allZones" },
+  ],
+  sheet: [
+    { key: "↵", pad: ["A"], label: "pause.hint.choose" },
+    { key: "C", pad: ["Y"], label: "pause.hint.follow" },
+    { key: "Échap", pad: ["B"], label: "prog.close" },
+  ],
+  page: [
+    { key: "Échap", pad: ["B"], label: "prog.backToZone" },
+    { key: "← →", pad: [], label: "pause.hint.prevNext" },
+    { key: "↵", pad: ["A"], label: "pause.hint.showOnMap" },
+    { key: "V", pad: [], label: "pause.hint.travel" },
+  ],
+};
 
 /**
- * The island's pause (Roam Riders): its tabs (Carte, Défis, Carnet, Garage, En ligne,
- * Options) in a bar with the place and « Reprendre ». The map, the notebook and the
+ * The island's pause (Roam Riders): its tabs (Carte, Progression, Garage, En ligne,
+ * Options) in a bar with the place and « Reprendre ». The map, the progress and the
  * online screen are the island's own, shown inside their tab. Keys from the hub's page
  * (onKey): Tab / Shift+Tab (RB / LB) change the tab, Escape resumes (a tab's own
- * screen first: a notebook page, an aimed point, the effects).
+ * screen first: a zone, a notebook page, an aimed point, the effects).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -154,10 +163,9 @@ const CARNET_PAGE_HINTS: PauseHint[] = [
     TranslatePipe,
     GarageBoardComponent,
     HubMapComponent,
-    HubCarnetComponent,
+    HubProgressionComponent,
     HubMultiComponent,
     OptionsPanelComponent,
-    ChallengesPanelComponent,
     MapSideComponent,
     DeepMapComponent,
   ],
@@ -188,20 +196,21 @@ export class HubPauseComponent implements OnDestroy {
   readonly joinCode = input<string | null>(null);
   readonly resumed = output<void>();
   readonly quit = output<void>();
+  /** Vers son île de l'archipel */
+  readonly archipel = output<void>();
 
   readonly tabs = PAUSE_TABS;
   /** The Carte tab's column folded away: the map takes the whole width */
   readonly mapWide = signal(false);
   readonly padActive = inject(GamepadService).active;
+  private readonly prelude = inject(PreludeService);
   /** (no keys to show on a touch screen) */
   readonly touch = inject(ControlsService).isTouchDevice;
   private readonly mapView = viewChild(HubMapComponent);
-  private readonly carnetView = viewChild(HubCarnetComponent);
+  private readonly progressionView = viewChild(HubProgressionComponent);
   private readonly multiView = viewChild(HubMultiComponent);
   private readonly garage = viewChild(GarageBoardComponent);
   private readonly options = viewChild(OptionsPanelComponent);
-  private readonly challengesView = viewChild(ChallengesPanelComponent);
-  readonly challenges = inject(ChallengeService);
   private readonly tabsNav = viewChild<ElementRef<HTMLElement>>("tabsNav");
   private readonly ink = viewChild<ElementRef<HTMLElement>>("ink");
   /** (the bar's size changed: the gold mark set again, without gliding) */
@@ -259,14 +268,28 @@ export class HubPauseComponent implements OnDestroy {
             ]),
           ];
     }
-    if (this.tab() === "carnet" && this.carnet.openId()) {
-      return shown(CARNET_PAGE_HINTS);
+    const view =
+      this.tab() === "progression" ? this.progressionView()?.view() : undefined;
+    if (view && view !== "zones") {
+      const challenge = this.progressionView()?.challenge()?.start;
+      return shown(
+        PROGRESSION_HINTS[view].filter(
+          // (a rare animal's panel, a notebook's challenge: nothing to follow)
+          (hint) => challenge || hint.label !== "pause.hint.follow"
+        )
+      );
     }
     const help = this.tab() === "options" ? this.options()?.help() : undefined;
     if (help) {
       return shown(HELP_HINTS[help.hints()]);
     }
-    return shown(PAUSE_HINTS[this.tab()]);
+    const hints = PAUSE_HINTS[this.tab()];
+    // (l'archipel, fermé pendant le prélude)
+    return shown(
+      this.prelude.active()
+        ? hints.filter(({ label }) => label !== "pause.hint.isles")
+        : hints
+    );
   }
 
   /** The online tab's badge: the party's size */
@@ -353,7 +376,7 @@ export class HubPauseComponent implements OnDestroy {
     this.resume();
   }
 
-  /** « Voir sur la carte » from the notebook: the Carte tab on that place */
+  /** « Voir sur la carte » from the progress: the Carte tab on that place */
   showOnMap(target: CarnetMapTarget) {
     this.maps.focusOn(target.x, target.y, undefined, target.name);
     this.tab.set("map");
@@ -372,19 +395,14 @@ export class HubPauseComponent implements OnDestroy {
       case "map":
         this.mapView()?.onKey(event);
         return;
-      case "carnet":
-        this.carnetView()?.onKey(event);
+      case "progression":
+        this.progressionView()?.onKey(event);
         return;
       case "online":
         this.multiView()?.onKey(event);
         return;
       case "garage":
         if (!this.garage()?.onKey(event) && event.key === "Escape") {
-          this.resume();
-        }
-        return;
-      case "challenges":
-        if (!this.challengesView()?.onKey(event) && event.key === "Escape") {
           this.resume();
         }
         return;

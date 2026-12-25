@@ -14,6 +14,7 @@ import { GaragePart, STATS } from "../../menu/catalog";
 import { PARTS_EN } from "../../menu/catalog-en";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { IconComponent } from "../../menu/ui/icon.component";
+import { OfferState } from "../../menu/vehicle-shop";
 import { VehicleShopService } from "../../menu/vehicle-shop.service";
 import {
   I18nService,
@@ -27,6 +28,21 @@ export interface PartText {
   name: string;
   description: string;
   chips: { text: string; plus: boolean }[];
+}
+
+/** Une ligne de la boutique : un véhicule, ou une couleur d'effets (`color`) */
+interface ShopLine extends PartText {
+  id: string;
+  icon: string;
+  color: string | null;
+  state: OfferState;
+  missing: number;
+  price: number;
+  taken: boolean;
+  boss: string;
+  /** Un exploit : ce qu'il faut (court), où aller */
+  goal: string;
+  way: string;
 }
 
 /** Le texte d'une pièce du garage dans la langue du jeu, ses écarts nommés */
@@ -48,7 +64,7 @@ export function partText(part: GaragePart, i18n: I18nService): PartText {
 
 /**
  * La boutique des véhicules, sur le côté du garage : le véhicule de la ligne tourne sur
- * le podium. Les flèches choisissent, Entrée achète (une question d'abord) ou prend
+ * le podium ; sous eux, les couleurs des effets (le pilote les porte). Les flèches choisissent, Entrée achète (une question d'abord) ou prend
  * celui qu'on a, Échap ferme.
  */
 @Component({
@@ -84,14 +100,44 @@ export class VehicleShopComponent {
   });
   readonly bought = signal<string | null>(null);
 
-  readonly lines = computed(() =>
-    this.shop.offers().map((offer) => ({
-      ...offer,
+  /** Les véhicules, puis les couleurs des effets */
+  readonly lines = computed<ShopLine[]>(() => [
+    ...this.shop.offers().map((offer) => ({
       ...partText(offer.part, this.i18n),
       id: offer.part.id,
+      icon: offer.part.icon,
+      color: null,
+      state: offer.state,
+      missing: offer.missing,
+      price: offer.part.price ?? 0,
       taken: offer.part.id === this.state.vehicle().id,
       boss: this.bossName(offer.part),
-    }))
+      goal: this.english
+        ? (offer.part.feat?.goalEn ?? "")
+        : (offer.part.feat?.goal ?? ""),
+      way: this.english
+        ? (offer.part.feat?.wayEn ?? "")
+        : (offer.part.feat?.way ?? ""),
+    })),
+    ...this.shop.colors().map(({ color, state, missing }) => ({
+      id: color.id,
+      name: this.i18n.language() === "en" ? color.nameEn : color.name,
+      description: this.i18n.t("garage2.shop.colorText"),
+      chips: [],
+      icon: "palette",
+      color: color.color,
+      state,
+      missing,
+      price: color.price,
+      taken: false,
+      boss: "",
+      goal: "",
+      way: "",
+    })),
+  ]);
+  /** La première couleur : son titre au-dessus */
+  readonly firstColor = computed(
+    () => this.lines().find((line) => line.color)?.id
   );
   readonly index = computed(() =>
     Math.max(
@@ -109,7 +155,7 @@ export class VehicleShopComponent {
   act(id = this.line().id) {
     this.picked.set(id);
     const line = this.line();
-    if (line.state === "owned") {
+    if (line.state === "owned" && !line.color) {
       this.state.setLoadout({ vehicle: id });
       this.sfx.play("confirm");
     } else if (line.state === "buy") {
@@ -170,7 +216,10 @@ export class VehicleShopComponent {
   }
 
   private bossName(part: GaragePart): string {
-    const english = this.i18n.language() === "en";
-    return (english ? part.boss?.nameEn : part.boss?.name) ?? "";
+    return (this.english ? part.boss?.nameEn : part.boss?.name) ?? "";
+  }
+
+  private get english(): boolean {
+    return this.i18n.language() === "en";
   }
 }

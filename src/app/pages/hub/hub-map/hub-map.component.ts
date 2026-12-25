@@ -1,8 +1,4 @@
 import {
-  arenaEntry,
-  islandBossArenas,
-} from "../../../engine/hub/boss/kraken-cove";
-import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
@@ -18,25 +14,25 @@ import {
 } from "@angular/core";
 import { HubService } from "../../../engine/hub/hub.service";
 import type { IslandInfo } from "../../../engine/hub/island";
-import { GamepadService } from "../../../engine/services/gamepad.service";
+import { GamepadService, PAD } from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
+import { IconComponent } from "../../../menu/ui/icon.component";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import {
   CHALLENGES,
   Challenge,
   formatValue,
 } from "../../../engine/hub/challenges/challenge-catalog";
-import {
-  CARNET_PLACES,
-  CARNET_REGIONS,
-} from "../../../engine/hub/carnet/carnet-catalog";
+import { CARNET_REGIONS } from "../../../engine/hub/carnet/carnet-catalog";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { HubMapService } from "./hub-map.service";
+import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
 import { AloftService } from "../../../engine/hub/aloft/aloft.service";
 import { DeepService } from "../../../engine/hub/deep/deep.service";
-import { type MapPen, drawPassages, drawSky, secretPois } from "./map-secrets";
+import { ISLES_AT, drawFreePlots, drawPlot } from "./map-plots";
+import { type MapPen, drawPassages, drawSky } from "./map-secrets";
 import {
   I18nService,
   TextKey,
@@ -54,52 +50,25 @@ import {
   zoomAt,
 } from "./map-view";
 import { ShownPoi, declutter } from "./map-declutter";
+import { POI_ICONS } from "./map-icons";
+import { MapPointsService } from "./map-points.service";
 import { MapTiles, SEA } from "./map-tiles";
 import { type MapIndex, type MapZone, ZoneLines, zoneNames } from "./map-zones";
 import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { ProgressionService } from "../../../engine/hub/progression/progression.service";
 import {
-  SCHOOL_NAME,
-  SCHOOL_SITE,
-} from "../../../engine/hub/school/exam-specs";
-import {
   PRELUDE_PLACES,
   insidePrelude,
 } from "../../../engine/hub/prelude/prelude-catalog";
 import { BossService } from "../../../engine/hub/boss/boss.service";
-import { BossId } from "../../../engine/hub/boss/boss-catalog";
 import {
   MapPoi,
   POI_KINDS,
   PoiKind,
   formatCoord,
-  challengePois,
-  islandPois,
-  loadHiddenKinds,
   saveHiddenKinds,
 } from "./map-poi";
 
-/** The kinds' icons (24×24, stroked) */
-const ICONS: Record<PoiKind, string> = {
-  todo: "M5 21V4M5 4h12l-2 4 2 4H5",
-  won: "M5 12l5 5 9-10",
-  friend:
-    "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
-  circuit: "M6 21V4M6 4h11l-2.5 4L17 12H6",
-  arena: "M4 4l11 11M20 4L9 15M6 16l-2 4M18 16l2 4M5 13l6 6M19 13l-6 6",
-  school:
-    "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M12 12h.01",
-  relay:
-    "M12 12v9M9 21h6M8.5 15.5l7-7M15.5 15.5l-7-7M12 12a1 1 0 1 0 0-2 1 1 0 0 0 0 2M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14",
-  boss: "M12 3a7 7 0 0 0-7 7c0 2.6 1.4 4.3 3 5.3V19h8v-3.7c1.6-1 3-2.7 3-5.3a7 7 0 0 0-7-7M9 11h.01M15 11h.01M10 19v2M14 19v2",
-  place: "M3 21h18M5 21v-9M10 21v-9M14 21v-9M19 21v-9M2 10l10-6 10 6z",
-  town: "M3 11l9-7 9 7M5 10v11h14V10M10 21v-6h4v6",
-  port: "M12 8v13M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M5 13a7 7 0 0 0 14 0M8 11h8",
-  bridge: "M2 17h20M4 17v-4a8 8 0 0 1 16 0v4M8 17v-6M16 17v-6M12 17V9",
-  nature: "M2 20h20M3 20l6-11 4 6M11 20l5-9 6 9",
-  sky: "M7 18a4 4 0 0 1-.5-8 6 6 0 0 1 11.3 1.2A3.5 3.5 0 0 1 17.5 18z",
-  deep: "M12 3v12M7 10l5 5 5-5M3 20c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0",
-};
 /** A tap this close to a point (CSS px) aims at it */
 const POI_REACH = 22;
 /** A press moved this far (CSS px) is a drag, not a tap */
@@ -125,6 +94,7 @@ const KIND_NAMES: Record<PoiKind, TextKey> = {
   nature: "island.map.kind.nature",
   sky: "island.map.kind.sky",
   deep: "island.map.kind.deep",
+  museum: "island.map.kind.museum",
 };
 const PAN_STEP = 0.15;
 /** The pad: its stick's pan (frames per second at full tilt), its triggers' zoom (×/s) */
@@ -178,7 +148,7 @@ const MEDAL_LABELS: readonly TextKey[] = [
   selector: "app-hub-map",
   templateUrl: "./hub-map.component.html",
   styleUrls: ["./hub-map.component.scss", "./map-cluster.scss"],
-  imports: [PadButtonComponent, TranslatePipe],
+  imports: [IconComponent, PadButtonComponent, TranslatePipe],
   host: {
     "[attr.aria-label]": "i18n.t('island.map.label')",
     "[class.pad]": "padActive()",
@@ -198,6 +168,8 @@ export class HubMapComponent {
   readonly padActive = this.pad.active;
   /** The map is to close: `true` the kart taken somewhere */
   readonly closed = output<boolean>();
+  /** Vers l'accueil de l'archipel */
+  readonly isles = output<void>();
 
   private readonly frame = viewChild.required<ElementRef<HTMLElement>>("frame");
   private readonly canvas =
@@ -210,7 +182,7 @@ export class HubMapComponent {
       label: this.i18n.t(`island.map.filter.${kind}` as TextKey),
     }))
   );
-  readonly icons = ICONS;
+  readonly icons = POI_ICONS;
   readonly coord = formatCoord;
 
   /** The island (map px) */
@@ -234,87 +206,17 @@ export class HubMapComponent {
   private readonly bosses = inject(BossService);
   private readonly deep = inject(DeepService);
   private readonly aloft = inject(AloftService);
+  private readonly archipel = inject(ArchipelService);
+  /** « Mon archipel », ou celui de l'ami dont on a rejoint la partie */
+  readonly archipelTitle = this.archipel.title;
   private readonly progression = inject(ProgressionService);
   /** The prelude not done: the big island veiled, its basin only (prelude.service.ts) */
   readonly prelude = inject(PreludeService);
+  private readonly points = inject(MapPointsService);
   /** The island's points, and the challenges' starts (to do, or won: a medal) */
-  readonly pois = computed(() => {
-    const info = this.hub.islandInfo();
-    if (!info) {
-      return [];
-    }
-    const medals = this.challenges.medals();
-    const starts: MapPoi[] = CHALLENGES.flatMap((challenge) => {
-      const start = this.challenges.startOf(challenge);
-      return start
-        ? [
-            {
-              id: `challenge-${challenge.id}`,
-              kind: medals[challenge.id] > 0 ? "won" : "todo",
-              name: challenge.name,
-              x: start.x,
-              y: start.y,
-              rank: 1,
-            } satisfies MapPoi,
-          ]
-        : [];
-    });
-    // (the bosses' arenas open: their zone's 3 challenges in bronze)
-    const unlocked = this.bosses.unlocked();
-    const bosses: MapPoi[] = islandBossArenas(info)
-      .filter((arena) => unlocked.includes(arena.id as BossId))
-      .map((arena) => ({
-        id: `boss-${arena.id}`,
-        kind: "boss",
-        name: arena.name,
-        ...arenaEntry(arena),
-        rank: 1,
-      }));
-    // (the weapons school, the relays open: étapes 2 and 3 of the challenges)
-    const open = this.progression.openRelays();
-    const relays = CARNET_REGIONS.flatMap((region) => {
-      const at = open.has(region.id)
-        ? this.progression.relayOf(region.id)
-        : null;
-      return at
-        ? [
-            {
-              zone: region.id,
-              name: this.i18n.t("island.map.relayName", { name: region.name }),
-              ...at,
-            },
-          ]
-        : [];
-    });
-    const places = challengePois(
-      {
-        x: SCHOOL_SITE.x,
-        y: SCHOOL_SITE.y,
-        name:
-          this.i18n.language() === "en"
-            ? this.i18n.t("island.map.kind.school")
-            : SCHOOL_NAME,
-      },
-      relays
-    );
-    const found = this.carnet.places();
-    const pois = islandPois(info, undefined, (place) => place in found);
-    const secrets =
-      info.id === "island1"
-        ? secretPois(
-            found,
-            this.deep.zones(),
-            this.i18n.language() === "en",
-            CARNET_PLACES
-          )
-        : [];
-    return [...pois, ...secrets, ...bosses, ...places, ...starts];
-  });
+  readonly pois = this.points.pois;
   /** The challenge followed: its start's id among the points */
-  readonly trackedId = computed(() => {
-    const tracked = this.challenges.tracked();
-    return tracked ? `challenge-${tracked.id}` : null;
-  });
+  readonly trackedId = this.points.trackedId;
   /**
    * The challenge followed, a bubble beside its start (a desktop's map, nothing aimed):
    * its region, its name, the gold's goal and the record, « Voyage rapide »
@@ -370,6 +272,28 @@ export class HubMapComponent {
       top: Math.min(Math.max(12, sy - 30), view.height - 150 - 12),
     };
   });
+
+  /**
+   * L'archipel : son nom sur la mer, écrit comme celui d'une zone ; un clic y mène. null :
+   * hors de la vue, ou fermé (le prélude)
+   */
+  readonly islesAt = computed(() => {
+    const view = this.view();
+    if (this.prelude.active()) {
+      return null;
+    }
+    const [sx, sy] = this.at(ISLES_AT.x, ISLES_AT.y);
+    return sx < 0 || sy < 0 || sx > view.width || sy > view.height
+      ? null
+      : { left: sx, top: sy };
+  });
+
+  /** La touche, le bouton de l'archipel : fermé pendant le prélude */
+  private openIsles() {
+    if (!this.prelude.active()) {
+      this.isles.emit();
+    }
+  }
 
   /**
    * A challenge's start aimed at: its window (its kind, its region, how far, its
@@ -431,7 +355,7 @@ export class HubMapComponent {
       this.closed.emit(true);
     }
   }
-  readonly hidden = signal(loadHiddenKinds());
+  readonly hidden = this.points.hidden;
   readonly counts = computed(() => {
     const counts: Partial<Record<PoiKind, number>> = {};
     // (the prelude not done: its island's points only, as shown)
@@ -634,6 +558,13 @@ export class HubMapComponent {
 
   constructor() {
     const destroy = inject(DestroyRef);
+    // (la croix et les sticks tiennent la carte : X pour l'archipel)
+    const presses = this.pad.pressed$.subscribe(({ button, driving }) => {
+      if (button === PAD.X && !driving) {
+        this.openIsles();
+      }
+    });
+    destroy.onDestroy(() => presses.unsubscribe());
     if (typeof matchMedia === "function") {
       // (a phone: folded, a « Filtres » button)
       this.legendOpen.set(
@@ -1052,6 +983,8 @@ export class HubMapComponent {
       this.zoomBy(event.shiftKey ? 1 / ZOOM_STEP : ZOOM_STEP);
     } else if (event.code === "KeyC" || key === "0") {
       this.recentre();
+    } else if (key.toLowerCase() === "i" && !event.repeat) {
+      this.openIsles();
     } else {
       handled = false;
     }
@@ -1149,6 +1082,9 @@ export class HubMapComponent {
       if (!this.hidden().has("sky")) {
         drawSky(pen, (treasure) => this.aloft.chests().has(treasure));
       }
+      const plots = this.archipel.sketches();
+      drawFreePlots(pen, plots.length);
+      plots.forEach((plot) => drawPlot(pen, plot));
     }
     // (the prelude not done: a veil over all but its island, lifted at the
     // belvedere's flyover)

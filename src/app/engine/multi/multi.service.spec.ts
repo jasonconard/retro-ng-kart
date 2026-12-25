@@ -270,6 +270,62 @@ describe("MultiService (on a fake network)", () => {
     });
   });
 
+  describe("les îles de l'hôte", () => {
+    const got: string[] = [];
+    beforeEach(() => {
+      got.length = 0;
+      guest.onIsle = ({ at, of, text }) => got.push(`${at}/${of} ${text}`);
+    });
+
+    it("arrivent à son invité, puis celle qui change", async () => {
+      host.shareIsles(["a", "b"]);
+      await advance(500);
+      expect(got).toEqual(["0/2 a", "1/2 b"]);
+      host.shareIsles(["a", "b2"]);
+      await advance(1000);
+      expect(got).toEqual(["0/2 a", "1/2 b", "1/2 b2"]);
+    });
+
+    it("sont toutes là avant le départ d'une course", async () => {
+      const text = "x".repeat(100_000);
+      await together(RACE, false);
+      host.shareIsles([text]);
+      guest.onIsle = (isle) => {
+        expect(guest.raceSetup()).toBeNull();
+        got.push(isle.text);
+      };
+      host.startNow();
+      await settle();
+      expect(guest.raceSetup()).not.toBeNull();
+      expect(got).toEqual([text]);
+    });
+
+    it("repartent en entier après une coupure", async () => {
+      host.shareIsles(["a", "b"]);
+      await advance(500);
+      got.length = 0;
+      hostEndpoint().cutAll();
+      await advance(HOST_SILENT + 8000);
+      expect(guest.reconnectUntil()).toBeNull();
+      expect(guest.active()).toBe(true);
+      expect(got).toEqual(["0/2 a", "1/2 b"]);
+    });
+
+    it("ne restent pas d'une partie à l'autre", async () => {
+      host.shareIsles(["a"]);
+      await advance(500);
+      host.quit();
+      await settle();
+      got.length = 0;
+      expect(await host.create()).toBe(true);
+      const joining = guest.join(host.code());
+      await settle();
+      expect(await joining).toBe(true);
+      await advance(1000);
+      expect(got).toEqual([]);
+    });
+  });
+
   it("the game after the party's end: a guest's arena game back to the island, else on", () => {
     expect(afterPartyEnd({ arena: true, host: false, over: false })).toBe(
       "island"

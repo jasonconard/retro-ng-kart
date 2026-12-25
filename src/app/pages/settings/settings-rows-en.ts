@@ -115,7 +115,8 @@ export const EN_SUBS: Partial<Record<SettingRow["key"], string>> = {
     "Screen: sharper when the device has headroom (a stutter at each step)",
   adaptiveResolution:
     "Lowers the sharpness when the game slows down · 45 or 30: only below that frame rate",
-  maxFps: "Auto: 60 on phones and tablets, no limit elsewhere",
+  maxFps:
+    "Auto: 60 on phones and tablets, no limit elsewhere (nor in the Android app)",
   weather: "Retro City's rain is costly on mobile",
   rainImpacts:
     "Drops splashing on the ground and the water on the island · Profile: off on phones",
@@ -175,6 +176,10 @@ export const EN_KEY_ACTIONS: Record<string, string> = {
   "Utiliser l'objet": "Use the item",
   "Poser derrière": "Drop behind",
   "Regarder derrière": "Look behind",
+  "Rapetisser (une fois gagné)": "Shrink (once won)",
+  "Sous l'eau : monter": "Underwater: rise",
+  "Sous l'eau : piquer vers le fond": "Underwater: dive to the bottom",
+  "Sous l'eau : utiliser l'objet": "Underwater: use the item",
   "Pause (course)": "Pause (race)",
   "Pause, retour": "Pause, back",
   Pause: "Pause",

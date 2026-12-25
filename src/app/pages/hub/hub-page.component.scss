@@ -368,6 +368,33 @@
   }
 }
 
+// (son île : trois boutons, sans battement)
+.site.plot .go {
+  animation: none;
+
+  &.other {
+    border-color: rgba(120, 190, 240, 0.45);
+    background: rgba(255, 255, 255, 0.12);
+    color: white;
+  }
+}
+
+// La construction d'une île : ses écrans seuls par-dessus le jeu (et, en ligne, ce que
+// disent les amis)
+.hub.archipel
+  > :not(
+    .hub-screen,
+    .teleport,
+    app-archipel-build,
+    app-archipel-home,
+    app-archipel-race,
+    app-hub-race-call,
+    .multi-toasts,
+    app-scores
+  ) {
+  display: none;
+}
+
 @keyframes pulse {
   50% {
     transform: scale(1.06);
@@ -458,7 +485,9 @@
   }
 
   // (an online party's emotes: small, by FREIN)
-  &.emote-btn {
+  // (a discovery near: the camera on it while held)
+  &.emote-btn,
+  &.focus-btn {
     width: 48px;
     height: 48px;
     border-color: rgba(255, 200, 61, 0.75);
@@ -477,6 +506,23 @@
     width: 84px;
     height: 84px;
     font-size: 16px;
+  }
+
+  // (under water: down to the bottom, by the jump)
+  &.dive {
+    flex-direction: column;
+    width: 72px;
+    height: 72px;
+
+    svg {
+      width: 24px;
+      height: 24px;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
   }
 
   // (a race's object: the races' button)
@@ -900,6 +946,11 @@ $under-bar: calc(#{$top} + var(--bar) - 2px);
   align-items: flex-start;
   gap: 8px;
   pointer-events: none;
+
+  // (au-dessus des écrans de l'archipel, sous leur barre)
+  &.over {
+    z-index: 41;
+  }
 }
 
 .multi-toast {

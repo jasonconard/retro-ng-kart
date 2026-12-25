@@ -1,0 +1,520 @@
+@use "../../../../styles/rr" as *;
+@forward "../../../../styles/rr";
+
+// La construction d'une île (design/roam-riders.pen, « 16 · Archipel ») : ce que
+// partagent l'écran (archipel-build) et ses onglets. Bureau : les mesures de la maquette
+// (1920 × 1080) à l'échelle de la fenêtre (--u). Téléphone couché : une colonne à gauche
+// (--column), le tiroir en bas ; debout : la barre, le tiroir, les onglets en bas.
+
+$portrait: "(max-width: 760px) and (orientation: portrait)";
+$landscape: "(max-height: 520px) and (orientation: landscape)";
+$phone: "(max-width: 760px) and (orientation: portrait), (max-height: 520px) and (orientation: landscape)";
+$glass: rgba(8, 18, 29, 0.9);
+$gold-tint: rgba(255, 200, 61, 0.13);
+
+@function u($n) {
+  @return calc(#{$n} * var(--u));
+}
+
+// (les petits textes ne descendent pas sous 12 px)
+@function text($n) {
+  @return max(12px, calc(#{$n} * var(--u)));
+}
+
+/** Un bouton nu */
+@mixin build-button {
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-family: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+
+    &:disabled {
+      cursor: default;
+    }
+    &:focus-visible {
+      outline: 2px solid $rr-cyan;
+      outline-offset: 2px;
+    }
+  }
+}
+
+@mixin build-eyebrow {
+  .eyebrow {
+    @include rr-eyebrow;
+    font-size: text(13);
+    letter-spacing: u(2);
+  }
+}
+
+/** Un nom à changer sur place */
+@mixin build-name {
+  .name {
+    @include rr-display(#{u(30)});
+    width: u(290);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid transparent;
+    outline: none;
+    background: none;
+    color: $rr-gold;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    user-select: text;
+    -webkit-user-select: text;
+
+    &:hover,
+    &:focus {
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+  }
+}
+
+/** Une touche de la manette, montrée quand c'est elle qui joue */
+@mixin build-pad-key {
+  .pad-key {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    height: u(28);
+    padding: 0 u(10);
+    border-radius: u(6);
+    background: #f2f6fa;
+    color: #0b1622;
+    font-size: text(14);
+    font-weight: 900;
+    font-style: normal;
+
+    :host-context(.input-pad) & {
+      display: inline-flex;
+    }
+  }
+
+  @media #{$phone} {
+    .pad-key {
+      display: none !important;
+    }
+  }
+}
+
+/**
+ * Un onglet : ses panneaux à droite (.side .panel), la barre de ce qui est choisi
+ * (.chosen), son tiroir (.drawer .pieces .piece) et l'aide des touches (.keys). Ses
+ * parties se placent dans l'écran, à côté de la barre et des onglets.
+ */
+@mixin build-tab {
+  :host {
+    display: contents;
+  }
+
+  @include build-button;
+  @include build-eyebrow;
+  @include build-pad-key;
+
+  // ---- La colonne de droite ----
+
+  .side {
+    position: absolute;
+    top: u(128);
+    right: max(#{u(32)}, var(--safe-right));
+    display: flex;
+    flex-direction: column;
+    gap: u(16);
+    width: u(380);
+  }
+
+  .side .panel {
+    @include rr-panel;
+    display: flex;
+    flex-direction: column;
+    gap: u(12);
+    padding: u(18);
+    border-radius: u(4) u(14) u(4) u(14);
+  }
+
+  // ---- Ce qui est choisi ----
+
+  .chosen {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    gap: u(6);
+    padding: u(6);
+    border: 1.5px solid $rr-gold;
+    border-radius: u(4) u(14) u(4) u(14);
+    background: rgba(8, 18, 29, 0.95);
+    // (jamais sous la barre, les panneaux, le tiroir)
+    translate: clamp(#{u(150)}, calc(var(--x, 50vw) - 50%), calc(100vw - 100% - #{u(424)}))
+      clamp(#{u(112)}, var(--y, 40vh), calc(100dvh - 100% - #{u(280)}));
+
+    &.away {
+      visibility: hidden;
+    }
+    button {
+      display: grid;
+      place-items: center;
+      width: u(44);
+      height: u(44);
+      border-radius: u(10);
+      background: $rr-panel;
+      font-size: u(22);
+    }
+    .remove {
+      color: $rr-red;
+    }
+  }
+
+  // ---- Le tiroir ----
+
+  .drawer {
+    position: absolute;
+    right: max(#{u(32)}, var(--safe-right));
+    bottom: calc(#{u(50)} + var(--safe-bottom));
+    left: max(#{u(32)}, var(--safe-left));
+    display: flex;
+    flex-direction: column;
+    gap: u(14);
+    padding: u(14) u(18) u(18);
+    border: 1.5px solid $rr-line;
+    border-radius: u(4) u(18) u(4) u(18);
+    background: rgba(8, 18, 29, 0.94);
+  }
+
+  .pieces {
+    display: flex;
+    gap: u(10);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .piece {
+    position: relative;
+    display: flex;
+    flex: 1 0 #{u(110)};
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: u(4);
+    max-width: u(121);
+    height: u(134);
+    padding: u(6) u(4) u(8);
+    border: 1.5px solid $rr-line-2;
+    border-radius: u(4) u(14) u(4) u(14);
+    background: $rr-panel-grad;
+    font-size: max(11px, #{u(14)});
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1.05;
+
+    &.on {
+      border-color: $rr-gold;
+      background: $gold-tint;
+      color: $rr-gold;
+    }
+  }
+
+  // (une vignette de paysage : dix dans le tiroir, la onzième dépasse)
+  .piece.scenic {
+    flex: 1 0 #{u(165)};
+    max-width: u(190);
+    padding: u(10) u(8);
+    font-size: text(14);
+  }
+
+  .vignette {
+    display: grid;
+    flex: none;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    width: 100%;
+    height: u(76);
+    overflow: hidden;
+    border-radius: u(6);
+    background: #0b1826;
+  }
+
+  // ---- L'aide des touches ----
+
+  .keys {
+    position: absolute;
+    bottom: calc(#{u(14)} + var(--safe-bottom));
+    left: max(#{u(56)}, var(--safe-left));
+    display: flex;
+    gap: u(28);
+    font-size: text(15);
+    font-weight: 600;
+    text-shadow: 0 1px 3px rgba(8, 18, 29, 0.9);
+    pointer-events: none;
+
+    span {
+      display: flex;
+      align-items: center;
+      gap: u(8);
+    }
+    i {
+      padding: u(4) u(8);
+      border-radius: u(12);
+      background: #f2f6fa;
+      color: #0b1622;
+      font-size: text(13);
+      font-weight: 900;
+      font-style: normal;
+      text-shadow: none;
+    }
+  }
+
+  // (un écran tactile : pas d'aide de clavier)
+  :host-context(.touch) .keys {
+    display: none;
+  }
+
+  // ---- Un téléphone ----
+
+  @media #{$phone} {
+    .keys {
+      display: none !important;
+    }
+
+    // (ses panneaux : ouverts par le bouton à côté d'annuler et refaire)
+    .side {
+      width: auto;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+    }
+    .side .panel {
+      display: none;
+      flex: none;
+    }
+    .side .panel.open {
+      display: flex;
+    }
+
+    .chosen {
+      gap: 8px;
+      padding: 0;
+      border: 0;
+      background: none;
+      translate: none;
+
+      button {
+        border: 1.5px solid $rr-line;
+        background: $glass;
+        font-size: 20px;
+      }
+      &.away {
+        visibility: visible;
+      }
+    }
+
+    .piece {
+      max-width: none;
+      padding: 4px 2px 6px;
+      gap: 2px;
+      border-radius: 4px 12px 4px 12px;
+      font-size: 13px;
+    }
+    .piece.scenic {
+      max-width: none;
+      padding: 4px 4px 6px;
+      gap: 4px;
+    }
+    .vignette {
+      flex: 1;
+      height: auto;
+      min-height: 0;
+      border-radius: 3px 8px 3px 3px;
+    }
+  }
+
+  @media #{$landscape} {
+    .side {
+      top: 64px;
+      right: calc(max(8px, var(--safe-right)) + 56px);
+      // (jamais sous le tiroir : le reste en glissant)
+      max-height: calc(100dvh - 180px - var(--safe-bottom));
+    }
+    .chosen {
+      top: 68px;
+      right: max(12px, var(--safe-right));
+      left: auto;
+      flex-direction: column;
+    }
+
+    .drawer {
+      right: 0;
+      bottom: 0;
+      left: var(--column);
+      flex-direction: row;
+      gap: 8px;
+      padding: 10px max(12px, var(--safe-right))
+        calc(10px + var(--safe-bottom)) 12px;
+      border-width: 1.5px 0 0;
+      border-radius: 0;
+    }
+    .pieces {
+      gap: 8px;
+    }
+    .piece,
+    .piece.scenic {
+      flex: 0 0 88px;
+      height: 88px;
+    }
+    .piece.scenic {
+      font-size: 12px;
+    }
+  }
+
+  @media #{$portrait} {
+    .side {
+      top: calc(128px + var(--safe-top));
+      right: auto;
+      left: 12px;
+      max-height: calc(100dvh - 388px - var(--safe-top) - var(--safe-bottom));
+    }
+    .chosen {
+      top: auto;
+      bottom: calc(260px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .drawer {
+      right: 0;
+      bottom: calc(64px + var(--safe-bottom));
+      left: 0;
+      gap: 12px;
+      padding: 12px 0;
+      border-width: 1.5px 0;
+      border-radius: 0;
+    }
+    .pieces {
+      gap: 8px;
+      padding: 0 12px;
+    }
+    .piece,
+    .piece.scenic {
+      flex: 0 0 104px;
+      height: 108px;
+    }
+  }
+}
+
+/**
+ * Le relief, les biomes : leurs réglages (.settings) à la place des panneaux de la
+ * piste ; sur un téléphone, un curseur par ligne, au-dessus de la moitié de l'île au plus
+ */
+@mixin build-land {
+  @include build-tab;
+
+  .side .settings {
+    gap: u(16);
+  }
+  .side .hint {
+    gap: u(10);
+  }
+
+  .head {
+    display: flex;
+    flex-direction: column;
+    gap: u(16);
+  }
+  .head b {
+    @include rr-display(#{text(24)});
+    line-height: 1.2;
+  }
+  .hint p {
+    margin: 0;
+    color: $rr-text-2;
+    font-size: text(15);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  @media #{$phone} {
+    .side {
+      width: min(320px, calc(100vw - 24px));
+      gap: 8px;
+    }
+    .side .panel {
+      padding: 10px 14px;
+    }
+    .side .settings {
+      gap: 0;
+    }
+    .head {
+      flex-direction: row;
+      align-items: baseline;
+      gap: 10px;
+
+      b {
+        font-size: 18px;
+      }
+    }
+    .hint p {
+      font-size: 13px;
+    }
+  }
+
+  @media #{$landscape} {
+    .side {
+      width: 300px;
+      max-height: calc(100dvh - 180px - var(--safe-bottom));
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    .hint .eyebrow {
+      display: none;
+    }
+  }
+
+  // (debout, à droite des outils)
+  @media #{$portrait} {
+    .chosen {
+      right: 12px;
+      left: auto;
+      transform: none;
+    }
+  }
+}
+
+/** Ce qui reste de place sur l'île : une ligne, une jauge */
+@mixin build-gauge {
+  .room {
+    .line {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: u(-6);
+      color: $rr-text-2;
+      font-size: text(15);
+      font-weight: 600;
+
+      b {
+        color: $rr-text;
+        font-weight: 800;
+      }
+    }
+  }
+
+  .gauge {
+    height: u(8);
+    overflow: hidden;
+    border-radius: u(4);
+    background: #24405c;
+
+    i {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: $rr-gold;
+    }
+  }
+}

@@ -10,12 +10,15 @@ const EXTRA_BIOMES: Partial<Record<CarnetRegionId, string[]>> = {
   ville: ["meadow", "beach"],
   // (la clairière de Wukong, prêtée aux collines : challenge-catalog.ts)
   sakura: ["bamboo"],
+  // (la bambouseraie est étroite : son drift finit sous les cerisiers voisins)
+  bambou: ["sakura"],
   // (la toundra, ses bois de taïga et ses neiges)
   toundra: ["taiga", "snow"],
   nord: ["tundra"],
   // (les Villages de pêcheurs, au bord des collines sakura)
   cote: ["meadow", "sakura"],
-  gres: ["beach"],
+  // (le désert au pied des piliers : les plateaux sont trop étroits pour des anneaux)
+  gres: ["beach", "desert"],
   // (la jungle derrière la côte de basalte, sa lisière retouchée : la côte est trop
   // étroite et pentue pour un drift, celui du socle passe dans la jungle voisine)
   basalte: ["jungle"],

@@ -111,9 +111,13 @@ export const FOLD_UNDER_LEVEL = 24;
  *   angles of `angles` ([share of the ribbon's length 0..1, degrees: positive raises
  *   the road's left edge], eased between them): a road that twists (90°: a wall,
  *   180°: upside down, 360°: a barrel roll).
+ * - `bank`: the road leaned by the angles of `angles` (as `roll`), turning on its low
+ *   edge, `half` px (its curb with it) from its centre: a turn's wall, standing on the
+ *   ground (the archipelago's: hub/archipel/track-extras.ts).
  */
 export type RibbonShape =
   | { type: "loop"; radius: number }
+  | { type: "bank"; half: number; angles: [number, number][] }
   | { type: "roll"; axis: number; angles: [number, number][] };
 
 /**
@@ -131,6 +135,8 @@ export interface AntiGravityRibbon {
   /** Half its driven width (px), its curbs' beyond */
   half: number;
   curb?: number;
+  /** A kart is on it within this of its strip's height (px; default RIBBON_LEVEL) */
+  within?: number;
   shape: RibbonShape;
 }
 
@@ -916,6 +922,15 @@ export function prepareRibbon(ribbon: AntiGravityRibbon): RibbonTrack {
         Math.cos(phi / 2),
       ];
       turn.set(q, i * 4);
+      if (shape.type === "bank") {
+        // (its low edge stays where it is: the right one, its left raised)
+        const low = -Math.sign(phi) * shape.half;
+        const side = quatRotate(q, [left[i * 2], left[i * 2 + 1], 0]);
+        drawn[i * 3] = xs[i] + low * (left[i * 2] - side[0]);
+        drawn[i * 3 + 1] = -ys[i] + low * (left[i * 2 + 1] - side[1]);
+        drawn[i * 3 + 2] = zs[i] - low * side[2];
+        continue;
+      }
       const up = quatRotate(q, [0, 0, shape.axis]);
       drawn[i * 3] = xs[i] - up[0];
       drawn[i * 3 + 1] = -ys[i] - up[1];
@@ -1012,7 +1027,8 @@ function ribbonSpot(
     return null;
   }
   const z = zs[best] + (zs[best + 1] - zs[best]) * bestT;
-  if (level !== undefined && Math.abs(level - z) > RIBBON_LEVEL) {
+  const within = track.ribbon.within ?? RIBBON_LEVEL;
+  if (level !== undefined && Math.abs(level - z) > within) {
     return null;
   }
   SPOT.i = best;
@@ -1135,7 +1151,7 @@ function poseOnRibbon(
   out.ty = -wy / wl;
   out.over = -Infinity;
   out.rigid = true;
-  out.rolled = track.ribbon.shape.type === "roll";
+  out.rolled = track.ribbon.shape.type !== "loop";
   [out.qx, out.qy, out.qz, out.qw] = q;
   return true;
 }

@@ -18,7 +18,7 @@
         @if (notice.line; as line) {
           <span class="line"><app-icon name="map-pin" />{{ say(line) }}</span>
         }
-        @if (notice.zone; as zone) {
+        @if (!notices.compact() && notice.zone; as zone) {
           <span class="zone">
             <!-- (a rare animal's: its group named on its one counter) -->
             @if (look(notice) !== "complete" && look(notice) !== "rare") {
@@ -73,7 +73,7 @@
     ></i>
   </div>
 }
-@if (notices.waiting(); as next) {
+@if (!notices.compact() && notices.waiting(); as next) {
   <div class="notice waiting" aria-hidden="true">
     <div class="body">
       <span class="dot"><app-icon [name]="icon(next)" /></span>

@@ -851,6 +851,7 @@ def check(info, h, attrs, biomes, props):
     if "basalt" not in ids:
         return ["basalt biome: no `basalt` biome"], report
     own = biomes == ids.index("basalt")
+    home = own | (biomes == ids.index("blacksand")) if "blacksand" in ids else own
     labels, count = ndimage.label(own)
     cells = int(own.sum())
     report["basalt biome"] = "%d cells in %d piece(s)" % (cells, count)
@@ -901,7 +902,8 @@ def check(info, h, attrs, biomes, props):
             problems.append("basalt biome: %d %s" % (len(mine), kind))
         for p in mine:
             c = at(p[1], p[2])
-            if not c or not own[c] or attrs[c] & (A_WATER | A_ROAD | A_LAVA):
+            # (la Côte noire a les siens, sur son sable : east_coast.py)
+            if not c or not home[c] or attrs[c] & (A_WATER | A_ROAD | A_LAVA):
                 problems.append("basalt biome: a %s off its ground at (%d, %d)" % (
                     kind, p[1], p[2]))
     organs = sum(1 for p in props if p[0] == types.index("basaltprop") and

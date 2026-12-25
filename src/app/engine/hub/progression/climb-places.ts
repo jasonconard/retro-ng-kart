@@ -1,4 +1,10 @@
 import type { ClimbWall } from "./climber";
+import { CANYON_WALLS } from "../canyon/canyon-layout";
+import { FROG_ROCK } from "../brumevase/brumevase-layout";
+import { STAR_TOWER } from "../ixcalune/ixcalune-layout";
+import { SACRED_ROCK } from "../torii/torii-layout";
+import { GROTTO_WALLS } from "../grotto/grotto-layout";
+import { TREASURE_WALLS } from "../treasures/hideouts";
 import { CLIMB_SITES, siteWalls } from "./climb-sites";
 
 /**
@@ -35,4 +41,10 @@ export const CLIMB_WALLS: readonly ClimbWall[] = [
     treasure: { coins: 80, name: "Le nid tombé" },
   },
   ...CLIMB_SITES.flatMap(siteWalls),
+  ...CANYON_WALLS,
+  ...GROTTO_WALLS,
+  FROG_ROCK,
+  STAR_TOWER,
+  SACRED_ROCK,
+  ...TREASURE_WALLS,
 ];

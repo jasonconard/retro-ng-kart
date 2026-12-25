@@ -92,12 +92,13 @@ export const RAMP = { length: 64, height: 20, half: 24, launch: 0.8 };
 /**
  * Les cibles devant le bord du tremplin : leur distance, leur décalage sur le côté
  * (px, à droite du cap positif), leur rayon extérieur, leur multiplicateur. La plus
- * proche se prend en freinant, la plus loin à fond en 100cc (vol : RAMP)
+ * proche se prend en levant le pied (à demi-vitesse), la plus loin à fond en 200cc (la
+ * cylindrée de l'île, ~245 px de vol : mesuré à la vraie conduite, 2026-12-25)
  */
 export const JUMP_TARGETS = [
-  { ahead: 72, side: -30, r: 26, mult: 1 },
-  { ahead: 108, side: 30, r: 24, mult: 1.5 },
-  { ahead: 148, side: -8, r: 22, mult: 2 },
+  { ahead: 118, side: -38, r: 32, mult: 1 },
+  { ahead: 178, side: 38, r: 30, mult: 1.5 },
+  { ahead: 240, side: -8, r: 28, mult: 2 },
 ] as const;
 
 /** Les anneaux d'une cible : leur part du rayon (centre, milieu ; le reste : le bord) */

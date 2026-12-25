@@ -1,0 +1,271 @@
+@use "../../../../styles/rr" as *;
+
+// Le départ d'une course sur sa piste (design/roam-riders.pen, « 16 · Archipel ») :
+// l'île vue du ciel, le panneau à droite ; un téléphone : tout l'écran, il défile
+
+$phone: "(max-width: 760px) and (orientation: portrait), (max-height: 520px) and (orientation: landscape)";
+
+:host {
+  --u: clamp(0.68px, min(100vw / 1920, 100dvh / 1080), 1.2px);
+
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  color: $rr-text;
+  font-family: $rr-font;
+  text-shadow: none;
+}
+
+@function u($n) {
+  @return calc(#{$n} * var(--u));
+}
+
+@function text($n) {
+  @return max(12px, calc(#{$n} * var(--u)));
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+
+  &:focus-visible {
+    outline: 2px solid $rr-cyan;
+    outline-offset: 2px;
+  }
+}
+
+.eyebrow {
+  @include rr-eyebrow;
+  font-size: text(13);
+  letter-spacing: u(2);
+}
+
+.bar {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: u(14);
+  height: u(96);
+  padding: 0 max(#{u(56)}, var(--safe-right)) 0 max(#{u(56)}, var(--safe-left));
+  border-bottom: 2px solid $rr-gold;
+  background: rgba(8, 18, 29, 0.9);
+
+  h2 {
+    @include rr-display(#{text(30)});
+    @include rr-gold-text;
+    margin: 0;
+    padding-right: 0.15em;
+    line-height: 1.2;
+  }
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: max(40px, #{u(46)});
+  height: max(40px, #{u(46)});
+  border: 1.5px solid $rr-line;
+  border-radius: 50%;
+  background: #0b1826;
+  font-size: max(18px, #{u(22)});
+}
+
+.side {
+  position: absolute;
+  top: u(128);
+  right: max(#{u(32)}, var(--safe-right));
+  bottom: u(16);
+  display: flex;
+  flex-direction: column;
+  gap: u(16);
+  width: u(468);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.panel {
+  @include rr-panel;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: u(18);
+  padding: u(22);
+  border-radius: u(4) u(14) u(4) u(14);
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: u(8);
+
+  > span {
+    color: $rr-text-2;
+    font-size: text(15);
+    font-weight: 600;
+  }
+  > div {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: u(8);
+  }
+  button {
+    height: u(46);
+    border: 1.5px solid $rr-line;
+    border-radius: u(10);
+    background: #0b1826;
+    font-size: text(18);
+    font-weight: 900;
+    font-style: italic;
+  }
+  .on {
+    border-color: $rr-gold;
+    background: rgba(255, 200, 61, 0.13);
+    color: $rr-gold;
+  }
+}
+
+.go {
+  @include rr-button-gold;
+  min-height: u(56);
+  gap: u(10);
+  border-radius: u(4) u(14) u(4) u(14);
+  font-size: text(20);
+}
+
+.trial {
+  @include rr-button-dark;
+  min-height: u(48);
+  gap: u(10);
+  border-radius: u(4) u(14) u(4) u(14);
+  background: rgba(11, 22, 34, 0.9);
+  font-size: text(16);
+  font-weight: 800;
+  text-transform: none;
+}
+
+.records {
+  gap: u(10);
+
+  small {
+    color: $rr-text-3;
+    font-size: text(14);
+    font-weight: 600;
+  }
+}
+
+.record {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  font-size: text(17);
+  font-weight: 700;
+
+  b {
+    color: $rr-gold;
+    font-size: text(18);
+    font-weight: 900;
+    font-style: italic;
+  }
+  .none {
+    color: $rr-text-3;
+    font-size: text(14);
+    font-weight: 600;
+  }
+}
+
+@media #{$phone} {
+  :host {
+    --u: 1px;
+  }
+
+  .bar {
+    height: calc(64px + var(--safe-top));
+    padding: var(--safe-top) max(12px, var(--safe-right)) 0
+      max(12px, var(--safe-left));
+
+    h2 {
+      font-size: 20px;
+    }
+  }
+  .side {
+    top: auto;
+    right: max(12px, var(--safe-right));
+    bottom: max(12px, var(--safe-bottom));
+    width: min(468px, calc(100% - 24px));
+    max-height: calc(100% - 88px - var(--safe-top));
+    gap: 10px;
+  }
+  .panel {
+    gap: 12px;
+    padding: 16px;
+  }
+  .choice button {
+    height: 44px;
+  }
+}
+
+// (couché : le libellé à gauche de ses choix, les deux départs côte à côte ; le
+// meilleur tour en bas à gauche : tout se voit sans défiler)
+@media (max-height: 520px) and (orientation: landscape) {
+  $panel: 468px;
+
+  .side {
+    display: contents;
+  }
+  .panel {
+    position: absolute;
+    right: max(12px, var(--safe-right));
+    bottom: max(12px, var(--safe-bottom));
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: min(#{$panel}, calc(100% - 24px));
+    padding: 12px 16px;
+
+    > .eyebrow,
+    > .choice {
+      grid-column: 1 / -1;
+    }
+  }
+  .records {
+    right: calc(max(12px, var(--safe-right)) + #{$panel} + 12px);
+    left: max(12px, var(--safe-left));
+    display: flex;
+    width: auto;
+    max-width: 260px;
+  }
+  .choice {
+    flex-direction: row;
+    align-items: center;
+
+    > span {
+      flex: 0 0 96px;
+    }
+    > div {
+      flex: 1;
+    }
+    button {
+      height: clamp(34px, 10dvh, 40px);
+    }
+  }
+  .go,
+  .trial {
+    min-height: 44px;
+  }
+}

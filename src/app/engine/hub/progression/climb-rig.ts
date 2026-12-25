@@ -75,6 +75,7 @@ export class ClimbRig {
       this.reset();
       return;
     }
+    const k = wall.scale ?? 1;
     const base = layOnWall(obj, wall, kart, this.tilt, ground, this.foot);
     // (d'une image à l'autre : le saut de l'arête rattrapé en douceur)
     if (Number.isNaN(this.shown.x)) {
@@ -83,7 +84,7 @@ export class ClimbRig {
       this.lag.copy(this.shown).sub(base);
       const far = this.lag.length();
       this.lag.multiplyScalar(
-        far > 60 || far < 3 ? 0 : Math.exp(-delta / TILT_TIME)
+        far > 60 * k || far < 3 * k ? 0 : Math.exp(-delta / TILT_TIME)
       );
     }
     obj.position.add(this.lag);
@@ -105,34 +106,36 @@ export class ClimbRig {
     this.ahead.set(Math.sin(a), -Math.cos(a), 0);
     const share = this.lean * (first ? 1 : CAMERA_TILT);
     this.turn.setFromAxisAngle(wallAxis(wall, this.axis), QUARTER * share);
-    const height = first ? 6 : CAMERA_HEIGHT + 2;
+    const size = wall.scale ?? 1;
+    const clear = CLEAR * size;
+    const height = (first ? 6 : CAMERA_HEIGHT + 2) * size;
     this.eye
       .copy(this.ahead)
-      .multiplyScalar(first ? 0.6 : BACK)
+      .multiplyScalar((first ? 0.6 : BACK) * size)
       .setZ(height)
       .applyQuaternion(this.turn)
       .add(base);
     this.look
       .copy(this.ahead)
-      .multiplyScalar(CAMERA_FOCUS)
+      .multiplyScalar(CAMERA_FOCUS * size)
       .applyQuaternion(this.turn)
       .add(base);
     const k = Math.min(1, this.lean * 1.15);
     const at = camera.position.lerp(this.eye, k);
     // (ni sous le sol, ni dans la paroi : devant elle, ou au-dessus une fois en haut)
-    at.z = Math.max(at.z, ground + CLEAR);
+    at.z = Math.max(at.z, ground + clear);
     const { u, d } = wallPoint(wall, at.x, -at.y);
-    const top = wallTop(wall) + CLEAR;
+    const top = wallTop(wall) + clear;
     if (
-      d > -CLEAR &&
+      d > -clear &&
       d < wall.depth &&
       Math.abs(u) < wall.rock / 2 &&
       at.z < top
     ) {
-      if (base.z < wallTop(wall) - 1) {
+      if (base.z < wallTop(wall) - size) {
         const { fx, fy } = wallAxes(wall);
-        at.x -= fx * (d + CLEAR);
-        at.y += fy * (d + CLEAR);
+        at.x -= fx * (d + clear);
+        at.y += fy * (d + clear);
       } else {
         at.z = top;
       }
@@ -158,10 +161,11 @@ export function layOnWall(
   out: Vector3
 ): Vector3 {
   const { fx, fy } = wallAxes(wall);
-  const over = Math.max(0, HALF * tilt - Math.max(0, kart.h - ground));
+  const k = wall.scale ?? 1;
+  const over = Math.max(0, HALF * k * tilt - Math.max(0, kart.h - ground));
   out.set(
-    kart.x + fx * CLIMB_OUT * tilt,
-    -kart.y - fy * CLIMB_OUT * tilt,
+    kart.x + fx * CLIMB_OUT * k * tilt,
+    -kart.y - fy * CLIMB_OUT * k * tilt,
     kart.h + over
   );
   TURN.setFromAxisAngle(wallAxis(wall, AXIS), QUARTER * tilt);

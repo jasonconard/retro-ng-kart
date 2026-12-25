@@ -125,6 +125,8 @@ interface WaterInputs {
   shore: (world: V2) => V4;
   unit: F;
   far: F;
+  /** Le bleu profond loin des terres (1), ou nulle part (0) */
+  deepSea: F;
   calm: V4;
   /** The tinted waters' boxes, then their colours (one uniform buffer) */
   tints: UniformArrayNode<"vec4">;
@@ -149,6 +151,7 @@ function waterInputs(): WaterInputs {
       ) as unknown as V4,
     unit: followUniform("uShoreUnit", U.uShoreUnit),
     far: followUniform("uWaveFar", U.uWaveFar),
+    deepSea: followUniform("uDeepSea", U.uDeepSea),
     calm: sharedUniform("uWaveCalm", U.uWaveCalm) as V4,
     dry: sharedUniform("uWaterDry", U.uWaterDry) as V4,
     tints: gatheredArray("uWaterTints", () => [
@@ -319,7 +322,7 @@ function waterColor(
     const wDeep = smoothstep(
       float(T.openBand).sub(wAa.mul(4)),
       float(T.openBand).add(wAa.mul(4)),
-      wD.add(wWob.mul(3))
+      wD.add(wWob.mul(3)).mul(inputs.deepSea)
     ).toVar();
     const wCol = mix(v3(T.shallow), v3(T.open), wShallow).toVar();
     wCol.assign(mix(wCol, v3(T.deep), wDeep));
@@ -331,7 +334,12 @@ function waterColor(
         wCol,
         // (un bassin de port : profond jusqu'au pied des quais, sans lagon)
         mix(
-          styleWaterBands(wD.add(wWob.mul(2)), wD.add(wWob.mul(3)), wAa, S),
+          styleWaterBands(
+            wD.add(wWob.mul(2)),
+            wD.add(wWob.mul(3)).mul(inputs.deepSea),
+            wAa,
+            S
+          ),
           v3(S.deep),
           wPort
         ),

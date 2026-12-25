@@ -54,8 +54,35 @@ export class BossMarkers {
     this.lurker = model;
   }
 
+  /**
+   * Un boss qui attend chez lui : le Titan de lave endormi dans son lac, DJ Néon au-dessus
+   * de l'héliport (leurs modèles partagés eux aussi)
+   */
+  sleep(
+    model: Object3D,
+    arena: BossArena,
+    at: { x: number; y: number; z: number }
+  ) {
+    const holder = new Group();
+    holder.position.set(
+      arena.x + at.x,
+      -(arena.y + at.y),
+      (arena.floor ?? 0) + at.z
+    );
+    model.rotation.x = Math.PI / 2;
+    holder.add(model);
+    this.root.add(holder);
+    this.sleepers.push({ holder, z: holder.position.z });
+  }
+
+  private readonly sleepers: { holder: Group; z: number }[] = [];
+
   /** It breathes with the sea (hidden during its fight) */
   render(now: number, fighting: boolean) {
+    for (const { holder, z } of this.sleepers) {
+      holder.visible = !fighting;
+      holder.position.z = z + 2.5 * Math.sin(now / 1500);
+    }
     if (this.lurker) {
       this.lurker.visible = !fighting;
       this.lurker.position.z = LURKS + 3 * Math.sin(now / 900);
@@ -126,6 +153,9 @@ export class BossMarkers {
   dispose() {
     this.root.removeFromParent();
     this.lurker?.removeFromParent();
+    for (const { holder } of this.sleepers) {
+      holder.removeFromParent();
+    }
     for (const geometry of this.geometries) {
       geometry.dispose();
     }

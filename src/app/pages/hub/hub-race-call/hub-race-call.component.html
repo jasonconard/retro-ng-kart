@@ -48,6 +48,8 @@
           {{ "online.call.yes" | t }}
           @if (keys()) {
             <kbd>{{ "online.call.enter" | t }}</kbd>
+          } @else if (select()) {
+            <app-pad-button glyph="Select" />
           }
         </button>
         <button class="no" type="button" data-sfx="back" (click)="no()">
@@ -76,10 +78,14 @@
       <b id="race-call-title">{{ courseName() }}</b>
       <span class="sub"
         >{{
-          (offer.game ? "online.proposal.atArena" : "online.proposal.atCircuit")
-            | t: { name: offer.name }
+          (offer.game
+            ? "online.proposal.atArena"
+            : onIsle(offer.course)
+              ? "online.proposal.onIsle"
+              : "online.proposal.atCircuit"
+          ) | t: { name: offer.name }
         }}
-        @if (distance()) {
+        @if (distance() && !onIsle(offer.course)) {
           · {{ distance() }}
         }
       </span>
@@ -106,6 +112,8 @@
         {{ "online.proposal.yes" | t }}
         @if (keys()) {
           <kbd>{{ "online.call.enter" | t }}</kbd>
+        } @else if (select()) {
+          <app-pad-button glyph="Select" />
         }
       </button>
       <button class="no" type="button" data-sfx="back" (click)="no()">

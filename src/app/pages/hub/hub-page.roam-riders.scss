@@ -160,6 +160,28 @@ $top-radius: 12px;
   bottom: max(12px, var(--safe-bottom));
 }
 
+// (rapetisser, au clavier ou à la manette : à côté du compteur)
+.shrink-key {
+  position: absolute;
+  z-index: 20;
+  left: calc(max(20px, var(--safe-left)) + 172px);
+  bottom: max(24px, var(--safe-bottom));
+
+  // (sous l'eau : à droite de la profondeur et de ses touches)
+  &.diving {
+    left: calc(max(20px, var(--safe-left)) + 336px);
+  }
+}
+
+// (sous l'eau : la profondeur et ses deux touches, au même endroit ; un écran tactile :
+// à côté de la carte)
+.dive-hud {
+  position: absolute;
+  z-index: 12;
+  left: calc(max(20px, var(--safe-left)) + 172px);
+  bottom: max(20px, var(--safe-bottom));
+}
+
 .site {
   top: auto;
   bottom: max(28px, var(--safe-bottom));
@@ -412,6 +434,18 @@ $top-radius: 12px;
       color: $rr-ink;
     }
   }
+  &.dive {
+    border: 3px solid #35d6ff;
+    color: #8fe9ff;
+    box-shadow: 0 0 14px rgba(53, 214, 255, 0.3);
+  }
+  &.focus-btn {
+    border-color: rgba(53, 214, 255, 0.75);
+
+    svg {
+      stroke: #8fe9ff;
+    }
+  }
   &.emote-btn {
     border-color: rgba(156, 185, 209, 0.45);
 
@@ -479,6 +513,18 @@ $top-radius: 12px;
     left: auto;
     right: $right;
   }
+  .dive-hud {
+    top: $under-bar;
+    bottom: auto;
+    left: calc(#{$left} + var(--map) + 10px);
+  }
+  &.buttons-left .dive-hud {
+    left: auto;
+    right: calc(#{$right} + var(--map) + 10px);
+  }
+  &.map-off .dive-hud {
+    left: $left;
+  }
   .race-power {
     top: $under-bar;
     left: 50%;
@@ -488,8 +534,32 @@ $top-radius: 12px;
     --power-name-shift: -50%;
   }
   // (no site's pill: its kind and its name are the bar's, top left)
-  .site {
+  .site:not(.plot, .ferry) {
     display: none;
+  }
+  // L'archipel : ses boutons seuls, sous la barre, loin de ceux de la conduite
+  .site.plot,
+  .site.ferry {
+    top: calc(#{$under-bar} + 8px);
+    // (debout, la mini-carte prend la place : dessous)
+    @media (orientation: portrait) {
+      top: calc(#{$under-bar} + var(--map) + 14px);
+    }
+    bottom: auto;
+    flex-wrap: nowrap;
+    max-width: calc(100% - 24px);
+    min-height: 0;
+    padding: 5px;
+
+    .label {
+      display: none;
+    }
+    .go {
+      height: 44px;
+      padding: 0 16px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
   }
   .play {
     border: 2px solid #8b5cf6;
@@ -845,6 +915,14 @@ $top-radius: 12px;
   // design's 16 px), the speedometer away meanwhile (its place)
   .stele-card {
     bottom: max(16px, var(--safe-bottom));
+  }
+  // (a treasure's clue, taller with its drawing: at the top, between the map and the
+  // buttons, the kart and the focus button left in sight)
+  @media (orientation: landscape) {
+    app-treasure-card.stele-card {
+      top: max(12px, var(--safe-top, 0px));
+      bottom: auto;
+    }
   }
   &.stele-open .speedometer {
     opacity: 0;

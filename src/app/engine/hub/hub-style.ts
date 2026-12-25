@@ -157,6 +157,8 @@ export const STYLE_PALETTES: Readonly<Record<string, StylePalette>> = {
   // (les piliers de grès : des ocres chauds et des verts francs, la lumière dorée des
   // gorges)
   sandstone: palette(1.2, 0.05, 1.02, 0.3),
+  // (la Côte noire : un sable presque noir, à peine violet ; on garde ses ombres lisibles)
+  blacksand: palette(1.0, 0, 1.0, 0),
 };
 
 /** La palette d'un biome par son identifiant (neutre : inconnu) */

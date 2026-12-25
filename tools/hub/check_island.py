@@ -59,6 +59,26 @@ from bourbeux_glade import check as check_bourbeux_glade
 from kraken_cove import check as check_kraken_cove
 from dragon_terrace import check as check_dragon_terrace
 from eagle_aerie import check as check_eagle_aerie
+from frost_arena import check as check_frost_arena
+from titan_crater import check as check_titan_crater
+from wind_canyon import check as check_wind_canyon
+from ghost_beach import check as check_ghost_beach
+from prairie_fair import check as check_prairie_fair
+from harvest_field import check as check_harvest_field
+from carp_falls import check as check_carp_falls
+from brumevase import check as check_brumevase
+from giants_golf import check as check_giants_golf
+from east_coast import check as check_east_coast
+from canopy_village import check as check_canopy_village
+from north_orrery import check as check_north_orrery
+from beaver_dam import check as check_beaver_dam
+from sand_castle import check as check_sand_castle
+from frog_orchestra import check as check_frog_orchestra
+from ixcalune import check as check_ixcalune
+from sandworm import check as check_sandworm
+from wind_relay import check as check_wind_relay
+from jungle_floor import check as check_jungle_floor
+from torii_coast import check as check_torii_coast
 from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
 from basalt_biome import check as check_basalt_biome
@@ -210,7 +230,7 @@ WET_OK = {"waterfall", "plungefall", "foam", "pier", "wreck", "birds", "fish", "
           # (Valhalla's crater's mist, over its lake too: valhalla_decor.py)
           "helmist",
           # (the animals of the water and the ice: wildlife.py)
-          "crocodile", "frog", "flamingo", "penguin"}
+          "crocodile", "frog", "flamingo", "penguin", "duck"}
 #: The ships moored in the sea (circuits.py HARBOUR_SHIP: Neon Harbour's, its race's
 #: model 3 times its size): type -> their footprint along their model's x (stern, bow)
 #: and either side (over the bridge's wings), model units at 100 %. All of it on the
@@ -295,7 +315,7 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: de la ville (city_life.py light), les luminaires des routes (road_lights.py)...); its
 #: index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 37
+GLOW_LIGHTS = 51
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1307,6 +1327,89 @@ def main():
     # The Eagle's aerie (eagle_aerie.py): its floor flat, dry and clear at its height
     more, aerie_report = check_eagle_aerie(info, h, a, props)
     report.update(aerie_report)
+    problems += more
+    # The Frost Colossus's arena (frost_arena.py): its floor flat, dry, clear, all tundra,
+    # its trail up to it
+    more, frost_report = check_frost_arena(info, h, a, biomes, props)
+    report.update(frost_report)
+    problems += more
+    # The Lava Titan's crater (titan_crater.py): its floor, its lake, its ledge, its breach
+    more, titan_report = check_titan_crater(info, h, a, props)
+    report.update(titan_report)
+    problems += more
+    # The Great Canyon of the Winds (wind_canyon.py): its floor, its level places, its trail
+    more, canyon_report = check_wind_canyon(info, h, a, props)
+    report.update(canyon_report)
+    problems += more
+    # The Phantom Captain's beach (ghost_beach.py): its sand flat, dry, clear, its trail
+    more, ghost_report = check_ghost_beach(info, h, a, biomes, props)
+    report.update(ghost_report)
+    problems += more
+    # The Thousand Bulbs Fair (prairie_fair.py): its ground, its fields, its ways
+    more, fair_report = check_prairie_fair(info, h, a, biomes, props)
+    report.update(fair_report)
+    problems += more
+    # The Harvester's close (harvest_field.py): its floor flat, dry, clear, its trail
+    more, harvest_report = check_harvest_field(info, h, a, biomes, props)
+    report.update(harvest_report)
+    problems += more
+    # The Celestial Carp's basin (carp_falls.py): its meadow, its basin, its fall, its brook
+    more, carp_report = check_carp_falls(info, h, a, props)
+    report.update(carp_report)
+    problems += more
+    # The village on stilts (brumevase.py): its lagoon, its fords, its islet, its trails
+    more, fishers_report = check_brumevase(info, h, a, props)
+    report.update(fishers_report)
+    problems += more
+    # The karts' crazy golf (giants_golf.py): its ground as the game reads it, its trails
+    more, golf_report = check_giants_golf(info, h, a, props)
+    report.update(golf_report)
+    problems += more
+    # The lost city (ixcalune.py): its level ground, its well, its ways; the whole jungle's
+    # undergrowth (jungle_floor.py)
+    more, lost_report = check_ixcalune(info, h, a, props)
+    report.update(lost_report)
+    problems += more
+    # The sleeping sand worm's basin (sandworm.py): its dunes as the game reads them, its trails
+    more, sleeper_report = check_sandworm(info, h, a, props)
+    report.update(sleeper_report)
+    problems += more
+    # The relay by the central crossroads (wind_relay.py): its level ground, its lanes
+    more, relay_report = check_wind_relay(info, h, a, props)
+    report.update(relay_report)
+    problems += more
+    more, floor_report = check_jungle_floor(info, h, a, biomes, props)
+    report.update(floor_report)
+    problems += more
+    # The alley of the torii (torii_coast.py): its terrace, its court, its ford
+    more, torii_report = check_torii_coast(info, h, a, props)
+    report.update(torii_report)
+    problems += more
+    # The stranded cargo plane, the Black Coast (east_coast.py): their ground as the game reads
+    # it, their trails
+    more, east_report = check_east_coast(info, h, a, biomes, props)
+    report.update(east_report)
+    problems += more
+    # Hautebranche, the village in the trees (canopy_village.py): its ground as the game reads it,
+    # its trails
+    more, perched_report = check_canopy_village(info, h, a, biomes, props)
+    report.update(perched_report)
+    problems += more
+    # The Great Orrery of the World's End (north_orrery.py): its terrace, its trails
+    more, orrery_report = check_north_orrery(info, h, a, props)
+    report.update(orrery_report)
+    problems += more
+    # The beavers' great dam (beaver_dam.py): its two levels, its waters, the jump's way clear
+    more, dam_report = check_beaver_dam(info, h, a, props)
+    report.update(dam_report)
+    problems += more
+    # The giant sandcastle's beach (sand_castle.py): level, its pools, the jump's way clear
+    more, sand_report = check_sand_castle(info, h, a, props)
+    report.update(sand_report)
+    problems += more
+    # The frogs' great orchestra (frog_orchestra.py): level, its shallow pools, the drums' way clear
+    more, frog_report = check_frog_orchestra(info, h, a, props)
+    report.update(frog_report)
     problems += more
     # The bamboo grove's biome round it (bamboo_biome.py): one piece round the
     # clearing, its discoveries, its red pandas and cranes, no cherry tree in its core

@@ -15,6 +15,11 @@
   text-shadow: none;
 }
 
+// (au-dessus des écrans de l'archipel : l'hôte y construit peut-être)
+:host(.over) {
+  z-index: 41;
+}
+
 .call {
   display: grid;
   grid-template-columns: auto 1fr auto;

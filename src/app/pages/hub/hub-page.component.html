@@ -7,7 +7,8 @@
   [class.map-off]="!showMinimap()"
   [style.--touch-scale]="buttonScale()"
   [style.--touch-row.px]="touchRow()"
-  [class.stele-open]="!!steles.card()"
+  [class.stele-open]="!!steles.card() || !!treasures.card()"
+  [class.archipel]="archipel.building()"
 >
   <div class="hub-screen" #screen></div>
   @if (hub.veil() > 0) {
@@ -211,7 +212,13 @@
         [class.arena-power-up]="bombIsMine(race)"
         [class.arena-power-paint]="race.battle?.gameId === 'paint'"
         [power]="race.power"
-        [label]="race.boss?.gong ? ('hud.boss.rocket' | t) : null"
+        [label]="
+          race.boss?.gong
+            ? ('hud.boss.rocket' | t)
+            : race.power === 'oil' && hub.inDeep()
+              ? ('hud.deep.ink' | t)
+              : null
+        "
         [uses]="race.powerUses"
         [rolling]="race.powerRolling"
         [keyHint]="!isTouchScreen"
@@ -227,8 +234,25 @@
   @if (hub.inDeep() && !pauseOpen()) {
     <app-deep-hud />
   }
+  @if (hub.diveHud() && !pauseOpen() && !hub.raceResult()) {
+    <app-dive-hud class="dive-hud" [touch]="showTouch()" />
+  }
+  @if (hub.shrinkHud() && !showTouch() && !hub.raceHud()) {
+    <app-shrink-button class="shrink-key" [class.diving]="hub.diveHud()" />
+  }
+  @if (hub.obsidianHud(); as gauge) {
+    @if (!pauseOpen() && !hub.raceHud()) {
+      <app-lava-gauge [hud]="gauge" />
+    }
+  }
   @if (hub.aloft.round() && !pauseOpen()) {
     <app-aloft-hud />
+  }
+  @if (hub.tiny.round() && !pauseOpen()) {
+    <app-tiny-hud />
+  }
+  @if (hub.sanctuary.round() && !pauseOpen()) {
+    <app-sanctuary-hud />
   }
 
   @if (showMinimap()) {
@@ -272,6 +296,8 @@
   @if (!pauseOpen() && !hub.loading() && !hub.raceHud()) {
     <!-- A hint stele by the kart: its poem, open by itself (hint-steles.ts) -->
     <app-stele-card class="stele-card" [class.large]="!isTouchScreen" />
+    <!-- Un indice de trésor légendaire, un socle du musée (treasures/) -->
+    <app-treasure-card class="stele-card" [class.large]="!isTouchScreen" />
   }
   <app-carnet-pointer />
   @if (
@@ -333,15 +359,22 @@
     ) {
       <!-- A race called: an invitation (MP05), a proposal to the host (MP07) -->
       <app-hub-race-call
+        [class.over]="archipel.building()"
         [courseName]="proposalName()"
         [distanceOf]="distanceToSite"
         [keys]="!isTouchScreen && !padActive()"
+        [select]="padActive() && archipel.building()"
         (take)="takeProposal()"
       />
     }
   }
   @if (multi.toasts().length > 0) {
-    <div class="multi-toasts" role="status" aria-live="polite">
+    <div
+      class="multi-toasts"
+      role="status"
+      aria-live="polite"
+      [class.over]="archipel.building()"
+    >
       @for (toast of multi.toasts(); track toast.id) {
         <div class="multi-toast">
           <i [style.background]="toast.color"></i>{{ toast.text }}
@@ -350,7 +383,107 @@
     </div>
   }
 
-  @if (atGarage()) {
+  @if (archipel.screen() === "home") {
+    <app-archipel-home
+      (built)="buildPlot($event)"
+      (travelled)="toPlot($event)"
+      (proposed)="proposePlot($event)"
+      (closed)="archipel.close()"
+    />
+  } @else if (archipel.screen() === "build") {
+    <app-archipel-build [called]="calling()" (closed)="archipel.back()" />
+  } @else if (archipel.screen() === "race") {
+    <app-archipel-race
+      (launched)="launchArchipel($event)"
+      (closed)="archipel.back()"
+    />
+  }
+  @if (dock(); as from) {
+    <!-- Au bout d'un ponton : la navette, vers l'île construite ou vers la grande -->
+    <div class="site ferry">
+      <span class="label">
+        <span class="eyebrow">{{ "arch.ferry" | t }}</span>
+        <b>{{
+          from !== "home"
+            ? ("island.islandOne" | t)
+            : archipel.count() > 1
+              ? archipel.title()
+              : archipel.name()
+        }}</b>
+      </span>
+      <button class="go" type="button" data-sfx="confirm" (click)="board()">
+        @if (padActive()) {
+          <app-pad-button glyph="Select" />
+        }
+        {{
+          (showTouch() || padActive() ? "arch.ferry.go" : "arch.ferry.enter")
+            | t
+        }}
+      </button>
+    </div>
+  } @else if (onArchipel()) {
+    <!-- Sur son île : construire, courir, rentrer -->
+    <div class="site plot">
+      <span class="label">
+        <span class="eyebrow">{{ archipel.title() }}</span>
+        <b>{{ archipel.name() }}</b>
+      </span>
+      @if (archipel.host() === null) {
+        <button
+          class="go"
+          type="button"
+          data-sfx="confirm"
+          (click)="openArchipel()"
+        >
+          @if (padActive()) {
+            <app-pad-button glyph="Select" />
+          }
+          {{
+            (showTouch() || padActive()
+              ? "arch.site.build"
+              : "arch.site.enterBuild"
+            ) | t
+          }}
+        </button>
+      } @else if (archipel.ready()) {
+        <!-- (chez un ami : on y court avec lui, on n'y construit pas) -->
+        <button
+          class="go"
+          type="button"
+          data-sfx="confirm"
+          (click)="proposePlot()"
+        >
+          @if (padActive()) {
+            <app-pad-button glyph="Select" />
+          }
+          {{
+            (showTouch() || padActive()
+              ? "arch.site.propose"
+              : "arch.site.enterPropose"
+            ) | t
+          }}
+        </button>
+      }
+      @if (archipel.ready() && archipel.host() === null) {
+        <button
+          class="go other"
+          type="button"
+          data-sfx="confirm"
+          (click)="raceArchipel()"
+        >
+          {{ "arch.site.run" | t }}
+        </button>
+      }
+      <button
+        class="go other"
+        type="button"
+        data-sfx="back"
+        (click)="leaveArchipel()"
+      >
+        {{ "arch.site.home" | t }}
+      </button>
+    </div>
+  } @else if (atGarage()) {
     <div class="site">
       <span class="label">
         <span class="eyebrow">{{ "garage2.shop.village" | t }}</span>
@@ -448,7 +581,7 @@
     <app-challenge-hud
       [touch]="showTouch()"
       [pad]="padActive()"
-      [quiet]="!!entrance() || pauseOpen() || !!arenaChoice()"
+      [quiet]="!!entrance() || pauseOpen() || !!arenaChoice() || !!raceChoice()"
     />
   }
   @if (challenges.result(); as result) {
@@ -535,6 +668,28 @@
           </svg>
         </button>
       }
+      @if (hub.focusHud(); as seen) {
+        <!-- A discovery near: held, the camera looks at it and zooms (hub-focus.ts) -->
+        <button
+          class="touch-btn focus-btn"
+          type="button"
+          data-sfx="none"
+          [attr.aria-label]="'island.touch.focus' | t: { name: seen }"
+          (touchstart)="focus($event, true)"
+          (touchend)="focus($event, false)"
+          (touchcancel)="focus($event, false)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"
+            />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
+      }
+      @if (hub.shrinkHud()) {
+        <app-shrink-button [touch]="true" />
+      }
       <button
         class="touch-btn brake"
         type="button"
@@ -546,16 +701,35 @@
       >
         {{ "island.touch.brake" | t }}
       </button>
+      @if (hub.diveHud()) {
+        <!-- Under water: down to the bottom, by the jump that takes it up -->
+        <button
+          class="touch-btn dive"
+          type="button"
+          [attr.aria-label]="'island.touch.diveLabel' | t"
+          (touchstart)="touch($event, keys.dive, true)"
+          (touchend)="touch($event, keys.dive, false)"
+          (touchcancel)="touch($event, keys.dive, false)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 5l6 6 6-6M6 13l6 6 6-6" />
+          </svg>
+          {{ "island.touch.dive" | t }}
+        </button>
+      }
       <button
         class="touch-btn jump"
         type="button"
-        [attr.aria-label]="'island.touch.jumpLabel' | t"
+        [attr.aria-label]="
+          (hub.diveHud() ? 'island.touch.riseLabel' : 'island.touch.jumpLabel')
+            | t
+        "
         (touchstart)="touch($event, keys.jump, true)"
         (touchmove)="jumpSlid($event)"
         (touchend)="touch($event, keys.jump, false)"
         (touchcancel)="touch($event, keys.jump, false)"
       >
-        {{ "island.touch.jump" | t }}
+        {{ (hub.diveHud() ? "island.touch.rise" : "island.touch.jump") | t }}
       </button>
     </div>
   }
@@ -586,6 +760,7 @@
         [joinCode]="multiCode()"
         (resumed)="resume()"
         (quit)="quitToTitle()"
+        (archipel)="openArchipelHome()"
       />
     }
   }
@@ -629,6 +804,13 @@
   }
   @if (lobbyOpen()) {
     <app-hub-race-lobby />
+  }
+  @if (raceChoice(); as course) {
+    <app-hub-race-choice
+      [course]="course"
+      (launched)="launchRace()"
+      (closed)="closeRace()"
+    />
   }
   @if (arenaChoice(); as arena) {
     <app-hub-arena-choice

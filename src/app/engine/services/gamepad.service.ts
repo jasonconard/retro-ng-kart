@@ -170,11 +170,14 @@ export function readPad(pad: Gamepad, swapAB = false): PadSnapshot {
 /**
  * The keys a pad holds while driving: the keyboard's ones. RT or A accelerate, LT or B
  * brake (and reverse), the left stick or the cross steer, LB the object (X too: LB
- * leaves the right thumb on the right stick to aim), RB jumps and drifts (Space), Y
- * looks behind.
+ * leaves the right thumb on the right stick to aim; X shrinks the kart in a free ride,
+ * once won: no object there), RB jumps and drifts (Space), Y
+ * looks behind. Under water (`diving`): RB up, LB down (the two shoulders), the
+ * object on X alone.
  */
 export function driveKeys(
-  s: PadSnapshot
+  s: PadSnapshot,
+  diving = false
 ): Partial<Record<ControlsKey, boolean>> {
   const b = s.buttons;
   return {
@@ -183,8 +186,11 @@ export function driveKeys(
     [ControlsKey.arrow_left]: b[PAD.LEFT] || s.lx < -STEER_THRESHOLD,
     [ControlsKey.arrow_right]: b[PAD.RIGHT] || s.lx > STEER_THRESHOLD,
     [ControlsKey.jump]: b[PAD.RB],
-    [ControlsKey.obj]: b[PAD.LB] || b[PAD.X],
+    [ControlsKey.obj]: (!diving && b[PAD.LB]) || b[PAD.X],
+    [ControlsKey.dive]: diving && b[PAD.LB],
     [ControlsKey.look_back]: b[PAD.Y],
+    // (X : l'objet en course, rapetisser en balade, où l'on n'a pas d'objet)
+    [ControlsKey.shrink]: b[PAD.X],
   };
 }
 
@@ -264,6 +270,8 @@ export class GamepadService {
   /** Plain flags for the game loops (no signal read per tick) */
   isConnected = false;
   isActive = false;
+  /** The kart is under water: LB takes it down (driveKeys) */
+  diving = false;
 
   private racing = false;
   private overlays = new Set<string>();
@@ -346,7 +354,7 @@ export class GamepadService {
       }
     }
     const driving = this.driving;
-    this.held = driving ? driveKeys(s) : {};
+    this.held = driving ? driveKeys(s, this.diving) : {};
     this.stick = driving ? { x: s.rx, y: s.ry } : { x: 0, y: 0 };
     this.steer =
       driving && !s.buttons[PAD.LEFT] && !s.buttons[PAD.RIGHT]

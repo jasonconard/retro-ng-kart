@@ -1,3 +1,4 @@
+import { shrunkPace, shrunkPedals } from "../hub/progression/shrink";
 import { DriverJson } from "../models/gameData";
 import { Injectable, signal } from "@angular/core";
 import { Driver } from "../models/driver";
@@ -19,6 +20,8 @@ const COAST = 1.6;
 const BRAKE_TURN = 2.2;
 export const BRAKE_TURN_SPEED = 0.72;
 const OVER_SPEED_DECAY = 2.5;
+/** Rapetissé en pleine vitesse : vite ramené à son petit pas */
+const OVER_SPEED_DECAY_SMALL = 8;
 
 @Injectable({
   providedIn: "root",
@@ -63,7 +66,8 @@ export class DriverService {
       // smoothly)
       Math.min(1, racer.belt ?? 1) *
       Math.min(1, racer.paint ?? 1) *
-      (racer.surge ?? 1)
+      (racer.surge ?? 1) *
+      (racer.size === undefined ? 1 : shrunkPace(racer.size))
     );
   }
 
@@ -84,9 +88,13 @@ export class DriverService {
     const level = racer.accelerationLevel;
     const max = this.getCarMaxSpeed(racer);
     const backMax = this.getCarMaxBackSpeed(racer);
+    // (minuscule : ses pédales à sa taille)
+    const feet = racer.size === undefined ? 1 : shrunkPedals(racer.size);
     const rate =
-      ACCELERATION_BASE +
-      ACCELERATION_PER_STAT * racer.driver.stats.acceleration;
+      (ACCELERATION_BASE +
+        ACCELERATION_PER_STAT * racer.driver.stats.acceleration) *
+      feet;
+    const over = feet < 1 ? OVER_SPEED_DECAY_SMALL : OVER_SPEED_DECAY;
     let next = level;
 
     switch (method) {
@@ -94,24 +102,26 @@ export class DriverService {
         next =
           level >= 0
             ? level + rate * (1 - ACCELERATION_FADE * Math.min(1, level / max))
-            : level + BRAKE;
+            : level + BRAKE * feet;
         break;
       }
       case MoveAction.go_backward: {
-        next = level > 0 ? level - BRAKE : level - rate * BACK_RATE;
+        next = level > 0 ? level - BRAKE * feet : level - rate * BACK_RATE;
         break;
       }
       case MoveAction.brake_turn: {
         const hold = max * BRAKE_TURN_SPEED;
         next =
           level > hold
-            ? Math.max(hold, level - BRAKE_TURN)
+            ? Math.max(hold, level - BRAKE_TURN * feet)
             : Math.min(hold, level + rate * 0.5);
         break;
       }
       case MoveAction.no_move: {
         next =
-          level > 0 ? Math.max(0, level - COAST) : Math.min(0, level + COAST);
+          level > 0
+            ? Math.max(0, level - COAST * feet)
+            : Math.min(0, level + COAST * feet);
         break;
       }
       // No default
@@ -119,10 +129,10 @@ export class DriverService {
 
     // Over the top speed (a slower ground, the end of a boost): slows down smoothly
     if (next > max) {
-      return Math.max(max, level - OVER_SPEED_DECAY);
+      return Math.max(max, level - over);
     }
     if (next < -backMax) {
-      return Math.min(-backMax, level + OVER_SPEED_DECAY);
+      return Math.min(-backMax, level + over);
     }
     return next;
   }

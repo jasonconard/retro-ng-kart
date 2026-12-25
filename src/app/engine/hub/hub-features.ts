@@ -219,6 +219,9 @@ interface Group {
 
 export class HubFeatures {
   private readonly groups: Group[];
+  /** The built tracks' (`setBuilt`), an island each */
+  private readonly made: (Group | null)[] = [];
+  private shown = false;
 
   constructor(
     private readonly scene: Scene,
@@ -227,8 +230,12 @@ export class HubFeatures {
     /** The profile's featureRange (px) */
     private readonly range: number
   ) {
-    this.groups = features.map((f) => ({
-      features: f,
+    this.groups = features.map((f) => this.groupOf(f));
+  }
+
+  private groupOf(features: HubCircuitFeatures): Group {
+    return {
+      features,
       traps: null,
       belts: null,
       walls: null,
@@ -237,7 +244,7 @@ export class HubFeatures {
       bounces: null,
       live: false,
       ticks: 0,
-    }));
+    };
   }
 
   /**
@@ -246,6 +253,45 @@ export class HubFeatures {
    */
   pitAt(x: number, y: number): boolean {
     return this.groups.some((g) => g.pit !== null && wallAt(g.pit, x, y));
+  }
+
+  /**
+   * An archipelago's built track's (archipel/track-extras.ts; `island`: its rank) in
+   * the place of its last ones, built as the kart comes near, as any circuit's (at once
+   * while its building is open: `building`); null: none
+   */
+  setBuilt(island: number, features: HubCircuitFeatures | null) {
+    const at = this.groups.indexOf(this.made[island] ?? null);
+    if (at >= 0) {
+      this.release(this.groups[at]);
+      this.groups.splice(at, 1);
+    }
+    const made = features && this.groupOf(features);
+    this.made[island] = made;
+    if (made) {
+      this.groups.push(made);
+      this.buildMade();
+    }
+  }
+
+  /**
+   * The archipelago's building open: the game is paused under its camera, the built
+   * track's traps are there at once and go on moving (seen, they hit nobody)
+   */
+  set building(open: boolean) {
+    this.shown = open;
+    this.buildMade();
+  }
+
+  private buildMade() {
+    if (!this.shown) {
+      return;
+    }
+    for (const made of this.made) {
+      if (made && !made.live && this.host.ready(made.features.box)) {
+        this.build(made);
+      }
+    }
   }
 
   /** The circuits whose features are live now (tests, the console) */
@@ -382,7 +428,11 @@ export class HubFeatures {
       if (!group.live) {
         continue;
       }
-      group.traps?.render(now, group.ticks * PHYSICS_STEP, racers as Racer[]);
+      const time =
+        this.shown && this.made.includes(group)
+          ? now
+          : group.ticks * PHYSICS_STEP;
+      group.traps?.render(now, time, racers as Racer[]);
       if (tint) {
         group.traps?.setLight(tint);
       }

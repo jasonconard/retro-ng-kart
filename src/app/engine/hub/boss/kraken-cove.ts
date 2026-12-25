@@ -1,6 +1,11 @@
 import type { Point } from "../../models/point";
 import type { IslandDeck } from "../hub-platforms";
 import { BossArena, decodeBossArenas } from "./boss-catalog";
+import { withGhostShip } from "./ghost-ship";
+import { withMushroomGlade } from "./mushroom-glade";
+import { withNeonStage } from "./neon-stage";
+import { withCarpeFalls } from "./carpe-falls";
+import { withTitanCrater } from "./titan-crater";
 
 /**
  * L'anse du Kraken, au large de la côte de basalte : son arène en pleine mer, et le
@@ -47,12 +52,20 @@ export function withKrakenArena(arenas: readonly BossArena[]): BossArena[] {
   );
 }
 
-/** Les arènes d'une île (island.json `bosses`), celle du Kraken comprise sur la première */
+/** Les arènes d'une île (island.json `bosses`), celles posées par le jeu comprises (le Kraken, le Roi champignon, le Titan, le Capitaine, DJ Néon, la Carpe) */
 export function islandBossArenas(
   info: { id: string; bosses?: unknown } | null | undefined
 ): BossArena[] {
   const arenas = decodeBossArenas(info?.bosses);
-  return info?.id === "island1" ? withKrakenArena(arenas) : arenas;
+  return info?.id === "island1"
+    ? withCarpeFalls(
+        withNeonStage(
+          withGhostShip(
+            withTitanCrater(withMushroomGlade(withKrakenArena(arenas)))
+          )
+        )
+      )
+    : arenas;
 }
 
 /** Où aller pour l'affronter (la carte, la pastille) : son ponton, sinon son milieu */

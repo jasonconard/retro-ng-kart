@@ -45,6 +45,7 @@ import {
 } from "./slime-swarm";
 import { FLOOD_DEPTH, WHIRL_EYE, WHIRL_REACH } from "./swamp-flood";
 import { toonify } from "./wukong-view";
+import { frameStep } from "./frame-step";
 
 /**
  * Le Grand Bourbeux dessiné (bourbeux.ts dit où il est et ce qu'il fait), d'après les
@@ -523,7 +524,7 @@ export class BourbeuxView {
   }
 
   render(now: number) {
-    const dt = this.last < 0 ? 0 : Math.min(0.05, (now - this.last) / 1000);
+    const dt = frameStep(now, this.last);
     this.last = now;
     this.renderWater(now);
     this.renderBody(now, dt);

@@ -96,6 +96,12 @@ export interface HubRaceEntry {
    */
   dryLine?: { from: number; to: number; line: number[]; heights: number[] };
   /**
+   * Its other ways (the archipelago's forks): from the line's point `from` to its
+   * point `to`, as many points, x, y, x, y..., their heights. No checkpoint there: a
+   * kart takes one way or the other, its place in the race the same
+   */
+  ways?: { from: number; to: number; line: number[]; heights: number[] }[];
+  /**
    * Its volcano's eruptions (world/volcano.ts: Jungle Volcanique's): its crater's
    * middle, its lava lake's radius, its rim's height over the lake (`rise`: the lake
    * the island's own lava), their rhythm (ms), the bombs of one, where they may fall
@@ -153,9 +159,12 @@ export interface HubRaceCourse {
    * racing line itself but its points `from`..`to`, on the dry lane (the same
    * indexes: an AI switches lines without losing its place). None: one line
    */
-  dryLine?: { from: number; to: number; line: RacingLine };
+  dryLine?: OtherWay;
+  ways?: OtherWay[];
   /** Une course sur la mer : ses bouées, sa coque (waves/wave-course.ts) */
   waves?: WaveCourse;
+  /** Jamais ensemble en ligne : chacun la court seul (la Cité engloutie, au fond) */
+  solo?: boolean;
 }
 
 /**
@@ -183,6 +192,14 @@ export function sheetLevel(
  * line's own there if the course tells it (`heights`), a sheet's; undefined: the
  * ground the kart faces along
  */
+/** Another line of a course between two points of its own (their indexes) */
+export interface OtherWay {
+  from: number;
+  to: number;
+  /** The whole lap's line by that way, its points' indexes the racing line's */
+  line: RacingLine;
+}
+
 export function lineLevel(
   course: Pick<HubRaceCourse, "sheets" | "heights">,
   index: number
@@ -260,73 +277,72 @@ export function decodeRace(entry: HubRaceEntry): HubRaceCourse | null {
       ? [...entry.heights]
       : null;
   const volcano = decodeVolcano(entry.volcano);
-  const dry = entry.dryLine;
-  const dryLine =
-    dry &&
-    whole(dry.from) &&
-    whole(dry.to) &&
-    dry.to > dry.from &&
-    dry.line?.length === 2 * (dry.to - dry.from + 1) &&
-    dry.heights?.length === dry.to - dry.from + 1 &&
-    finite(dry.line) &&
-    finite(dry.heights)
-      ? dry
-      : null;
   const mapLine = points.map((point) => ({ ...point }));
   for (const sheet of sheets) {
     pairs(sheet.seen).forEach((seen, k) => {
       mapLine[sheet.from + k] = seen;
     });
   }
+  const racingLine: RacingLine = {
+    points,
+    clearance: [...entry.clearance],
+    checkpointIndexes: [...indexes],
+    sealedCheckpoints: gates,
+    ...(seams.length > 0 ? { seams } : {}),
+    ...(heights ? { heights } : {}),
+  };
+  const other = (way: HubRaceEntry["dryLine"]): OtherWay[] => {
+    const usable =
+      way &&
+      whole(way.from) &&
+      whole(way.to) &&
+      way.to > way.from &&
+      way.line?.length === 2 * (way.to - way.from + 1) &&
+      way.heights?.length === way.to - way.from + 1 &&
+      finite(way.line) &&
+      finite(way.heights);
+    if (!usable) {
+      return [];
+    }
+    const { from, to, line } = way;
+    const on = (i: number) => i >= from && i <= to;
+    return [
+      {
+        from,
+        to,
+        line: {
+          ...racingLine,
+          points: points.map((point, i) =>
+            on(i)
+              ? { x: line[2 * (i - from)], y: line[2 * (i - from) + 1] }
+              : point
+          ),
+          ...(heights
+            ? {
+                heights: heights.map((h, i) =>
+                  on(i) ? way.heights[i - from] : h
+                ),
+              }
+            : {}),
+        },
+      },
+    ];
+  };
+  const [dryLine] = other(entry.dryLine);
+  const ways = (entry.ways ?? []).flatMap((way) => other(way));
   return {
     id: entry.id,
     name: entry.name ?? entry.id,
     start: { ...entry.start },
     grid: entry.grid.map(([x, y]) => ({ x, y })),
     checkpoints,
-    racingLine: {
-      points,
-      clearance: [...entry.clearance],
-      checkpointIndexes: [...indexes],
-      sealedCheckpoints: gates,
-      ...(seams.length > 0 ? { seams } : {}),
-      ...(heights ? { heights } : {}),
-    },
+    racingLine,
     sheets: sheets.map(({ from, to, h }) => ({ from, to, h })),
     mapLine,
     ...(heights ? { heights } : {}),
     ...(volcano ? { volcano } : {}),
-    ...(dryLine
-      ? {
-          dryLine: {
-            from: dryLine.from,
-            to: dryLine.to,
-            line: {
-              points: points.map((point, i) =>
-                i >= dryLine.from && i <= dryLine.to
-                  ? {
-                      x: dryLine.line[2 * (i - dryLine.from)],
-                      y: dryLine.line[2 * (i - dryLine.from) + 1],
-                    }
-                  : point
-              ),
-              clearance: [...entry.clearance],
-              checkpointIndexes: [...indexes],
-              sealedCheckpoints: gates,
-              ...(seams.length > 0 ? { seams } : {}),
-              ...(heights
-                ? {
-                    heights: heights.map((h, i) =>
-                      i >= dryLine.from && i <= dryLine.to
-                        ? dryLine.heights[i - dryLine.from]
-                        : h
-                    ),
-                  }
-                : {}),
-            },
-          },
-        }
-      : {}),
+    ...(dryLine ? { dryLine } : {}),
+    ...(ways.length > 0 ? { ways } : {}),
     boxes: (entry.boxes ?? [])
       .map(([x, y], k) => {
         const level = entry.boxLevels?.[k];

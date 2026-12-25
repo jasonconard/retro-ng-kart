@@ -115,7 +115,9 @@ export class HubTalk {
     readonly npcs: readonly IslandNpc[],
     private readonly linesOf: (
       npc: IslandNpc
-    ) => readonly string[] | null = () => null
+    ) => readonly string[] | null = () => null,
+    /** The distances' share (a village of tiny folk, close to one another: less) */
+    private readonly reach = 1
   ) {}
 
   /**
@@ -137,15 +139,16 @@ export class HubTalk {
       // px nearer, or the one near is out of sight and another one in it: the
       // hamlet's folk stand closer to one another than that, its child runs round)
       const kept = near ? Math.hypot(near.x - x, near.y - y) : Infinity;
-      if (kept > TALK_FAR) {
+      if (kept > TALK_FAR * this.reach) {
         near = null;
       }
       const current = near;
-      let best = TALK_NEAR;
+      const around = TALK_NEAR * this.reach;
+      let best = around;
       if (current) {
         best = seen(current)
-          ? Math.min(TALK_NEAR, kept - TALK_SWITCH)
-          : TALK_NEAR;
+          ? Math.min(around, kept - TALK_SWITCH * this.reach)
+          : around;
       }
       for (const npc of this.npcs) {
         const d = Math.hypot(npc.x - x, npc.y - y);

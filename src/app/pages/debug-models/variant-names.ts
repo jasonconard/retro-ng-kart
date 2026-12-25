@@ -16,6 +16,9 @@ import {
   VIKING_PROP,
   VIKING_VILLAGE,
 } from "../../engine/hub/hub-props";
+import { BEACH_PROP } from "../../engine/hub/props/beachprop";
+import { BEAVER_WOOD } from "../../engine/hub/props/beaverwood";
+import { UNDERGROWTH } from "../../engine/hub/props/undergrowth";
 
 /*
  * Les noms des variantes des décors pour la page cachée /debug/models (la recherche,
@@ -138,6 +141,9 @@ const BITS: Record<string, Record<string, number>> = {
   lavaprop: LAVA_PROP.bits,
   marsbase: MARS_BASE.bits,
   bamboogrove: BAMBOO_GROVE.bits,
+  undergrowth: UNDERGROWTH.bits,
+  beaverwood: BEAVER_WOOD.bits,
+  beachprop: BEACH_PROP.bits,
   vikingprop: VIKING_PROP.bits,
   vikingvillage: VIKING_VILLAGE.bits,
 };

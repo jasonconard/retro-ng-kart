@@ -29,6 +29,16 @@ export function nextTier(
 export interface RaceRecord {
   race?: number;
   lap?: number;
+  /** Une piste construite : le tracé de ces temps (track.ts, trackKey) */
+  of?: string;
+  /** Ses temps de course, par nombre de tours : ils se choisissent */
+  races?: Record<number, number>;
+}
+
+/** Une course sur une piste construite : son tracé, ses tours */
+export interface BuiltRace {
+  of: string;
+  laps: number;
 }
 
 /** A race's records, before and now */
@@ -82,20 +92,53 @@ export function loadRecords(): Record<string, RaceRecord> {
 export function recordRace(
   id: string,
   raceTime: number,
-  bestLap: number | null
+  bestLap: number | null,
+  built?: BuiltRace
 ): RaceRecords {
   const all = loadRecords();
-  const records = compareRecords(all[id], raceTime, bestLap);
+  const before = built ? onTrack(all[id], built.of) : all[id];
+  const races = before?.races ?? {};
+  const records = compareRecords(
+    built ? { race: races[built.laps], lap: before?.lap } : before,
+    raceTime,
+    bestLap
+  );
   if (records.newRace || records.newLap) {
     all[id] = {
-      race: records.race,
+      ...(built
+        ? { of: built.of, races: { ...races, [built.laps]: records.race } }
+        : { race: records.race }),
       ...(records.lap === null ? {} : { lap: records.lap }),
     };
-    try {
-      localStorage.setItem(KEY, JSON.stringify(all));
-    } catch {
-      // (private browsing, full: the records not kept)
-    }
+    save(all);
   }
   return records;
+}
+
+/**
+ * Les temps d'une piste construite, s'ils sont bien de ce tracé ; sans empreinte (une
+ * version d'avant, qui les effaçait à chaque changement), ils le sont
+ */
+export function onTrack(
+  record: RaceRecord | undefined,
+  of: string
+): RaceRecord | undefined {
+  return (record?.of ?? of) === of ? record : undefined;
+}
+
+/** Une piste va changer : ses temps d'avant les empreintes reçoivent la leur */
+export function signRecord(id: string, of: string) {
+  const all = loadRecords();
+  if (all[id] && all[id].of === undefined) {
+    all[id] = { ...all[id], of };
+    save(all);
+  }
+}
+
+function save(all: Record<string, RaceRecord>) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(all));
+  } catch {
+    // (private browsing, full: the records not kept)
+  }
 }

@@ -12,11 +12,13 @@ import {
   DEEP_SIZE,
   shownLifts,
 } from "../../../engine/hub/deep/deep-layout";
+import { START_ARCH } from "../../../engine/hub/deep/city/city-course";
 import { DEEP_PAGES } from "../../../engine/hub/deep/deep-lore";
 import {
   deepMapImage,
   drawArrow,
   drawGate,
+  drawStart,
   namedZones,
 } from "../../../engine/hub/deep/deep-map";
 import { roundMedal } from "../../../engine/hub/deep/deep-race";
@@ -118,6 +120,7 @@ export class DeepMapComponent {
     for (const gate of shownLifts(zones)) {
       drawGate(ctx, gate.u * k, gate.v * k, 15);
     }
+    drawStart(ctx, START_ARCH.u * k, START_ARCH.v * k, 13);
     ctx.font = '800 25px "Exo 2", sans-serif';
     ctx.textAlign = "center";
     ctx.lineJoin = "round";

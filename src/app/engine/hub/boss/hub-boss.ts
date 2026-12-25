@@ -37,7 +37,18 @@ import type { BossRide } from "./boss-foe";
 import type { RideInput } from "./cloud-rails";
 import { MoveAction } from "../../models/racer";
 import { Aigle } from "./aigle";
+import { RoiChampignon } from "./roi-champignon";
 import { aerieBoxes } from "./aerie";
+import { Colosse } from "./colosse";
+import { TITAN_DOME, TITAN_ID, titanBoxes } from "./titan-crater";
+import { TitanLave } from "./titan-lave";
+import { BEACH, CAPITAINE_ID, fromFrame, ghostBoxes } from "./ghost-ship";
+import { Capitaine } from "./capitaine";
+import { NEON_ID, neonBoxes } from "./neon-stage";
+import { DjNeon } from "./dj-neon";
+import { Moissonneuse } from "./moissonneuse";
+import { CARPE_ID, carpeBoxes, MEADOW } from "./carpe-falls";
+import { Carpe } from "./carpe";
 
 /**
  * A boss fight on the island (the Sand Serpent in its desert arena, Wukong in his
@@ -141,6 +152,13 @@ export interface HubBossHost extends HubRaceHost {
   bossEvents?(events: BossEvents, now: number): void;
   /** « SAUTE ! » begins: its sound */
   jumpCue?(): void;
+  /**
+   * Le combat rapetisse le kart (vrai), le rend (faux) : la fin du Roi champignon
+   * (progression/shrink.ts lend). Dit à chaque changement ; toujours rendu à la sortie
+   */
+  lendShrink?(on: boolean): void;
+  /** Des pneus à crampons prêtés le temps du combat (le Colosse de givre), ou repris */
+  lendStuds?(on: boolean): void;
   /** The island's ground there (a fight on rails, high over it) */
   groundAt?(x: number, y: number): number;
 }
@@ -174,6 +192,29 @@ export function makeBossFoe(
     case "aigle": {
       return new Aigle(arena, start, random);
     }
+    case "roi-champignon": {
+      return new RoiChampignon(arena, start, random);
+    }
+    case "colosse": {
+      return new Colosse(arena, start, random);
+    }
+    case "moissonneuse": {
+      return new Moissonneuse(arena, start, random);
+    }
+    case "titan-lave": {
+      const titan = new TitanLave(arena, start, random);
+      titan.floor = arena.floor;
+      return titan;
+    }
+    case "capitaine": {
+      return new Capitaine(arena, start, random);
+    }
+    case "dj-neon": {
+      return new DjNeon(arena, start, random);
+    }
+    case "carpe-celeste": {
+      return new Carpe(arena, start, random);
+    }
     case "sand-serpent": {
       return new SandSerpent(
         { x: arena.x, y: arena.y, radius: arena.radius },
@@ -193,6 +234,24 @@ const NO_RIDE: RideInput = {
   fire: false,
 };
 
+/** The dome's radius (the Titan's: his crater's ledge in it, the way out at the end) */
+const domeRadius = (arena: BossArena): number =>
+  arena.id === TITAN_ID ? TITAN_DOME : arena.radius + DOME_MARGIN;
+
+/** Where the kart is carried back, off the arena's middle (`beach`: its radius) */
+function carryRing(arena: BossArena): { beach: number; middle: Point } {
+  if (arena.id === CAPITAINE_ID) {
+    return { beach: BEACH.r, middle: fromFrame(arena, BEACH.u, BEACH.v) };
+  }
+  if (arena.id === CARPE_ID) {
+    return {
+      beach: MEADOW.r,
+      middle: { x: arena.x + MEADOW.x, y: arena.y + MEADOW.y },
+    };
+  }
+  return { beach: 0, middle: arena };
+}
+
 /** A boss's arena as a race of the island: its dome, its ring, its start */
 export function bossCourse(arena: BossArena): HubRaceCourse {
   const at = (share: number, count: number): Point[] =>
@@ -203,15 +262,28 @@ export function bossCourse(arena: BossArena): HubRaceCourse {
         y: arena.y + Math.sin(a) * arena.radius * share,
       };
     });
-  const dome = at(1 + DOME_MARGIN / arena.radius, DOME_POINTS);
-  const share = arena.id === "aigle" ? AERIE_RING_SHARE : RING_SHARE;
-  const ring = at(share, RING_POINTS);
+  const wide = domeRadius(arena);
+  const dome = at(wide / arena.radius, DOME_POINTS);
+  // (the Titan's: between his geysers and his mounds)
+  const share =
+    arena.id === "aigle" || arena.id === TITAN_ID
+      ? AERIE_RING_SHARE
+      : RING_SHARE;
+  // (the Captain's: on the beach, never against his ship)
+  // (the Carp's: in the meadow, never in her basin)
+  const { beach, middle } = carryRing(arena);
+  const ring = beach
+    ? at(beach / arena.radius, RING_POINTS).map(({ x, y }) => ({
+        x: x - arena.x + middle.x,
+        y: y - arena.y + middle.y,
+      }))
+    : at(share, RING_POINTS);
   const start = bossStart(arena);
   const box: [number, number, number, number] = [
-    Math.floor(arena.x - arena.radius - DOME_MARGIN),
-    Math.floor(arena.y - arena.radius - DOME_MARGIN),
-    Math.ceil(arena.x + arena.radius + DOME_MARGIN),
-    Math.ceil(arena.y + arena.radius + DOME_MARGIN),
+    Math.floor(arena.x - wide),
+    Math.floor(arena.y - wide),
+    Math.ceil(arena.x + wide),
+    Math.ceil(arena.y + wide),
   ];
   return {
     id: arena.id,
@@ -221,12 +293,13 @@ export function bossCourse(arena: BossArena): HubRaceCourse {
     checkpoints: [],
     racingLine: {
       points: ring,
-      clearance: ring.map(() => arena.radius * (1 - share)),
+      clearance: ring.map(() => (beach ? 60 : arena.radius * (1 - share))),
     },
     // (the dragon's rails: its own crates)
     boxes: arena.id === "dragon-azur" ? [] : bossBoxes(arena),
     // (the crater arena's battle's, arena_battles.py: no music of its own yet)
-    music: "assets/m4a/pixel-speedster.m4a",
+    // (DJ Neon's own, on the fight's clock, neon-music.ts)
+    music: arena.id === NEON_ID ? "" : "assets/m4a/pixel-speedster.m4a",
     musicVolume: 0.45,
     dome,
     box,
@@ -248,6 +321,18 @@ export function bossStart(arena: BossArena): Point & { direction: number } {
 export function bossBoxes(arena: BossArena): Point[] {
   if (arena.id === "aigle") {
     return aerieBoxes(arena);
+  }
+  if (arena.id === TITAN_ID) {
+    return titanBoxes(arena);
+  }
+  if (arena.id === CAPITAINE_ID) {
+    return ghostBoxes(arena);
+  }
+  if (arena.id === NEON_ID) {
+    return neonBoxes(arena);
+  }
+  if (arena.id === CARPE_ID) {
+    return carpeBoxes(arena);
   }
   const boxes: Point[] = [];
   for (const [share, count, turn] of [
@@ -400,13 +485,16 @@ export class HubBossFight extends HubRace {
         vy: player.y - player.prevY,
         z: this.deep
           ? player.h - this.deep.floorAt(player.x, player.y)
-          : undefined,
+          : this.foe.needsHeight
+            ? player.h - this.host.heightAt(player.x, player.y)
+            : undefined,
         airborne: player.airborne || this.carries.has(player),
         hopping: this.racerHops(player, now),
         // (where the chase camera looks, its turn this tick: where it comes out)
         heading: (player.rotation * Math.PI) / 180,
         turn: (turnOf(player.prevRotation, player.rotation) * Math.PI) / 180,
         h: player.h,
+        pressed: this.pressed,
       });
       if (events.jump && !this.jumpCue) {
         this.bossHost.jumpCue?.();
@@ -418,7 +506,13 @@ export class HubBossFight extends HubRace {
       if (events.push) {
         this.push(player, events.push.x, events.push.y);
       }
-      player.slick = events.slip ? SLIME_GRIP : 1;
+      player.slick = events.slip ? (events.grip ?? SLIME_GRIP) : 1;
+      this.lift(player, events);
+      this.lendShrink(!!this.foe.lendsShrink && this.foe.hp > 0);
+      this.lendStuds(!!this.foe.lendsStuds && this.foe.hp > 0);
+      if (events.scored) {
+        this.hits++;
+      }
       // (the embers: a heart, no spin, no shield)
       if (events.burn) {
         this.playerHit(now, false);
@@ -447,6 +541,8 @@ export class HubBossFight extends HubRace {
       }
     } else {
       player.slick = 1;
+      this.lendShrink(false);
+      this.lendStuds(false);
       // (its body falls back on the ground)
       this.foe.tick(now, {
         x: player.x,
@@ -463,6 +559,40 @@ export class HubBossFight extends HubRace {
     // (its slime, its ink still under the wheels: the island would slip for good)
     this.player.slick = 1;
     this.player.sunk = 0;
+    this.lendShrink(false);
+    this.lendStuds(false);
+  }
+
+  /** Un chapeau à rebonds l'a lancé ; son vol le tourne un peu vers la couronne */
+  private lift(player: Racer, events: BossEvents) {
+    if (events.launch) {
+      this.host.cancelDrift(player);
+      player.jumpStart = -1;
+      player.airborne = true;
+      player.airTicks = 0;
+      player.vz = events.launch;
+    }
+    if (events.turn) {
+      player.rotation += (events.turn * 180) / Math.PI;
+    }
+  }
+
+  private studsLent = false;
+
+  private lendStuds(on: boolean) {
+    if (on !== this.studsLent) {
+      this.studsLent = on;
+      this.bossHost.lendStuds?.(on);
+    }
+  }
+
+  private shrinkLent = false;
+
+  private lendShrink(on: boolean) {
+    if (on !== this.shrinkLent) {
+      this.shrinkLent = on;
+      this.bossHost.lendShrink?.(on);
+    }
   }
 
   /** The water the kart dives in now (the Kraken's), null: on the ground, on the sea */
@@ -634,8 +764,8 @@ export class HubBossFight extends HubRace {
 
   /** The arena's radar now (rounded to RADAR_STEP: the HUD's key) */
   radar(now: number): BossRadar {
-    const { x, y, radius } = this.arena;
-    const scale = radius + DOME_MARGIN;
+    const { x, y } = this.arena;
+    const scale = domeRadius(this.arena);
     const at = (px: number, py: number) => ({
       x: Math.round((px - x) / scale / RADAR_STEP) * RADAR_STEP,
       y: Math.round((py - y) / scale / RADAR_STEP) * RADAR_STEP,
@@ -690,7 +820,38 @@ export class HubBossFight extends HubRace {
       this.host.applyActions(racer, SPIN_ACTIONS);
       return;
     }
+    this.pressed = false;
+    if (this.foe.holds) {
+      this.hold(racer);
+      return;
+    }
+    this.gripped = true;
     super.drive(racer, now);
+  }
+
+  /** Une touche vient d'être enfoncée, pris dans une bulle (BossPrey.pressed) */
+  private pressed = false;
+  /** Les touches tenues au pas d'avant (saut, gauche, droite), un bit chacune */
+  private heldKeys = 0;
+  private gripped = false;
+
+  /** Dans une bulle prison : le kart n'obéit plus, chaque appui la secoue */
+  private hold(racer: Racer) {
+    const keys = this.host.playerActions();
+    const held =
+      (keys[MoveAction.jump] ? 1 : 0) +
+      (keys[MoveAction.turn_left] ? 2 : 0) +
+      (keys[MoveAction.turn_right] ? 4 : 0);
+    if (this.gripped) {
+      // (les touches déjà tenues en y entrant ne comptent pas)
+      this.gripped = false;
+      this.host.cancelDrift(racer);
+    } else {
+      this.pressed = (held & ~this.heldKeys) !== 0;
+    }
+    this.heldKeys = held;
+    racer.accelerationLevel *= 0.6;
+    this.host.applyActions(racer, SPIN_ACTIONS);
   }
 
   /** The draw's place: the boss's own boxes (the hub's draw) */

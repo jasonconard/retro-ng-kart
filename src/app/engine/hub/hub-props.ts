@@ -33,6 +33,7 @@ import {
   propVariant,
   SLOPED_PROPS,
 } from "./island";
+import { LID, lidFaces } from "./chest-lid";
 import type { HubLandmarks, Landmark, PropHider } from "./hub-landmarks";
 import { withoutSmallPieces } from "./hub-far-pieces";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
@@ -46,6 +47,9 @@ import {
 } from "./props/city-shops";
 import { RACE_EDGE, lightCone, raceEdgeParts } from "./props/race-edges";
 import { ROAD_LIGHT, roadLightParts } from "./props/road-lights";
+import { UNDERGROWTH, undergrowthParts } from "./props/undergrowth";
+import { BEACH_PROP, beachPropParts } from "./props/beachprop";
+import { BEAVER_WOOD, beaverWoodParts } from "./props/beaverwood";
 import {
   GRAIN_ALONG_MATERIALS,
   MATERIAL,
@@ -225,6 +229,8 @@ const SWAY: Record<string, Sway> = {
   },
   // (Wukong's bamboo grove: its giant clumps swaying, ~50 high; his perches (he lands
   // on their top), the shrine, its rubble, the shoots and the lanterns still)
+  // (le sous-bois de la jungle : ses rochers immobiles)
+  undergrowth: { bend: 1.6, leaves: 0.6, height: 10, still: 8 },
   bamboogrove: {
     bend: 5,
     leaves: 1,
@@ -294,7 +300,7 @@ const GLOW_CAP_EDGE = "#a8a8a8";
 const GLOW_GILL = "#ffffff";
 const GLOW_GILL_DIM = "#c4c4c4";
 /** The glowing mushrooms' colors (a prop's 6th number: its index) */
-const GLOW_TINTS = [
+export const GLOW_TINTS = [
   "#c8ff3a",
   "#39ff7a",
   "#2ee6d6",
@@ -307,7 +313,7 @@ const GLOW_TINTS = [
   "#4a86ff",
 ].map((hex) => new Color(hex));
 /** The props whose glowing parts take their instance's tint */
-const TINTED = new Set([
+export const TINTED = new Set([
   "glowgiant",
   "glowtall",
   "glowshroom",
@@ -2359,6 +2365,12 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
    * la tente du gardien, linaigrettes : PARTS, ses variantes, un maillage chacune
    * (tundraParts, SPLIT_VARIANTS) */
   tundraprop: () => undefined,
+  /** Le sous-bois de la jungle (props/undergrowth.ts) : PARTS, ses variantes */
+  undergrowth: () => undefined,
+  /** Le bois rongé du Grand Barrage (props/beaverwood.ts) : PARTS, ses variantes */
+  beaverwood: () => undefined,
+  /** Les choses de la Plage du Château de sable (props/beachprop.ts) : PARTS, ses variantes */
+  beachprop: () => undefined,
   /** La côte de basalte (basalt_biome.py) : orgues, souches et pavés de colonnes,
    * armérie, blocs à lichens, filets qui sèchent : PARTS, ses variantes, un maillage
    * chacune (basaltParts, SPLIT_VARIANTS) */
@@ -17144,6 +17156,9 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   pirateprop: piratePropParts,
   bamboogrove: bambooGroveParts,
   tundraprop: tundraParts,
+  undergrowth: undergrowthParts,
+  beaverwood: beaverWoodParts,
+  beachprop: beachPropParts,
   basaltprop: basaltParts,
   sandstoneprop: sandstoneParts,
   lavaworks: (b, part) => lavaWorksParts(b, part),
@@ -24809,6 +24824,12 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   // (la toundra, tundra_biome.py : ses ~1 000 bouleaux nains ne passant jamais par
   // les triangles de la tente ; la hauteur de chacun la sienne)
   tundraprop: Object.values(TUNDRA_PROP.bits),
+  // (le sous-bois de la jungle, des milliers : une pièce, son maillage)
+  undergrowth: Object.values(UNDERGROWTH.bits),
+  // (le bois rongé des castors : une pièce, son maillage)
+  beaverwood: Object.values(BEAVER_WOOD.bits),
+  // (la plage : une pièce, son maillage)
+  beachprop: Object.values(BEACH_PROP.bits),
   // (la côte de basalte, basalt_biome.py : ses ~400 touffes d'armérie et ses ~300 pavés
   // ne passant jamais par les colonnes des orgues)
   basaltprop: Object.values(BASALT_PROP.bits),
@@ -24971,6 +24992,8 @@ export const SILHOUETTE_ONLY: ReadonlySet<string> = new Set<string>([
   "birch",
   "jungletree",
   "sakura",
+  // (le sous-bois de la jungle : ses boules et ses feuilles minces)
+  "undergrowth",
   // (the small creatures: each leg, ear, tail a line)
   "squirrel",
   "scorpion",
@@ -25445,6 +25468,7 @@ export class HubProps {
   private far: HubLandmarks | null = null;
   /** The props out of the camera's sight, not placed (hideWhere) */
   private hider: PropHider | null = null;
+  private extra: IslandProp | null = null;
 
   constructor(
     private readonly island: Island,
@@ -25692,6 +25716,11 @@ export class HubProps {
     );
   }
 
+  /** Un décor de plus, d'aucune région : celui qu'on tient en construisant une île */
+  hold(prop: IslandProp | null) {
+    this.extra = prop;
+  }
+
   /** Places the props around the kart again when it has moved far enough */
   update(x: number, y: number, force = false) {
     const inside = this.closed.findIndex(
@@ -25718,6 +25747,52 @@ export class HubProps {
     const names = island.info.propTypes;
     const types = names.length;
     const range = this.range;
+    const put = (prop: IslandProp) => {
+      const dx = prop.x - x;
+      const dy = prop.y - y;
+      const d2 = dx * dx + dy * dy;
+      if (!this.meshes[prop.type] || d2 > this.ranges2[prop.type]) {
+        return;
+      }
+      // (afar: in its poorer model, if it has one; near, in its variant's own if
+      // it has one)
+      // (in the underground place the kart is in: in its full model)
+      const within =
+        close !== null &&
+        prop.x >= close[0] &&
+        prop.x <= close[2] &&
+        prop.y >= close[1] &&
+        prop.y <= close[3];
+      const slot = this.slotOf(
+        prop,
+        names[prop.type],
+        propSlot(prop.type, types, within ? 0 : d2, this.farFrom[prop.type])
+      );
+      if (
+        (!within && d2 > (this.variantRanges2[slot] ?? Infinity)) ||
+        this.hides(prop, slot)
+      ) {
+        return;
+      }
+      const mesh = this.meshes[slot]!;
+      const index = counts[slot];
+      if (index >= MAX_PER_TYPE) {
+        return;
+      }
+      counts[slot]++;
+      // (beyond its mesh's capacity: counted, the mesh grown below)
+      if (index >= mesh.instanceMatrix.count) {
+        return;
+      }
+      this.placer.set(
+        mesh,
+        index,
+        prop,
+        propGround(island, prop),
+        this.fauna[prop.type] ? NO_BIOME : island.biomeIndexAt(prop.x, prop.y),
+        this.tints[prop.type]
+      );
+    };
     for (
       let ry = Math.floor((y - range) / size);
       ry <= Math.floor((y + range) / size);
@@ -25734,54 +25809,12 @@ export class HubProps {
           continue;
         }
         for (const prop of region.props) {
-          const dx = prop.x - x;
-          const dy = prop.y - y;
-          const d2 = dx * dx + dy * dy;
-          if (!this.meshes[prop.type] || d2 > this.ranges2[prop.type]) {
-            continue;
-          }
-          // (afar: in its poorer model, if it has one; near, in its variant's own if
-          // it has one)
-          // (in the underground place the kart is in: in its full model)
-          const within =
-            close !== null &&
-            prop.x >= close[0] &&
-            prop.x <= close[2] &&
-            prop.y >= close[1] &&
-            prop.y <= close[3];
-          const slot = this.slotOf(
-            prop,
-            names[prop.type],
-            propSlot(prop.type, types, within ? 0 : d2, this.farFrom[prop.type])
-          );
-          if (
-            (!within && d2 > (this.variantRanges2[slot] ?? Infinity)) ||
-            this.hides(prop, slot)
-          ) {
-            continue;
-          }
-          const mesh = this.meshes[slot]!;
-          const index = counts[slot];
-          if (index >= MAX_PER_TYPE) {
-            continue;
-          }
-          counts[slot]++;
-          // (beyond its mesh's capacity: counted, the mesh grown below)
-          if (index >= mesh.instanceMatrix.count) {
-            continue;
-          }
-          this.placer.set(
-            mesh,
-            index,
-            prop,
-            propGround(island, prop),
-            this.fauna[prop.type]
-              ? NO_BIOME
-              : island.biomeIndexAt(prop.x, prop.y),
-            this.tints[prop.type]
-          );
+          put(prop);
         }
       }
+    }
+    if (this.extra) {
+      put(this.extra);
     }
     // The landmarks beyond the range (or in a region not loaded yet) up to the reach
     const reach2 = this.landmarkReach * this.landmarkReach;
@@ -33966,34 +33999,25 @@ function pirateChest(b: LowPolyBuilder) {
   for (const x of [-3, 3]) {
     b.box([x, 0, -0.05], 0.8, 5.3, 4.4, 0, PIR_GOLD);
   }
-  // (the lid thrown back)
+  // (the lid thrown back, the one of every chest: chest-lid.ts; its front +y)
   const c = Math.cos(1.9);
   const s = Math.sin(1.9);
-  const lid = (x: number, y: number, z: number): Vec => [
-    x,
-    -2.5 + y * c - z * s,
-    4.2 + y * s + z * c,
-  ];
-  quad(
-    b,
-    lid(-4, 0, 0),
-    lid(4, 0, 0),
-    lid(4, 5, 0),
-    lid(-4, 5, 0),
-    PIR_WOOD,
-    false,
-    true
-  );
-  quad(
-    b,
-    lid(-4, 0, 1.4),
-    lid(4, 0, 1.4),
-    lid(4, 5, 1.4),
-    lid(-4, 5, 1.4),
-    PIR_WOOD,
-    false,
-    true
-  );
+  const tints = {
+    wood: PIR_WOOD,
+    pale: PIR_WOOD,
+    inside: PIR_HULL_DARK,
+    rim: PIR_WOOD,
+    gold: PIR_GOLD,
+  };
+  const deep = 5 / LID.deep;
+  const wide = 8.4 / LID.wide;
+  for (const { part, p } of lidFaces()) {
+    const [p0, p1, p2, p3] = p.map(([x, y, z]): Vec => {
+      const [out, up] = [-x * deep, z * deep];
+      return [y * wide, -2.5 + out * c - up * s, 4.2 + out * s + up * c];
+    });
+    quad(b, p0, p1, p2, p3, tints[part], false, true);
+  }
   // (the gold heaped in it, its gems: glowing)
   b.blob([0, 0, 4.2], 3.6, 1.6, PIR_GOLD, 0.15, true);
   b.blob([-1.6, 0.6, 5.4], 0.6, 0.6, "#ff4a5a", 0.05, true);

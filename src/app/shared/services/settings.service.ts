@@ -1,3 +1,4 @@
+import { isNativeApp } from "../native";
 import { Injectable, effect, inject, signal } from "@angular/core";
 import { AudioService } from "../../engine/services/audio.service";
 import {
@@ -371,11 +372,12 @@ export function matchesPreset(
 
 /**
  * The frames per second at most (0: as the screen refreshes) from the display's option,
- * `auto` its own (the island's profile's, the races' none)
+ * `auto` its own (the island's profile's, the races' none; none in the Android app:
+ * the phone's game mode is there for that)
  */
 export function fpsCap(choice: Settings["maxFps"], auto: number): number {
   if (choice === "auto") {
-    return auto;
+    return isNativeApp() ? 0 : auto;
   }
   return choice === "max" ? 0 : Number(choice);
 }

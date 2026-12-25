@@ -22,6 +22,7 @@ $kinds: (
   nature: #5bc94f,
   sky: #6fb7ff,
   deep: #1d3f8f,
+  museum: #c8327d,
 );
 
 :host {
@@ -1107,6 +1108,38 @@ $rr-panel: rgba(8, 18, 29, 0.9);
   svg {
     width: 22px;
     height: 22px;
+  }
+}
+
+// (l'archipel : un nom de zone, qu'on peut toucher)
+:host .isles {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  translate: 0 -50%;
+  // (de quoi poser le doigt autour)
+  margin-left: -8px;
+  padding: 10px 8px;
+  border: 0;
+  background: none;
+  @include rr.rr-display(12px);
+  @include engraved(4px);
+  color: #fff;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+
+  app-icon {
+    color: rr.$rr-gold;
+    font-size: 15px;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: rr.$rr-gold;
   }
 }
 

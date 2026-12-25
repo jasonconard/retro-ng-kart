@@ -302,6 +302,19 @@ export class LowPolyBuilder {
     }
   }
 
+  /**
+   * Leans the vertices added since `from` (a vertexCount) by `angle` (radians) round the
+   * horizontal axis (y) through the origin: over 0, their top goes to +x
+   */
+  tilt(from: number, angle: number) {
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    for (let i = from * 3; i < this.positions.length; i += 3) {
+      const [x, z] = [this.positions[i], this.positions[i + 2]];
+      this.positions[i] = x * cos + z * sin;
+      this.positions[i + 2] = z * cos - x * sin;
+    }
+  }
+
   mesh(): Mesh | null {
     if (this.positions.length === 0) {
       return null;
@@ -823,7 +836,10 @@ export class LowPolyBuilder {
     }
   }
 
-  /** A column from a to b, `sides` faces, its radius from ra to rb */
+  /**
+   * A column from a to b, `sides` faces, its radius from ra to rb. Open at a (in the
+   * ground, or in another piece), unless `closed`: a piece seen from under, or tipped over
+   */
   prism(
     a: Vec,
     b: Vec,
@@ -831,7 +847,8 @@ export class LowPolyBuilder {
     rb: number,
     sides: number,
     color: string,
-    topColor?: string
+    topColor?: string,
+    closed = false
   ) {
     const axis = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
     const helper =
@@ -859,10 +876,21 @@ export class LowPolyBuilder {
     for (let i = 1; i + 1 < sides; i++) {
       this.tri(top[0], top[i], top[i + 1], topColor ?? color);
     }
+    for (let i = 1; closed && i + 1 < sides; i++) {
+      this.tri(bottom[0], bottom[i + 1], bottom[i], color);
+    }
   }
 
-  /** A box standing on (x, y, z), turned by r */
-  box(o: Vec, sx: number, sy: number, sz: number, r: number, color: string) {
+  /** A box standing on (x, y, z), turned by r; no underside unless `closed` */
+  box(
+    o: Vec,
+    sx: number,
+    sy: number,
+    sz: number,
+    r: number,
+    color: string,
+    closed = false
+  ) {
     const c = Math.cos(r);
     const sn = Math.sin(r);
     const corner = (dx: number, dy: number, dz: number): Vec => [
@@ -888,6 +916,7 @@ export class LowPolyBuilder {
       [1, 2, 6, 5],
       [2, 3, 7, 6],
       [3, 0, 4, 7],
+      ...(closed ? [[3, 2, 1, 0]] : []),
     ];
     for (const [i, j, k, l] of quads) {
       this.tri(p[i], p[j], p[k], color);

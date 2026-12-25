@@ -1,0 +1,92 @@
+<app-archipel-tools
+  [small]="true"
+  [tools]="tools"
+  [current]="land.biomeTool()"
+  (picked)="land.setBiomeTool($event)"
+/>
+
+<aside class="side">
+  <section class="panel settings" [class.open]="open()">
+    <div class="head">
+      <span class="eyebrow">{{ toolKey() | t }}</span>
+      <b>{{ biomeKey(land.paint()) | t }}</b>
+    </div>
+    @if (brushing()) {
+      <app-archipel-dials
+        [dials]="dials()"
+        (moved)="land.setBrush(brushChange($event.dial, $event.value))"
+      />
+    }
+  </section>
+  @if (hint(); as hint) {
+    <section class="panel hint" [class.open]="open()">
+      <span class="eyebrow">{{ "arch.discover" | t }}</span>
+      <p>{{ hint.key | t: { a: hint.a, b: hint.b } }}</p>
+    </section>
+  }
+</aside>
+
+<section class="drawer">
+  <app-archipel-families
+    [families]="families()"
+    [current]="filter()"
+    (picked)="filter.set($event)"
+  />
+  <div class="pieces" (wheel)="slide($event)">
+    @for (paint of drawer(); track paint) {
+      @let locked = !land.known().has(paint);
+      @let held = paint === land.paint();
+      <button
+        type="button"
+        class="piece scenic"
+        data-sfx="none"
+        [class.on]="held"
+        [class.locked]="locked"
+        [disabled]="locked"
+        [attr.aria-pressed]="held"
+        (click)="take(paint)"
+      >
+        <span class="vignette">
+          @if (locked) {
+            <app-icon name="lock" />
+          } @else {
+            <img
+              [src]="photo(paint)"
+              alt=""
+              loading="lazy"
+              decoding="async"
+              draggable="false"
+            />
+          }
+        </span>
+        <span>{{ biomeKey(paint) | t }}</span>
+      </button>
+    }
+  </div>
+</section>
+
+<div class="keys" aria-hidden="true">
+  @if (pad.active()) {
+    <span><i>A</i>{{ toolKey() | t }}</span>
+    <span><i>↔</i>{{ "arch.biome" | t }}</span>
+    @if (brushing()) {
+      <span><i>↕</i>{{ "arch.size" | t }}</span>
+    }
+    <span><i>L3</i>{{ "arch.tools" | t }}</span>
+    <span><i>Y</i>{{ "arch.undoHold" | t }}</span>
+    <span><i>RS</i>{{ "arch.view" | t }}</span>
+  } @else {
+    <span
+      ><i>{{ (brushing() ? "arch.key.stroke" : "arch.key.click") | t }}</i
+      >{{ toolKey() | t }}</span
+    >
+    @if (brushing()) {
+      <span><i>,</i><i>.</i>{{ "arch.size" | t }}</span>
+    }
+    <span><i>Ctrl Z</i>{{ "arch.undo" | t }}</span>
+    <span
+      ><i>{{ "arch.key.drag" | t }}</i
+      >{{ "arch.view" | t }}</span
+    >
+  }
+</div>

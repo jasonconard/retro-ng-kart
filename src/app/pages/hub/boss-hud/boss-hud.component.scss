@@ -231,6 +231,96 @@ $line: rgba(255, 255, 255, 0.2);
   }
 }
 
+// (le Roi champignon : sa clairière ; les trois rois de la même couleur)
+.radar.glade {
+  background: #2f5a4c;
+
+  .radar-dome {
+    background: #5d9a78;
+  }
+
+  .radar-serpent,
+  .radar-serpent.gold {
+    background: #b06bd6;
+  }
+}
+
+// (le Capitaine fantôme : sa grève)
+.radar.shore {
+  background: #24404a;
+
+  .radar-dome {
+    background: #c8ad7c;
+  }
+
+  .radar-serpent,
+  .radar-serpent.gold {
+    background: #3fe08f;
+  }
+}
+
+// (DJ Néon : sa scène ; ses prises à nu, dorées)
+.radar.stage {
+  background: #171233;
+
+  .radar-dome {
+    background: #3a2f7a;
+  }
+
+  .radar-serpent {
+    background: #ff5fb4;
+  }
+
+  .radar-serpent.gold {
+    background: #ffd84a;
+  }
+}
+
+// (la Moissonneuse : son pré)
+.radar.field {
+  background: #3f4a24;
+
+  .radar-dome {
+    background: #8fae4e;
+  }
+
+  .radar-serpent,
+  .radar-serpent.gold {
+    background: #2f7f8c;
+  }
+}
+
+// (la Carpe céleste : sa prairie, ses cerisiers)
+.radar.falls {
+  background: #274a4d;
+
+  .radar-dome {
+    background: #6f9a5f;
+  }
+
+  .radar-serpent {
+    background: #ff8a3c;
+  }
+
+  .radar-serpent.gold {
+    background: #ffd84a;
+  }
+}
+
+// (le Titan de lave : son cratère)
+.radar.crater {
+  background: #2a2027;
+
+  .radar-dome {
+    background: #57464a;
+  }
+
+  .radar-serpent,
+  .radar-serpent.gold {
+    background: #ff7a1f;
+  }
+}
+
 // (Wukong and his clones: the mock-up's gold)
 .radar .radar-serpent.gold {
   background: #ffc83d;
@@ -917,6 +1007,8 @@ $line: rgba(255, 255, 255, 0.2);
 
 .rewards {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
 }
 

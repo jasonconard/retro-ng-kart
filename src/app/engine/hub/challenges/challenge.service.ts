@@ -17,6 +17,8 @@ import {
   COSMETICS,
   Challenge,
   MEDAL_COINS,
+  BASE_KINDS,
+  formerMedalOf,
   legacyMedalOf,
   medalOf,
 } from "./challenge-catalog";
@@ -84,12 +86,25 @@ const LANDING_PAUSE = 1.2;
 /** A gain's line in the HUD (« +150 · chaîne ×2 ») shown this long (s) */
 const GAIN_TIME = 1.6;
 /**
- * The challenges' rules the save knows: 2 since v0.1.62 (gates, targets, ghosts);
- * none, the former ones: their records turned into kept medals (`kept`)
+ * The challenges' rules the save knows: 3 since 2026-12-25 (the island at 200cc: every
+ * course and medal set again); 2 from v0.1.62 (gates, targets, ghosts), none before.
+ * The records of former rules are turned into kept medals (`kept`), their ghosts gone
  */
-export const CHALLENGE_RULE = 2;
-/** The kinds whose rules changed then */
-const NEW_RULES = new Set(["trial", "drift", "jump"]);
+export const CHALLENGE_RULE = 3;
+
+/** The medal a record of these former rules gave; null: this challenge has not changed */
+function formerMedal(
+  challenge: Challenge,
+  value: number,
+  rule: number | undefined
+): number | null {
+  if (rule === CHALLENGE_RULE || ["exam", "carnet"].includes(challenge.kind)) {
+    return null;
+  }
+  return (rule ?? 1) < 2 && BASE_KINDS.includes(challenge.kind)
+    ? legacyMedalOf(challenge, value)
+    : formerMedalOf(challenge, value);
+}
 
 export interface ChallengeSave {
   /** Each challenge's record (s or m) */
@@ -102,13 +117,13 @@ export interface ChallengeSave {
   /** The notebook's challenges' medals already paid in coins */
   paid: Record<string, number>;
   /**
-   * The medals won under the former rules (up to v0.1.61), kept: a boss woken by them
+   * The medals won under the former rules (CHALLENGE_RULE), kept: a boss woken by them
    * stays awake, the island's progress keeps them; the records start again
    */
   kept: Record<string, number>;
   /** The rules the save knows (CHALLENGE_RULE) */
   rule: number;
-  /** The time trials' ghost shown (the pause, Défis) */
+  /** The time trials' ghost shown (the pause, Progression) */
   ghost: boolean;
 }
 
@@ -219,19 +234,18 @@ function cleanSave(saved: unknown): ChallengeSave {
     }
   }
   // (a save of the former rules: its records' medals kept, the records dropped)
-  const former = data.rule !== CHALLENGE_RULE;
   for (const [id, value] of Object.entries(data.best ?? {})) {
     const challenge = ALL_CHALLENGES.find((c) => c.id === id);
     if (!challenge || !Number.isFinite(value)) {
       continue;
     }
-    if (former && NEW_RULES.has(challenge.kind)) {
-      const medal = legacyMedalOf(challenge, value);
+    const medal = formerMedal(challenge, value, data.rule);
+    if (medal === null) {
+      save.best[id] = value;
+    } else {
       if (medal > (save.kept[id] ?? 0)) {
         save.kept[id] = medal;
       }
-    } else {
-      save.best[id] = value;
     }
   }
   save.ghost = data.ghost !== false;
@@ -251,6 +265,16 @@ function cleanSave(saved: unknown): ChallengeSave {
     ? data.tracked!
     : null;
   return save;
+}
+
+/** The ghosts whose challenge has a record (dropped with the former rules': no ghost) */
+function withRecord(
+  ghosts: Record<string, unknown>,
+  save: ChallengeSave
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(ghosts).filter(([id]) => save.best[id] !== undefined)
+  );
 }
 
 /**
@@ -350,19 +374,6 @@ export class ChallengeService {
   readonly permits = computed(() =>
     permitLevels(this.medals(), this.school.grants())
   );
-  /**
-   * The island's progress (%): the notebook's places and animals found and the
-   * challenges' medals (three each)
-   */
-  readonly islandPercent = computed(() => {
-    const won = this.medals();
-    const medals = CHALLENGES.reduce((sum, c) => sum + (won[c.id] ?? 0), 0);
-    const found = this.carnet.placesFound() + this.carnet.speciesFound();
-    const all =
-      this.carnet.placesTotal + this.carnet.speciesTotal + 3 * this.total;
-    return Math.min(100, Math.round((100 * (found + medals)) / all));
-  });
-
   /** The starts where the kart really goes (moved off the entrances, taken there) */
   private readonly starts = new Map<string, { x: number; y: number }>();
   private startsReady = false;
@@ -379,7 +390,10 @@ export class ChallengeService {
   private recorder: GhostRecorder | null = null;
   /** The time trial's ghost raced (its points), null: none */
   private ghost: GhostPoint[] | null = null;
-  private ghosts: Record<string, unknown> = ChallengeService.loadGhosts();
+  private ghosts: Record<string, unknown> = withRecord(
+    ChallengeService.loadGhosts(),
+    this.save()
+  );
   /** A theme's rules (theme-rules.ts), null: a base challenge */
   private themeRun: ThemeRules | null = null;
   /** The fog this run called (a fog's course): taken away at its end */
@@ -418,6 +432,19 @@ export class ChallengeService {
       }
       if (closedReason(challenge, this.clock.hour())) {
         this.hub.debugHour(22);
+      }
+      if (await this.travel(challenge)) {
+        this.begin(challenge);
+        return `${challenge.name} (${challenge.id})`;
+      }
+      return "Pas possible ici (une course en cours ?)";
+    });
+    // (`hubDebug.duel()` liste les champions, `hubDebug.duel("desert")` lance le duel)
+    addHubDebug("duel", async (zone?: string) => {
+      const duels = CHALLENGES.filter((c) => c.kind === "duel");
+      const challenge = duels.find((c) => c.region === zone);
+      if (!challenge) {
+        return duels.map((c) => `${c.region} : ${c.name}`).join("\n");
       }
       if (await this.travel(challenge)) {
         this.begin(challenge);
@@ -465,6 +492,8 @@ export class ChallengeService {
     );
     // (any travel during a run gives it up: HubService.teleport)
     this.hub.onTravel = () => this.leave();
+    // (un champion battu ne parle plus comme avant : hub-talk.ts)
+    this.hub.giverLines = (id) => this.beatenLines(id);
     effect(() => {
       localStorage.setItem(CHALLENGES_STORAGE_KEY, JSON.stringify(this.save()));
     });
@@ -517,6 +546,14 @@ export class ChallengeService {
     });
   }
 
+  /** Les répliques d'un champion une fois son duel gagné (l'argent), null : les siennes */
+  private beatenLines(id: string): readonly string[] | null {
+    const duel = CHALLENGES.find((c) => c.id === id && c.kind === "duel");
+    return duel && (this.medals()[id] ?? 0) >= 2
+      ? (duel.theme?.entry.giver.beaten ?? null)
+      : null;
+  }
+
   private static loadGhosts(): Record<string, unknown> {
     try {
       const saved = JSON.parse(
@@ -554,7 +591,7 @@ export class ChallengeService {
     this.save.set(cleanSave(saved));
     this.ghosts =
       ghosts && typeof ghosts === "object" && !Array.isArray(ghosts)
-        ? { ...(ghosts as Record<string, unknown>) }
+        ? withRecord(ghosts as Record<string, unknown>, this.save())
         : {};
     this.storeGhosts();
   }

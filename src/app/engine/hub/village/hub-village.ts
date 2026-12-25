@@ -6,16 +6,21 @@ import type { IslandNpc } from "../island";
 import { forwardOf } from "../challenges/challenge-courses";
 import { VILLAGE_FOLK, VillageFolk, alongLoop } from "./village-folk";
 import { HAMLET_FOLK } from "./hamlet-folk";
+import { ZONE_FOLK } from "./zone-folk";
 
-/** Tous les habitants : ceux du village de départ, puis ceux du hameau de la corniche */
+/**
+ * Tous les habitants : ceux du village de départ, ceux du hameau de la corniche, puis
+ * ceux des zones (indices et garages)
+ */
 export const ISLAND_FOLK: readonly VillageFolk[] = [
   ...VILLAGE_FOLK,
   ...HAMLET_FOLK,
+  ...ZONE_FOLK,
 ];
 
 /**
  * Les habitants du village de départ et du hameau de la corniche dessinés sur l'île
- * (village-folk.ts, hamlet-folk.ts) : le modèle
+ * (village-folk.ts, hamlet-folk.ts) et ceux des zones (zone-folk.ts) : le modèle
  * de Vieux Brumaire à leurs couleurs, avec le matériau des parcours des défis (aucun
  * matériau nouveau, aucun pipeline nouveau : faits au chargement avec le reste,
  * cachés, montrés près du kart). Les fixes : posés sur le relief une fois chargé,
@@ -63,7 +68,7 @@ export function villageNpcs(): IslandNpc[] {
       head: VILLAGER.top * folk.scale,
       view: [folk.x + fx * 30, folk.y + fy * 30],
       lines: [...folk.lines],
-      linesEn: [...folk.linesEn],
+      linesEn: folk.linesEn && [...folk.linesEn],
     };
   });
   return npcs;

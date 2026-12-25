@@ -266,9 +266,11 @@ export function scoresRewards(
   records: RaceRecords | null,
   next: { place: number; coins: number } | null
 ): ScoresReward[] {
-  const rewards: ScoresReward[] = [
-    { kind: "coins", label: "Pièces", value: `+${coins}`, icon: "coins" },
-  ];
+  // (aucune pièce à gagner sur sa propre piste, ni aux courses hors de l'île)
+  const rewards: ScoresReward[] =
+    coins > 0
+      ? [{ kind: "coins", label: "Pièces", value: `+${coins}`, icon: "coins" }]
+      : [];
   if (records?.newRace) {
     rewards.push({
       kind: "record",

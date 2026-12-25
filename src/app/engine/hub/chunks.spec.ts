@@ -133,6 +133,81 @@ describe("Chunks", () => {
     // (a whole chunk built and read: slow on the CI runners)
   }, 30_000);
 
+  it("refait ensemble les morceaux dont le sol a changé, l'ancien montré d'ici là", () => {
+    const parent = new Group();
+    const island = fakeIsland();
+    let height = 20;
+    island.pointHeight = () => height;
+    const chunks = new Chunks(island, parent, 1, 1, 0);
+    chunks.update(x, y, Infinity);
+    const before = meshes(parent);
+    height = 80;
+    // (deux morceaux, tout juste)
+    chunks.redo([0, 0, 2048, 1024]);
+    expect(chunks.busy).toBe(true);
+    const top = (mesh: Mesh) => {
+      const { array } = mesh.geometry.getAttribute("position");
+      return Math.max(...[...array].filter((_, k) => k % 3 === 2));
+    };
+    let frames = 0;
+    while (chunks.busy && frames < 2000) {
+      const shown = meshes(parent);
+      expect(shown.filter((mesh) => top(mesh) > 60)).toHaveLength(0);
+      chunks.update(x, y);
+      frames++;
+    }
+    expect(frames).toBeGreaterThan(CHUNK);
+    const after = meshes(parent);
+    expect(after).toHaveLength(before.length);
+    expect(after.filter((mesh) => !before.includes(mesh))).toHaveLength(2);
+    expect(after.filter((mesh) => top(mesh) > 60)).toHaveLength(2);
+    // (refaire pendant qu'on refait : le dernier sol gagne, rien ne reste en trop)
+    height = 120;
+    chunks.redo([0, 0, 2048, 1024]);
+    chunks.update(x, y);
+    height = 200;
+    chunks.redo([0, 0, 2048, 1024]);
+    chunks.update(x, y, Infinity);
+    expect(chunks.busy).toBe(false);
+    expect(meshes(parent)).toHaveLength(before.length);
+    expect(
+      meshes(parent).filter((mesh) => Math.abs(top(mesh) - 200) < 1)
+    ).toHaveLength(2);
+    chunks.dispose();
+    expect(meshes(parent)).toHaveLength(0);
+  }, 30_000);
+
+  it("parti plus loin pendant qu'on refait : jamais l'ancien sol au retour", () => {
+    const parent = new Group();
+    const island = fakeIsland(CHUNK * 6 + 1);
+    let height = 20;
+    island.pointHeight = () => height;
+    const chunks = new Chunks(island, parent, 1, 1, 0);
+    const row = 2.5 * 1024;
+    chunks.update(row, row, Infinity);
+    height = 80;
+    chunks.redo([0, 0, 6 * 1024, 6 * 1024]);
+    // (un premier morceau refait, pas montré encore ; puis un morceau plus à l'est)
+    for (let frame = 0; frame < 200; frame++) {
+      chunks.update(row, row);
+    }
+    expect(chunks.busy).toBe(true);
+    chunks.update(row + 1024, row, Infinity);
+    chunks.update(row + 1024, row, Infinity);
+    expect(chunks.busy).toBe(false);
+    const top = (mesh: Mesh) => {
+      const { array } = mesh.geometry.getAttribute("position");
+      return Math.max(...[...array].filter((_, k) => k % 3 === 2));
+    };
+    const near = meshes(parent).filter(
+      (mesh) => Math.abs(mesh.position.x - 3 * 1024) <= 1024
+    );
+    expect(near).toHaveLength(9);
+    expect(near.filter((mesh) => top(mesh) < 60)).toHaveLength(0);
+    chunks.dispose();
+    expect(meshes(parent)).toHaveLength(0);
+  }, 30_000);
+
   it("builds every chunk around at once with time enough (a teleport)", () => {
     const parent = new Group();
     const chunks = new Chunks(fakeIsland(), parent, 1, 1, 0);

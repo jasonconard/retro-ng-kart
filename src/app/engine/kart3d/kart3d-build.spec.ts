@@ -3,6 +3,7 @@ import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DEFAULT_EFFECTS } from "../../menu/menu-state.service";
 import { VEHICLES } from "../../menu/catalog";
 import { node } from "../ai/testing/circuit-files";
+import { PILOT_LOOKS } from "./kart3d-looks";
 import { Kart3d } from "./kart3d";
 
 /** Chaque véhicule monté pour de bon (les vrais .glb), roues au sol, pilote assis */
@@ -32,12 +33,16 @@ describe("Kart3d monté", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  async function build(vehicle: string, wheel = "classique", accessory = "") {
+  async function build(
+    vehicle: string,
+    wheel = "classique",
+    driver = "tooney"
+  ) {
     const kart = await Kart3d.create({
-      driver: "tooney",
+      driver,
       vehicle,
       wheel,
-      accessory,
+      accessory: "",
       effects: DEFAULT_EFFECTS,
     } as Parameters<typeof Kart3d.create>[0]);
     kart!.group.updateMatrixWorld(true);
@@ -48,12 +53,13 @@ describe("Kart3d monté", () => {
       kart as unknown as {
         vehicle: {
           root: Object3D;
+          body: Object3D;
           wheels: { pivot: Object3D; r: number }[];
         };
       }
     ).vehicle;
 
-  it.each(VEHICLES.map((v) => v.id))(
+  it.each(VEHICLES.map((v) => v.id).filter((id) => id !== "traineau"))(
     "%s : ses roues touchent le sol",
     async (id) => {
       for (const wheel of ["slick", "classique", "tout-terrain"]) {
@@ -67,6 +73,39 @@ describe("Kart3d monté", () => {
       }
     }
   );
+
+  it("le rover : six roues, les deux du milieu droites dans le virage", async () => {
+    const kart = await build("rover");
+    const { wheels } = inner(kart);
+    expect(wheels).toHaveLength(6);
+    kart.update(1 / 60, { speed: 5, steer: 1, boost: 0 });
+    expect(wheels[0].pivot.rotation.y).not.toBe(0);
+    expect(wheels[4].pivot.rotation.y).toBe(0);
+    // (la fumée et les traînées : aux deux roues arrière seulement)
+    const { trails } = kart as unknown as { trails: Object3D[] };
+    expect(trails).toHaveLength(2);
+  });
+
+  it("le traîneau : ses patins au sol, sans roue, quels que soient les pneus et l'allure", async () => {
+    for (const wheel of ["slick", "classique", "tout-terrain"]) {
+      const kart = await build("traineau", wheel);
+      const { body, wheels } = inner(kart);
+      for (const { pivot } of wheels) {
+        expect(new Box3().setFromObject(pivot, true).isEmpty()).toBe(true);
+      }
+      for (const state of [
+        { speed: 0, steer: 0, boost: 0 },
+        { speed: 10, steer: 1, boost: 1 },
+        { speed: 10, steer: 1, boost: 0, drift: 1 },
+      ]) {
+        kart.update(1 / 60, state);
+        kart.group.updateMatrixWorld(true);
+        const low = new Box3().setFromObject(body, true).min.y;
+        expect(low, wheel).toBeGreaterThan(-0.02);
+        expect(low, wheel).toBeLessThan(0.05);
+      }
+    }
+  });
 
   it("le tracteur : de grandes roues arrière", async () => {
     const { wheels } = inner(await build("tracteur"));
@@ -87,6 +126,24 @@ describe("Kart3d monté", () => {
       expect(top(kart) < -0.1, id).toBe(lean);
     }
   });
+
+  it("à moto, chaque pilote a les pieds sur les cale-pieds et les mains au guidon", async () => {
+    for (const driver of Object.keys(PILOT_LOOKS)) {
+      const kart = await build("moto-neon", "classique", driver);
+      kart.update(1 / 60, { speed: 5, steer: 0, boost: 0 });
+      kart.group.updateMatrixWorld(true);
+      const at = (name: string) =>
+        kart.group.getObjectByName(name)!.getWorldPosition(new Vector3());
+      const [left, right, foot] = [at("handL"), at("handR"), at("footL")];
+      expect(left.x, driver).toBeCloseTo(-right.x, 2);
+      expect(left.y, driver).toBeCloseTo(right.y, 2);
+      // (en hauteurs de pied : la moto grandit avec son pilote, petit ou lourd)
+      expect(left.y / foot.y, driver).toBeGreaterThan(1.6);
+      expect(left.y / foot.y, driver).toBeLessThan(1.9);
+      expect(foot.x / foot.y, driver).toBeGreaterThan(0.4);
+      expect(foot.x / foot.y, driver).toBeLessThan(0.8);
+    }
+  }, 30_000);
 
   it("à moto, le pilote a les cuisses écartées", async () => {
     const spread = async (id: string) => {

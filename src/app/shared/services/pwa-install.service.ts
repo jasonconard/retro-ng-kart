@@ -1,4 +1,5 @@
 import { Injectable, computed, signal } from "@angular/core";
+import { isNativeApp } from "../native";
 
 /** The browser's offer to install the app (Chrome, Edge, Android) */
 interface InstallPromptEvent extends Event {
@@ -67,6 +68,7 @@ export class PwaInstallService {
 
   private static standalone(): boolean {
     return (
+      isNativeApp() ||
       window.matchMedia?.("(display-mode: standalone)").matches ||
       window.matchMedia?.("(display-mode: fullscreen)").matches ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true
