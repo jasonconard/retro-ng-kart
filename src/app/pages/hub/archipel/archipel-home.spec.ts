@@ -31,6 +31,7 @@ async function open(coins: number) {
       select: vi.fn(),
       setTrack: vi.fn(),
       prepareRace: vi.fn(() => true),
+      courseOf: vi.fn(() => ({})),
       ends: vi.fn(),
       hold: vi.fn(),
       choose: vi.fn(),
@@ -182,5 +183,37 @@ describe("l'accueil de l'archipel", () => {
     expect(all(fixture, ".chosen .gold")).toHaveLength(0);
     expect(all(fixture, ".chosen p")[0].textContent).toContain("3");
     expect(service.count()).toBe(1);
+  });
+
+  it("chez un ami : ses îles seulement, y aller ou y proposer une course", async () => {
+    const { fixture, service } = await open(500);
+    const theirs = ["Volcan", "Plage"].map((name) => ({
+      ...newPlot(name),
+      pieces: ring(),
+    }));
+    service.visit("Max", theirs);
+    await service.openHome();
+    await fixture.whenStable();
+    expect(all(fixture, "h2")[0].textContent).toContain("Max");
+    expect(all(fixture, ".tag")).toHaveLength(2);
+    expect(all(fixture, ".tag.own")).toHaveLength(2);
+    // (ni ses pièces, ni son record à soi, ni construire)
+    expect(all(fixture, ".coins, .price")).toHaveLength(0);
+    expect(all(fixture, ".tag")[0].textContent).not.toContain("0:24");
+    expect(all(fixture, ".isle .square")).toHaveLength(2);
+    const home = fixture.componentInstance;
+    const [travelled, proposed] = [vi.fn(), vi.fn()];
+    home.travelled.subscribe(travelled);
+    home.proposed.subscribe(proposed);
+    home.pick(1);
+    await fixture.whenStable();
+    all(fixture, ".chosen .gold")[0].click();
+    all(fixture, ".chosen .dark")[0].click();
+    expect(travelled).toHaveBeenCalledWith(1);
+    expect(proposed).toHaveBeenCalledWith(1);
+    // (l'ami n'en a plus qu'une : on montre celle qui reste)
+    service.visit("Max", theirs.slice(0, 1));
+    await fixture.whenStable();
+    expect(all(fixture, ".chosen h3")[0].textContent).toBe("Volcan");
   });
 });

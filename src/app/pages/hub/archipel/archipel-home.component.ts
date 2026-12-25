@@ -71,6 +71,8 @@ export class ArchipelHomeComponent implements OnDestroy {
   /** Construire cette île, y aller (son rang) */
   readonly built = output<number>();
   readonly travelled = output<number>();
+  /** Chez un ami : proposer une course sur cette île */
+  readonly proposed = output<number>();
   readonly closed = output<void>();
 
   readonly total = PLOTS.length;
@@ -97,7 +99,9 @@ export class ArchipelHomeComponent implements OnDestroy {
       return { x: at.x * width, y: at.y * height };
     };
     const count = this.archipel.count();
-    return PLOTS.map((_, k) => {
+    // (chez un ami : ses îles seulement, rien à acheter)
+    const shown = this.archipel.host() === null ? PLOTS.length : count;
+    return PLOTS.slice(0, shown).map((_, k) => {
       const shore = plotRing(k, 0, 48).map((point) => seen(point));
       const middle = plotMiddle(k);
       const own = k < count;
@@ -132,6 +136,7 @@ export class ArchipelHomeComponent implements OnDestroy {
       at,
       name: plot.name,
       circuit: this.circuitOf(plot, at),
+      raceable: this.archipel.raceable(at),
       detail: [
         this.counted(plot.pieces.length, "piece"),
         this.counted(plot.decor.length, "decor"),
@@ -140,7 +145,11 @@ export class ArchipelHomeComponent implements OnDestroy {
   );
 
   readonly chosen = computed(() => {
-    const at = this.picked();
+    // (l'ami en a peut-être moins que l'instant d'avant)
+    const at =
+      this.archipel.host() === null
+        ? this.picked()
+        : Math.min(this.picked(), this.archipel.count() - 1);
     const { price } = PLOTS[at];
     const isle = this.isles()[at] ?? null;
     const next = this.archipel.next();
@@ -236,7 +245,8 @@ export class ArchipelHomeComponent implements OnDestroy {
       this.step(move);
     } else if (side) {
       event.preventDefault();
-      this.pick((this.picked() + side + PLOTS.length) % PLOTS.length);
+      const count = this.spots().length;
+      this.pick((this.picked() + side + count) % count);
     }
   }
 
@@ -262,7 +272,11 @@ export class ArchipelHomeComponent implements OnDestroy {
     if (plot.pieces.length === 0) {
       return this.i18n.t("arch.home.bare");
     }
-    const lap = this.records[PLOTS[at].id]?.lap;
+    // (chez un ami : ses records à soi, sur ses îles à soi)
+    const lap =
+      this.archipel.host() === null
+        ? this.records[PLOTS[at].id]?.lap
+        : undefined;
     return lap === undefined
       ? plot.circuit
       : `${plot.circuit} · ${lapText(lap)}`;

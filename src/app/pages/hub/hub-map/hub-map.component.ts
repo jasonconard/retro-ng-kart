@@ -207,6 +207,8 @@ export class HubMapComponent {
   private readonly deep = inject(DeepService);
   private readonly aloft = inject(AloftService);
   private readonly archipel = inject(ArchipelService);
+  /** « Mon archipel », ou celui de l'ami dont on a rejoint la partie */
+  readonly archipelTitle = this.archipel.title;
   private readonly progression = inject(ProgressionService);
   /** The prelude not done: the big island veiled, its basin only (prelude.service.ts) */
   readonly prelude = inject(PreludeService);
@@ -273,11 +275,11 @@ export class HubMapComponent {
 
   /**
    * L'archipel : son nom sur la mer, écrit comme celui d'une zone ; un clic y mène. null :
-   * hors de la vue, ou fermé (le prélude, une partie en ligne)
+   * hors de la vue, ou fermé (le prélude)
    */
   readonly islesAt = computed(() => {
     const view = this.view();
-    if (this.prelude.active() || this.multi.active()) {
+    if (this.prelude.active()) {
       return null;
     }
     const [sx, sy] = this.at(ISLES_AT.x, ISLES_AT.y);

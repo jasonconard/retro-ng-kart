@@ -359,15 +359,21 @@
     ) {
       <!-- A race called: an invitation (MP05), a proposal to the host (MP07) -->
       <app-hub-race-call
+        [class.over]="archipel.building()"
         [courseName]="proposalName()"
         [distanceOf]="distanceToSite"
-        [keys]="!isTouchScreen && !padActive()"
+        [keys]="!isTouchScreen && !padActive() && !archipel.building()"
         (take)="takeProposal()"
       />
     }
   }
   @if (multi.toasts().length > 0) {
-    <div class="multi-toasts" role="status" aria-live="polite">
+    <div
+      class="multi-toasts"
+      role="status"
+      aria-live="polite"
+      [class.over]="archipel.building()"
+    >
       @for (toast of multi.toasts(); track toast.id) {
         <div class="multi-toast">
           <i [style.background]="toast.color"></i>{{ toast.text }}
@@ -380,6 +386,7 @@
     <app-archipel-home
       (built)="buildPlot($event)"
       (travelled)="toPlot($event)"
+      (proposed)="proposePlot($event)"
       (closed)="archipel.close()"
     />
   } @else if (archipel.screen() === "build") {
@@ -399,7 +406,7 @@
           from !== "home"
             ? ("island.islandOne" | t)
             : archipel.count() > 1
-              ? ("arch.mine" | t)
+              ? archipel.title()
               : archipel.name()
         }}</b>
       </span>
@@ -417,31 +424,51 @@
     <!-- Sur son île : construire, courir, rentrer -->
     <div class="site plot">
       <span class="label">
-        <span class="eyebrow">{{ "arch.mine" | t }}</span>
+        <span class="eyebrow">{{ archipel.title() }}</span>
         <b>{{ archipel.name() }}</b>
       </span>
-      <button
-        class="go"
-        type="button"
-        data-sfx="confirm"
-        (click)="openArchipel()"
-      >
-        @if (padActive()) {
-          <app-pad-button glyph="A" />
-        }
-        {{
-          (showTouch() || padActive()
-            ? "arch.site.build"
-            : "arch.site.enterBuild"
-          ) | t
-        }}
-      </button>
-      @if (archipel.ready()) {
+      @if (archipel.host() === null) {
+        <button
+          class="go"
+          type="button"
+          data-sfx="confirm"
+          (click)="openArchipel()"
+        >
+          @if (padActive()) {
+            <app-pad-button glyph="A" />
+          }
+          {{
+            (showTouch() || padActive()
+              ? "arch.site.build"
+              : "arch.site.enterBuild"
+            ) | t
+          }}
+        </button>
+      } @else if (archipel.ready()) {
+        <!-- (chez un ami : on y court avec lui, on n'y construit pas) -->
+        <button
+          class="go"
+          type="button"
+          data-sfx="confirm"
+          (click)="proposePlot()"
+        >
+          @if (padActive()) {
+            <app-pad-button glyph="A" />
+          }
+          {{
+            (showTouch() || padActive()
+              ? "arch.site.propose"
+              : "arch.site.enterPropose"
+            ) | t
+          }}
+        </button>
+      }
+      @if (archipel.ready() && archipel.host() === null) {
         <button
           class="go other"
           type="button"
           data-sfx="confirm"
-          (click)="openArchipel('race')"
+          (click)="raceArchipel()"
         >
           {{ "arch.site.run" | t }}
         </button>

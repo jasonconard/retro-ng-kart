@@ -708,6 +708,16 @@ export class HubWater {
     }
   }
 
+  /** Une île construite de moins : la mer d'avant dans cette boîte (celle de sa côte) */
+  unshore(box: ShorePatch["box"]) {
+    const key = box.join(" ");
+    this.patches = this.patches.filter((one) => one.box.join(" ") !== key);
+    if (this.shoreImage) {
+      this.patch([{ box, distance: () => Infinity }]);
+      WATER_UNIFORMS.uShore.value.needsUpdate = true;
+    }
+  }
+
   /**
    * Vue de très haut (l'accueil de l'archipel) : le plan du large partout, sans le trou
    * où passent les vagues, d'un seul bleu clair (design/roam-riders.pen)

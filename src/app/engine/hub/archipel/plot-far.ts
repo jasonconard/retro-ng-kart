@@ -215,7 +215,7 @@ export class PlotsFar {
     private readonly material: Material
   ) {}
 
-  /** Cette île (son rang) refaite */
+  /** Cette île (son rang) refaite ; `drop` : enlevée */
   lay(at: number, geometry: Mesh["geometry"]) {
     this.drop(at);
     const mesh = new Mesh(geometry, this.material);
@@ -264,7 +264,7 @@ export class PlotsFar {
     }
   }
 
-  private drop(at: number) {
+  drop(at: number) {
     const mesh = this.meshes[at];
     mesh?.removeFromParent();
     mesh?.geometry.dispose();

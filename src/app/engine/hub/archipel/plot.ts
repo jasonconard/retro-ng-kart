@@ -244,6 +244,15 @@ function palms(
 /** La mer s'assombrit jusqu'à 300 px des côtes (hub-water.ts) : tant autour du terrain */
 const SHORE_AROUND = 256;
 
+/** Où l'image des vagues suit un emplacement : ses environs (px de la carte) */
+export function plotSea(
+  info: Pick<IslandInfo, "region" | "cell">,
+  { x, y }: Spot
+): ShorePatch["box"] {
+  const reach = (info.region * info.cell) / 2 + SHORE_AROUND;
+  return [x - reach, y - reach, x + reach, y + reach];
+}
+
 /** Les rives d'un emplacement pour les vagues : ses environs, la distance à la terre */
 export function plotShore(
   info: Pick<IslandInfo, "region" | "cell">,
@@ -252,9 +261,8 @@ export function plotShore(
 ): ShorePatch {
   const base = plotBase(plot);
   const half = (info.region * info.cell) / 2;
-  const reach = half + SHORE_AROUND;
   return {
-    box: [base.x - reach, base.y - reach, base.x + reach, base.y + reach],
+    box: plotSea(info, plot),
     distance: (x, y) => {
       const [dx, dy] = [x - base.x, y - base.y];
       // (hors du terrain, plus que la mer : la côte de l'île telle quelle)

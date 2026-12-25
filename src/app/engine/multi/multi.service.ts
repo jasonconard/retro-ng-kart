@@ -13,6 +13,7 @@ import {
   emoteOf,
 } from "./emotes";
 import { joinLink } from "./multi-code";
+import { IsleInbox, IsleOutbox, IsleText } from "./multi-isles";
 import { KART_KEEP_ALIVE, KART_RATE, NAME_KEY, NAME_MAX } from "./multi-config";
 import {
   AiKart,
@@ -279,6 +280,11 @@ export class MultiService {
    */
   private resume: ResumeMessage | null = null;
   private resumeWait = -Infinity;
+  /** The host's built islands: to its guests (the host), from it (a guest) */
+  private readonly isles = new IsleOutbox();
+  private isleInbox = new IsleInbox();
+  /** One of the host's islands come whole (a guest): hub/archipel/archipel-party.ts */
+  onIsle: ((isle: IsleText) => void) | null = null;
   private readonly onVisible = () => {
     if (document.visibilityState === "visible") {
       this.host?.wake();
@@ -515,6 +521,32 @@ export class MultiService {
   /** The host's clock moved, or its weather (told at once) */
   worldChanged() {
     this.host?.sendWorld();
+  }
+
+  /**
+   * The host's built islands as they are now (their texts): its guests get those that
+   * changed, a few pieces at a time
+   */
+  shareIsles(texts: readonly string[]) {
+    this.isles.lay(texts);
+  }
+
+  /** The islands' next pieces to each guest; `whole`: all that these guests miss */
+  private tickIsles(whole?: readonly string[]) {
+    const host = this.host;
+    if (!host) {
+      return;
+    }
+    for (const player of this.players()) {
+      if (player.me) {
+        continue;
+      }
+      const all = whole?.includes(player.id);
+      const pieces = all
+        ? this.isles.flush(player.id)
+        : this.isles.take(player.id);
+      host.sendIsles(pieces, player.id);
+    }
   }
 
   /**
@@ -1053,6 +1085,8 @@ export class MultiService {
     if (left.length > 0) {
       host.sendRace({ t: "uninvite" }, left);
     }
+    // (a race on one of the host's islands: as it is now, before its start)
+    this.tickIsles(coming);
     host.sendRace({ t: "race", setup }, coming);
     this.progress.clear();
     this.gate = new StartGate(coming, performance.now());
@@ -1216,6 +1250,7 @@ export class MultiService {
     }
     this.host?.tick();
     this.guest?.tick();
+    this.tickIsles();
     this.tickRace(now);
   }
 
@@ -1236,6 +1271,14 @@ export class MultiService {
         }
         if (this.raceLobby) {
           this.lobbyChanged();
+        }
+        this.isles.keep(players.map((player) => player.id));
+      },
+      welcomed: (id) => this.isles.welcome(id),
+      isle: (message) => {
+        const isle = this.isleInbox.take(message);
+        if (isle) {
+          this.onIsle?.(isle);
         }
       },
       kart: (id, state, race) => {
@@ -1355,6 +1398,9 @@ export class MultiService {
     this.myEmote.set(null);
     this.host = null;
     this.guest = null;
+    this.isles.keep([]);
+    this.isles.lay([]);
+    this.isleInbox = new IsleInbox();
     this.buffers.clear();
     this.players.set([]);
     this.role.set("none");

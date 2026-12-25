@@ -379,7 +379,8 @@
   }
 }
 
-// La construction d'une île : ses écrans seuls par-dessus le jeu
+// La construction d'une île : ses écrans seuls par-dessus le jeu (et, en ligne, ce que
+// disent les amis)
 .hub.archipel
   > :not(
     .hub-screen,
@@ -387,6 +388,8 @@
     app-archipel-build,
     app-archipel-home,
     app-archipel-race,
+    app-hub-race-call,
+    .multi-toasts,
     app-scores
   ) {
   display: none;
@@ -943,6 +946,11 @@ $under-bar: calc(#{$top} + var(--bar) - 2px);
   align-items: flex-start;
   gap: 8px;
   pointer-events: none;
+
+  // (au-dessus des écrans de l'archipel, sous leur barre)
+  &.over {
+    z-index: 41;
+  }
 }
 
 .multi-toast {

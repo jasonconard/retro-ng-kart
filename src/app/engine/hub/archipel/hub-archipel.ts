@@ -150,6 +150,23 @@ export class HubArchipel implements LandView, DecorView {
     for (let k = from; k < count; k++) {
       this.layTrack(k);
     }
+    for (let k = count; k < from; k++) {
+      this.clear(k);
+    }
+  }
+
+  /** Une île de moins (celles d'un ami remplacent les siennes) : sa piste, son ponton */
+  private clear(at: number) {
+    const stage = this.stages[at];
+    this.decks.setBuilt(at, []);
+    this.built.lay(at, []);
+    this.life.features.setBuilt(at, null);
+    stage.land = stage.course = null;
+    stage.track = { pieces: [], style: "wood" };
+    stage.drawn = stage.lively = "";
+    stage.pads = [];
+    this.life.pads.lay(this.stages.flatMap(({ pads }) => pads));
+    this.far?.drop(at);
   }
 
   /** L'île de maintenant */
@@ -218,11 +235,11 @@ export class HubArchipel implements LandView, DecorView {
     }
   }
 
-  /** La boucle de l'île de maintenant prête à courir (null : ouverte, ou refusée) */
-  prepareRace(name: string, loop: Loop | null): boolean {
-    const stage = this.stages[this.at];
+  /** La boucle d'une île prête à courir (`loop` null : ouverte ; false : refusée) */
+  prepareRace(name: string, loop: Loop | null, at = this.at): boolean {
+    const stage = this.stages[at];
     stage.course = loop
-      ? trackRace(PLOTS[this.at].id, name, loop, stage.base)
+      ? trackRace(PLOTS[at].id, name, loop, stage.base)
       : null;
     return stage.course !== null;
   }
@@ -412,7 +429,7 @@ export class HubArchipel implements LandView, DecorView {
   }
 
   /** La brume au loin, à chaque image */
-  clear(fog: Fog) {
+  thin(fog: Fog) {
     if (this.home) {
       fog.near = NO_FOG;
       fog.far = 2 * NO_FOG;

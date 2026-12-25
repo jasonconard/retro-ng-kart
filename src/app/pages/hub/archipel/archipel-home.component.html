@@ -87,36 +87,62 @@
   </button>
   <div class="title">
     <span class="eyebrow">{{ "arch.home.sea" | t }}</span>
-    <h2>{{ "arch.mine" | t }}</h2>
+    <h2>{{ archipel.title() }}</h2>
   </div>
-  <span class="coins" [attr.aria-label]="'island.side.coins' | t"
-    ><app-icon name="coins" />{{ amount(challenges.coins()) }}</span
-  >
+  @if (archipel.host() === null) {
+    <span class="coins" [attr.aria-label]="'island.side.coins' | t"
+      ><app-icon name="coins" />{{ amount(challenges.coins()) }}</span
+    >
+  }
 </header>
 
 <div #side class="side">
   @if (chosen(); as it) {
     <section class="panel chosen" [class.own]="it.isle" aria-live="polite">
       @if (it.isle) {
-        <span class="eyebrow">{{ "arch.home.own" | t: { n: it.at + 1 } }}</span>
+        <span class="eyebrow">{{
+          (archipel.host() === null ? "arch.home.own" : "arch.home.plot")
+            | t: { n: it.at + 1 }
+        }}</span>
         <h3>{{ it.isle.name }}</h3>
         <p>{{ it.isle.circuit }}</p>
-        <button
-          class="gold"
-          type="button"
-          data-sfx="confirm"
-          (click)="built.emit(it.at)"
-        >
-          <app-icon name="hammer" />{{ "arch.site.build" | t }}
-        </button>
-        <button
-          class="dark"
-          type="button"
-          data-sfx="confirm"
-          (click)="travelled.emit(it.at)"
-        >
-          <app-icon name="navigation" />{{ "arch.map.go" | t }}
-        </button>
+        @if (archipel.host() === null) {
+          <button
+            class="gold"
+            type="button"
+            data-sfx="confirm"
+            (click)="built.emit(it.at)"
+          >
+            <app-icon name="hammer" />{{ "arch.site.build" | t }}
+          </button>
+          <button
+            class="dark"
+            type="button"
+            data-sfx="confirm"
+            (click)="travelled.emit(it.at)"
+          >
+            <app-icon name="navigation" />{{ "arch.map.go" | t }}
+          </button>
+        } @else {
+          <button
+            class="gold"
+            type="button"
+            data-sfx="confirm"
+            (click)="travelled.emit(it.at)"
+          >
+            <app-icon name="navigation" />{{ "arch.map.go" | t }}
+          </button>
+          @if (it.isle.raceable) {
+            <button
+              class="dark"
+              type="button"
+              data-sfx="confirm"
+              (click)="proposed.emit(it.at)"
+            >
+              <app-icon name="flag" />{{ "arch.site.propose" | t }}
+            </button>
+          }
+        }
       } @else {
         <span class="eyebrow">{{
           (it.open ? "arch.home.free" : "arch.home.locked")
@@ -157,7 +183,9 @@
 
   <section class="panel">
     <span class="eyebrow">{{
-      "arch.home.isles" | t: { n: isles().length, total }
+      archipel.host() === null
+        ? ("arch.home.isles" | t: { n: isles().length, total })
+        : ("arch.home.theirs" | t: { n: isles().length })
     }}</span>
     @for (isle of isles(); track isle.at) {
       <div class="isle" [class.on]="isle.at === picked()">
@@ -170,20 +198,25 @@
           <b>{{ isle.name }}</b>
           <small>{{ isle.detail }}</small>
         </button>
+        @if (archipel.host() === null) {
+          <button
+            class="square"
+            type="button"
+            data-sfx="confirm"
+            [attr.data-start]="isle.at === archipel.at() ? '' : null"
+            [attr.aria-label]="'arch.home.build' | t: { name: isle.name }"
+            (click)="built.emit(isle.at)"
+          >
+            <app-icon name="hammer" />
+          </button>
+        }
         <button
           class="square"
           type="button"
           data-sfx="confirm"
-          [attr.data-start]="isle.at === archipel.at() ? '' : null"
-          [attr.aria-label]="'arch.home.build' | t: { name: isle.name }"
-          (click)="built.emit(isle.at)"
-        >
-          <app-icon name="hammer" />
-        </button>
-        <button
-          class="square"
-          type="button"
-          data-sfx="confirm"
+          [attr.data-start]="
+            archipel.host() !== null && isle.at === archipel.at() ? '' : null
+          "
           [attr.aria-label]="'arch.home.go' | t: { name: isle.name }"
           (click)="travelled.emit(isle.at)"
         >
@@ -191,5 +224,17 @@
         </button>
       </div>
     }
+  </section>
+
+  <!-- Ce que voient ses amis ; chez un ami, ce qu'on peut y faire -->
+  <section class="panel online">
+    <span class="eyebrow">{{ "arch.home.online" | t }}</span>
+    <p>
+      {{
+        archipel.host() === null
+          ? ("arch.home.share" | t)
+          : ("arch.home.visit" | t: { name: archipel.host()! })
+      }}
+    </p>
   </section>
 </div>

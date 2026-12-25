@@ -286,4 +286,25 @@ describe("une île de l'archipel", () => {
     expect(dry()).toEqual(Array.from({ length: 20 }, () => true));
     expect(island.region(6, 10).heights[at(127, 127)]).toBe(500);
   });
+
+  it("s'en va comme elle est venue : la mer d'origine, les autres îles restent", async () => {
+    const island = await seaMap();
+    const [first, second] = PLOTS;
+    for (const plot of [first, second]) {
+      const { i, j } = plotCorner(INFO, plot);
+      island.setPatch(plot.id, i, j, () => plotRegion(INFO, plot));
+      await island.ensureAround(plot.x, plot.y, 1100);
+    }
+    expect(island.isWater(first.x, first.y)).toBe(false);
+    expect(island.removePatch(first.id)).toBe(true);
+    expect(island.isWater(first.x, first.y)).toBe(true);
+    expect(island.patch(first.id)).toBeNull();
+    expect(island.isWater(second.x, second.y)).toBe(false);
+    expect(island.removePatch(first.id)).toBe(false);
+    // (et revient)
+    const { i, j } = plotCorner(INFO, first);
+    island.setPatch(first.id, i, j, () => plotRegion(INFO, first));
+    expect(island.refreshPatch(first.id)).toBe(true);
+    expect(island.isWater(first.x, first.y)).toBe(false);
+  });
 });

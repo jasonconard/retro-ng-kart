@@ -2448,6 +2448,18 @@ export class Island implements TerrainProvider {
       return false;
     }
     patch.last = null;
+    return this.relay(patch);
+  }
+
+  /** Cette île n'est plus là : la mer d'origine à sa place (false : rien de chargé) */
+  removePatch(id: string): boolean {
+    const patch = this.patches.get(id);
+    this.patches.delete(id);
+    return !!patch && this.relay(patch);
+  }
+
+  /** Les régions chargées sous ce terrain, refaites */
+  private relay(patch: Patch): boolean {
     const { region: size, regionCols, regionRows } = this.info;
     const over = (from: number, count: number) => [
       Math.max(0, Math.floor(from / size)),

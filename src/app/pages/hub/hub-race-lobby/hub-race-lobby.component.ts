@@ -11,6 +11,8 @@ import {
 import { DIFFICULTIES } from "../../../menu/catalog";
 import { MenuStateService } from "../../../menu/menu-state.service";
 import { settingsLine } from "../hub-race-call/hub-race-call.component";
+import { LAPS as PLOT_LAPS } from "../../../engine/hub/archipel/archipel-save";
+import { isPlot } from "../../../engine/hub/archipel/plot";
 import { INVITE_WINDOW } from "../../../engine/multi/multi-race";
 import { MultiService } from "../../../engine/multi/multi.service";
 import { RaceSettings } from "../../../engine/multi/multi-protocol";
@@ -42,7 +44,10 @@ export class HubRaceLobbyComponent {
   private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly now = signal(performance.now());
   readonly classes = DIFFICULTIES;
-  readonly laps = LAPS;
+  /** (sur une île construite : ceux que son créateur peut choisir) */
+  readonly laps = computed<readonly number[]>(() =>
+    isPlot(this.multi.lobby()?.course ?? "") ? PLOT_LAPS : LAPS
+  );
 
   readonly lobby = this.multi.lobby;
   /** An arena's game (its settings chosen in the arena's menu): their line */

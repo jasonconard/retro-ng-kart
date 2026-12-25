@@ -150,6 +150,29 @@ export class ArchipelService {
   );
   private readonly kept = signal<LandPlan>(this.plans[0]);
 
+  /**
+   * Chez qui on est : l'ami dont on voit les îles à la place des siennes, le temps d'une
+   * partie en ligne (archipel-party.service.ts) ; null : chez soi. Rien ne s'y construit,
+   * ne s'y achète ni ne s'enregistre
+   */
+  readonly host = signal<string | null>(null);
+  /** Les siennes pendant ce temps, l'île de maintenant et leurs terrains */
+  private home: { plots: readonly PlotSave[]; at: number } | null = null;
+  /** « Mon archipel », ou « Chez Max » */
+  readonly title = computed(() => {
+    const host = this.host();
+    return host === null
+      ? this.i18n.t("arch.mine")
+      : this.i18n.t("arch.of", { name: host });
+  });
+  /** Une boucle prête à courir sur cette île */
+  raceable(at: number): boolean {
+    return !!this.hub.archipel?.courseOf(PLOTS[at].id);
+  }
+
+  /** Ses îles telles qu'enregistrées la dernière fois : ce que voient ses amis */
+  readonly saved = signal<readonly PlotSave[]>(this.loaded.plots);
+
   /** Les îles à soi, toutes à jour */
   readonly plots = computed<readonly PlotSave[]>(() =>
     this.owned().map((plot, k) => (k === this.at() ? this.plot() : plot))
@@ -159,7 +182,7 @@ export class ArchipelService {
   /** Le prochain emplacement à acheter ; null : on les a tous */
   readonly next = computed(() => {
     const at = this.count();
-    if (at >= PLOTS.length) {
+    if (at >= PLOTS.length || this.host() !== null) {
       return null;
     }
     const { price } = PLOTS[at];
@@ -281,25 +304,69 @@ export class ArchipelService {
   attach() {
     const lay = () => {
       this.hub.archipel?.select(this.at());
-      this.plots().forEach(({ pieces, style, decor }, k) => {
-        this.hub.setPlotLand(k, this.plans[k], false);
-        this.hub.setPlotDecor(k, decor);
-        this.hub.archipel?.setTrack(pieces, style, k);
-      });
+      this.plots().forEach((plot, k) => this.put(plot, k));
       this.hub.ownPlots(this.count());
       this.lay();
     };
     this.hub.onArchipel = lay;
+    this.hub.plotName = (at) => this.plots()[at]?.name ?? "";
     lay();
   }
 
-  /** L'île de maintenant : celle où l'on arrive, celle qu'on choisit */
-  select(at: number) {
-    if (at === this.at() || !PLOTS[at] || at >= this.count()) {
+  /** Une île dans le monde : son sol, ses décors, sa piste et sa course */
+  private put({ pieces, style, decor, circuit }: PlotSave, at: number) {
+    this.hub.setPlotLand(at, this.plans[at], false);
+    this.hub.setPlotDecor(at, decor);
+    // (la course d'abord : son arrivée se dessine sur la piste)
+    this.hub.archipel?.prepareRace(circuit, loopOf(pieces), at);
+    this.hub.archipel?.setTrack(pieces, style, at);
+  }
+
+  /**
+   * Les îles d'un ami à la place des siennes ; appelé de nouveau quand il en a changé
+   * une (les autres : les mêmes objets, laissées comme elles sont)
+   */
+  visit(host: string, plots: readonly PlotSave[]) {
+    if (plots.length === 0) {
       return;
     }
+    if (!this.home) {
+      this.close();
+      this.home = { plots: this.plots(), at: this.at() };
+    }
+    this.host.set(host);
+    this.replace(plots, Math.min(this.at(), plots.length - 1));
+  }
+
+  /** La partie finie : ses îles à soi, comme on les avait laissées */
+  leave() {
+    const { home } = this;
+    if (home) {
+      this.home = null;
+      this.host.set(null);
+      this.replace(home.plots, home.at);
+    }
+  }
+
+  private replace(plots: readonly PlotSave[], at: number) {
     this.drop();
-    this.owned.set(this.plots());
+    const was = this.plots();
+    const changed = plots.flatMap((plot, k) => (plot === was[k] ? [] : [k]));
+    this.plans.length = Math.min(this.plans.length, plots.length);
+    for (const k of changed) {
+      this.plans[k] = planOf(k, plots[k]);
+    }
+    this.owned.set(plots);
+    this.now(at);
+    for (const k of changed) {
+      this.put(plots[k], k);
+    }
+    this.hub.ownPlots(plots.length);
+    this.lay();
+  }
+
+  /** Cette île devient celle de maintenant, sa construction telle qu'enregistrée */
+  private now(at: number) {
     const plot = this.owned()[at];
     this.at.set(at);
     this.plot.set(plot);
@@ -310,6 +377,16 @@ export class ArchipelService {
     this.hub.archipel?.select(at);
     this.land.restored();
     this.decor.restored();
+  }
+
+  /** L'île de maintenant : celle où l'on arrive, celle qu'on choisit */
+  select(at: number) {
+    if (at === this.at() || !PLOTS[at] || at >= this.count()) {
+      return;
+    }
+    this.drop();
+    this.owned.set(this.plots());
+    this.now(at);
     this.lay();
   }
 
@@ -343,7 +420,11 @@ export class ArchipelService {
 
   async open(screen: "build" | "race" = "build"): Promise<boolean> {
     const fromHome = this.screen() === "home";
-    if (!(await this.hub.startBuilding(this.pieces()))) {
+    // (chez un ami : lui seul construit)
+    if (
+      this.host() !== null ||
+      !(await this.hub.startBuilding(this.pieces()))
+    ) {
       return false;
     }
     this.fromHome = fromHome;
@@ -826,6 +907,10 @@ export class ArchipelService {
   }
 
   private save() {
+    if (this.home) {
+      return;
+    }
+    this.saved.set(this.plots());
     try {
       if (this.unread) {
         const old = localStorage.getItem(ARCHIPEL_STORAGE_KEY);
@@ -838,6 +923,11 @@ export class ArchipelService {
     } catch {
       // (pas de stockage : gardé le temps de la page)
     }
+  }
+
+  /** « Île n° 2 » */
+  plotTitle(at: number): string {
+    return this.i18n.t("arch.home.plot", { n: at + 1 });
   }
 
   /** Le nom d'une île qui n'en a pas */

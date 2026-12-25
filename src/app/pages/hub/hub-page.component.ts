@@ -91,6 +91,7 @@ import {
   ArchipelRaceComponent,
   ArchipelRaceRules,
 } from "./archipel/archipel-race.component";
+import { ArchipelPartyService } from "../../engine/hub/archipel/archipel-party.service";
 import { ArchipelService } from "../../engine/hub/archipel/archipel.service";
 import { HOME, landing } from "../../engine/hub/archipel/ferry";
 import { PLOTS, isPlot } from "../../engine/hub/archipel/plot";
@@ -438,8 +439,18 @@ export class HubPageComponent implements OnDestroy {
       const arena = this.hub.arenaCourse(proposal.course)?.name ?? "";
       return `${arenaGameName(proposal.game)} · ${arena}`;
     }
-    return this.hub.raceCourse(proposal.course)?.name ?? "";
+    return (
+      this.hub.raceCourse(proposal.course)?.name ??
+      // (une île dont l'hôte vient de rouvrir la boucle)
+      this.plotAt(proposal.course)?.name ??
+      ""
+    );
   });
+  /** L'île construite qui a cet identifiant de course */
+  private plotAt(id: string) {
+    const at = PLOTS.findIndex((plot) => plot.id === id);
+    return this.archipel.plots()[at] ?? null;
+  }
   /** How far the kart is from a circuit's entrance (the proposal's card) */
   readonly distanceToSite = (id: string) => this.hub.distanceToSite(id);
   /**
@@ -508,7 +519,7 @@ export class HubPageComponent implements OnDestroy {
     const hud = this.hub.hud();
     if (this.hub.plotHere() >= 0) {
       return {
-        eyebrow: this.i18n.t("arch.mine"),
+        eyebrow: this.archipel.title(),
         name: this.archipel.name(),
       };
     }
@@ -542,7 +553,7 @@ export class HubPageComponent implements OnDestroy {
       });
     }
     if (this.hub.plotHere() >= 0) {
-      return [this.i18n.t("arch.mine"), this.archipel.name(), hud.clock]
+      return [this.archipel.title(), this.archipel.name(), hud.clock]
         .filter(Boolean)
         .join(" · ");
     }
@@ -634,7 +645,7 @@ export class HubPageComponent implements OnDestroy {
     }
     if (this.hub.plotHere() >= 0) {
       return {
-        eyebrow: [this.i18n.t("arch.mine"), hud.clock].join(" · "),
+        eyebrow: [this.archipel.title(), hud.clock].join(" · "),
         name: this.archipel.name(),
       };
     }
@@ -726,13 +737,13 @@ export class HubPageComponent implements OnDestroy {
     }
     if (event.key === "Escape") {
       this.back();
-    } else if (event.key === "Enter" && this.dock()) {
-      void this.board();
-    } else if (event.key === "Enter" && this.onArchipel()) {
-      void this.openArchipel();
     } else if (event.key === "Enter" && this.calling()) {
       // (a race called: yes)
       this.callView()?.yes();
+    } else if (event.key === "Enter" && this.dock()) {
+      void this.board();
+    } else if (event.key === "Enter" && this.onArchipel()) {
+      this.actOnPlot();
     } else if (event.key === "Enter") {
       this.startHere();
     } else {
@@ -770,6 +781,8 @@ export class HubPageComponent implements OnDestroy {
   constructor() {
     this.deepNews.listen();
     this.archipel.attach();
+    // (en ligne : les îles de l'hôte pour tout le monde)
+    inject(ArchipelPartyService);
     // Le kart arrive sur une de ses îles : c'est d'elle qu'on parle
     effect(() => {
       this.hub.hud();
@@ -797,8 +810,10 @@ export class HubPageComponent implements OnDestroy {
         }
         const hud = this.hub.raceHud();
         const times = result.lapTimes;
-        // (sa propre piste : ses temps, ni pièces ni médailles)
+        // (une piste construite : ses temps, ni pièces ni médailles ; celle d'un ami :
+        // ses temps non plus, les siens sont rangés sous le même nom)
         const own = !!hud && isPlot(hud.id);
+        const timed = !own || this.archipel.host() === null;
         const coins = own ? 0 : raceCoins(result.position);
         if (!own) {
           this.challenges.earn(coins);
@@ -808,13 +823,14 @@ export class HubPageComponent implements OnDestroy {
           course: hud?.name ?? "",
           laps: hud?.laps ?? times.length,
           coins,
-          records: hud?.id
-            ? recordRace(
-                hud.id,
-                result.raceTime,
-                times.length > 0 ? Math.min(...times) : null
-              )
-            : null,
+          records:
+            hud?.id && timed
+              ? recordRace(
+                  hud.id,
+                  result.raceTime,
+                  times.length > 0 ? Math.min(...times) : null
+                )
+              : null,
           next: own ? null : nextTier(result.position),
         });
       });
@@ -902,7 +918,7 @@ export class HubPageComponent implements OnDestroy {
     // see the kart (its presence)
     effect(() => {
       const playing = this.playing();
-      const paused = this.pauseOpen();
+      const paused = this.pauseOpen() || this.archipel.building();
       untracked(() => this.presence(playing, paused));
     });
     // A party's link opened (…/#/rejoindre/CODE): its screen, once the island is there
@@ -1121,12 +1137,12 @@ export class HubPageComponent implements OnDestroy {
       // (an online party: the emotes' wheel, the cross then picks, A sends; not
       // while the object's button is held, the right stick aiming it)
       this.emotesView()?.toggle();
+    } else if (button === PAD.A && this.calling() && !this.pauseOpen()) {
+      this.callView()?.yes();
     } else if (button === PAD.A && driving && this.dock()) {
       void this.board();
     } else if (button === PAD.A && driving && this.onArchipel()) {
-      void this.openArchipel();
-    } else if (button === PAD.A && this.calling() && !this.pauseOpen()) {
-      this.callView()?.yes();
+      this.actOnPlot();
     } else if (
       button === PAD.A &&
       driving &&
@@ -1160,7 +1176,6 @@ export class HubPageComponent implements OnDestroy {
       !this.pauseOpen() &&
       !this.teleporting() &&
       !this.archipel.building() &&
-      !this.multi.active() &&
       !this.prelude.active();
     return free ? this.hub.dock() : null;
   });
@@ -1266,6 +1281,32 @@ export class HubPageComponent implements OnDestroy {
     }
   }
 
+  /** Entrée, A sur une île : la construire ; chez un ami, proposer d'y courir */
+  private actOnPlot() {
+    if (this.archipel.host() === null) {
+      void this.openArchipel();
+    } else {
+      this.proposePlot();
+    }
+  }
+
+  /** « Courir » sur son île : avec ses amis s'il y en a, sinon le départ habituel */
+  raceArchipel() {
+    if (!this.openLobby(this.archipel.id())) {
+      void this.openArchipel("race");
+    }
+  }
+
+  /** Chez un ami : une course sur une de ses îles, proposée à l'hôte */
+  proposePlot(at = this.archipel.at()) {
+    const plot = this.archipel.plots()[at];
+    if (this.multi.role() !== "guest" || !this.archipel.raceable(at)) {
+      this.sfx.play("back");
+      return;
+    }
+    this.multi.propose(PLOTS[at].id, plot.circuit);
+  }
+
   /** La course sur sa propre piste */
   launchArchipel(rules: ArchipelRaceRules) {
     const id = this.archipel.prepareRace();
@@ -1273,11 +1314,15 @@ export class HubPageComponent implements OnDestroy {
       this.sfx.play("back");
       return;
     }
-    this.launching = true;
     // (le kart sur sa piste : c'est là qu'il revient après la course)
     if (!this.archipel.tryTrack()) {
       this.archipel.close();
     }
+    // (des amis sur l'île : ils sont invités)
+    if (this.openLobby(id)) {
+      return;
+    }
+    this.launching = true;
     void this.hub
       .startRace(id, { ...this.state.raceRules(), ...rules })
       .then((started) => {
@@ -1552,20 +1597,23 @@ export class HubPageComponent implements OnDestroy {
       return false;
     }
     const listed = CIRCUITS.find((circuit) => circuit.id === id);
+    const plot = this.plotAt(id);
     const opened = this.multi.openLobby(
       id,
       course.name,
       {
         cc: this.state.difficulty().value,
-        laps: listed?.laps ?? RACE_RULES.laps ?? 3,
-        // (the objects: yes by default, as alone)
-        items: true,
-        ai: true,
+        laps: plot?.laps ?? listed?.laps ?? RACE_RULES.laps ?? 3,
+        // (the objects: yes by default, as alone; an island's: as its owner likes)
+        items: plot?.items ?? true,
+        ai: plot ? plot.opponents > 0 : true,
       },
       course.grid.length,
       (count, players) => this.hub.pickAis(count, players)
     );
     if (opened) {
+      // (une proposition prise pendant qu'on construisait)
+      this.archipel.close();
       this.hub.setPaused(true, true);
     }
     return opened;
@@ -1640,6 +1688,7 @@ export class HubPageComponent implements OnDestroy {
     this.teleporting.set(false);
     this.arenaChoice.set(null);
     this.raceChoice.set(null);
+    this.archipel.close();
     if (this.pauseOpen()) {
       this.resume();
     }

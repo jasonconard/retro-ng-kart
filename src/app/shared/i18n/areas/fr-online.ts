@@ -157,6 +157,7 @@ export const FR_ONLINE = {
   "online.proposal.from": "Proposition de {name}",
   "online.proposal.atArena": "{name} est à l'entrée de l'arène",
   "online.proposal.atCircuit": "{name} est à l'entrée du circuit",
+  "online.proposal.onIsle": "{name} veut courir sur ton île",
   "online.proposal.distance": "à {distance} de toi",
   "online.proposal.yes": "On y va tous",
   "online.proposal.no": "Pas maintenant",

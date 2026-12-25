@@ -1,6 +1,7 @@
 /** Les textes français de l'archipel (pages/hub/archipel) */
 export const FR_ARCHIPEL = {
   "arch.mine": "Mon archipel",
+  "arch.of": "Chez {name}",
   "arch.new.first": "Mon île",
   "arch.new.other": "Mon île {n}",
   "arch.home.sea": "Mer du sud",
@@ -25,6 +26,12 @@ export const FR_ARCHIPEL = {
   "arch.home.buy": "Acheter",
   "arch.home.sure": "Confirmer l'achat",
   "arch.home.isles": "Tes îles · {n} / {total}",
+  "arch.home.theirs": "Ses îles · {n}",
+  "arch.home.online": "En ligne",
+  "arch.home.share":
+    "Tes amis voient tes îles quand ils rejoignent ta partie. Ils visitent et courent, toi seul construis.",
+  "arch.home.visit":
+    "Ce sont les îles de {name}. Promène-toi, propose une course ! Tu retrouveras les tiennes à la fin de la partie.",
   "arch.home.build": "Construire {name}",
   "arch.home.go": "Aller sur {name}",
   "arch.back": "Quitter",
@@ -224,6 +231,8 @@ export const FR_ARCHIPEL = {
   "arch.race.noCoins": "Pas de pièces à gagner sur tes propres circuits.",
   "arch.site.build": "Construire",
   "arch.site.run": "Courir",
+  "arch.site.propose": "Proposer une course",
+  "arch.site.enterPropose": "Entrée : proposer une course",
   "arch.site.home": "Rentrer",
   "arch.site.enterBuild": "Entrée : construire",
   "arch.map.text":
@@ -231,7 +240,9 @@ export const FR_ARCHIPEL = {
   "arch.map.go": "Y aller",
   "arch.map.open": "Voir mes îles",
   "arch.map.isles": "{n} sur {total} · {names}",
-  "arch.map.online": "Fermé pendant une partie en ligne.",
+  "arch.map.see": "Voir ses îles",
+  "arch.map.visit":
+    "Les îles de {name}, le temps de la partie. Tu retrouveras les tiennes ensuite.",
   "arch.ferry": "Bateau-navette",
   "arch.ferry.enter": "Entrée : embarquer",
   "arch.ferry.go": "Embarquer",

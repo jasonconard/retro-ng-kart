@@ -67,7 +67,7 @@ export class MapSideComponent {
   readonly challenges = inject(ChallengeService);
   readonly islandPercent = inject(BossService).islandPercent;
   readonly multi = inject(MultiService);
-  private readonly archipelago = inject(ArchipelService);
+  readonly archipelago = inject(ArchipelService);
   readonly prelude = inject(PreludeService);
   private readonly i18n = inject(I18nService);
 
@@ -83,7 +83,11 @@ export class MapSideComponent {
   readonly isles = computed(() =>
     this.i18n.t("arch.map.isles", {
       n: this.archipelago.count(),
-      total: PLOTS.length,
+      // (chez un ami : les siennes, sans celles à acheter)
+      total:
+        this.archipelago.host() === null
+          ? PLOTS.length
+          : this.archipelago.count(),
       names: this.archipelago
         .plots()
         .map(({ name }) => name)
@@ -94,6 +98,11 @@ export class MapSideComponent {
 
   readonly place = computed(() => {
     const hud = this.hub.hud();
+    // (sur une des îles construites : l'archipel, et son nom)
+    const plot = this.archipelago.plots()[this.hub.plotHere()];
+    if (plot) {
+      return { area: this.archipelago.title(), name: plot.name };
+    }
     return {
       area: hud.biome,
       name: hud.site?.name ?? this.i18n.t("island.islandOne"),

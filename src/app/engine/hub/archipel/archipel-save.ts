@@ -302,12 +302,27 @@ export function readArchipel(
 const text = (grid: LandGrid | null) =>
   grid && !isEmpty(grid) ? packGrid(grid) : null;
 
+const plotText = (plot: PlotSave): PlotText => ({
+  ...plot,
+  soft: text(plot.soft),
+  paint: text(plot.paint),
+});
+
 export const writeArchipel = (plots: readonly PlotSave[]): string =>
   JSON.stringify({
     format: ARCHIPEL_FORMAT,
-    plots: plots.map((plot) => ({
-      ...plot,
-      soft: text(plot.soft),
-      paint: text(plot.paint),
-    })),
+    plots: plots.map((plot) => plotText(plot)),
   } satisfies ArchipelSave);
+
+/** Une île seule, pour les amis en ligne (multi/multi-isles.ts) */
+export const writePlot = (plot: PlotSave): string =>
+  JSON.stringify(plotText(plot));
+
+/** Une île reçue d'un ami, relue comme les siennes ; illisible : une île nue */
+export function readSharedPlot(raw: string, name: string): PlotSave {
+  try {
+    return readPlot(JSON.parse(raw), name);
+  } catch {
+    return newPlot(name);
+  }
+}

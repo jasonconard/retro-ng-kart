@@ -60,19 +60,23 @@
 
 <!-- L'archipel : ses îles à construire -->
 <section [appStagger]="2" class="card archipel">
-  <span class="eyebrow">{{ "arch.mine" | t }}</span>
+  <span class="eyebrow">{{ archipelago.title() }}</span>
   <b class="name">{{ isles() }}</b>
   <span class="detail">{{
-    (multi.active() ? "arch.map.online" : "arch.map.text") | t
+    archipelago.host() === null
+      ? ("arch.map.text" | t)
+      : ("arch.map.visit" | t: { name: archipelago.host()! })
   }}</span>
   <button
     type="button"
     class="cta"
     data-sfx="confirm"
-    [disabled]="multi.active() || prelude.active()"
+    [disabled]="prelude.active()"
     (click)="archipel.emit()"
   >
-    <app-icon name="ship" />{{ "arch.map.open" | t }}
+    <app-icon name="ship" />{{
+      (archipelago.host() === null ? "arch.map.open" : "arch.map.see") | t
+    }}
   </button>
 </section>
 

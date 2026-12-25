@@ -3,6 +3,7 @@ import type { FR_ARCHIPEL } from "./fr-archipel";
 /** The English texts of the archipelago (every key of fr-archipel.ts) */
 export const EN_ARCHIPEL: Record<keyof typeof FR_ARCHIPEL, string> = {
   "arch.mine": "My archipelago",
+  "arch.of": "{name}'s islands",
   "arch.new.first": "My island",
   "arch.new.other": "My island {n}",
   "arch.home.sea": "South sea",
@@ -27,6 +28,12 @@ export const EN_ARCHIPEL: Record<keyof typeof FR_ARCHIPEL, string> = {
   "arch.home.buy": "Buy",
   "arch.home.sure": "Confirm",
   "arch.home.isles": "Your islands · {n} / {total}",
+  "arch.home.theirs": "Their islands · {n}",
+  "arch.home.online": "Online",
+  "arch.home.share":
+    "Friends see your islands when they join your party. They visit and race; only you can build.",
+  "arch.home.visit":
+    "These are {name}'s islands. Look around, suggest a race! Yours are back when the party ends.",
   "arch.home.build": "Build {name}",
   "arch.home.go": "Go to {name}",
   "arch.back": "Leave",
@@ -225,6 +232,8 @@ export const EN_ARCHIPEL: Record<keyof typeof FR_ARCHIPEL, string> = {
   "arch.race.noCoins": "No coins to win on your own circuits.",
   "arch.site.build": "Build",
   "arch.site.run": "Race",
+  "arch.site.propose": "Suggest a race",
+  "arch.site.enterPropose": "Enter: suggest a race",
   "arch.site.home": "Go back",
   "arch.site.enterBuild": "Enter: build",
   "arch.map.text":
@@ -232,7 +241,9 @@ export const EN_ARCHIPEL: Record<keyof typeof FR_ARCHIPEL, string> = {
   "arch.map.go": "Go there",
   "arch.map.open": "See my islands",
   "arch.map.isles": "{n} of {total} · {names}",
-  "arch.map.online": "Closed during an online party.",
+  "arch.map.see": "See their islands",
+  "arch.map.visit":
+    "{name}'s islands, for this party. Yours are back afterwards.",
   "arch.ferry": "Ferry",
   "arch.ferry.enter": "Enter: board",
   "arch.ferry.go": "Board",

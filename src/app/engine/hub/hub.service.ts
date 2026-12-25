@@ -206,6 +206,7 @@ import {
   plotCorner,
   plotNear,
   plotRegion,
+  plotSea,
   plotShore,
 } from "./archipel/plot";
 import { PlotsFar, farPlot } from "./archipel/plot-far";
@@ -979,6 +980,8 @@ const SAFE_PORTAL = 60;
  */
 const PASSAGE_REACH = 240;
 const PASSAGE_HALF = 40;
+/** Le sol d'une île construite change sous le kart d'au moins ça (px) : reposé dessus */
+const PLOT_STEP = 2;
 /** Wading through the shallows (island.ts wadeAt, hub-wade.ts): how fast the kart sinks to its depth (ms) */
 const WADE_SINK_SMOOTHING = 120;
 /**
@@ -2489,6 +2492,8 @@ export class HubService implements HubDebugHost {
 
   /** L'archipel (archipel/) : les îles construites, leurs vues du ciel ; null : pas prêt */
   archipel: HubArchipel | null = null;
+  /** Le nom d'une île construite (archipel.service.ts) */
+  plotName: ((at: number) => string) | null = null;
   /** L'archipel prêt : ses îles enregistrées à poser (archipel.service.ts) */
   onArchipel: (() => void) | null = null;
   /** Ce qu'on veut voir sur chaque emplacement, ce qui reste à y refaire */
@@ -2496,9 +2501,11 @@ export class HubService implements HubDebugHost {
 
   /** Autant d'îles à soi, les premières ; les autres emplacements restent la mer */
   ownPlots(count: number) {
-    for (let k = 0; k < count; k++) {
+    for (let k = 0; k < this.plotWorks.length; k++) {
       const work = this.plotWorks[k];
-      if (!work.open) {
+      if (k >= count) {
+        this.closePlot(k);
+      } else if (!work.open) {
         work.open = true;
         work.far = true;
         if (this.island?.info.id === "island1") {
@@ -2515,6 +2522,49 @@ export class HubService implements HubDebugHost {
   private openPlot(island: Island, k: number) {
     const { i, j } = plotCorner(island.info, PLOTS[k]);
     island.setPatch(PLOTS[k].id, i, j, () => this.plotRegion(island.info, k));
+  }
+
+  /** Une île de moins (en ligne : celles d'un ami, puis les siennes) : la mer revient */
+  private closePlot(k: number) {
+    if (!this.plotWorks[k].open) {
+      return;
+    }
+    // (le kart dessus : ramené au ponton de la grande île)
+    if (this.plotHere() === k && !this.race) {
+      this.toPier(HOME);
+    }
+    const plot = PLOTS[k];
+    this.plotWorks[k] = new PlotWork(plot.coast);
+    const { island } = this;
+    if (island?.info.id !== "island1") {
+      return;
+    }
+    if (island.removePatch(plot.id)) {
+      this.chunks.redo(plotBox(plot));
+      this.propsMoved = true;
+      this.grass?.invalidate();
+      this.shadows?.invalidate();
+    }
+    this.water?.unshore(plotSea(island.info, plot));
+  }
+
+  /** Les décors d'une île enlevée, à retirer à l'image suivante */
+  private propsMoved = false;
+
+  /**
+   * Une île telle qu'on la veut, tout de suite : une course y commence (une île reçue
+   * d'un ami vient peut-être d'arriver)
+   */
+  settlePlot(k: number) {
+    const { archipel, player } = this;
+    const work = this.plotWorks[k];
+    if (!archipel || !this.island || !player) {
+      return;
+    }
+    // (un pas chacun : le sol, ce qui y pousse, la piste, l'image de loin, les rives)
+    for (let step = 0; step < 8 && work.waiting(false); step++) {
+      this.workOnPlot(k, player.x, player.y);
+    }
   }
 
   /** L'île achetée sort de l'eau, sous la caméra de l'accueil */
@@ -2549,6 +2599,10 @@ export class HubService implements HubDebugHost {
     if (!archipel || !island || this.chunks.busy) {
       return;
     }
+    if (this.propsMoved) {
+      this.propsMoved = false;
+      this.props.update(x, y, true);
+    }
     for (let k = 0; k < this.plotWorks.length; k++) {
       if (this.plotWorks[k].waiting(archipel.building)) {
         this.workOnPlot(k, x, y);
@@ -2567,6 +2621,7 @@ export class HubService implements HubDebugHost {
       if (work.fresh || !sameLand(was, land)) {
         archipel.setLand(k, land);
         const before = island.patch(plot.id);
+        const stood = this.stoodOn(k);
         if (island.refreshPatch(plot.id)) {
           const after = island.patch(plot.id);
           // (achetée à l'instant : tout son terrain, sur la mer)
@@ -2587,6 +2642,7 @@ export class HubService implements HubDebugHost {
         work.fresh = false;
         work.planted = false;
         work.far = true;
+        this.keepSafe(k, stood);
         return;
       }
     }
@@ -2631,6 +2687,50 @@ export class HubService implements HubDebugHost {
       work.shore = false;
       this.water.reshore([plotShore(island.info, plot, archipel.landAt(k))]);
     }
+  }
+
+  /** Le sol sous le kart posé sur cette île (px) ; null : il n'y est pas, ou en l'air */
+  private stoodOn(k: number): number | null {
+    const { archipel, island, player } = this;
+    if (!player || this.race || archipel.aloft || this.plotHere() !== k) {
+      return null;
+    }
+    const ground = island.heightAt(player.x, player.y);
+    return island.isWater(player.x, player.y) ||
+      Math.abs(player.h - ground) > PLOT_STEP
+      ? null
+      : ground;
+  }
+
+  /**
+   * Le sol d'une île a changé, peut-être sous le kart (celle d'un ami qui construit ;
+   * `stood` : sa hauteur d'avant) : reposé dessus, au pied du ponton s'il n'y a plus que
+   * de l'eau ; et tombé à l'eau plus tard, il ne revient pas là où elle est montée
+   */
+  private keepSafe(k: number, stood: number | null) {
+    const { archipel, island, player } = this;
+    const { x, y } = this.safe;
+    if (plotNear(x, y, archipel.count, 0) === k && island.isWater(x, y)) {
+      this.safe = landing(PLOTS[k].id);
+    }
+    if (stood === null || !player) {
+      return;
+    }
+    if (island.isWater(player.x, player.y)) {
+      this.toPier(PLOTS[k].id);
+    } else if (
+      Math.abs(island.heightAt(player.x, player.y) - stood) > PLOT_STEP
+    ) {
+      this.terrain?.attend(island.heightAt(player.x, player.y));
+      this.racerService.resetHeight(player);
+      this.cameraGround = player.h;
+    }
+  }
+
+  /** Le kart au pied de ce ponton, sans qu'on l'ait demandé */
+  private toPier(dock: DockId) {
+    const { x, y, rotation } = landing(dock);
+    void this.teleport(x, y, rotation, true);
   }
 
   /** Le ponton de la navette où se trouve le kart ; null : aucun */
@@ -9029,7 +9129,7 @@ export class HubService implements HubDebugHost {
       fog.near = near;
       fog.far = far;
       this.colosseView?.haze(fog);
-      this.archipel?.clear(fog);
+      this.archipel?.thin(fog);
     }
     (this.farScene.background as Color).copy(sky.skyHorizon);
     // (the mist: none under the rock, the mine's shade on)
@@ -9276,6 +9376,11 @@ export class HubService implements HubDebugHost {
     if (!island || !buffer.sample(performance.now(), at)) {
       return "";
     }
+    // (sur une des îles construites : son nom, connu de l'archipel)
+    const plot = plotNear(at.x, at.y, this.archipel?.count ?? 0, PIER_REACH);
+    if (plot >= 0) {
+      return this.plotName?.(plot) ?? "";
+    }
     const deep = deepSeenFromIsland(at.x, at.y);
     if (deep) {
       return deepZoneName(deep.zone, this.i18n.language() === "en");
@@ -9360,7 +9465,9 @@ export class HubService implements HubDebugHost {
    * flies; null: no such site, no island)
    */
   distanceToSite(id: string): number | null {
-    const site = this.island?.info.sites.find((s) => s.id === id);
+    const site =
+      PLOTS.find((plot) => plot.id === id) ??
+      this.island?.info.sites.find((s) => s.id === id);
     // (au grand fond : depuis la mer de son passage)
     const from = this.position();
     if (!site || !from) {
@@ -11109,6 +11216,9 @@ export class HubService implements HubDebugHost {
           (y0 + y1) / 2,
           Math.hypot(x1 - x0, y1 - y0) / 2 + RACE_GROUND_MARGIN
         );
+      }
+      if (isPlot(course.id)) {
+        this.settlePlot(PLOTS.findIndex(({ id }) => id === course.id));
       }
       // (the eagle's rocks: the island's own, or put up for the debug's arena)
       if (boss?.info.id === "aigle" && !boss.arena.aerie && this.farScene) {

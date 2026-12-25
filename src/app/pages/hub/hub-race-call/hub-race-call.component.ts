@@ -17,6 +17,7 @@ import {
 } from "../../../engine/multi/multi-race";
 import { MultiService } from "../../../engine/multi/multi.service";
 import { RaceSettings } from "../../../engine/multi/multi-protocol";
+import { isPlot } from "../../../engine/hub/archipel/plot";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import {
   I18nService,
@@ -147,6 +148,8 @@ export class HubRaceCallComponent {
   });
 
   /** The proposal's circuit, how far from this player (« à 3,4 km de toi »), as it drives */
+  /** Une des îles construites de l'hôte (hub/archipel) */
+  readonly onIsle = isPlot;
   readonly distance = computed(() => {
     const proposal = this.proposal();
     this.now();
