@@ -1,8 +1,5 @@
 import type { Decor } from "../../../engine/hub/archipel/decor";
-import {
-  DecorFamily,
-  decorInfo,
-} from "../../../engine/hub/archipel/decor-catalog";
+import { decorInfo } from "../../../engine/hub/archipel/decor-catalog";
 import {
   LIQUID,
   Land,
@@ -10,6 +7,7 @@ import {
   shoreOf,
 } from "../../../engine/hub/archipel/land";
 import { PAINTS, Paint, gridAt } from "../../../engine/hub/archipel/paint";
+import { farDecorColor } from "../../../engine/hub/archipel/plot-far";
 import { PLOT_SIZE } from "../../../engine/hub/archipel/plot-shape";
 
 /**
@@ -54,27 +52,6 @@ const LAVA: Rgb = [255, 118, 40];
 /** L'ombre d'une pente : autant de clarté pour un px de haut sur un px de long */
 const SHADE = 0.55;
 
-/** Les décors vus du ciel : un rond de cette couleur, par famille ; les petits, rien */
-const DECOR: Record<DecorFamily, string | null> = {
-  trees: "#3f7f3c",
-  rocks: "#8b877f",
-  houses: "#b4503c",
-  flowers: null,
-  party: "#e0ab45",
-  trackside: null,
-  big: "#7d6a63",
-};
-/** Certains arbres ont leur couleur à eux */
-const OWN: Record<string, string> = {
-  sakura: "#e58fb4",
-  snowPine: "#8fb0a6",
-  autumnTree: "#c9722f",
-  ghostTree: "#a9bccb",
-  deadTree: "#6d6058",
-  toadstool: "#cf4436",
-  giantShroom: "#7a58d8",
-  dwarfBirch: "#b3622f",
-};
 const DECOR_SHADOW = "rgba(20, 35, 30, 0.35)";
 /** Un petit arbre reste un point (pixels de l'image) */
 const LEAST_DOT = 1.3;
@@ -129,8 +106,8 @@ export function plotPicture(
 export const dotsOf = (decor: readonly Decor[]) =>
   decor
     .flatMap((one) => {
-      const { family, reach } = decorInfo(one.kind);
-      const color = OWN[one.kind] ?? DECOR[family];
+      const { reach } = decorInfo(one.kind);
+      const color = farDecorColor(one.kind);
       return color
         ? [
             {

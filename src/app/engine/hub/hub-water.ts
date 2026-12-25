@@ -167,7 +167,7 @@ export interface HubWaterGridOptions {
   cell: number;
 }
 
-const WATER_UNIFORMS = {
+export const WATER_UNIFORMS = {
   uWaterTime: { value: 0 },
   uShore: { value: null as Texture | null },
   /** Map xy -> the shore map's uv: scale, offset (half a texel: a texel is a point) */
@@ -177,6 +177,8 @@ const WATER_UNIFORMS = {
   uShoreUnit: { value: 1 },
   /** Where the waves fade out (px from the camera) */
   uWaveFar: { value: 1500 },
+  /** Le bleu profond loin des terres ; 0 : le bleu du large partout (HubWater.whole) */
+  uDeepSea: { value: 1 },
   /**
    * The waves calmed around the kart: its world xy, how much (0..1) ; w : la part du
    * style dessiné de l'eau (étape 3d, 0 éteint ; setWaterStyle)
@@ -475,7 +477,7 @@ export function seaWaveDrop(
   return (1 - w) * amp;
 }
 
-/** Un morceau de l'image des distances : ses pixels, où il commence, sa largeur */
+/** Un morceau de l'image des distances : ses pixels, où il commence, sa taille */
 export interface ShorePart {
   rgba: Uint8ClampedArray;
   left: number;
@@ -494,20 +496,21 @@ function partBox(
   const offset = WATER_UNIFORMS.uShoreOffset.value;
   const column = (x: number) => (x * scale.x + offset.x) * width - 0.5;
   const row = (y: number) => (y * scale.y + offset.y) * height - 0.5;
-  const left = Math.max(0, Math.ceil(column(x0)));
-  const top = Math.max(0, Math.ceil(row(y0)));
+  // (ses bords restent au large : passé la carte, l'image y est étirée sans fin)
+  const left = Math.max(1, Math.ceil(column(x0)));
+  const top = Math.max(1, Math.ceil(row(y0)));
   return {
     left,
     top,
-    width: Math.min(width - 1, Math.floor(column(x1))) - left + 1,
-    height: Math.min(height - 1, Math.floor(row(y1))) - top + 1,
+    width: Math.min(width - 2, Math.floor(column(x1))) - left + 1,
+    height: Math.min(height - 2, Math.floor(row(y1))) - top + 1,
   };
 }
 
 /**
  * Le rivage d'une île construite écrit dans l'image des distances (large de `width`,
- * haute de `height` ; ici, un morceau), aux mêmes valeurs : 128 sur la côte, plus en
- * mer (l'échelle des uniformes)
+ * haute de `height` ; ici, un morceau, ce qui en déborde ignoré), aux mêmes valeurs :
+ * 128 sur la côte, plus en mer (l'échelle des uniformes)
  */
 export function patchShore(
   part: ShorePart,
@@ -519,14 +522,13 @@ export function patchShore(
   const scale = WATER_UNIFORMS.uShoreScale.value;
   const offset = WATER_UNIFORMS.uShoreOffset.value;
   const unit = WATER_UNIFORMS.uShoreUnit.value;
-  const {
-    left,
-    top,
-    width: columns,
-    height: rows,
-  } = partBox(box, width, height);
-  for (let j = top; j < top + rows; j++) {
-    for (let i = left; i < left + columns; i++) {
+  const mine = partBox(box, width, height);
+  const left = Math.max(part.left, mine.left);
+  const top = Math.max(part.top, mine.top);
+  const right = Math.min(part.left + part.width, mine.left + mine.width);
+  const bottom = Math.min(part.top + part.height, mine.top + mine.height);
+  for (let j = top; j < bottom; j++) {
+    for (let i = left; i < right; i++) {
       const x = ((i + 0.5) / width - offset.x) / scale.x;
       const y = ((j + 0.5) / height - offset.y) / scale.y;
       const value = 128 + distance(x, y) / unit;
@@ -560,14 +562,16 @@ export class HubWater {
   private readonly plane: Mesh;
   private readonly holeCenter = new Vector2();
   private readonly holeHalf = { value: 0 };
+  /** La moitié du trou où passent les vagues proches (px) */
+  private readonly wavesHalf: number;
   private readonly cell: number;
   /** The ridden waves' clock (s: tick) */
   private rideTime = 0;
   /** The shore map's distances (its red, read back once it has loaded; null before) */
   private shoreRed: Uint8Array | null = null;
-  /** L'image des distances retouchée (reshore) ; ses morceaux tels qu'avant */
+  /** L'image des distances retouchée (reshore) ; ses distances sans les îles construites */
   private shoreImage: CanvasRenderingContext2D | null = null;
-  private readonly plainShore = new Map<string, ImageData>();
+  private plainShore: Uint8Array | null = null;
   private shoreWidth = 0;
   private shoreHeight = 0;
   /** The box the sea is not drawn over by default (the lab's pit and its ramp) */
@@ -640,7 +644,8 @@ export class HubWater {
     this.waves = new Mesh(grid(cells, options.cell, true), this.seaMaterial);
     this.waves.position.z = level;
     this.waves.frustumCulled = false;
-    this.holeHalf.value = options.half - options.cell * 2;
+    this.wavesHalf = options.half - options.cell * 2;
+    this.holeHalf.value = this.wavesHalf;
     this.planeMaterial = waterMaterial(false, {
       center: this.holeCenter,
       half: this.holeHalf,
@@ -682,50 +687,62 @@ export class HubWater {
       return null;
     }
     this.shoreImage = context;
-    this.patchAll();
+    this.plainShore = new Uint8Array(red);
+    this.patch(this.patches);
     return canvas;
   }
 
-  /** Les côtes des îles construites ont changé (une crique) : l'image des vagues suit */
+  /**
+   * Ces côtes d'îles construites ont changé (une crique, une île de plus) : l'image des
+   * vagues suit
+   */
   reshore(patches: readonly ShorePatch[]) {
-    this.patches = patches;
+    const boxes = new Set(patches.map(({ box }) => box.join(" ")));
+    this.patches = [
+      ...this.patches.filter(({ box }) => !boxes.has(box.join(" "))),
+      ...patches,
+    ];
     if (this.shoreImage) {
-      this.patchAll();
+      this.patch(patches);
       WATER_UNIFORMS.uShore.value.needsUpdate = true;
     }
   }
 
-  /** Chaque île construite écrite dans l'image, sur ce qu'elle disait d'abord */
-  private patchAll() {
-    const { shoreImage, shoreRed, shoreWidth, shoreHeight } = this;
-    for (const patch of this.patches) {
+  /**
+   * Vue de très haut (l'accueil de l'archipel) : le plan du large partout, sans le trou
+   * où passent les vagues, d'un seul bleu clair (design/roam-riders.pen)
+   */
+  set whole(whole: boolean) {
+    this.holeHalf.value = whole ? 0 : this.wavesHalf;
+    WATER_UNIFORMS.uDeepSea.value = whole ? 0 : 1;
+  }
+
+  /**
+   * Les environs de ces îles construites refaits dans l'image : ce qu'elle disait
+   * d'abord, puis chaque île qui y touche (la plus proche côte l'emporte)
+   */
+  private patch(patches: readonly ShorePatch[]) {
+    const { shoreImage, shoreRed, plainShore, shoreWidth, shoreHeight } = this;
+    for (const patch of patches) {
       const { left, top, width, height } = partBox(
         patch.box,
         shoreWidth,
         shoreHeight
       );
-      const key = patch.box.join(" ");
-      let plain = this.plainShore.get(key);
-      if (!plain) {
-        plain = shoreImage.getImageData(left, top, width, height);
-        this.plainShore.set(key, plain);
-      }
-      const pixels = new ImageData(
-        new Uint8ClampedArray(plain.data),
-        width,
-        height
-      );
+      const pixels = shoreImage.getImageData(left, top, width, height);
       const rgba = pixels.data;
-      patchShore(
-        { rgba, left, top, width, height },
-        shoreWidth,
-        shoreHeight,
-        patch
-      );
+      const texel = (k: number) =>
+        (top + Math.floor(k / width)) * shoreWidth + left + (k % width);
+      for (let k = 0; k < width * height; k++) {
+        rgba[k * 4] = plainShore[texel(k)];
+      }
+      const part = { rgba, left, top, width, height };
+      for (const one of this.patches) {
+        patchShore(part, shoreWidth, shoreHeight, one);
+      }
       shoreImage.putImageData(pixels, left, top);
       for (let k = 0; k < width * height; k++) {
-        const at = (top + Math.floor(k / width)) * shoreWidth + left;
-        shoreRed[at + (k % width)] = rgba[k * 4];
+        shoreRed[texel(k)] = rgba[k * 4];
       }
     }
   }

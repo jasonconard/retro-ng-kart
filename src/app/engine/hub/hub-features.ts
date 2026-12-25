@@ -219,8 +219,8 @@ interface Group {
 
 export class HubFeatures {
   private readonly groups: Group[];
-  /** The built track's (`setBuilt`) */
-  private made: Group | null = null;
+  /** The built tracks' (`setBuilt`), an island each */
+  private readonly made: (Group | null)[] = [];
   private shown = false;
 
   constructor(
@@ -256,19 +256,20 @@ export class HubFeatures {
   }
 
   /**
-   * The archipelago's built track's (archipel/track-extras.ts) in the place of its
-   * last ones, built as the kart comes near, as any circuit's (at once while its
-   * building is open: `building`); null: none
+   * An archipelago's built track's (archipel/track-extras.ts; `island`: its rank) in
+   * the place of its last ones, built as the kart comes near, as any circuit's (at once
+   * while its building is open: `building`); null: none
    */
-  setBuilt(features: HubCircuitFeatures | null) {
-    const at = this.groups.indexOf(this.made);
+  setBuilt(island: number, features: HubCircuitFeatures | null) {
+    const at = this.groups.indexOf(this.made[island] ?? null);
     if (at >= 0) {
       this.release(this.groups[at]);
       this.groups.splice(at, 1);
     }
-    this.made = features && this.groupOf(features);
-    if (this.made) {
-      this.groups.push(this.made);
+    const made = features && this.groupOf(features);
+    this.made[island] = made;
+    if (made) {
+      this.groups.push(made);
       this.buildMade();
     }
   }
@@ -283,9 +284,13 @@ export class HubFeatures {
   }
 
   private buildMade() {
-    const { made, shown } = this;
-    if (made && shown && !made.live && this.host.ready(made.features.box)) {
-      this.build(made);
+    if (!this.shown) {
+      return;
+    }
+    for (const made of this.made) {
+      if (made && !made.live && this.host.ready(made.features.box)) {
+        this.build(made);
+      }
     }
   }
 
@@ -424,7 +429,9 @@ export class HubFeatures {
         continue;
       }
       const time =
-        this.shown && group === this.made ? now : group.ticks * PHYSICS_STEP;
+        this.shown && this.made.includes(group)
+          ? now
+          : group.ticks * PHYSICS_STEP;
       group.traps?.render(now, time, racers as Racer[]);
       if (tint) {
         group.traps?.setLight(tint);

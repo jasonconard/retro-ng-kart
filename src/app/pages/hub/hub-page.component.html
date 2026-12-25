@@ -376,8 +376,14 @@
     </div>
   }
 
-  @if (archipel.screen() === "build") {
-    <app-archipel-build (closed)="archipel.close()" />
+  @if (archipel.screen() === "home") {
+    <app-archipel-home
+      (built)="buildPlot($event)"
+      (travelled)="toPlot($event)"
+      (closed)="archipel.close()"
+    />
+  } @else if (archipel.screen() === "build") {
+    <app-archipel-build (closed)="archipel.back()" />
   } @else if (archipel.screen() === "race") {
     <app-archipel-race
       (launched)="launchArchipel($event)"
@@ -390,7 +396,11 @@
       <span class="label">
         <span class="eyebrow">{{ "arch.ferry" | t }}</span>
         <b>{{
-          from === "home" ? archipel.name() : ("island.islandOne" | t)
+          from !== "home"
+            ? ("island.islandOne" | t)
+            : archipel.count() > 1
+              ? ("arch.mine" | t)
+              : archipel.name()
         }}</b>
       </span>
       <button class="go" type="button" data-sfx="confirm" (click)="board()">
@@ -722,7 +732,7 @@
         [joinCode]="multiCode()"
         (resumed)="resume()"
         (quit)="quitToTitle()"
-        (archipel)="openArchipel()"
+        (archipel)="openArchipelHome()"
       />
     }
   }

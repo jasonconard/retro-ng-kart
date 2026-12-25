@@ -18,6 +18,8 @@ import {
   CARNET_STORAGE_KEY,
   CarnetService,
 } from "../../../engine/hub/carnet/carnet.service";
+import { purse } from "../../../engine/hub/archipel/testing/purse";
+import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import { HubService } from "../../../engine/hub/hub.service";
 import { AudioService } from "../../../engine/services/audio.service";
 import {
@@ -55,7 +57,7 @@ function fakePad() {
 async function open(tab: "relief" | "biomes" | "decor", shapes: Shape[] = []) {
   localStorage.setItem(
     ARCHIPEL_STORAGE_KEY,
-    writeArchipel({ ...newPlot("Mon île"), pieces: ring(), shapes })
+    writeArchipel([{ ...newPlot("Mon île"), pieces: ring(), shapes }])
   );
   const view = { x: 0, y: 0, yaw: 0, pitch: 0, distance: 0 };
   const archipel = {
@@ -82,6 +84,7 @@ async function open(tab: "relief" | "biomes" | "decor", shapes: Shape[] = []) {
   const play = vi.fn();
   TestBed.configureTestingModule({
     providers: [
+      { provide: ChallengeService, useValue: purse() },
       {
         provide: HubService,
         useValue: {
@@ -89,6 +92,7 @@ async function open(tab: "relief" | "biomes" | "decor", shapes: Shape[] = []) {
           onArchipel: null,
           startBuilding: vi.fn(async () => true),
           stopBuilding: vi.fn(),
+          ownPlots: vi.fn(),
           setPlotLand: vi.fn(),
           setPlotDecor: vi.fn(),
         },

@@ -1,6 +1,8 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
+import { I18nService } from "../../../shared/i18n/i18n.service";
 import { CARNET_PLACES } from "../carnet/carnet-catalog";
 import { CarnetService } from "../carnet/carnet.service";
+import { ChallengeService } from "../challenges/challenge.service";
 import { HubService } from "../hub.service";
 import { lineLevel } from "../race/hub-race-data";
 import { forgetRecord } from "../race/race-rewards";
@@ -9,6 +11,7 @@ import {
   ARCHIPEL_STORAGE_KEY,
   PlotSave,
   cleanPlotName,
+  newPlot,
   readArchipel,
   writeArchipel,
 } from "./archipel-save";
@@ -21,6 +24,7 @@ import { PAINTS, Paint } from "./paint";
 import {
   LEVEL_HEIGHT,
   LEVEL_TOP,
+  PathPoint,
   Piece,
   PieceKind,
   Pose,
@@ -47,12 +51,11 @@ import type { TrackStyle } from "./track-decks";
 import { lineOf } from "./track-line";
 
 export type BuildTool = "place" | "pick" | "copy" | "erase";
-export type ArchipelScreen = "build" | "race";
+/** L'accueil (les cinq emplacements), la construction, le départ d'une course */
+export type ArchipelScreen = "home" | "build" | "race";
 /** Les onglets de la construction */
 export type BuildTab = "relief" | "biomes" | "track" | "decor";
 
-const [PLOT] = PLOTS;
-const NAME = "Mon île";
 /** Posé à l'écart, une pièce tourne d'autant (degrés) */
 const TURN_STEP = 45;
 /** Le kart essaie la piste à ce point de son tracé (16 px chacun) */
@@ -82,34 +85,86 @@ const planOf = ({ shapes, soft, paint, pieces }: LandPlan): LandPlan => ({
   pieces,
 });
 
+const buildOf = ({
+  pieces,
+  style,
+  shapes,
+  soft,
+  paint,
+  decor,
+}: PlotSave): Build => ({ pieces, style, shapes, soft, paint, decor });
+
+/** Le milieu de chaque suite de pièces d'une piste, gardé tant qu'elle ne change pas */
+const lines = new WeakMap<readonly Piece[], PathPoint[][]>();
+function linesOf(pieces: readonly Piece[]): PathPoint[][] {
+  const known =
+    lines.get(pieces) ?? runsOf(pieces).map(({ parts }) => lineOf(parts));
+  lines.set(pieces, known);
+  return known;
+}
+
+/** Une île pour les cartes : où elle est, ce qu'elle montre */
+export interface PlotSketch {
+  /** Son rang (plot.ts) */
+  at: number;
+  /** Le milieu de chaque suite de pièces (px depuis le milieu de l'île) */
+  lines: readonly (readonly { x: number; y: number }[])[];
+  style: TrackStyle;
+  land: Land;
+  decor: readonly Decor[];
+}
+
 /** Ces biomes-là se peignent dès l'arrivée ; les autres, une fois découverts */
 const FIRST_PAINTS: readonly Paint[] = ["meadow", "beach"];
 
 /**
- * L'île construite du joueur (cadrage du 2026-12-25) : ses pièces, les outils de la
- * construction, son enregistrement sur l'appareil. HubArchipel la dessine et la fait
- * rouler ; l'écran (pages/hub/archipel) la commande.
+ * Les îles construites du joueur (cadrage du 2026-12-25) : celles qu'il possède, leur
+ * achat, leur enregistrement sur l'appareil ; et l'île de maintenant (`at`), ses pièces,
+ * les outils de sa construction. HubArchipel les dessine et les fait rouler ; les écrans
+ * (pages/hub/archipel) les commandent.
  */
 @Injectable({ providedIn: "root" })
 export class ArchipelService {
   private readonly hub = inject(HubService);
   private readonly carnet = inject(CarnetService);
+  private readonly challenges = inject(ChallengeService);
+  private readonly i18n = inject(I18nService);
 
-  private readonly loaded = ArchipelService.load();
-  private readonly plot = signal<PlotSave>(this.loaded.plot);
-  private readonly history = new History<Build>({
-    pieces: this.loaded.plot.pieces,
-    style: this.loaded.plot.style,
-    shapes: this.loaded.plot.shapes,
-    soft: this.loaded.plot.soft,
-    paint: this.loaded.plot.paint,
-    decor: this.loaded.plot.decor,
-  });
+  private readonly loaded = this.load();
+  /** Les îles à soi ; celle de maintenant y attend d'être quittée (`plots`) */
+  private readonly owned = signal<readonly PlotSave[]>(this.loaded.plots);
+  /** L'île de maintenant, son rang (plot.ts) */
+  readonly at = signal(0);
+  private readonly plot = signal<PlotSave>(this.loaded.plots[0]);
+  private history = new History<Build>(buildOf(this.plot()));
   /** Un enregistrement mal compris : copié à part avant d'être remplacé */
   private unread = !this.loaded.known;
 
-  /** Le terrain gardé : celui d'avant un geste en cours (les cartes) */
-  private readonly kept = signal<LandPlan>(planOf(this.plot()));
+  /** Le terrain gardé de chaque île : celui d'avant un geste en cours (les cartes) */
+  private readonly plans: LandPlan[] = this.loaded.plots.map((plot) =>
+    planOf(plot)
+  );
+  private readonly kept = signal<LandPlan>(this.plans[0]);
+
+  /** Les îles à soi, toutes à jour */
+  readonly plots = computed<readonly PlotSave[]>(() =>
+    this.owned().map((plot, k) => (k === this.at() ? this.plot() : plot))
+  );
+  readonly count = computed(() => this.owned().length);
+  readonly id = computed(() => PLOTS[this.at()].id);
+  /** Le prochain emplacement à acheter ; null : on les a tous */
+  readonly next = computed(() => {
+    const at = this.count();
+    if (at >= PLOTS.length) {
+      return null;
+    }
+    const { price } = PLOTS[at];
+    return {
+      at,
+      price,
+      missing: Math.max(0, price - this.challenges.coins()),
+    };
+  });
 
   readonly pieces = computed<readonly Piece[]>(() => this.plot().pieces);
   readonly style = computed(() => this.plot().style);
@@ -146,13 +201,17 @@ export class ArchipelService {
   readonly canRedo = signal(false);
 
   readonly loop = computed(() => loopOf(this.pieces()));
-  /** La piste vue de haut, pour les cartes : le milieu de chaque suite de pièces */
-  readonly sketch = computed(() => ({
-    lines: runsOf(this.pieces()).map(({ parts }) => lineOf(parts)),
-    style: this.style(),
-    land: landFor(this.kept()),
-    decor: this.plot().decor,
-  }));
+  /** Ses îles vues de haut, pour les cartes */
+  readonly sketches = computed<PlotSketch[]>(() => {
+    const kept = this.kept();
+    return this.plots().map(({ pieces, style, decor }, at) => ({
+      at,
+      lines: linesOf(pieces),
+      style,
+      land: landFor(at === this.at() ? kept : this.plans[at]),
+      decor,
+    }));
+  });
   /** La longueur d'un tour (px), 0 : boucle ouverte */
   readonly length = computed(() => this.loop()?.length ?? 0);
   readonly levels = computed(
@@ -191,7 +250,7 @@ export class ArchipelService {
     view: () => this.hub.archipel ?? null,
     preview: (change) => {
       this.plot.update((plot) => ({ ...plot, ...change }) as PlotSave);
-      this.hub.setPlotLand(planOf(this.plot()), true);
+      this.hub.setPlotLand(this.at(), planOf(this.plot()), true);
     },
     apply: (change) => this.apply(change),
     known: this.known,
@@ -202,7 +261,7 @@ export class ArchipelService {
     save: this.plot,
     ground: () => ({ land: this.shownLand(), pieces: this.pieces() }),
     view: () => this.hub.archipel ?? null,
-    show: (decor, held) => this.hub.setPlotDecor(decor, held),
+    show: (decor, held) => this.hub.setPlotDecor(this.at(), decor, held),
     apply: (decor) => this.apply({ decor }),
     known: this.known,
   });
@@ -210,22 +269,79 @@ export class ArchipelService {
   private aim: Aim | null = null;
   /** L'écran par lequel on est entré */
   private entry: ArchipelScreen = "build";
+  /** Cet écran vient de l'accueil : « Retour » y ramène */
+  private fromHome = false;
 
-  /** La piste enregistrée posée sur l'île dès qu'elle est prête */
+  /** Les îles enregistrées posées dès que l'île est prête */
   attach() {
     const lay = () => {
-      this.hub.setPlotLand(this.kept(), false);
-      this.hub.setPlotDecor(this.plot().decor);
+      this.hub.archipel?.select(this.at());
+      this.plots().forEach(({ pieces, style, decor }, k) => {
+        this.hub.setPlotLand(k, this.plans[k], false);
+        this.hub.setPlotDecor(k, decor);
+        this.hub.archipel?.setTrack(pieces, style, k);
+      });
+      this.hub.ownPlots(this.count());
       this.lay();
     };
     this.hub.onArchipel = lay;
     lay();
   }
 
-  async open(screen: ArchipelScreen = "build"): Promise<boolean> {
+  /** L'île de maintenant : celle où l'on arrive, celle qu'on choisit */
+  select(at: number) {
+    if (at === this.at() || !PLOTS[at] || at >= this.count()) {
+      return;
+    }
+    this.drop();
+    this.owned.set(this.plots());
+    const plot = this.owned()[at];
+    this.at.set(at);
+    this.plot.set(plot);
+    this.kept.set(this.plans[at]);
+    this.history = new History<Build>(buildOf(plot));
+    this.canUndo.set(false);
+    this.canRedo.set(false);
+    this.hub.archipel?.select(at);
+    this.land.restored();
+    this.decor.restored();
+    this.lay();
+  }
+
+  /** Le prochain emplacement payé : une île neuve, à soi ; false : pas assez de pièces */
+  buy(): boolean {
+    const next = this.next();
+    if (!next || next.missing > 0 || !this.challenges.spend(next.price)) {
+      return false;
+    }
+    const plot = newPlot(this.nameAt(next.at));
+    this.plans.push(planOf(plot));
+    this.owned.set([...this.plots(), plot]);
+    this.save();
+    this.hub.setPlotLand(next.at, this.plans[next.at], false);
+    this.hub.setPlotDecor(next.at, plot.decor);
+    this.hub.ownPlots(this.count());
+    this.hub.risePlot(next.at);
+    return true;
+  }
+
+  /** L'accueil de l'archipel : ses cinq emplacements vus du ciel */
+  async openHome(): Promise<boolean> {
+    if (!(await this.hub.openPlots())) {
+      return false;
+    }
+    this.entry = "home";
+    this.fromHome = false;
+    this.show("home");
+    return true;
+  }
+
+  async open(screen: "build" | "race" = "build"): Promise<boolean> {
+    const fromHome = this.screen() === "home";
     if (!(await this.hub.startBuilding(this.pieces()))) {
       return false;
     }
+    this.fromHome = fromHome;
     this.entry = screen;
     this.show(screen);
     return true;
@@ -235,6 +351,9 @@ export class ArchipelService {
   back() {
     if (this.screen() === "race" && this.entry === "build") {
       this.show("build");
+    } else if (this.fromHome) {
+      this.drop();
+      void this.openHome();
     } else {
       this.close();
     }
@@ -468,7 +587,7 @@ export class ArchipelService {
   // ---- Le nom, la course ----
 
   rename(name: string) {
-    this.update({ name: cleanPlotName(name) || NAME });
+    this.update({ name: cleanPlotName(name) || this.nameAt(this.at()) });
   }
 
   renameCircuit(circuit: string) {
@@ -481,12 +600,8 @@ export class ArchipelService {
 
   /** La course de la boucle prête (HubService.startRace) ; null : pas de boucle */
   prepareRace(): string | null {
-    const ready = this.hub.archipel?.prepareRace(
-      PLOT.id,
-      this.circuit(),
-      this.loop()
-    );
-    return ready ? PLOT.id : null;
+    const ready = this.hub.archipel?.prepareRace(this.circuit(), this.loop());
+    return ready ? this.id() : null;
   }
 
   /** Le kart sur la piste, au départ (boucle ouverte : au début de la plus longue suite) */
@@ -666,16 +781,17 @@ export class ArchipelService {
     const moved = pieces !== this.pieces();
     if (moved) {
       // (une autre piste : ses temps ne valent plus)
-      forgetRecord(PLOT.id);
+      forgetRecord(this.id());
     }
     const track = moved || style !== this.style();
     this.update(build as Partial<PlotSave>);
     if (track) {
       this.lay();
     }
+    this.plans[this.at()] = plan;
     this.kept.set(plan);
-    this.hub.setPlotLand(plan, false);
-    this.hub.setPlotDecor(build.decor);
+    this.hub.setPlotLand(this.at(), plan, false);
+    this.hub.setPlotDecor(this.at(), build.decor);
     this.land.restored();
     this.decor.restored();
     this.pickUp(null);
@@ -699,6 +815,10 @@ export class ArchipelService {
 
   private update(change: Partial<PlotSave>) {
     this.plot.update((plot) => ({ ...plot, ...change }));
+    this.save();
+  }
+
+  private save() {
     try {
       if (this.unread) {
         const old = localStorage.getItem(ARCHIPEL_STORAGE_KEY);
@@ -707,17 +827,25 @@ export class ArchipelService {
         }
         this.unread = false;
       }
-      localStorage.setItem(ARCHIPEL_STORAGE_KEY, writeArchipel(this.plot()));
+      localStorage.setItem(ARCHIPEL_STORAGE_KEY, writeArchipel(this.plots()));
     } catch {
       // (pas de stockage : gardé le temps de la page)
     }
   }
 
-  private static load() {
+  /** Le nom d'une île qui n'en a pas */
+  private nameAt(at: number): string {
+    return at === 0
+      ? this.i18n.t("arch.new.first")
+      : this.i18n.t("arch.new.other", { n: at + 1 });
+  }
+
+  private load() {
+    const name = (at: number) => this.nameAt(at);
     try {
-      return readArchipel(localStorage.getItem(ARCHIPEL_STORAGE_KEY), NAME);
+      return readArchipel(localStorage.getItem(ARCHIPEL_STORAGE_KEY), name);
     } catch {
-      return readArchipel(null, NAME);
+      return readArchipel(null, name);
     }
   }
 }

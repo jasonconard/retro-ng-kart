@@ -6,6 +6,7 @@ import { Decor, MAX_DECOR, clampDecor, decorRoom } from "./decor";
 import { decorInfo } from "./decor-catalog";
 import { CATALOG, LEVEL_TOP, Piece, PieceKind, variantsOf } from "./pieces";
 import { LandGrid, PAINTS, isEmpty, packGrid, unpackGrid } from "./paint";
+import { PLOTS } from "./plot";
 import { PLOT_SIZE } from "./plot-shape";
 import { MAX_SHAPES, SHAPES, Shape, ShapeKind, clampShape } from "./shapes";
 import { MAX_PIECES } from "./track";
@@ -14,8 +15,11 @@ import { TRACK_STYLES, TrackStyle } from "./track-decks";
 export const ARCHIPEL_STORAGE_KEY = "retro-ng-kart.archipel";
 /** Une copie de ce qu'on n'a pas su lire, avant la première modification */
 export const ARCHIPEL_BACKUP_KEY = `${ARCHIPEL_STORAGE_KEY}.old`;
-/** 2 : le relief, les biomes, les décors ; 1 : la piste seule (relue telle quelle) */
-export const ARCHIPEL_FORMAT = 2;
+/**
+ * 3 : plusieurs îles, celles qu'on possède ; 2 : une seule, son relief, ses biomes, ses
+ * décors ; 1 : sa piste seule (relus tels quels)
+ */
+export const ARCHIPEL_FORMAT = 3;
 const OLDEST = 1;
 const NAME_LENGTH = 24;
 
@@ -46,6 +50,7 @@ type PlotText = Omit<PlotSave, "soft" | "paint"> & {
 
 export interface ArchipelSave {
   format: number;
+  /** Les îles à soi, dans l'ordre des emplacements (plot.ts) */
   plots: PlotText[];
 }
 
@@ -237,16 +242,39 @@ function readPlot(value: unknown, name: string): PlotSave {
   };
 }
 
+/** Tout ce qui était écrit de cette île a été compris */
+function understood(value: unknown, plot: PlotSave): boolean {
+  const saved = record(value);
+  if (!saved) {
+    return false;
+  }
+  const whole = (key: "pieces" | "shapes" | "decor") => {
+    const list = saved[key];
+    return !Array.isArray(list) || list.length === plot[key].length;
+  };
+  const grid = (key: "soft" | "paint") =>
+    typeof saved[key] !== "string" || plot[key] !== null;
+  return (
+    whole("pieces") &&
+    whole("shapes") &&
+    whole("decor") &&
+    grid("soft") &&
+    grid("paint")
+  );
+}
+
 /**
- * L'enregistrement relu. `known` : false quand il n'a pas été compris en entier
- * (abîmé, d'une version plus récente) : en garder une copie avant d'écrire
+ * Les îles à soi relues (la première est offerte : toujours là) ; `name` : celui d'une
+ * île sans nom, par son rang. `known` : false quand l'enregistrement n'a pas été
+ * compris en entier (abîmé, d'une version plus récente) : en garder une copie avant
+ * d'écrire
  */
 export function readArchipel(
   raw: string | null,
-  name: string
-): { plot: PlotSave; known: boolean } {
+  name: (at: number) => string
+): { plots: PlotSave[]; known: boolean } {
   if (raw === null) {
-    return { plot: newPlot(name), known: true };
+    return { plots: [newPlot(name(0))], known: true };
   }
   let value: Loose | null;
   try {
@@ -258,34 +286,28 @@ export function readArchipel(
     !within(value?.["format"], OLDEST, ARCHIPEL_FORMAT) ||
     !Array.isArray(value["plots"])
   ) {
-    return { plot: newPlot(name), known: false };
+    return { plots: [newPlot(name(0))], known: false };
   }
-  const [first] = value["plots"] as unknown[];
-  const plot = readPlot(first, name);
-  const saved = record(first) ?? {};
-  // (tout ce qui était écrit a été compris)
-  const whole = (key: "pieces" | "shapes" | "decor") => {
-    const list = saved[key];
-    return !Array.isArray(list) || list.length === plot[key].length;
-  };
-  const grid = (key: "soft" | "paint") =>
-    typeof saved[key] !== "string" || plot[key] !== null;
+  const saved = value["plots"] as unknown[];
+  const kept = saved.length > 0 ? saved.slice(0, PLOTS.length) : [null];
+  const plots = kept.map((plot, k) => readPlot(plot, name(k)));
   return {
-    plot,
+    plots,
     known:
-      whole("pieces") &&
-      whole("shapes") &&
-      whole("decor") &&
-      grid("soft") &&
-      grid("paint"),
+      saved.length <= PLOTS.length &&
+      plots.every((plot, k) => k >= saved.length || understood(saved[k], plot)),
   };
 }
 
 const text = (grid: LandGrid | null) =>
   grid && !isEmpty(grid) ? packGrid(grid) : null;
 
-export const writeArchipel = (plot: PlotSave): string =>
+export const writeArchipel = (plots: readonly PlotSave[]): string =>
   JSON.stringify({
     format: ARCHIPEL_FORMAT,
-    plots: [{ ...plot, soft: text(plot.soft), paint: text(plot.paint) }],
+    plots: plots.map((plot) => ({
+      ...plot,
+      soft: text(plot.soft),
+      paint: text(plot.paint),
+    })),
   } satisfies ArchipelSave);

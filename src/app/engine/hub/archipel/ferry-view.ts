@@ -2,7 +2,7 @@ import { type BufferGeometry, Mesh, type Scene } from "three";
 import type { LowPolyBuilder } from "../../world/lowpoly";
 import { lowPoly, quad } from "../progression/climb-models";
 import { tinyMaterial } from "../tiny/tiny-village-view";
-import { BERTHS } from "./ferry";
+import { DOCKS, berthOf } from "./ferry";
 
 /** Les bateaux de la navette se voient d'aussi près (px) */
 const SEEN = 1700;
@@ -120,11 +120,16 @@ function ferry(b: LowPolyBuilder) {
 export class FerryView {
   private readonly geometry: BufferGeometry = lowPoly(ferry, 41);
   private readonly material = tinyMaterial();
+  /** Celui de la grande île, puis celui de chaque emplacement */
   readonly boats: Mesh[];
+  /** Autant d'îles à soi : elles seules ont leur bateau */
+  count = 1;
 
   constructor(scene: Scene) {
-    this.boats = BERTHS.map(({ x, y, turn }) => {
+    this.boats = DOCKS.map((dock) => {
+      const { x, y, turn } = berthOf(dock);
       const mesh = new Mesh(this.geometry, this.material);
+      mesh.visible = false;
       mesh.position.set(x, -y, 0);
       mesh.rotation.z = turn;
       scene.add(mesh);
@@ -137,6 +142,7 @@ export class FerryView {
     let k = 0;
     for (const boat of this.boats) {
       boat.visible =
+        k <= this.count &&
         Math.hypot(boat.position.x - x, -boat.position.y - y) < SEEN;
       const t = time + k++ * 2.1;
       boat.position.z = 0.7 * Math.sin(t * 1.1);

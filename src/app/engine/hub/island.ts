@@ -2404,11 +2404,12 @@ export class Island implements TerrainProvider {
     return this.regions.get(this.key(rx, ry));
   }
 
-  /** Une île construite à la place d'une case de mer (relue à chaque chargement) */
+  /**
+   * Une île construite à la place d'une case de mer, relue à chaque chargement. La case
+   * déjà chargée reste la mer jusqu'à `refreshLocalRegion`
+   */
   setLocalRegion(rx: number, ry: number, make: () => LocalRegion) {
-    const key = this.key(rx, ry);
-    this.local.set(key, make);
-    this.regions.delete(key);
+    this.local.set(this.key(rx, ry), make);
   }
 
   /**
@@ -2417,12 +2418,11 @@ export class Island implements TerrainProvider {
    */
   refreshLocalRegion(rx: number, ry: number): boolean {
     const key = this.key(rx, ry);
-    const own = this.local.get(key);
-    if (!own || !this.regions.has(key)) {
+    const own = this.regions.has(key) ? this.ownRegion(rx, ry) : null;
+    if (!own) {
       return false;
     }
-    const { heights, attrs, shore, props } = own();
-    this.regions.set(key, this.regionOf(heights, attrs, shore, props));
+    this.regions.set(key, own);
     return true;
   }
 
@@ -2456,10 +2456,9 @@ export class Island implements TerrainProvider {
   }
 
   private async fetchRegion(rx: number, ry: number): Promise<IslandRegion> {
-    const own = this.local.get(this.key(rx, ry));
+    const own = this.ownRegion(rx, ry);
     if (own) {
-      const { heights, attrs, shore, props } = own();
-      return this.regionOf(heights, attrs, shore, props);
+      return own;
     }
     const name = `${this.base}r${rx}-${ry}`;
     const [bin, props] = await Promise.all([
@@ -2468,12 +2467,27 @@ export class Island implements TerrainProvider {
         .then((r) => (r.ok ? r.json() : []))
         .catch(() => []),
     ]);
+    // (une île achetée pendant que la mer se chargeait)
+    const late = this.ownRegion(rx, ry);
+    if (late) {
+      return late;
+    }
     const { heights, attrs, shore } = decodeRegion(
       bin,
       this.side,
       this.info.format
     );
     return this.regionOf(heights, attrs, shore, props as number[][]);
+  }
+
+  /** L'île construite de cette case (setLocalRegion) ; null : aucune */
+  private ownRegion(rx: number, ry: number): IslandRegion | null {
+    const own = this.local.get(this.key(rx, ry));
+    if (!own) {
+      return null;
+    }
+    const { heights, attrs, shore, props } = own();
+    return this.regionOf(heights, attrs, shore, props);
   }
 
   /** Une région, ses décors et leurs obstacles rangés */

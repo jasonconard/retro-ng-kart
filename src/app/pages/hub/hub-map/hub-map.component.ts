@@ -30,7 +30,7 @@ import { HubMapService } from "./hub-map.service";
 import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
 import { AloftService } from "../../../engine/hub/aloft/aloft.service";
 import { DeepService } from "../../../engine/hub/deep/deep.service";
-import { drawPlot } from "./map-plots";
+import { drawFreePlots, drawPlot } from "./map-plots";
 import { type MapPen, drawPassages, drawSky } from "./map-secrets";
 import {
   I18nService,
@@ -1046,7 +1046,9 @@ export class HubMapComponent {
       if (!this.hidden().has("sky")) {
         drawSky(pen, (treasure) => this.aloft.chests().has(treasure));
       }
-      drawPlot(pen, this.archipel.sketch());
+      const plots = this.archipel.sketches();
+      drawFreePlots(pen, plots.length);
+      plots.forEach((plot) => drawPlot(pen, plot));
     }
     // (the prelude not done: a veil over all but its island, lifted at the
     // belvedere's flyover)

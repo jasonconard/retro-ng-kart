@@ -168,7 +168,7 @@ describe("hub features: the circuits' traps and belts on the island", () => {
       ],
     });
     // (building closed: only as the kart comes near, as any circuit's)
-    features.setBuilt(track("made"));
+    features.setBuilt(0, track("made"));
     expect(features.live).toEqual([]);
     features.building = true;
     expect(features.live).toEqual(["made"]);
@@ -184,13 +184,13 @@ describe("hub features: the circuits' traps and belts on the island", () => {
     expect(heights.size).toBeGreaterThan(2);
     // (a piece placed: the new ones there at once, the old ones gone)
     const count = scene.children.length;
-    features.setBuilt(track("again"));
+    features.setBuilt(0, track("again"));
     expect(features.live).toEqual(["again"]);
     expect(scene.children.length).toBe(count);
     features.building = false;
     features.tick(500, player);
     expect(features.live).toEqual([]);
-    features.setBuilt(null);
+    features.setBuilt(0, null);
     expect(scene.children.length).toBe(0);
     features.dispose();
   });

@@ -10,6 +10,7 @@ import { HubService } from "../../../engine/hub/hub.service";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { CARNET_REGIONS } from "../../../engine/hub/carnet/carnet-catalog";
 import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
+import { PLOTS } from "../../../engine/hub/archipel/plot";
 import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { BossService } from "../../../engine/hub/boss/boss.service";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
@@ -66,18 +67,29 @@ export class MapSideComponent {
   readonly challenges = inject(ChallengeService);
   readonly islandPercent = inject(BossService).islandPercent;
   readonly multi = inject(MultiService);
-  readonly plot = inject(ArchipelService);
+  private readonly archipelago = inject(ArchipelService);
   readonly prelude = inject(PreludeService);
   private readonly i18n = inject(I18nService);
 
   /** « Voyage rapide » done: the pause to close */
   readonly travelled = output<void>();
-  /** Son île de l'archipel : y aller */
+  /** Ses îles de l'archipel : les voir */
   readonly archipel = output<void>();
   /** « Y aller » near a player (the map takes the kart there) */
   readonly goToPlayer = output<string>();
 
   readonly maxPlayers = MAX_PLAYERS;
+  /** Ses îles de l'archipel, leurs noms */
+  readonly isles = computed(() =>
+    this.i18n.t("arch.map.isles", {
+      n: this.archipelago.count(),
+      total: PLOTS.length,
+      names: this.archipelago
+        .plots()
+        .map(({ name }) => name)
+        .join(", "),
+    })
+  );
   readonly busy = signal(false);
 
   readonly place = computed(() => {

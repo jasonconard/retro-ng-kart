@@ -85,12 +85,14 @@ class FakeHub {
   windArrow = signal(0);
   veil = signal(0);
   inDeep = signal(false);
-  /** Sur l'île construite de l'archipel */
-  plot = false;
-  onPlot = () => this.plot;
+  /** L'île construite où est le kart (son rang) ; -1 : aucune */
+  plot = -1;
+  plotHere = () => this.plot;
+  ownPlots = vi.fn();
+  openPlots = vi.fn(async () => true);
   setPlotLand = () => undefined;
   setPlotDecor = () => undefined;
-  dock = (): "home" | "plot" | null => null;
+  dock = (): string | null => null;
   deepVeil = signal(false);
   deepRound = signal(null);
   shrinkHud = signal<ShrinkHud | null>(null);
@@ -298,7 +300,7 @@ describe("HubPageComponent: the pause menu", () => {
       page.archipel.name()
     );
     await page.board();
-    const there = landing("plot");
+    const there = landing("archipel-1");
     expect(teleport).toHaveBeenLastCalledWith(there.x, there.y, there.rotation);
     // (« Rentrer » ramène au pied du ponton d'où l'on est parti)
     await page.leaveArchipel();
@@ -312,11 +314,12 @@ describe("HubPageComponent: the pause menu", () => {
   it("sur l'île construite : son nom, et sa carte pour construire ou courir", async () => {
     const page = fixture.componentInstance;
     expect(page.onArchipel()).toBe(false);
-    hub.plot = true;
+    hub.plot = 0;
     hub.hud.update((hud) => ({ ...hud }));
     await fixture.whenStable();
     expect(page.spot().name).toBe(page.archipel.name());
     expect(page.place()).toContain(page.archipel.name());
+    expect(page.pauseWhere().name).toBe(page.archipel.name());
     const card = element.querySelector(".site.plot");
     expect(card?.textContent).toContain(page.archipel.name());
     // (sans boucle fermée : construire ou rentrer, pas courir)

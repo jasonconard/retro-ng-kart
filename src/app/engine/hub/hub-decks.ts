@@ -1824,9 +1824,8 @@ export class HubDecks {
     hubNodes()?.deck()
   );
   private readonly drawn: Drawn[] = [];
-  /** La piste construite (`setBuilt`) : refaite à chaque pièce posée */
-  private readonly built: Drawn[] = [];
-  private readonly lists = [this.drawn, this.built];
+  /** Ensuite, ceux de chaque île construite (`setBuilt`), refaits à chaque pièce posée */
+  private readonly lists: Drawn[][] = [this.drawn];
   /**
    * The decks in a volume apart drawn (the camera in it: la Station orbitale's,
    * hub.service.ts), else hidden in both passes
@@ -1905,24 +1904,24 @@ export class HubDecks {
   }
 
   /**
-   * La piste d'une île construite (archipel/) à la place de la précédente : les mêmes
-   * matériaux, rien à compiler ; pendant la construction seulement
+   * La piste d'une île construite (archipel/, `at` : son rang) à la place de la
+   * précédente : les mêmes matériaux, rien à compiler ; pendant la construction seulement
    */
   setBuilt(
+    at: number,
     decks: readonly IslandDeck[],
     /** Ce qui l'enroule : ses loopings, ses parois */
     ribbons: readonly RibbonTrack[] = []
   ) {
-    for (const { near, far } of this.built) {
+    while (this.lists.length <= at + 1) {
+      this.lists.push([]);
+    }
+    for (const { near, far } of this.lists[at + 1]) {
       near.removeFromParent();
       far.removeFromParent();
       near.geometry.dispose();
     }
-    this.built.splice(
-      0,
-      Infinity,
-      ...decks.map((deck) => this.draw(deck, ribbons))
-    );
+    this.lists[at + 1] = decks.map((deck) => this.draw(deck, ribbons));
   }
 
   /**
@@ -1976,13 +1975,14 @@ export class HubDecks {
   }
 
   dispose() {
-    this.setBuilt([]);
-    for (const deck of this.drawn) {
-      this.scene.remove(deck.near);
-      this.farScene.remove(deck.far);
-      deck.near.geometry.dispose();
+    for (const list of this.lists) {
+      for (const deck of list) {
+        this.scene.remove(deck.near);
+        this.farScene.remove(deck.far);
+        deck.near.geometry.dispose();
+      }
+      list.length = 0;
     }
-    this.drawn.length = 0;
     this.material.dispose();
     this.deckMaterial.dispose();
   }

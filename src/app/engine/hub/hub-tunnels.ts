@@ -279,10 +279,10 @@ export class TunnelTerrain implements TerrainProvider {
   /** The props driven onto (hub-platforms.ts); null: none on this island */
   readonly platforms: PlatformSet | null;
   /**
-   * La piste d'une île construite (archipel/) : ses tabliers, remplacés d'un coup à
-   * chaque pièce posée ; null : aucune
+   * Les pistes des îles construites (archipel/built-decks.ts) : leurs tabliers,
+   * remplacés à chaque pièce posée ; null : aucune
    */
-  built: PlatformSet | null = null;
+  built: Pick<PlatformSet, "floor" | "over" | "pier"> | null = null;
   /** The platform the kart stands on (its index, `follow` each tick), -1: none */
   platform = -1;
   /** The lava carries the player's kart now (progression/obsidian.ts) */

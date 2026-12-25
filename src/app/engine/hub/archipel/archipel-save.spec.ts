@@ -9,6 +9,7 @@ import { DECORS } from "./decor-catalog";
 import { at, eight, lay, ring } from "./testing/tracks";
 import { PAINTS, emptyGrid, paintStroke, softStroke } from "./paint";
 import { Piece } from "./pieces";
+import { PLOTS } from "./plot";
 import { SHAPES, newShape } from "./shapes";
 import { linkFor, loopOf } from "./track";
 
@@ -20,7 +21,13 @@ const plot = (pieces: Piece[]): PlotSave => ({
   opponents: 3,
   items: false,
 });
-const read = (value: unknown) => readArchipel(JSON.stringify(value), "Mon île");
+const named = (at: number) => (at === 0 ? "Mon île" : `Île n° ${at + 1}`);
+const read = (value: unknown) => readArchipel(JSON.stringify(value), named);
+/** Une seule île : celle d'avant l'archipel */
+const readOne = (value: unknown) => {
+  const { plots, known } = read(value);
+  return { plot: plots[0], known, count: plots.length };
+};
 
 describe("l'enregistrement d'une île", () => {
   it("se relit tel qu'il a été écrit, raccord compris", () => {
@@ -35,9 +42,9 @@ describe("l'enregistrement d'une île", () => {
     const { piece } = linkFor(open, 7) as { piece: Piece };
     for (const pieces of [ring(), eight(), [...open, piece]]) {
       const saved = plot(pieces);
-      const back = readArchipel(writeArchipel(saved), "Mon île");
-      expect(back).toEqual({ plot: saved, known: true });
-      expect(loopOf(back.plot.pieces)).not.toBeNull();
+      const back = readArchipel(writeArchipel([saved]), named);
+      expect(back).toEqual({ plots: [saved], known: true });
+      expect(loopOf(back.plots[0].pieces)).not.toBeNull();
     }
   });
 
@@ -52,8 +59,8 @@ describe("l'enregistrement d'une île", () => {
       soft: softStroke(emptyGrid(), here, here, brush, 0.4),
       paint: paintStroke(emptyGrid(), here, here, brush, PAINTS.length),
     };
-    expect(readArchipel(writeArchipel(saved), "Mon île")).toEqual({
-      plot: saved,
+    expect(readArchipel(writeArchipel([saved]), named)).toEqual({
+      plots: [saved],
       known: true,
     });
   });
@@ -67,8 +74,8 @@ describe("l'enregistrement d'une île", () => {
         newDecor(id, k * 5 - 300, 40 - k, k + 1, { variant, dir: k })
       );
     const saved: PlotSave = { ...plot(ring()), decor };
-    expect(readArchipel(writeArchipel(saved), "Mon île")).toEqual({
-      plot: saved,
+    expect(readArchipel(writeArchipel([saved]), named)).toEqual({
+      plots: [saved],
       known: true,
     });
   });
@@ -76,7 +83,7 @@ describe("l'enregistrement d'une île", () => {
   it("relit une île d'avant le relief sans rien en perdre", () => {
     const { shapes, decor, soft, paint, ...before } = plot(eight());
     void [shapes, decor, soft, paint];
-    const { plot: back, known } = read({ format: 1, plots: [before] });
+    const { plot: back, known } = readOne({ format: 1, plots: [before] });
     expect(back).toEqual(plot(eight()));
     expect(known).toBe(true);
   });
@@ -85,7 +92,7 @@ describe("l'enregistrement d'une île", () => {
     const saved = { ...plot(eight()), shapes: [newShape("lake", 10, 20, 1)] };
     const { decor, ...before } = saved;
     void decor;
-    const { plot: back, known } = read({ format: 2, plots: [before] });
+    const { plot: back, known } = readOne({ format: 2, plots: [before] });
     expect(back).toEqual(saved);
     expect(known).toBe(true);
   });
@@ -105,7 +112,7 @@ describe("l'enregistrement d'une île", () => {
       null,
     ];
     for (const one of bad) {
-      const { plot: back, known } = read({
+      const { plot: back, known } = readOne({
         format: 2,
         plots: [{ decor: [one, good] }],
       });
@@ -118,7 +125,7 @@ describe("l'enregistrement d'une île", () => {
     const heavy = Array.from({ length: MAX_DECOR }, (_, k) =>
       newDecor("grandstand", k, 0, k + 1)
     );
-    const { plot: back, known } = read({
+    const { plot: back, known } = readOne({
       format: 2,
       plots: [{ decor: heavy }],
     });
@@ -129,7 +136,7 @@ describe("l'enregistrement d'une île", () => {
 
   it("écarte un relief impossible, et le signale", () => {
     const good = newShape("lake", 10, 20, 1);
-    const one = read({
+    const one = readOne({
       format: 2,
       plots: [
         { shapes: [{ ...good, kind: "trou" }, { ...good, x: 1e9 }, good] },
@@ -137,14 +144,17 @@ describe("l'enregistrement d'une île", () => {
     });
     expect(one.plot.shapes).toEqual([{ ...good, id: 3 }]);
     expect(one.known).toBe(false);
-    const other = read({ format: 2, plots: [{ paint: "abîmé", soft: null }] });
+    const other = readOne({
+      format: 2,
+      plots: [{ paint: "abîmé", soft: null }],
+    });
     expect(other.plot.paint).toBeNull();
     expect(other.known).toBe(false);
   });
 
   it("commence une île vide sans enregistrement", () => {
-    expect(readArchipel(null, "Mon île")).toEqual({
-      plot: newPlot("Mon île"),
+    expect(readArchipel(null, named)).toEqual({
+      plots: [newPlot("Mon île")],
       known: true,
     });
   });
@@ -155,10 +165,35 @@ describe("l'enregistrement d'une île", () => {
     ["d'un format plus récent", JSON.stringify({ format: 9, plots: [{}] })],
     ["sans île", JSON.stringify({ format: 1 })],
   ])("s'ouvre vide et le signale : %s", (_, raw) => {
-    expect(readArchipel(raw, "Mon île")).toEqual({
-      plot: newPlot("Mon île"),
+    expect(readArchipel(raw, named)).toEqual({
+      plots: [newPlot("Mon île")],
       known: false,
     });
+  });
+
+  it("garde chaque île à soi, dans l'ordre des emplacements", () => {
+    const saved = [plot(ring()), newPlot("La deuxième"), plot(eight())];
+    expect(readArchipel(writeArchipel(saved), named)).toEqual({
+      plots: saved,
+      known: true,
+    });
+  });
+
+  it("une île abîmée garde sa place, avec son nom d'office", () => {
+    const [first, , third] = [plot(ring()), null, plot(eight())];
+    const { plots, known } = read({ format: 3, plots: [first, null, third] });
+    expect(known).toBe(false);
+    expect(plots).toHaveLength(3);
+    expect(plots[0]).toEqual(first);
+    expect(plots[1]).toEqual(newPlot("Île n° 2"));
+    expect(plots[2]).toEqual(third);
+  });
+
+  it("ne relit pas plus d'îles qu'il n'y a d'emplacements", () => {
+    const many = Array.from({ length: PLOTS.length + 3 }, () => newPlot("A"));
+    const { plots, known } = read({ format: 3, plots: many });
+    expect(plots).toHaveLength(PLOTS.length);
+    expect(known).toBe(false);
   });
 
   it("laisse de côté les pièces inconnues ou impossibles", () => {
@@ -174,7 +209,7 @@ describe("l'enregistrement d'une île", () => {
       null,
       "droite",
     ];
-    const { plot: back, known } = read({
+    const { plot: back, known } = readOne({
       format: 1,
       plots: [{ pieces: [...bad, good], style: "or", laps: 400, name: "  " }],
     });

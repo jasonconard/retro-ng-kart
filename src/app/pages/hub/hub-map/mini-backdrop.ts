@@ -1,5 +1,6 @@
 import { type MapPen, drawPassages, drawSky } from "./map-secrets";
-import { type PlotSketch, drawPlot } from "./map-plots";
+import type { PlotSketch } from "../../../engine/hub/archipel/archipel.service";
+import { drawPlot } from "./map-plots";
 import { MapTiles, SEA } from "./map-tiles";
 import { type MapIndex, ZoneLines } from "./map-zones";
 
@@ -20,8 +21,8 @@ export interface BackdropRules {
   sky: boolean;
   /** Ce trésor du ciel est trouvé (son ventilateur tourne) */
   awake(treasure: string): boolean;
-  /** L'île construite ; null : pas sur cette carte */
-  plot: PlotSketch | null;
+  /** Les îles construites à soi ; aucune sur les autres cartes */
+  plots: readonly PlotSketch[];
   /** Pendant le prélude : seul ce cadre se voit */
   veil: readonly number[] | null;
 }
@@ -128,8 +129,8 @@ export class MiniBackdrop {
     if (rules.sky) {
       drawSky(pen, rules.awake);
     }
-    if (rules.plot) {
-      drawPlot(pen, rules.plot);
+    for (const plot of rules.plots) {
+      drawPlot(pen, plot);
     }
     if (rules.veil) {
       const [x0, y0, x1, y1] = rules.veil;

@@ -1,16 +1,21 @@
 import type { TrackStyle } from "../../../engine/hub/archipel/track-decks";
-import { DOCKS, PLOT_AT } from "../../../engine/hub/archipel/ferry";
-import type { Decor } from "../../../engine/hub/archipel/decor";
-import type { Land } from "../../../engine/hub/archipel/land";
-import { PLOT_SIZE, offShore } from "../../../engine/hub/archipel/plot-shape";
+import type { PlotSketch } from "../../../engine/hub/archipel/archipel.service";
+import {
+  type Dock,
+  HOME_DOCK,
+  PLOT_DOCKS,
+} from "../../../engine/hub/archipel/ferry";
+import { plotRing } from "../../../engine/hub/archipel/home-camera";
+import { PLOTS, plotMiddle } from "../../../engine/hub/archipel/plot";
+import { PLOT_SIZE } from "../../../engine/hub/archipel/plot-shape";
 import { TRACK_HALF } from "../../../engine/hub/archipel/pieces";
 import type { MapPen } from "./map-secrets";
 import { plotPicture } from "./plot-picture";
 
 /**
- * L'île construite sur la carte et la minimap : la carte peinte n'en montre que la mer.
- * Sa côte (celle du terrain : plot-shape.ts), sa piste telle qu'elle est posée, les
- * deux pontons de la navette.
+ * Les îles construites sur la carte et la minimap : la carte peinte n'en montre que la
+ * mer. Leur côte (celle du terrain : plot-shape.ts), leur piste telle qu'elle est posée,
+ * les pontons de la navette ; les emplacements libres, un rond de bouées.
  */
 
 /** Ses anneaux, du large vers l'herbe : jusqu'où (px depuis la côte), leur couleur */
@@ -35,24 +40,33 @@ const ROADWAY: Record<TrackStyle, string> = {
   neon: "#2b2a55",
 };
 
-export interface PlotSketch {
-  /** Le milieu de chaque suite de pièces (px depuis le milieu de l'île) */
-  lines: readonly (readonly { x: number; y: number }[])[];
-  style: TrackStyle;
-  land: Land;
-  decor: readonly Decor[];
+/** Les bouées d'un emplacement libre, au moins aussi grosses (px d'écran) */
+const BUOYS = 28;
+const BUOY = 1.5;
+
+/** Les emplacements encore libres : les `from` premiers sont à soi */
+export function drawFreePlots({ ctx, at, scale, ratio }: MapPen, from: number) {
+  const radius = Math.max(BUOY * ratio, 22 * scale);
+  for (let k = from; k < PLOTS.length; k++) {
+    for (const [n, { x, y }] of plotRing(k, 0, BUOYS).entries()) {
+      ctx.beginPath();
+      ctx.arc(...at(x, y), radius, 0, 2 * Math.PI);
+      ctx.fillStyle = n % 2 ? "#f1ead8" : "#e2452f";
+      ctx.fill();
+    }
+  }
 }
 
 export function drawPlot({ ctx, at, scale, ratio }: MapPen, plot: PlotSketch) {
+  const middle = plotMiddle(plot.at);
   ctx.save();
   ctx.lineJoin = "round";
   const picture = plotPicture(plot.land, plot.decor);
   // (l'image a sa côte à elle, ses criques : dessous, les hauts-fonds seulement)
   for (const [past, color] of picture ? SHALLOWS : RINGS) {
     ctx.beginPath();
-    for (let k = 0; k < CORNERS; k++) {
-      const { x, y } = offShore((k / CORNERS) * Math.PI * 2, past);
-      ctx.lineTo(...at(PLOT_AT.x + x, PLOT_AT.y + y));
+    for (const { x, y } of plotRing(plot.at, past, CORNERS)) {
+      ctx.lineTo(...at(x, y));
     }
     ctx.closePath();
     ctx.fillStyle = color;
@@ -60,8 +74,8 @@ export function drawPlot({ ctx, at, scale, ratio }: MapPen, plot: PlotSketch) {
   }
   if (picture) {
     const half = PLOT_SIZE / 2;
-    const from = at(PLOT_AT.x - half, PLOT_AT.y - half);
-    const to = at(PLOT_AT.x + half, PLOT_AT.y + half);
+    const from = at(middle.x - half, middle.y - half);
+    const to = at(middle.x + half, middle.y + half);
     ctx.drawImage(picture, ...from, to[0] - from[0], to[1] - from[1]);
   }
   ctx.lineCap = "butt";
@@ -75,18 +89,24 @@ export function drawPlot({ ctx, at, scale, ratio }: MapPen, plot: PlotSketch) {
     for (const line of plot.lines) {
       ctx.beginPath();
       for (const { x, y } of line) {
-        ctx.lineTo(...at(PLOT_AT.x + x, PLOT_AT.y + y));
+        ctx.lineTo(...at(middle.x + x, middle.y + y));
       }
       ctx.stroke();
     }
   }
   ctx.strokeStyle = PLANKS;
   ctx.lineWidth = Math.max(LEAST * ratio, 44 * scale);
-  for (const dock of DOCKS) {
+  const pier = (dock: Dock) => {
+    const reach = dock.segments * 16;
     ctx.beginPath();
     ctx.moveTo(...at(dock.x, dock.y));
-    ctx.lineTo(...at(dock.x, dock.y + (dock.dir === 0 ? 240 : -240)));
+    ctx.lineTo(...at(dock.x, dock.y + (dock.dir === 0 ? reach : -reach)));
     ctx.stroke();
+  };
+  pier(PLOT_DOCKS[plot.at]);
+  // (celui de la grande île, une fois)
+  if (plot.at === 0) {
+    pier(HOME_DOCK);
   }
   ctx.restore();
 }

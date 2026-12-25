@@ -195,7 +195,8 @@ export class TrackGhost {
 
   constructor(
     scene: Scene,
-    private readonly base: PlotBase
+    /** L'île qu'on construit */
+    public base: PlotBase
   ) {
     this.endLook.color = new Color().setRGB(1, 0.82, 0.2, LinearSRGBColorSpace);
     scene.add(...this.meshes);

@@ -151,13 +151,14 @@ export function trackExtras(
 /** Les mécaniques de la piste, comme celles d'un circuit de l'île ; null : aucune */
 export function trackFeatures(
   { ribbons, traps }: TrackExtras,
-  base: PlotBase
+  base: PlotBase,
+  id = "archipel"
 ): HubCircuitFeatures | null {
   if (ribbons.length === 0 && traps.length === 0) {
     return null;
   }
   return {
-    id: "archipel",
+    id,
     name: "Mon archipel",
     box: [base.x - BOX, base.y - BOX, base.x + BOX, base.y + BOX],
     traps,

@@ -163,7 +163,7 @@ export class HubMinimapComponent implements OnDestroy {
       this.points.hidden();
       this.aloft.chests();
       this.prelude.active();
-      this.archipel.sketch();
+      this.archipel.sketches();
       this.backdrop?.touch();
     });
     afterNextRender(() => {
@@ -315,7 +315,7 @@ export class HubMinimapComponent implements OnDestroy {
       passages: !hidden.has("deep"),
       sky: !hidden.has("sky"),
       awake: (treasure) => this.aloft.chests().has(treasure),
-      plot: info.id === "island1" ? this.archipel.sketch() : null,
+      plots: info.id === "island1" ? this.archipel.sketches() : [],
       veil: this.prelude.active() ? PRELUDE_PLACES.box : null,
     });
   }

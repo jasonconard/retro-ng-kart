@@ -58,10 +58,10 @@
   }}</span>
 </section>
 
-<!-- L'archipel : son île à construire -->
+<!-- L'archipel : ses îles à construire -->
 <section [appStagger]="2" class="card archipel">
   <span class="eyebrow">{{ "arch.mine" | t }}</span>
-  <b class="name">{{ plot.name() }}</b>
+  <b class="name">{{ isles() }}</b>
   <span class="detail">{{
     (multi.active() ? "arch.map.online" : "arch.map.text") | t
   }}</span>
@@ -72,7 +72,7 @@
     [disabled]="multi.active() || prelude.active()"
     (click)="archipel.emit()"
   >
-    <app-icon name="ship" />{{ "arch.map.go" | t }}
+    <app-icon name="ship" />{{ "arch.map.open" | t }}
   </button>
 </section>
 

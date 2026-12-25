@@ -167,7 +167,8 @@ export class LandGhost {
 
   constructor(
     scene: Scene,
-    private readonly base: PlotBase
+    /** L'île qu'on construit */
+    public base: PlotBase
   ) {
     this.scene = scene;
     this.picked.tone("chosen");

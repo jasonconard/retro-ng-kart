@@ -13,14 +13,27 @@ import {
 import { type Decor, decorProps, toDecor } from "./decor";
 import { BARE, GRASS, LIQUID, Land, landOf, shoreOf } from "./land";
 import { PAINTS, gridAt, paintIndex } from "./paint";
-import { offShore } from "./plot-shape";
+import { PLOT_SIZE, offShore, shoreDistance } from "./plot-shape";
 import type { PlotBase } from "./track-line";
 
 export { GRASS };
 
-/** Les emplacements, dans l'ordre où ils s'ouvrent : leur case de la carte */
-export const PLOTS: readonly { id: string; rx: number; ry: number }[] = [
-  { id: "archipel-1", rx: 7, ry: 10 },
+export interface Plot {
+  id: string;
+  /** Sa case de la carte */
+  rx: number;
+  ry: number;
+  /** Payé une fois, en pièces ; 0 : offert */
+  price: number;
+}
+
+/** Les emplacements, dans l'ordre où ils s'ouvrent */
+export const PLOTS: readonly Plot[] = [
+  { id: "archipel-1", rx: 7, ry: 10, price: 0 },
+  { id: "archipel-2", rx: 8, ry: 10, price: 3000 },
+  { id: "archipel-3", rx: 7, ry: 11, price: 6000 },
+  { id: "archipel-4", rx: 8, ry: 11, price: 10_000 },
+  { id: "archipel-5", rx: 9, ry: 11, price: 15_000 },
 ];
 
 /** Une course sur une île construite (son id), pas sur un circuit de l'île */
@@ -48,6 +61,38 @@ const PALMS: readonly (readonly [number, number])[] = [
   [5.2, 15],
   [5.85, 14],
 ];
+
+/** Le milieu d'un emplacement (px de la carte), par son rang */
+export const plotMiddle = (at: number): { x: number; y: number } => ({
+  x: (PLOTS[at].rx + 0.5) * PLOT_SIZE,
+  y: (PLOTS[at].ry + 0.5) * PLOT_SIZE,
+});
+
+/**
+ * L'île la plus proche de ce point (px de la carte) parmi les `count` premières, à
+ * moins de `reach` px de sa côte ; -1 : aucune
+ */
+export function plotNear(
+  x: number,
+  y: number,
+  count: number,
+  reach: number
+): number {
+  let best = -1;
+  let ashore = -reach;
+  for (let k = 0; k < Math.min(count, PLOTS.length); k++) {
+    const dx = x - (PLOTS[k].rx + 0.5) * PLOT_SIZE;
+    const dy = y - (PLOTS[k].ry + 0.5) * PLOT_SIZE;
+    if (Math.abs(dx) < PLOT_SIZE && Math.abs(dy) < PLOT_SIZE) {
+      const distance = shoreDistance(dx, dy);
+      if (distance > ashore) {
+        best = k;
+        ashore = distance;
+      }
+    }
+  }
+  return best;
+}
 
 /** Le milieu de la case d'un emplacement (px de la carte), son herbe */
 export function plotBase(
@@ -176,7 +221,10 @@ function palms(
   });
 }
 
-/** Les rives d'un emplacement pour les vagues : sa case, la distance à la terre */
+/** La mer s'assombrit jusqu'à 300 px des côtes (hub-water.ts) : tant autour de la case */
+const SHORE_AROUND = 256;
+
+/** Les rives d'un emplacement pour les vagues : ses environs, la distance à la terre */
 export function plotShore(
   info: Pick<IslandInfo, "region" | "cell">,
   plot: { rx: number; ry: number },
@@ -184,9 +232,16 @@ export function plotShore(
 ): ShorePatch {
   const base = plotBase(info, plot);
   const half = (info.region * info.cell) / 2;
+  const reach = half + SHORE_AROUND;
   return {
-    box: [base.x - half, base.y - half, base.x + half, base.y + half],
-    distance: (x, y) => -shoreOf(land, x - base.x, y - base.y),
+    box: [base.x - reach, base.y - reach, base.x + reach, base.y + reach],
+    distance: (x, y) => {
+      const [dx, dy] = [x - base.x, y - base.y];
+      // (hors de la case, plus que la mer : la côte de l'île telle quelle)
+      return Math.max(Math.abs(dx), Math.abs(dy)) > half
+        ? -shoreDistance(dx, dy)
+        : -shoreOf(land, dx, dy);
+    },
   };
 }
 

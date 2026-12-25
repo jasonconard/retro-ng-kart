@@ -15,7 +15,8 @@ import { ChallengeService } from "../../../engine/hub/challenges/challenge.servi
 import { DeepService } from "../../../engine/hub/deep/deep.service";
 import { HubService } from "../../../engine/hub/hub.service";
 import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
-import { PLOT_AT, landing } from "../../../engine/hub/archipel/ferry";
+import { HOME, landing } from "../../../engine/hub/archipel/ferry";
+import { PLOTS, plotMiddle } from "../../../engine/hub/archipel/plot";
 import { MUSEUM } from "../../../engine/hub/museum/museum-layout";
 import { ProgressionService } from "../../../engine/hub/progression/progression.service";
 import {
@@ -129,7 +130,7 @@ export class MapPointsService {
             },
           ]
         : [];
-    // (l'archipel : la navette sur la plage du sud, l'île construite)
+    // (l'archipel : la navette sur la plage du sud, ses îles construites)
     const archipel: MapPoi[] =
       info.id === "island1"
         ? [
@@ -137,17 +138,17 @@ export class MapPointsService {
               id: "ferry",
               kind: "port",
               name: this.i18n.t("arch.ferry"),
-              ...landing("home"),
+              ...landing(HOME),
               rank: 1,
             },
-            {
-              id: "archipel",
+            ...this.archipel.plots().map(({ name }, k): MapPoi => ({
+              id: PLOTS[k].id,
               kind: "port",
-              name: this.archipel.name(),
-              ...PLOT_AT,
+              name,
+              ...plotMiddle(k),
               rank: 1,
-              land: landing("plot"),
-            },
+              land: landing(PLOTS[k].id),
+            })),
           ]
         : [];
     return [

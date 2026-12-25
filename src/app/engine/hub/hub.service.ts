@@ -49,6 +49,7 @@ import {
   ColorManagement,
   Fog,
   LinearSRGBColorSpace,
+  type Material,
   MathUtils,
   Object3D,
   PerspectiveCamera,
@@ -182,6 +183,7 @@ import {
 } from "./animal-sounds";
 import {
   DockId,
+  HOME,
   PIER_REACH,
   dockAt,
   ferryDecks,
@@ -193,16 +195,19 @@ import {
   HubArchipel,
 } from "./archipel/hub-archipel";
 import { type Decor, decorProps, standing } from "./archipel/decor";
-import { BARE, LandPlan, landFor, sameLand } from "./archipel/land";
+import { type LandPlan, landFor, sameLand } from "./archipel/land";
 import type { Piece, Pose } from "./archipel/pieces";
 import {
   PLOTS,
   changedBox,
+  isPlot,
   plotBase,
+  plotNear,
   plotRegion,
   plotShore,
 } from "./archipel/plot";
-import { shoreDistance } from "./archipel/plot-shape";
+import { PlotsFar, farPlot } from "./archipel/plot-far";
+import { PlotWork } from "./archipel/plot-work";
 import { MAX_PIECES } from "./archipel/track";
 import { treantStride } from "./hub-wildlife";
 import {
@@ -1703,10 +1708,10 @@ export class HubService implements HubDebugHost {
       const island = await Island.load(ISLAND);
       if (island.info.id === "island1") {
         // (les îles construites de l'archipel, dans leurs cases de mer)
-        for (const plot of PLOTS) {
-          island.setLocalRegion(plot.rx, plot.ry, () =>
-            this.plotRegion(island.info, plot)
-          );
+        for (const [k, { open }] of this.plotWorks.entries()) {
+          if (open) {
+            this.openPlot(island, k);
+          }
         }
       }
       if (!this.running) {
@@ -1976,17 +1981,26 @@ export class HubService implements HubDebugHost {
           this.scene,
           this.decks,
           this.terrain,
-          plotBase(island.info, PLOTS[0]),
+          PLOTS.map((plot) => plotBase(island.info, plot)),
           {
             pads: (this.builtPads = new HubBoostPads(
               this.scene,
               [],
               true,
-              MAX_PIECES
+              MAX_PIECES * PLOTS.length
             )),
             features,
-          }
+          },
+          this.farTerrain
+            ? new PlotsFar(
+                this.farScene,
+                this.farTerrain.mesh.material as Material
+              )
+            : null
         );
+        for (const work of this.plotWorks) {
+          work.far = work.open;
+        }
         this.onArchipel?.();
       }
       this.station = island.info.station
@@ -2471,82 +2485,85 @@ export class HubService implements HubDebugHost {
     return spot;
   }
 
-  /** L'archipel (archipel/) : la piste construite, sa construction ; null : pas prêt */
+  /** L'archipel (archipel/) : les îles construites, leurs vues du ciel ; null : pas prêt */
   archipel: HubArchipel | null = null;
-  /** L'archipel prêt : sa piste enregistrée à poser (archipel.service.ts) */
+  /** L'archipel prêt : ses îles enregistrées à poser (archipel.service.ts) */
   onArchipel: (() => void) | null = null;
-  /** Le terrain voulu sur l'île construite (archipel/land.ts) */
-  private plotPlan: LandPlan = BARE;
-  /**
-   * Ce qui reste à refaire sur l'île construite : son sol ; puis, une fois ses morceaux
-   * montrés, ce qui y pousse ; et, un geste fini, l'herbe, les ombres, la piste
-   */
-  private readonly plotWork = {
-    land: false,
-    decor: false,
-    props: false,
-    rest: false,
-    /** Le sol a bougé depuis la dernière herbe */
-    moved: false,
-  };
+  /** Ce qu'on veut voir sur chaque emplacement, ce qui reste à y refaire */
+  private readonly plotWorks = PLOTS.map(() => new PlotWork());
 
-  /**
-   * Le terrain de l'île construite, refait aux images suivantes ; `live` : un geste en
-   * cours, un autre terrain suit (le dernier voulu seulement est calculé)
-   */
-  setPlotLand(plan: LandPlan, live: boolean) {
-    this.plotPlan = plan;
-    this.plotWork.land = true;
-    this.plotWork.rest ||= !live;
+  /** Autant d'îles à soi, les premières ; les autres emplacements restent la mer */
+  ownPlots(count: number) {
+    for (let k = 0; k < count; k++) {
+      const work = this.plotWorks[k];
+      if (!work.open) {
+        work.open = true;
+        work.far = true;
+        if (this.island?.info.id === "island1") {
+          this.openPlot(this.island, k);
+          work.fresh = true;
+          work.setLand(work.plan, false);
+        }
+      }
+    }
+    this.archipel?.own(count);
   }
 
-  /** Les décors de l'île construite ; celui qu'on tient, montré même mal placé */
-  private plotDecor: readonly Decor[] = [];
-  private plotHeld: Decor | null = null;
+  /** Une île à la place de sa case de mer */
+  private openPlot(island: Island, k: number) {
+    const { rx, ry } = PLOTS[k];
+    island.setLocalRegion(rx, ry, () => this.plotRegion(island.info, k));
+  }
+
+  /** L'île achetée sort de l'eau, sous la caméra de l'accueil */
+  risePlot(k: number) {
+    this.archipel?.far?.rise(k);
+  }
+
+  /**
+   * Le terrain d'une île construite, refait aux images suivantes ; `live` : un geste en
+   * cours, un autre terrain suit
+   */
+  setPlotLand(k: number, plan: LandPlan, live: boolean) {
+    this.plotWorks[k].setLand(plan, live);
+  }
 
   /** Ses décors, dessinés à l'image suivante (archipel/decor-tools.ts) */
-  setPlotDecor(decor: readonly Decor[], held: Decor | null = null) {
-    const { plotWork: work, plotDecor: was } = this;
-    if (decor.length !== was.length || decor.some((one, k) => one !== was[k])) {
-      this.plotDecor = decor;
-      work.decor = true;
-      work.moved = true;
-    }
-    work.rest ||= !held;
-    if (held !== this.plotHeld) {
-      this.plotHeld = held;
-      work.props = true;
-    }
+  setPlotDecor(k: number, decor: readonly Decor[], held: Decor | null = null) {
+    this.plotWorks[k].setDecor(decor, held);
   }
 
-  /** La région de l'île construite : son terrain, les décors qui y tiennent */
-  private plotRegion(info: IslandInfo, plot: { rx: number; ry: number }) {
-    const { plotPlan: plan, plotDecor } = this;
+  /** La région d'une île construite : son terrain, les décors qui y tiennent */
+  private plotRegion(info: IslandInfo, k: number) {
+    const { plan, decor } = this.plotWorks[k];
     const land = landFor(plan);
-    const decor = standing(plotDecor, { land, pieces: plan.pieces });
-    return plotRegion(info, plot, land, decor);
+    const kept = standing(decor, { land, pieces: plan.pieces });
+    return plotRegion(info, PLOTS[k], land, kept);
   }
 
-  /** Le décor tenu, dessiné avec les autres */
-  private holdPlotDecor() {
-    const { archipel, island, plotHeld: held } = this;
-    const [row] = held ? decorProps(island.info, archipel.base, [held]) : [];
-    this.props.hold(row ? islandProp(row) : null);
-  }
-
-  /** L'île construite refaite, un pas par image (rien à faire : rien) */
-  private workOnPlot(x: number, y: number) {
-    const { archipel, island, plotWork: work } = this;
+  /** Les îles construites refaites, un pas par image (rien à faire : rien) */
+  private workOnPlots(x: number, y: number) {
+    const { archipel, island } = this;
     if (!archipel || !island || this.chunks.busy) {
       return;
     }
+    for (let k = 0; k < this.plotWorks.length; k++) {
+      if (this.plotWorks[k].waiting(archipel.building)) {
+        this.workOnPlot(k, x, y);
+        return;
+      }
+    }
+  }
+
+  private workOnPlot(k: number, x: number, y: number) {
+    const { archipel, island } = this;
+    const work = this.plotWorks[k];
+    const plot = PLOTS[k];
     if (work.land) {
       work.land = false;
-      const [plot] = PLOTS;
-      const [was, land] = [archipel.land, landFor(this.plotPlan)];
-      if (!sameLand(was, land)) {
-        archipel.setLand(land);
-        const patch = plotShore(island.info, plot, landFor(this.plotPlan));
+      const [was, land] = [archipel.landAt(k), landFor(work.plan)];
+      if (work.fresh || !sameLand(was, land)) {
+        archipel.setLand(k, land);
         const before = island.region(plot.rx, plot.ry);
         if (before && island.refreshLocalRegion(plot.rx, plot.ry)) {
           const after = island.region(plot.rx, plot.ry);
@@ -2554,65 +2571,110 @@ export class HubService implements HubDebugHost {
           if (box) {
             this.chunks.redo(box);
           }
+          work.props = true;
+          work.moved = true;
         }
-        if (land.shore.some((d, k) => d < 0 !== was.shore[k] < 0)) {
-          this.water.reshore([patch]);
+        if (work.fresh) {
+          work.shore = true;
+        } else if (land.shore.some((d, at) => d < 0 !== was.shore[at] < 0)) {
+          this.water.reshore([plotShore(island.info, plot, land)]);
         }
-        work.decor = false;
-        work.props = true;
-        work.moved = true;
+        work.fresh = false;
+        work.planted = false;
+        work.far = true;
         return;
       }
     }
-    if (work.decor) {
-      work.decor = false;
-      const [plot] = PLOTS;
-      island.refreshLocalRegion(plot.rx, plot.ry);
-      work.props = true;
+    if (work.planted) {
+      work.planted = false;
+      if (island.refreshLocalRegion(plot.rx, plot.ry)) {
+        work.props = true;
+      }
     }
     if (work.props) {
       work.props = false;
-      this.holdPlotDecor();
+      // (le décor tenu, dessiné avec les autres)
+      const { held } = work;
+      const [row] = held ? decorProps(island.info, archipel.base, [held]) : [];
+      this.props.hold(row ? islandProp(row) : null);
       this.props.update(x, y, true);
     } else if (work.rest) {
       work.rest = false;
-      archipel.layTrack();
+      archipel.layTrack(k);
       if (work.moved) {
         work.moved = false;
         this.grass?.invalidate();
         this.shadows?.invalidate();
       }
+    } else if (work.far && !archipel.building) {
+      work.far = false;
+      const { info } = island;
+      archipel.far?.lay(
+        k,
+        farPlot(
+          info,
+          plotBase(info, plot),
+          this.plotRegion(info, k),
+          landFor(work.plan),
+          standing(work.decor, {
+            land: landFor(work.plan),
+            pieces: work.plan.pieces,
+          })
+        )
+      );
+    } else if (work.shore && (archipel.far?.emerged(k) ?? true)) {
+      work.shore = false;
+      this.water.reshore([plotShore(island.info, plot, archipel.landAt(k))]);
     }
   }
 
   /** Le ponton de la navette où se trouve le kart ; null : aucun */
   dock(): DockId | null {
-    const { player } = this;
-    return this.archipel && player ? dockAt(player.x, player.y) : null;
+    const { archipel, player } = this;
+    return archipel && player
+      ? dockAt(player.x, player.y, archipel.count)
+      : null;
   }
 
-  /** Le kart est sur l'île construite, ou sur son ponton */
-  onPlot(): boolean {
+  /** L'île construite où est le kart, ou sur son ponton (son rang) ; -1 : aucune */
+  plotHere(): number {
     const { archipel, player } = this;
-    return (
-      !!archipel &&
-      !!player &&
-      shoreDistance(player.x - archipel.base.x, player.y - archipel.base.y) >
-        -PIER_REACH
-    );
+    return archipel && player
+      ? plotNear(player.x, player.y, archipel.count, PIER_REACH)
+      : -1;
   }
 
   /**
-   * La construction ouverte : le kart au pied du ponton de l'île construite, face à la
-   * piste (il y sera en sortant), le jeu en pause sous la caméra du ciel. False : pas
-   * maintenant
+   * L'accueil de l'archipel ouvert : ses cinq emplacements vus de très haut, le kart
+   * laissé où il est, le jeu en pause. False : pas maintenant
+   */
+  async openPlots(): Promise<boolean> {
+    if (!this.archipel || !this.player || this.race || this.online) {
+      return false;
+    }
+    // (du fond de la mer, on remonte d'abord : au ponton de la grande île)
+    if (this.inDeep()) {
+      const { x, y, rotation } = landing(HOME);
+      if (!(await this.teleport(x, y, rotation)) || !this.archipel) {
+        return false;
+      }
+    }
+    this.archipel.openHome();
+    this.setPaused(true, true);
+    return true;
+  }
+
+  /**
+   * La construction de l'île de maintenant ouverte : le kart au pied de son ponton,
+   * face à la piste (il y sera en sortant), le jeu en pause sous la caméra du ciel.
+   * False : pas maintenant
    */
   async startBuilding(pieces: readonly Piece[]): Promise<boolean> {
     const { archipel } = this;
     if (!archipel || !this.player || this.race || this.online) {
       return false;
     }
-    const { x, y, rotation } = landing("plot");
+    const { x, y, rotation } = landing(PLOTS[archipel.at].id);
     if (!(await this.teleport(x, y, rotation)) || !this.archipel) {
       return false;
     }
@@ -2621,9 +2683,9 @@ export class HubService implements HubDebugHost {
     return true;
   }
 
-  /** La construction fermée : la caméra du kart revient, le jeu repart */
+  /** La construction, l'accueil fermés : la caméra du kart revient, le jeu repart */
   stopBuilding() {
-    if (!this.archipel?.building) {
+    if (!this.archipel?.aloft) {
       return;
     }
     this.archipel.close();
@@ -3418,8 +3480,8 @@ export class HubService implements HubDebugHost {
       FAR_VIEW * 2.2,
       { half: profile.waveHalf, cell: profile.waveCell },
       island.info.id === "island1"
-        ? PLOTS.map((plot) =>
-            plotShore(island.info, plot, landFor(this.plotPlan))
+        ? this.plotWorks.flatMap(({ open, plan }, k) =>
+            open ? [plotShore(island.info, PLOTS[k], landFor(plan))] : []
           )
         : []
     );
@@ -7025,7 +7087,7 @@ export class HubService implements HubDebugHost {
     // (en construisant : les décors autour du milieu de l'île, pas du kart au ponton)
     const middle = this.archipel?.building ? this.archipel.base : null;
     const [px, py] = [middle?.x ?? x, middle?.y ?? y];
-    this.workOnPlot(px, py);
+    this.workOnPlots(px, py);
     this.chunks.update(x, y);
     this.streets?.update(x, y);
     stages.lap("terrain");
@@ -7112,7 +7174,13 @@ export class HubService implements HubDebugHost {
       farCamera.updateMatrixWorld();
       this.farLandmarks.cull(farCamera);
     }
-    this.farTerrain?.update(camera.position.x, camera.position.y, this.hole);
+    const plots = this.archipel?.home ?? false;
+    this.water.whole = plots;
+    this.farTerrain?.update(
+      camera.position.x,
+      camera.position.y,
+      plots ? 0 : this.hole
+    );
     stages.lap("lointain");
     const light = this.kartLight;
     const beltLight = Math.max(
@@ -7173,7 +7241,8 @@ export class HubService implements HubDebugHost {
         renderer.render(this.farScene, farCamera);
       }
       renderer.clearDepth();
-      if (sweep?.skip !== "near" && sweep?.skip !== "all") {
+      // (l'accueil de l'archipel : la passe lointaine seule)
+      if (!plots && sweep?.skip !== "near" && sweep?.skip !== "all") {
         renderer.render(this.scene, camera);
       }
       sky?.unveil();
@@ -7186,7 +7255,7 @@ export class HubService implements HubDebugHost {
       // (le style dessiné, étape 3e : ses contours tracés par la même passe, l'image
       // dans sa cible comme l'écran ; des uniformes seulement, rien à compiler)
       this.motionBlur.setOutline(
-        this.outlinesOn(),
+        !plots && this.outlinesOn(),
         camera,
         this.skyState.night,
         (this.scene.fog as Fog).far
@@ -8717,9 +8786,9 @@ export class HubService implements HubDebugHost {
     }
   }
 
-  /** L'heure de l'image : celle de l'île ; en construisant, toujours le plein jour */
+  /** L'heure de l'image : celle de l'île ; vue du ciel de l'archipel, le plein jour */
   private skyHour(): number {
-    return this.archipel?.building ? BUILD_HOUR : this.clock.hour();
+    return this.archipel?.aloft ? BUILD_HOUR : this.clock.hour();
   }
 
   private updateSky(
@@ -8737,9 +8806,7 @@ export class HubService implements HubDebugHost {
     const weather = this.weather;
     // (the weather forced: the N key's, an online host's)
     // (en construisant, le grand soleil : le relief se lit)
-    const forced = this.archipel?.building
-      ? BUILD_WEATHER
-      : this.clock.weather();
+    const forced = this.archipel?.aloft ? BUILD_WEATHER : this.clock.weather();
     if (weather.schedule.forced !== forced) {
       weather.schedule.forced = forced;
       weather.snap();
@@ -8878,7 +8945,14 @@ export class HubService implements HubDebugHost {
         this.challengeMarks !== null || this.race !== null
       );
     }
-    this.archipel?.ferry.update(camera.x, -camera.y, performance.now() / 1000);
+    // (vu de l'accueil de l'archipel : tout dans la passe lointaine)
+    const plots = this.archipel?.home ?? false;
+    this.archipel?.update(
+      camera.x,
+      camera.y,
+      this.hole,
+      this.profile.landmarkRange
+    );
     // (la Station orbitale : tout dessiné la caméra dans son volume, rien sinon)
     this.station?.update(
       camera.x,
@@ -8905,7 +8979,7 @@ export class HubService implements HubDebugHost {
     this.decks?.update(
       camera.x,
       camera.y,
-      this.hole,
+      plots ? 0 : this.hole,
       undefined,
       this.profile.landmarkRange,
       (level) => this.bowlHides(level)
@@ -10841,9 +10915,8 @@ export class HubService implements HubDebugHost {
 
   /** The race of a circuit run on the island itself, null when it has its map apart */
   raceCourse(id: string): HubRaceCourse | null {
-    const built = this.archipel?.course ?? null;
-    return built?.id === id
-      ? built
+    return isPlot(id)
+      ? (this.archipel?.courseOf(id) ?? null)
       : (this.races.find((race) => race.id === id) ?? null);
   }
 

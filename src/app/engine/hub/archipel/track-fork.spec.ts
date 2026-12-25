@@ -249,8 +249,9 @@ describe("la fourche", () => {
 
   it("s'enregistre et se relit", () => {
     const pieces = forked(1);
-    const raw = writeArchipel({ ...newPlot("Île"), pieces });
-    const { plot, known } = readArchipel(raw, "Île");
+    const raw = writeArchipel([{ ...newPlot("Île"), pieces }]);
+    const { plots, known } = readArchipel(raw, () => "Île");
+    const [plot] = plots;
     expect(known).toBe(true);
     expect(loopOf(plot.pieces).shorts).toHaveLength(1);
     expect(endOf(plot.pieces[1])).toEqual(endOf(pieces[1]));

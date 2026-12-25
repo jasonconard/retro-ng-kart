@@ -62,7 +62,13 @@ describe("une île de l'archipel", () => {
 
   it("met la distance au rivage à la même échelle que la carte", () => {
     const { box, distance } = plotShore(INFO, PLOT);
-    expect(box).toEqual([14_336, 20_480, 16_384, 22_528]);
+    // (plus large que sa case : la mer fonce sur 300 px, sans marche au bord)
+    expect(box).toEqual([14_080, 20_224, 16_640, 22_784]);
+    for (const t of [-900, -300, 0, 500, 1000]) {
+      const step = distance(16_385, 21_504 + t) - distance(16_383, 21_504 + t);
+      expect(Math.abs(step)).toBeLessThan(6);
+    }
+    expect(distance(box[2], 21_504)).toBeGreaterThan(320);
     expect(distance(15_360, 21_504)).toBeLessThan(-800);
     expect(distance(14_336, 20_480)).toBeGreaterThan(100);
     const shore = offShore(0.7, 0);

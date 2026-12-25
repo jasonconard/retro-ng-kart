@@ -8,6 +8,8 @@ import {
 import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
 import { Piece } from "../../../engine/hub/archipel/pieces";
 import { eight, ring } from "../../../engine/hub/archipel/testing/tracks";
+import { purse } from "../../../engine/hub/archipel/testing/purse";
+import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import { HubService } from "../../../engine/hub/hub.service";
 import { AudioService } from "../../../engine/services/audio.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
@@ -19,7 +21,7 @@ import { DRAWER, lapEstimate, lapText } from "./build-catalog";
 function setup(pieces: Piece[]) {
   localStorage.setItem(
     ARCHIPEL_STORAGE_KEY,
-    writeArchipel({ ...newPlot("Mon île"), pieces })
+    writeArchipel([{ ...newPlot("Mon île"), pieces }])
   );
   const view = { x: 0, y: 0, yaw: 0, pitch: 0, distance: 0 };
   const archipel = {
@@ -47,12 +49,14 @@ function setup(pieces: Piece[]) {
     startBuilding: vi.fn(async () => true),
     stopBuilding: vi.fn(),
     tryTrack: vi.fn(),
+    ownPlots: vi.fn(),
     setPlotLand: vi.fn(),
     setPlotDecor: vi.fn(),
   };
   TestBed.configureTestingModule({
     providers: [
       { provide: HubService, useValue: hub },
+      { provide: ChallengeService, useValue: purse() },
       {
         provide: AudioService,
         useValue: { setSound: () => undefined, setVolumes: () => undefined },

@@ -10,8 +10,12 @@ import {
   writeArchipel,
 } from "./archipel-save";
 import { ArchipelService } from "./archipel.service";
+import { AudioService } from "../../services/audio.service";
+import { ChallengeService } from "../challenges/challenge.service";
 import { Piece, endOf, startOf } from "./pieces";
-import { forked, ring } from "./testing/tracks";
+import { PLOTS } from "./plot";
+import { purse } from "./testing/purse";
+import { eight, forked, ring } from "./testing/tracks";
 
 const over = (x: number, y: number) => () => ({ x, y });
 
@@ -19,6 +23,7 @@ describe("la construction d'une île", () => {
   let archipel: {
     base: { x: number; y: number; h: number };
     course: unknown;
+    select: ReturnType<typeof vi.fn>;
     setTrack: ReturnType<typeof vi.fn>;
     hold: ReturnType<typeof vi.fn>;
     choose: ReturnType<typeof vi.fn>;
@@ -37,15 +42,22 @@ describe("la construction d'une île", () => {
     startBuilding: ReturnType<typeof vi.fn>;
     stopBuilding: ReturnType<typeof vi.fn>;
     tryTrack: ReturnType<typeof vi.fn>;
+    ownPlots: ReturnType<typeof vi.fn>;
+    openPlots: ReturnType<typeof vi.fn>;
+    risePlot: ReturnType<typeof vi.fn>;
     setPlotLand: ReturnType<typeof vi.fn>;
     setPlotDecor: ReturnType<typeof vi.fn>;
   };
 
+  let wallet: ReturnType<typeof purse>;
+
   const make = (): ArchipelService => {
     TestBed.resetTestingModule();
+    wallet = purse();
     archipel = {
       base: { x: 0, y: 0, h: 12 },
       course: null,
+      select: vi.fn(),
       setTrack: vi.fn(),
       hold: vi.fn(),
       choose: vi.fn(),
@@ -64,11 +76,22 @@ describe("la construction d'une île", () => {
       startBuilding: vi.fn(async () => true),
       stopBuilding: vi.fn(),
       tryTrack: vi.fn(),
+      ownPlots: vi.fn(),
+      openPlots: vi.fn(async () => true),
+      risePlot: vi.fn(),
       setPlotLand: vi.fn(),
       setPlotDecor: vi.fn(),
     };
     TestBed.configureTestingModule({
-      providers: [{ provide: HubService, useValue: hub }],
+      providers: [
+        { provide: HubService, useValue: hub },
+        { provide: ChallengeService, useValue: wallet },
+        // (les textes suivent les réglages, qui règlent le son)
+        {
+          provide: AudioService,
+          useValue: { setSound: () => undefined, setVolumes: () => undefined },
+        },
+      ],
     });
     return TestBed.inject(ArchipelService);
   };
@@ -117,7 +140,7 @@ describe("la construction d'une île", () => {
   it("choisit, change, copie et efface une pièce", async () => {
     localStorage.setItem(
       ARCHIPEL_STORAGE_KEY,
-      writeArchipel({ ...newPlot("A"), pieces: ring() })
+      writeArchipel([{ ...newPlot("A"), pieces: ring() }])
     );
     const service = make();
     await service.open();
@@ -174,10 +197,12 @@ describe("la construction d'une île", () => {
   it("la boucle fermée, propose encore le raccord d'un raccourci", async () => {
     localStorage.setItem(
       ARCHIPEL_STORAGE_KEY,
-      writeArchipel({
-        ...newPlot("Île"),
-        pieces: forked().filter(({ id }) => id !== 30),
-      })
+      writeArchipel([
+        {
+          ...newPlot("Île"),
+          pieces: forked().filter(({ id }) => id !== 30),
+        },
+      ])
     );
     const service = make();
     await service.open();
@@ -191,7 +216,7 @@ describe("la construction d'une île", () => {
   it("propose le raccord, posé d'un clic dans le trou", async () => {
     localStorage.setItem(
       ARCHIPEL_STORAGE_KEY,
-      writeArchipel({ ...newPlot("A"), pieces: ring().slice(1) })
+      writeArchipel([{ ...newPlot("A"), pieces: ring().slice(1) }])
     );
     const service = make();
     await service.open();
@@ -292,7 +317,7 @@ describe("la construction d'une île", () => {
     service.use(over(400, 400));
     const planted = service.decor.decor();
     expect(planted.length).toBeGreaterThan(4);
-    expect(hub.setPlotDecor).toHaveBeenLastCalledWith(planted, null);
+    expect(hub.setPlotDecor).toHaveBeenLastCalledWith(0, planted, null);
     expect(make().decor.decor()).toHaveLength(planted.length);
 
     const again = make();
@@ -313,10 +338,10 @@ describe("la construction d'une île", () => {
     service.attach();
     await service.open();
     service.setTab("decor");
-    const [before] = hub.setPlotLand.mock.lastCall;
+    const [, before] = hub.setPlotLand.mock.lastCall;
     service.use(over(0, 0));
     expect(service.decor.decor()).toHaveLength(1);
-    expect(hub.setPlotLand.mock.lastCall[0]).toBe(before);
+    expect(hub.setPlotLand.mock.lastCall[1]).toBe(before);
   });
 
   it("un lac traîné par-dessus une maison ne la prend que s'il s'arrête dessus", async () => {
@@ -345,5 +370,133 @@ describe("la construction d'une île", () => {
     expect(service.decor.decor()).toHaveLength(0);
     service.undo();
     expect(service.decor.decor()).toHaveLength(1);
+  });
+
+  it("achète les emplacements dans l'ordre, chacun payé une fois", () => {
+    const service = make();
+    service.attach();
+    expect(hub.ownPlots).toHaveBeenLastCalledWith(1);
+    expect(service.count()).toBe(1);
+    expect(service.next()).toEqual({ at: 1, price: 3000, missing: 3000 });
+    // (sans assez de pièces : rien ne part, rien n'arrive)
+    wallet.coins.set(2999);
+    expect(service.next()?.missing).toBe(1);
+    expect(service.buy()).toBe(false);
+    expect([wallet.coins(), service.count()]).toEqual([2999, 1]);
+    expect(localStorage.getItem(ARCHIPEL_STORAGE_KEY)).toBeNull();
+
+    const total = PLOTS.reduce((sum, { price }) => sum + price, 0);
+    wallet.coins.set(total + 7);
+    for (let k = 1; k < PLOTS.length; k++) {
+      expect(service.next()).toEqual({
+        at: k,
+        price: PLOTS[k].price,
+        missing: 0,
+      });
+      expect(service.buy()).toBe(true);
+      expect(hub.ownPlots).toHaveBeenLastCalledWith(k + 1);
+      expect(hub.risePlot).toHaveBeenLastCalledWith(k);
+    }
+    expect(wallet.coins()).toBe(7);
+    expect(service.next()).toBeNull();
+    expect(service.buy()).toBe(false);
+    // (un nom d'office : son numéro)
+    const names = service.plots().map(({ name }) => name);
+    expect(names.slice(1).map((name) => name.slice(-1))).toEqual([..."2345"]);
+    expect(make().count()).toBe(PLOTS.length);
+  });
+
+  it("chaque île garde sa piste, son nom, ses temps ; annuler reste chez elle", async () => {
+    localStorage.setItem(
+      ARCHIPEL_STORAGE_KEY,
+      writeArchipel([
+        { ...newPlot("Une"), pieces: ring() },
+        { ...newPlot("Deux"), pieces: eight() },
+      ])
+    );
+    const service = make();
+    await service.open();
+    service.setStyle("neon");
+    const first = service.pieces();
+    expect(service.canUndo()).toBe(true);
+
+    service.select(1);
+    expect(archipel.select).toHaveBeenLastCalledWith(1);
+    expect(service.name()).toBe("Deux");
+    expect(service.pieces()).toHaveLength(eight().length);
+    expect(service.canUndo()).toBe(false);
+    recordRace(PLOTS[0].id, 60_000, 20_000);
+    recordRace(PLOTS[1].id, 60_000, 20_000);
+    service.rename("Le huit");
+    service.setTool("erase");
+    const [gone] = service.pieces();
+    service.use(over(gone.x, gone.y - 1));
+    expect(service.pieces()).toHaveLength(eight().length - 1);
+    expect(loadRecords()[PLOTS[1].id]).toBeUndefined();
+    expect(loadRecords()[PLOTS[0].id]).toBeDefined();
+
+    service.select(0);
+    expect([service.name(), service.style()]).toEqual(["Une", "neon"]);
+    expect(service.pieces()).toEqual(first);
+    const again = make();
+    expect(again.plots().map(({ name }) => name)).toEqual(["Une", "Le huit"]);
+    expect(again.plots()[0].pieces).toEqual(first);
+    expect(again.plots()[1].pieces).toHaveLength(eight().length - 1);
+  });
+
+  it("ne choisit jamais une île qu'on n'a pas", () => {
+    const service = make();
+    for (const at of [-1, 1, 4, 9]) {
+      service.select(at);
+      expect(service.at()).toBe(0);
+    }
+  });
+
+  it("dessine toutes ses îles sur les cartes, celles qui ne changent pas une seule fois", async () => {
+    localStorage.setItem(
+      ARCHIPEL_STORAGE_KEY,
+      writeArchipel([
+        newPlot("Une"),
+        { ...newPlot("Deux"), pieces: ring(), style: "neon" },
+      ])
+    );
+    const service = make();
+    await service.open();
+    const [, before] = service.sketches();
+    expect(before).toMatchObject({ at: 1, style: "neon" });
+    expect(before.lines[0].length).toBeGreaterThan(8);
+    service.use(over(0, 0));
+    const [one, two] = service.sketches();
+    expect(one.lines).toHaveLength(1);
+    expect(two.lines).toBe(before.lines);
+    expect(two.land).toBe(before.land);
+  });
+
+  it("la construction ouverte de l'accueil y revient, celle de l'île non", async () => {
+    const service = make();
+    await service.openHome();
+    await service.open();
+    service.show("race");
+    service.back();
+    expect(service.screen()).toBe("build");
+    service.back();
+    await vi.waitFor(() => expect(service.screen()).toBe("home"));
+    service.back();
+    expect(service.screen()).toBeNull();
+    await service.open();
+    service.back();
+    expect(service.screen()).toBeNull();
+  });
+
+  it("l'accueil s'ouvre si le jeu le veut bien, et se referme", async () => {
+    const service = make();
+    hub.openPlots.mockResolvedValueOnce(false);
+    expect(await service.openHome()).toBe(false);
+    expect(service.screen()).toBeNull();
+    expect(await service.openHome()).toBe(true);
+    expect(service.screen()).toBe("home");
+    service.close();
+    expect(service.screen()).toBeNull();
+    expect(hub.stopBuilding).toHaveBeenCalledTimes(1);
   });
 });
