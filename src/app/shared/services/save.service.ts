@@ -17,6 +17,7 @@ import { ClimbService } from "../../engine/hub/progression/climb.service";
 import { NookService } from "../../engine/hub/progression/nook.service";
 import { LavaFindService } from "../../engine/hub/progression/lava-find.service";
 import { GhostFindService } from "../../engine/hub/progression/ghost-find.service";
+import { TreasureService } from "../../engine/hub/treasures/treasure.service";
 import type { AbilityId } from "../../engine/hub/progression/abilities";
 import { WeaponSchoolService } from "../../engine/hub/school/weapon-school.service";
 import { BossService } from "../../engine/hub/boss/boss.service";
@@ -50,6 +51,7 @@ export class SaveService {
   private readonly nooks = inject(NookService);
   private readonly lava = inject(LavaFindService);
   private readonly ghosts = inject(GhostFindService);
+  private readonly treasures = inject(TreasureService);
   private readonly aloft = inject(AloftService);
   private readonly tiny = inject(TinyService);
   private readonly sanctuary = inject(SanctuaryService);
@@ -89,6 +91,8 @@ export class SaveService {
       lava: this.lava.found(),
       // (les coffres que montre la lanterne spectrale)
       lantern: this.ghosts.found(),
+      // (les trésors légendaires, au musée)
+      treasures: this.treasures.found(),
       // (les îles du ciel : leurs trésors, la Descente du Dragon)
       aloft: this.aloft.found(),
       // (le village miniature : son trésor, la Tournée des loupiotes)
@@ -157,6 +161,7 @@ export class SaveService {
         this.nooks.import(save["nooks"]);
         this.lava.import(save["lava"]);
         this.ghosts.import(save["lantern"]);
+        this.treasures.import(save["treasures"]);
         this.aloft.import(save["aloft"]);
         this.tiny.import(save["tiny"]);
         this.sanctuary.import(save["sanctuary"]);
@@ -200,6 +205,7 @@ export class SaveService {
       this.nooks.reset();
       this.lava.reset();
       this.ghosts.reset();
+      this.treasures.reset();
       this.aloft.reset();
       this.tiny.reset();
       this.sanctuary.reset();

@@ -566,6 +566,16 @@ import { toriiNpcs } from "./torii/torii-folk";
 import { CARILLON } from "./torii/torii-layout";
 import { HubToriis } from "./torii/hub-toriis";
 import { HubRelay } from "./relay/hub-relay";
+import { MUSEUM_GRASSLESS } from "./museum/museum-layout";
+import {
+  HIDEOUT_STARTS,
+  HubTreasures,
+  treasureNpcs,
+  treasureSpot,
+} from "./treasures/hub-treasures";
+import type { HuntEvent } from "./treasures/treasure-hunt";
+import { TreasureService } from "./treasures/treasure.service";
+import { TREASURES, TREASURE_GRASSLESS } from "./treasures/treasures";
 import { relayNpcs } from "./relay/relay-folk";
 import { RELAY_GRASSLESS } from "./relay/relay-layout";
 import { WINDS_PRIZE } from "./relay/relay-winds";
@@ -2045,6 +2055,7 @@ export class HubService implements HubDebugHost {
         this.fair.blocks(racer, x, y) ||
         this.toriis.blocks(racer, x, y) ||
         this.relay.blocks(racer, x, y) ||
+        this.treasures.blocks(racer, x, y) ||
         (this.ghostShip !== null &&
           shipBlocks(
             CAPITAINE_ARENA,
@@ -2756,6 +2767,7 @@ export class HubService implements HubDebugHost {
     this.fair.hide();
     this.toriis.hide();
     this.relay.hide();
+    this.treasures.hide();
     this.aerieView?.dispose();
     this.aerieView = null;
     this.mist?.dispose();
@@ -3112,6 +3124,8 @@ export class HubService implements HubDebugHost {
               ...SANCTUARY_GRASSLESS,
               ...FAIR_GRASSLESS,
               ...RELAY_GRASSLESS,
+              ...MUSEUM_GRASSLESS,
+              ...TREASURE_GRASSLESS,
               ...IXCALUNE_GRASSLESS,
               ...cargoGrassless(),
               ...BLACK_GRASSLESS,
@@ -3239,6 +3253,7 @@ export class HubService implements HubDebugHost {
       this.fair.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.toriis.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.relay.show(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.treasures.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       if (this.ghostModels) {
         this.ghostShip = new GhostShipView(
           scene,
@@ -3504,6 +3519,7 @@ export class HubService implements HubDebugHost {
     this.fairTick(player);
     this.toriis.tick(player);
     this.relayTick(player);
+    this.treasures.tick(player, !this.race && this.challengeMarks === null);
     this.aloftTick(player, now);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
@@ -4627,6 +4643,91 @@ export class HubService implements HubDebugHost {
     },
   });
 
+  /** Les trésors légendaires (treasures/) et leur musée (museum/) */
+  readonly treasures = new HubTreasures({
+    save: inject(TreasureService),
+    lit: () => this.lantern.lit,
+    tell: (event, last) => this.treasureNews(event, last),
+    collected: (coins) => {
+      this.playGame("course-public");
+      this.playGame("course-victoire", 1, 1, 0.6);
+      this.treasureNotice(this.i18n.t("hud.treasure.collected"));
+      this.onClimbTreasure?.(this.i18n.t("hud.treasure.collection"), coins);
+    },
+  });
+
+  private treasureNotice(name: string) {
+    const eyebrow = this.i18n.t("hud.treasure.eyebrow");
+    this.notices.push({ kind: "hint", eyebrow, name, waiting: eyebrow });
+  }
+
+  private treasureNews(event: HuntEvent, last: boolean) {
+    switch (event.kind) {
+      case "near": {
+        this.playGame("kart-lanterne", 0.45, 1.25);
+
+        break;
+      }
+      case "light": {
+        this.playGame("kart-anneau", 0.8, 0.9 + 0.12 * event.count);
+
+        break;
+      }
+      case "open": {
+        this.playGame("course-porte");
+        this.treasureNotice(this.i18n.t("hud.treasure.open"));
+
+        break;
+      }
+      case "lost": {
+        this.playGame("kart-lave-fin", 0.5);
+        this.treasureNotice(this.i18n.t("hud.treasure.lost"));
+
+        break;
+      }
+      default: {
+        const { name, nameEn } = event.treasure;
+        if (!this.silent) {
+          this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
+        }
+        this.playGame("course-victoire", 1, 1, 0.4);
+        this.onClimbTreasure?.(
+          this.i18n.language() === "en" ? nameEn : name,
+          event.coins
+        );
+        this.treasureNotice(
+          this.i18n.t(last ? "hud.treasure.last" : "hud.treasure.found")
+        );
+      }
+    }
+  }
+
+  /**
+   * `hubDebug.tresor("ville")` : à l'indice ; `("ville", "cachette")` : devant la cachette,
+   * capacités prêtées ; `("tout")`, `("rien")` : tout trouver, tout oublier
+   */
+  private readonly installTreasures = addHubDebug(
+    "tresor",
+    async (id = "", where = "indice") => {
+      const { save } = this.treasures;
+      if (id === "tout" || id === "rien") {
+        save.import(id === "tout" ? TREASURES.map((one) => one.id) : []);
+        return `trésors : ${save.count()} sur ${TREASURES.length}`;
+      }
+      const spot = treasureSpot(id, where);
+      if (!spot) {
+        const list = Object.keys(HIDEOUT_STARTS).join(", ");
+        return `trésors : ${list}, tout, rien ; ensuite "indice" ou "cachette"`;
+      }
+      this.lendAll();
+      this.debugLantern = true;
+      this.debugObsidian = true;
+      return (await this.placeApart(spot.x, spot.y, spot.h, spot.way)) === null
+        ? "Pas possible ici (une course en cours ?)"
+        : `${id}, ${where} (${Math.round(spot.x)}, ${Math.round(spot.y)}), capacités prêtées`;
+    }
+  );
+
   /** Un vent du relais porte le kart : il le pousse et le tourne vers son jardin */
   private relayTick(player: Racer) {
     const push = this.relay.tick(
@@ -5564,6 +5665,7 @@ export class HubService implements HubDebugHost {
 
   /** Le kart vient d'arriver au fond : ce qui restait de l'île se tait */
   private enterDeep() {
+    this.treasures.leave();
     this.shrinking.reset(this.player);
     this.inDeep.set(true);
     this.carnet.clearToasts();
@@ -6879,6 +6981,7 @@ export class HubService implements HubDebugHost {
           (this.fair.inside ? this.i18n.t("hud.place.fair") : null) ??
           (this.toriis.inside ? this.i18n.t("hud.place.toriis") : null) ??
           (this.relay.inside ? this.i18n.t("hud.place.relay") : null) ??
+          (this.treasures.inside ? this.i18n.t("hud.place.museum") : null) ??
           this.zoneName(island, x, y),
         fps: Math.round(this.fps),
         compiles: watched.sync,
@@ -7215,6 +7318,7 @@ export class HubService implements HubDebugHost {
                 ...beachNpcs(),
                 ...frogsNpcs(),
                 ...relayNpcs(),
+                ...treasureNpcs(),
                 ...orreryNpcs(),
               ]
             : []),
@@ -7562,6 +7666,12 @@ export class HubService implements HubDebugHost {
         -this.camera.position.y,
         this.camera.quaternion
       );
+      this.treasures.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
+      );
       this.kartClimb.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
@@ -7832,6 +7942,7 @@ export class HubService implements HubDebugHost {
         this.oldTree.keepCamera({ x, y, h: ground }, camera.position);
         this.sanctuary.keepCamera({ x, y, h: ground }, camera.position);
       }
+      this.treasures.keepCamera({ x, y, h: ground }, camera.position);
       if (this.grottoView) {
         keepGrottoCamera({ x, y, h: ground }, camera.position);
       }
@@ -13090,6 +13201,13 @@ export class HubService implements HubDebugHost {
     }
   }
 
+  private lendAll() {
+    this.debugShrink = true;
+    this.debugClimb = true;
+    this.debugGlider = true;
+    this.debugDive = true;
+  }
+
   /**
    * `hubDebug.lieu("arbre", "village")` : devant un lieu qui demande des capacités, toutes
    * prêtées. Les autres lieux : la commande installée avant celle-ci
@@ -13104,12 +13222,10 @@ export class HubService implements HubDebugHost {
         toriis: HubToriis.spots(),
         relais: HubRelay.spots(),
         barrage: DAM_SPOTS,
+        musee: HubTreasures.spots(),
       },
       async ({ x, y, h, way }) => {
-        this.debugShrink = true;
-        this.debugClimb = true;
-        this.debugGlider = true;
-        this.debugDive = true;
+        this.lendAll();
         this.debugSeals = true;
         return (await this.placeApart(x, y, h, way)) !== null;
       }

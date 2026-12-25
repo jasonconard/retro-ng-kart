@@ -17,6 +17,12 @@ export const FR_ISLAND = {
   "island.stele.kicker": "Stèle d'indice · Animal rare",
   "island.stele.added": "Indice ajouté au carnet · {name}",
   "island.stele.already": "Indice déjà dans le carnet",
+  "island.treasure.clue": "Trésor légendaire · Indice",
+  "island.treasure.plinth": "Musée · Socle vide",
+  "island.treasure.found": "Musée · Trésor légendaire",
+  "island.treasure.empty": "Ce socle attend son trésor",
+  "island.treasure.kept": "Rapporté par vos soins",
+  "island.treasure.goal": "Son socle l'attend au musée",
   // La colonne de la carte dans la pause (hub-pause/map-side)
   "island.islandOne": "Île n°1",
   "island.side.places": "Lieux",
@@ -82,6 +88,7 @@ export const FR_ISLAND = {
   "island.map.kind.nature": "Nature",
   "island.map.kind.sky": "Île du ciel",
   "island.map.kind.deep": "Passage sous-marin",
+  "island.map.kind.museum": "Musée",
   "island.map.filter.todo": "Défis à faire",
   "island.map.filter.won": "Défis réussis",
   "island.map.filter.circuit": "Circuits",
@@ -96,6 +103,7 @@ export const FR_ISLAND = {
   "island.map.filter.nature": "Nature",
   "island.map.filter.sky": "Ciel",
   "island.map.filter.deep": "Fonds marins",
+  "island.map.filter.museum": "Musée",
   "island.map.filter.friend": "Amis",
   // Le cadre du carnet (hub-carnet) ; le contenu des fiches reste en français
   "island.carnet.eyebrow": "Carnet de l'île n°1",
