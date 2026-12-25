@@ -22,6 +22,7 @@ describe("les bruits du Titan de lave", () => {
     ]);
     expect(heard({ shattered: at })).toEqual(["titan-brise"]);
     expect(heard({ tideWarned: true })).toEqual(["titan-maree"]);
+    expect(heard({ tideUp: true })).toEqual(["titan-maree"]);
     expect(heard({ ember: at })).toEqual(["titan-braise"]);
     expect(heard({ padded: true })).toEqual(["titan-dalle"]);
     expect(heard({ burned: true, burn: true })).toEqual(["titan-brule"]);

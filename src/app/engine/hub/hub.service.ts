@@ -369,7 +369,6 @@ import { divePitch, diveRoll } from "./progression/dive";
 import { Aigle, AigleEvents } from "./boss/aigle";
 import { Carpe, CarpeEvents } from "./boss/carpe";
 import { CARPE_ID } from "./boss/carpe-falls";
-import { carpeSounds } from "./boss/carpe-sounds";
 import { CarpeStage } from "./boss/carpe-stage";
 import { CarpeView, WAITING as CARPE_WAITING } from "./boss/carpe-view";
 import { AigleView } from "./boss/aigle-view";
@@ -393,7 +392,6 @@ import {
 import {
   harvestLoop,
   harvestShots,
-  harvestSounds,
   harvestState,
 } from "./boss/moissonneuse-sounds";
 import { MoissonneuseView } from "./boss/moissonneuse-view";
@@ -406,7 +404,7 @@ import {
   loadGhostShip,
 } from "./boss/ghost-ship-view";
 import { DjNeon, NeonEvents } from "./boss/dj-neon";
-import { neonShots, neonSounds } from "./boss/dj-neon-sounds";
+import { neonShots } from "./boss/dj-neon-sounds";
 import { DjNeonView } from "./boss/dj-neon-view";
 import { NEON_TUNE, NeonMusic } from "./boss/neon-music";
 import type { NeonTuneId } from "./boss/neon-score";
@@ -9781,7 +9779,7 @@ export class HubService implements HubDebugHost {
   /** `hubDebug.neonMusique("b")` : un de ses trois morceaux, au prochain combat */
   private readonly installNeonTune = addHubDebug(
     "neonMusique",
-    (tune: NeonTuneId | null = "a") => (NEON_TUNE.chosen = tune)
+    (tune: NeonTuneId = "a") => (NEON_TUNE.chosen = tune)
   );
 
   /** `hubDebug.neon(4)` : DJ Néon, tout de suite à cette phase (1 à 4) */
@@ -10568,7 +10566,7 @@ export class HubService implements HubDebugHost {
       const neonModels =
         boss?.info.id === NEON_ID ? await DjNeonView.load() : null;
       if (neonModels) {
-        for (const url of neonSounds()) {
+        for (const url of readySounds("neon")) {
           void this.audio.buffer(url);
         }
       }
@@ -10577,14 +10575,14 @@ export class HubService implements HubDebugHost {
           ? await MoissonneuseView.load()
           : null;
       if (harvestModels) {
-        for (const url of harvestSounds()) {
+        for (const url of readySounds("moissonneuse")) {
           void this.audio.buffer(url);
         }
       }
       const carpeModels =
         boss?.info.id === CARPE_ID ? await CarpeView.load() : null;
       if (carpeModels) {
-        for (const url of carpeSounds()) {
+        for (const url of readySounds("carpe")) {
           void this.audio.buffer(url);
         }
       }
@@ -12055,7 +12053,7 @@ export class HubService implements HubDebugHost {
       this.neonMusic?.stop();
       return;
     }
-    if (this.paused || this.silent || !NEON_TUNE.chosen) {
+    if (this.paused || this.silent) {
       return;
     }
     if (!this.neonMusic) {

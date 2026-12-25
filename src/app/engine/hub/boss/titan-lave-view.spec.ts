@@ -10,7 +10,13 @@ import {
 import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { node } from "../../ai/testing/circuit-files";
 import { ledgeSpot } from "./titan-crater";
-import { TITAN_HP, TITAN_NOTCHES, TitanLave } from "./titan-lave";
+import {
+  TIDE_RISE,
+  TIDE_WARN,
+  TITAN_HP,
+  TITAN_NOTCHES,
+  TitanLave,
+} from "./titan-lave";
 import { TitanLaveView, titanAsleep } from "./titan-lave-view";
 
 const ARENA = { x: 500, y: 300, radius: 330 };
@@ -117,6 +123,33 @@ describe("la vue du Titan de lave", () => {
     view.dispose();
     expect(scene.children).toHaveLength(0);
   }, 20_000);
+
+  it("la marée s'annonce : une vague balaie le fond, chaque tertre est montré", async () => {
+    const models = {
+      near: await model("boss-titan-lave"),
+      far: await model("boss-titan-lave-far"),
+    };
+    const foe = new TitanLave(ARENA, 0, () => 0.5);
+    const lava = new Color("#ff7a20");
+    const view = new TitanLaveView(new Scene(), foe, models, () => 40, lava);
+    const { wave, refuges } = view as unknown as {
+      wave: Mesh;
+      refuges: Mesh[];
+    };
+    const shown = () => refuges.filter((one) => one.visible).length;
+    expect([wave.visible, shown()]).toEqual([false, 0]);
+    foe.state = "tide";
+    foe.since = 1000;
+    view.render(1000 + 300, null);
+    const small = wave.scale.x;
+    view.render(1000 + 900, null);
+    expect(wave.visible).toBe(true);
+    expect(wave.scale.x).toBeGreaterThan(small + 100);
+    expect(shown()).toBe(4);
+    view.render(1000 + TIDE_WARN + TIDE_RISE + 10, null);
+    expect([wave.visible, shown()]).toEqual([false, 0]);
+    view.dispose();
+  });
 
   it("endormi dans son lac : son modèle de loin, léger", async () => {
     const { scene } = await model("boss-titan-lave-far");

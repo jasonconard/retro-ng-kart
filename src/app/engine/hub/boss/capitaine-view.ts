@@ -52,6 +52,7 @@ import {
   shipPoint,
 } from "./ghost-ship";
 import { ramps } from "./wukong-view";
+import { frameStep } from "./frame-step";
 
 /**
  * Le Capitaine fantôme dessiné (capitaine.ts dit où il est et ce qu'il fait) : son corps
@@ -122,6 +123,9 @@ interface Crew {
   shoulders: Vector3[];
 }
 
+/** Un coup se lit sur lui si longtemps (ms) */
+const HURT_SHOW = 520;
+
 const share = (t: number) => Math.min(1, Math.max(0, t));
 
 export class CapitaineView {
@@ -151,6 +155,8 @@ export class CapitaineView {
   private readonly materials: (MeshBasicMaterial | MeshToonMaterial)[] = [];
   private readonly cloth: MeshToonMaterial;
   private readonly lit: MeshBasicMaterial;
+  /** Son manteau à lui : il blanchit sous un coup, pas ceux des marins */
+  private readonly skin: MeshToonMaterial;
   private readonly disc: BufferGeometry;
   private readonly edge: BufferGeometry;
   private readonly strip: BufferGeometry;
@@ -195,13 +201,14 @@ export class CapitaineView {
         side: DoubleSide,
       })
     );
+    this.skin = this.own(this.cloth.clone());
     this.lit = this.own(
       new MeshBasicMaterial({ vertexColors: true, fog: false })
     );
     this.disc = this.keep(new CircleGeometry(1, 26));
     this.edge = this.keep(new RingGeometry(0.92, 1, 30));
     this.strip = this.keep(new PlaneGeometry(1, 1));
-    this.rig = new CapitaineRig(this.root, model, this.cloth, this.lit);
+    this.rig = new CapitaineRig(this.root, model, this.skin, this.lit);
     const part = (name: string) => this.part(model, name);
     const place = (name: string) => {
       const at = model.scene.getObjectByName(name)?.position ?? new Vector3();
@@ -444,8 +451,14 @@ export class CapitaineView {
       this.burst(at, floor + foe.z, 8, 1);
     }
     if (events.hurt) {
-      this.burst(events.hurt, floor + events.hurt.z + 26, 14, 1.1);
-      this.wisp(events.hurt, floor + events.hurt.z + 14, 9);
+      const z = floor + events.hurt.z;
+      this.flash(events.hurt, z + 26, now);
+      this.burst(events.hurt, z + 26, 26, 1.5);
+      this.wisp(events.hurt, z + 14, 18);
+    }
+    if (events.parried) {
+      this.burst(events.parried, floor + events.parried.z + 20, 6, 0.7);
+      this.wisp(events.parried, floor + events.parried.z + 16, 4);
     }
     if (events.blinked) {
       this.wisp(events.blinked, floor + foe.z, 9);
@@ -517,7 +530,7 @@ export class CapitaineView {
   }
 
   render(now: number, camera: Vector3 | null) {
-    const dt = this.last < 0 ? 0 : Math.min(0.05, (now - this.last) / 1000);
+    const dt = frameStep(now, this.last);
     this.last = now;
     this.renderBody(now, dt, camera);
     this.renderAnchor(now);
@@ -548,6 +561,10 @@ export class CapitaineView {
     const { foe, rig, floor } = this;
     const rate = this.pose(now, rig.want);
     rig.settle(dt, rate);
+    // (touché : il se cabre et blanchit, un instant)
+    const hurt = 1 - share((now - foe.hurtAt) / HURT_SHOW);
+    rig.flinch = foe.state === "dead" ? 0 : hurt * hurt;
+    this.skin.color.setScalar(1 + 2.4 * rig.flinch);
     const there = foe.shown(now);
     // (mort : il salue, puis monte et s'efface dans sa flamme)
     const gone =
@@ -579,8 +596,8 @@ export class CapitaineView {
       this.spot.x,
       this.spot.y,
       this.spot.z,
-      (open ? 34 : 15) * wide,
-      beat * wide,
+      ((open ? 34 : 15) + 30 * rig.flinch) * wide,
+      Math.min(1, beat + rig.flinch) * wide,
       camera
     );
   }

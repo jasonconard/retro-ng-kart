@@ -24,6 +24,9 @@ import {
   GEYSERS,
   LAKE,
   LEDGE_LONG,
+  MOUNDS,
+  MOUND_HEIGHT,
+  MOUND_TOP,
   PADS,
   TITAN_DOME,
   craterZ,
@@ -53,6 +56,7 @@ import {
   TitanLave,
 } from "./titan-lave";
 import { ramps } from "./wukong-view";
+import { frameStep } from "./frame-step";
 
 /**
  * Le Titan de lave dessiné (titan-lave.ts dit où il est et ce qu'il fait) : son modèle
@@ -80,6 +84,10 @@ const FLAT_ORDER = 10;
 const DANGER = "#ff4f5e";
 const FROZEN = "#63d8ff";
 const FIRE = "#ff7a1c";
+/** Les tertres où grimper, comme les flèches de la fuite */
+const REFUGE = "#ffe07a";
+/** Le signal de la marée s'étend du bord du lac à celui du fond (px, depuis le lac) */
+const WAVE_FAR = 560;
 /** Il sort de son lac au début (ms), de si profond (px) */
 const RISE_TIME = 1500;
 const DEEP = 120;
@@ -185,6 +193,9 @@ export class TitanLaveView {
   private readonly puffs: Bit[] = [];
   private readonly falling: Bit[] = [];
   private readonly arrows: Mesh[] = [];
+  /** La marée s'annonce : sa vague de lumière, un anneau au-dessus de chaque tertre */
+  private readonly wave: Mesh;
+  private readonly refuges: Mesh[] = [];
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: (MeshBasicMaterial | MeshToonMaterial)[] = [];
   private readonly disc: BufferGeometry;
@@ -367,12 +378,20 @@ export class TitanLaveView {
     );
     chevron.setIndex([0, 1, 2, 0, 2, 3, 1, 4, 5, 1, 5, 2]);
     for (let k = 0; k < 4; k++) {
-      const arrow = this.flat(chevron, "#ffe07a", 0.95, 6);
+      const arrow = this.flat(chevron, REFUGE, 0.95, 6);
       const s = 70 + k * 46;
       const at = ledgeSpot(s, 0);
       arrow.position.set(at.x, -at.y, at.z + 1.4);
       arrow.rotation.z = Math.PI + (ledgeWay(s) * Math.PI) / 180;
       this.arrows.push(arrow);
+    }
+    // ---- La marée s'annonce ----
+    const front = this.keep(new RingGeometry(0.965, 1, 72));
+    this.wave = this.flat(front, FIRE, 0, 3);
+    for (const mound of MOUNDS) {
+      const ring = this.flat(this.edge, REFUGE, 0.9, 6);
+      ring.position.set(mound.x, -mound.y, MOUND_HEIGHT);
+      this.refuges.push(ring);
     }
     scene.add(this.root);
     this.render(foe.since, null);
@@ -680,7 +699,7 @@ export class TitanLaveView {
     camera: Vector3 | null,
     kart?: { x: number; y: number } | null
   ) {
-    const dt = this.last < 0 ? 0 : Math.min(0.05, (now - this.last) / 1000);
+    const dt = frameStep(now, this.last);
     this.last = now;
     const { foe } = this;
     if (kart) {
@@ -1089,6 +1108,7 @@ export class TitanLaveView {
       this.padGlow.instanceMatrix.needsUpdate = true;
     }
     this.renderRubble(dt);
+    this.renderTide(now);
     // Par où fuir
     const leave =
       foe.state === "break" || (foe.state === "chase" && foe.run < 320);
@@ -1096,6 +1116,27 @@ export class TitanLaveView {
       arrow.visible = leave;
       (arrow.material as MeshBasicMaterial).opacity =
         0.25 + 0.75 * Math.max(0, Math.sin(now / 150 - k * 0.9));
+    }
+  }
+
+  /** La lave va monter : une vague de lumière balaie le fond, les tertres sont montrés */
+  private renderTide(now: number) {
+    const { foe, wave } = this;
+    const t = foe.tideWave(now);
+    wave.visible = t >= 0;
+    if (wave.visible) {
+      const level = Math.max(0, foe.level(now)) + 1.2;
+      wave.position.set(LAKE.x, -LAKE.y, level);
+      wave.scale.setScalar(LAKE.r + (WAVE_FAR - LAKE.r) * t);
+      (wave.material as MeshBasicMaterial).opacity = 0.75 * (1 - t * t);
+    }
+    const refuge = foe.tideRefuge(now);
+    const beat = Math.sin(now / 170);
+    for (const ring of this.refuges) {
+      ring.visible = refuge;
+      ring.scale.setScalar(MOUND_TOP * (0.86 + 0.05 * beat));
+      ring.position.z = MOUND_HEIGHT + 5 + 1.5 * beat;
+      (ring.material as MeshBasicMaterial).opacity = 0.7 + 0.25 * beat;
     }
   }
 

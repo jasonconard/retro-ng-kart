@@ -99,6 +99,8 @@ export const TIDE_RISE = 1200;
 export const TIDE_STAY = 3000;
 export const TIDE_FALL = 1200;
 export const TIDE_LEVEL = 14;
+/** Son signal : des vagues de lumière parties du lac, la dernière arrive quand elle monte */
+export const TIDE_WAVES = 3;
 /** Le niveau du lac au repos */
 export const CALM = -LAKE_DEPTH + 3;
 
@@ -370,6 +372,22 @@ export class TitanLave implements BossFoe {
       return this.deadLevel + (CALM - this.deadLevel) * smooth(t);
     }
     return CALM;
+  }
+
+  /**
+   * Le signal de la marée : où en est la vague de lumière qui part du lac (0 … 1) ;
+   * -1, aucune
+   */
+  tideWave(now: number): number {
+    const t = now - this.since;
+    return this.state === "tide" && t >= 0 && t < TIDE_WARN
+      ? ((t * TIDE_WAVES) / TIDE_WARN) % 1
+      : -1;
+  }
+
+  /** Les tertres sont montrés : de l'annonce à la lave haute */
+  tideRefuge(now: number): boolean {
+    return this.state === "tide" && now - this.since < TIDE_WARN + TIDE_RISE;
   }
 
   private deadLevel = CALM;

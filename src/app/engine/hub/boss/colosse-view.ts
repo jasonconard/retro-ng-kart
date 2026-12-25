@@ -38,6 +38,7 @@ import { ColosseRig, Pose, still } from "./colosse-rig";
 import { Glow, glowDisc, StormView } from "./colosse-storm";
 import { FROST_MAX } from "./frost-floor";
 import { ramps } from "./wukong-view";
+import { frameStep } from "./frame-step";
 
 /**
  * Le Colosse de givre dessiné (colosse.ts dit où il est et ce qu'il fait) : son corps
@@ -409,7 +410,7 @@ export class ColosseView {
     camera: Vector3 | null,
     kart: { x: number; y: number } | null
   ) {
-    const dt = this.last < 0 ? 0 : Math.min(0.05, (now - this.last) / 1000);
+    const dt = frameStep(now, this.last);
     this.last = now;
     this.renderBody(now, dt, camera);
     this.renderHeart(now, camera);

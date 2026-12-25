@@ -3,8 +3,9 @@ import type { GameShot } from "../sounds/game-sounds";
 import type { Capitaine, CapitaineEvents } from "./capitaine";
 
 /**
- * Les bruits du Capitaine fantôme : de vraies prises (Freesound, CC0 :
- * tools/sfx/capitaine-sounds.py), chargées pour son combat, encore à valider à l'oreille.
+ * Les bruits du Capitaine fantôme : de vraies prises (Freesound, CC0,
+ * choisies par le joueur :
+ * tools/sfx/game-sounds-7.json), chargées pour son combat.
  */
 export interface CapitaineShot extends GameShot {
   /** Joué si longtemps après (s) */
@@ -54,7 +55,9 @@ export function capitaineShots(
   add(events.charged, "capitaine-charge");
   add(events.lodged, "capitaine-pont");
   add(events.rolled || events.kicked, "capitaine-roule");
-  add(events.hurt, "capitaine-touche");
+  add(events.hurt, "capitaine-touche", { at: undefined });
+  // (il se garde : sa lame tinte, plus grave que celle d'un marin)
+  add(events.parried, "capitaine-lame", { rate: 0.8, at: undefined });
   add(events.died, "capitaine-meurt");
   return shots;
 }

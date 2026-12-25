@@ -89,6 +89,8 @@ export const LOADS = 2;
 export const DAZED_TIME = 12_500;
 export const RAM_REACH = 23;
 export const SHUT_TIME = 1150;
+/** Entre deux parades (ms) */
+export const PARRY_PAUSE = 1300;
 export const HITS_A_FALL = 2;
 const LAST_CHANCE = 700;
 /** Son souffle repousse le kart vers la rampe (px par pas) */
@@ -283,6 +285,8 @@ export interface CapitaineEvents extends BossEvents {
   gateOpened: boolean;
   gateShut: boolean;
   hurt: (Point & { z: number }) | null;
+  /** Touché quand il se garde : sa lame pare, là */
+  parried: (Point & { z: number }) | null;
   gusted: boolean;
   leapt: boolean;
   landed: Point | null;
@@ -336,6 +340,9 @@ export class Capitaine implements BossFoe {
   /** Sa charge sur le pont : son couloir (t), d'où à où (s) */
   readonly run = { t: 0, from: 0, to: 0 };
   hurtAt = -Infinity;
+  /** Un coup vient de compter, pas encore dit (un missile frappe entre deux pas) */
+  private stung = false;
+  private parriedAt = -Infinity;
   /** Les barils rendus depuis le dernier abordage */
   loads = 0;
   walked = 0;
@@ -498,6 +505,7 @@ export class Capitaine implements BossFoe {
     this.since += waited;
     this.until += waited;
     this.hurtAt += waited;
+    this.parriedAt += waited;
     this.shutSince += waited;
     this.nextCrew += waited;
     this.liftedAt += waited;
@@ -551,6 +559,7 @@ export class Capitaine implements BossFoe {
       gateOpened: false,
       gateShut: false,
       hurt: null,
+      parried: null,
       gusted: false,
       leapt: false,
       landed: null,
@@ -1756,8 +1765,8 @@ export class Capitaine implements BossFoe {
     if (this.shownPhase === 3 && !this.helpless && this.state !== "charge") {
       this.hp--;
       this.hurtAt = now;
+      this.stung = true;
       events.scored = true;
-      events.hurt = { x: this.x, y: this.y, z: this.z };
       this.rams = 0;
       this.enter("stunned", now, STUNNED_TIME);
       this.tell("lodged", now);
@@ -1803,14 +1812,33 @@ export class Capitaine implements BossFoe {
       this.recoil.x = ((prey.x - this.x) / d) * 6;
       this.recoil.y = ((prey.y - this.y) / d) * 6;
     }
-    if (this.hurtAt === now && this.helpless) {
+    if (this.stung) {
+      this.stung = false;
       events.hurt = { x: this.x, y: this.y, z: this.z };
+    } else if (this.guards(now) && !prey.airborne && this.level(prey)) {
+      const rolling = Math.hypot(prey.vx, prey.vy) > PUSH_SPEED * 0.6;
+      const struck = events.rock || events.heavy;
+      if (rolling && !struck && apart(prey, this) < RAM_REACH) {
+        this.parriedAt = now;
+        events.parried = { x: this.x, y: this.y, z: this.z };
+      }
     }
     if (Math.abs(this.recoil.x) + Math.abs(this.recoil.y) > 0.2) {
       this.shove(events, this.recoil.x, this.recoil.y);
       this.recoil.x *= 0.87;
       this.recoil.y *= 0.87;
     }
+  }
+
+  /** Debout et en garde : un kart qui le percute est paré (une fois de temps en temps) */
+  private guards(now: number): boolean {
+    return (
+      this.hp > 0 &&
+      !this.helpless &&
+      !["tumble", "leap", "blink", "phase", "gust"].includes(this.state) &&
+      now >= this.hurtAt + SHUT_TIME &&
+      now >= this.parriedAt + PARRY_PAUSE
+    );
   }
 
   /** Le kart est à sa hauteur (tous deux sur le pont, ou sur la plage) */
@@ -1830,6 +1858,7 @@ export class Capitaine implements BossFoe {
       this.hp--;
       this.rams++;
       this.hurtAt = now;
+      this.stung = true;
     }
   }
 

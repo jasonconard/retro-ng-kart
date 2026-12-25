@@ -36,7 +36,7 @@ import {
  * 2. « La coupure » : assez de rythme volé, les prises de ses enceintes tombent sur la
  *    piste. On fonce dedans, l'une après l'autre ; trop lent, il rebranche les autres.
  * 3. « L'image brouillée » : toutes ses enceintes muettes, il quitte sa platine, haché :
- *    c'est là, et là seulement, qu'on le touche, deux fois au plus.
+ *    c'est là, et là seulement, qu'on le touche : deux coups, et la phase est finie.
  *
  * Phase 2 : des vinyles géants roulent d'un bord à l'autre (leur ligne s'allume avant).
  * Phase 3 : deux lasers tournent autour de la platine (on les saute, ou on les laisse
@@ -45,7 +45,8 @@ import {
  * Distances en px depuis le milieu de l'arène ; les temps en temps de musique (« beats »).
  */
 
-export const NEON_HP = 12;
+/** Deux coups par phase, une seule fois brouillé (le joueur : « trois, c'est trop long ») */
+export const NEON_HP = 8;
 export const NEON_NOTCHES: readonly number[] = [3 / 4, 1 / 2, 1 / 4];
 
 /** Sa taille (px), son corps pour le kart, pour les objets */

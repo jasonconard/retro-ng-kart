@@ -64,6 +64,8 @@ export class CapitaineRig {
   readonly angles = still();
   readonly want = still();
   readonly body = new Group();
+  /** Un coup vient de porter (1), il s'en remet (0) */
+  flinch = 0;
   /** Son poing gauche, d'où part la chaîne ; sa lampe */
   readonly fist = new Object3D();
   readonly lamp = new Object3D();
@@ -126,17 +128,19 @@ export class CapitaineRig {
     tall: number,
     now: number
   ) {
-    const { angles: a, body } = this;
+    const { angles: a, body, flinch } = this;
     const joint = (name: JointName) => this.joints.get(name)!.rotation;
-    body.position.set(x, -y, z + a.rise);
+    const jolt = flinch * Math.sin(now / 16);
+    body.position.set(x + 1.8 * jolt, -y, z + a.rise + 5 * flinch);
     body.rotation.z = facing;
     body.scale.set(wide, tall, wide);
     body.visible = wide > 0.01;
     joint("hips").set(a.lean * 0.3, 0, a.sway);
-    joint("torso").set(a.lean, a.twist, -a.sway * 0.4);
-    joint("head").set(a.nod, a.look, -a.sway * 0.8);
-    joint("armL").set(a.armL, 0, a.wideL);
-    joint("armR").set(a.armR, 0, -a.wideR);
+    // (touché : rejeté en arrière, les bras ouverts, la tête qui part)
+    joint("torso").set(a.lean - 0.75 * flinch, a.twist, -a.sway * 0.4);
+    joint("head").set(a.nod - 0.5 * flinch, a.look, -a.sway * 0.8);
+    joint("armL").set(a.armL, 0, a.wideL + 0.9 * flinch);
+    joint("armR").set(a.armR, 0, -a.wideR - 0.9 * flinch);
     joint("foreL").x = a.foreL;
     joint("foreR").x = a.foreR;
     joint("sabre").x = a.blade;

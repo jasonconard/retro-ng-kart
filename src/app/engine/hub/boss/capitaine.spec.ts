@@ -278,6 +278,44 @@ describe("le Capitaine fantôme (capitaine.ts)", () => {
     game.until((events) => events.yanked);
   });
 
+  it("l'ancre, le duel : chaque coup qui compte se voit, un missile aussi, une seule fois", () => {
+    for (const phase of [2, 3]) {
+      const game = fight(4, phase);
+      const { foe } = game;
+      game.until((events) => events.phaseUp);
+      for (let k = 0; k < 60 * 90 && !foe.weak(game.now); k++) {
+        if (phase === 3) {
+          game.deck(foe.deck.s > 260 ? 200 : 320, foe.run.t > 0 ? -40 : 40);
+        } else {
+          game.put(fromFrame(CAPITAINE_ARENA, 60, -230));
+        }
+        foe.hp = phase === 3 ? 6 : foe.hp;
+        game.step();
+      }
+      const { hp } = foe;
+      // (les objets avancent à leur heure, un rien avant le pas du combat)
+      expect(foe.struckBy("missile", game.now + 5)).toBe(true);
+      expect(foe.hp).toBe(hp - 1);
+      expect(game.step().hurt, `phase ${phase + 1}`).not.toBeNull();
+      expect(game.step().hurt).toBeNull();
+    }
+  });
+
+  it("touché quand il se garde : il pare, on le sait, jamais en rafale", () => {
+    const game = fight(4, 2);
+    const { foe } = game;
+    game.until((events) => events.phaseUp);
+    game.until(() => foe.state === "fling");
+    const { hp } = foe;
+    let parries = 0;
+    for (const end = game.now + 600; game.now < end;) {
+      game.put({ x: foe.x - 15, y: foe.y }, foe);
+      parries += game.step().parried ? 1 : 0;
+    }
+    expect(parries).toBe(1);
+    expect(foe.hp).toBe(hp);
+  });
+
   it("le duel : le sabre épargne toujours un couloir, la charge se plante", () => {
     const game = fight(11, 3);
     const { foe } = game;

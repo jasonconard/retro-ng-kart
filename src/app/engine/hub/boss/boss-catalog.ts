@@ -370,7 +370,7 @@ export const BOSSES: readonly BossInfo[] = [
       zone: "Retro City",
       title: "De la musique sur les toits…",
     },
-    tip: "Au temps fort, sois sur une dalle dorée, jamais sur une rouge. Assez de rythme volé, et ses prises tombent sur la piste : fonce dedans, l'une après l'autre. Son image se brouille : percute-le, deux fois si tu peux. Les lasers se sautent, ou se laissent passer dans l'anneau vert.",
+    tip: "Au temps fort, sois sur une dalle dorée, jamais sur une rouge. Assez de rythme volé, et ses prises tombent sur la piste : fonce dedans, l'une après l'autre. Son image se brouille : percute-le deux fois, et il change de morceau. Les lasers se sautent, ou se laissent passer dans l'anneau vert.",
     powers: [
       { power: "shield", weight: 45 },
       { power: "carrot", weight: 35 },

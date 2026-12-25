@@ -3,18 +3,20 @@ import { MAX_SPEED_BASE } from "../services/driver.service";
 import { itemVolume } from "../world/item-sounds";
 
 /**
- * The engines, recorded (ElevenLabs, tools/sfx): three loops, a vehicle's own or one of
+ * The engines, recorded (ElevenLabs, tools/sfx): three loops and the
+ * neon bike's (Freesound, CC0: tools/sfx/game-sounds-8.json), a vehicle's own or one of
  * them set for it (ENGINE_TUNES), played
  * faster as the kart goes faster (a continuous rpm, no gear shifts), a little
  * higher in a boost and in the air. The player's engine, and the nearest karts'
  * (AIs, other players) by their distance.
  */
-export type EngineLoopId = "kart" | "carotte" | "drakkar";
+export type EngineLoopId = "kart" | "carotte" | "drakkar" | "moto";
 
 export const ENGINE_LOOP_URLS: Record<EngineLoopId, string> = {
   kart: "assets/sfx/engine/kart.mp3",
   carotte: "assets/sfx/engine/carotte.mp3",
   drakkar: "assets/sfx/engine/drakkar.mp3",
+  moto: "assets/sfx/jeu/moto-moteur.mp3",
 };
 
 /** How a vehicle plays a loop: which one, its rate's and its volume's factors */
@@ -27,8 +29,7 @@ export interface EngineTune {
 const KART_TUNE: EngineTune = { loop: "kart", rate: 1, volume: 1 };
 /**
  * The vehicles without a loop of their own: an existing one, higher or lower. The
- * single-seater's howl high (the carrot's), the coupé a deep kart, the bike a light and
- * lively one, the tractor's slow heavy beat (the drakkar's), the carp a soft hum
+ * single-seater's howl high (the carrot's), the coupé a deep kart, the tractor's slow heavy beat (the drakkar's), the carp a soft hum
  */
 export const ENGINE_TUNES: Readonly<Record<string, EngineTune>> = {
   kart: KART_TUNE,
@@ -36,7 +37,7 @@ export const ENGINE_TUNES: Readonly<Record<string, EngineTune>> = {
   drakkar: { loop: "drakkar", rate: 1, volume: 1 },
   kaminari: { loop: "kart", rate: 0.86, volume: 1.05 },
   monoplace: { loop: "carotte", rate: 1.2, volume: 0.88 },
-  "moto-neon": { loop: "kart", rate: 1.14, volume: 0.92 },
+  "moto-neon": { loop: "moto", rate: 1, volume: 1.1 },
   tracteur: { loop: "drakkar", rate: 0.7, volume: 1 },
   carpe: { loop: "carotte", rate: 0.82, volume: 0.8 },
 };
@@ -64,6 +65,7 @@ export const ENGINE_RATES: Record<EngineLoopId, { idle: number; top: number }> =
     kart: { idle: 0.72, top: 1.3 },
     carotte: { idle: 0.6, top: 1.12 },
     drakkar: { idle: 0.78, top: 1.32 },
+    moto: { idle: 0.75, top: 1.38 },
   };
 /** Never played faster than this (a boost in the air at the top speed) */
 export const ENGINE_RATE_CAP = 1.5;

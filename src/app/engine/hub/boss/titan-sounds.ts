@@ -3,8 +3,9 @@ import type { GameShot } from "../sounds/game-sounds";
 import type { TitanEvents, TitanLave } from "./titan-lave";
 
 /**
- * Les bruits du Titan de lave : de vraies prises (Freesound, CC0 :
- * tools/sfx/game-sounds-6.json), chargées pour son combat, encore à valider à l'oreille.
+ * Les bruits du Titan de lave : de vraies prises (Freesound, CC0,
+ * choisies par le joueur :
+ * tools/sfx/game-sounds-6.json), chargées pour son combat.
  */
 export interface TitanShot extends GameShot {
   /** Joué si longtemps après (s) */
@@ -34,7 +35,9 @@ export function titanShots(
     id: "titan-brise",
     at: events.shattered ?? him,
   });
+  // (annoncée, puis rappelée tout bas quand elle monte vraiment)
   add(events.tideWarned, { id: "titan-maree" });
+  add(events.tideUp, { id: "titan-maree", rate: 1.12, volume: 0.6 });
   add(events.ember, {
     id: "titan-braise",
     at: events.ember ?? him,

@@ -37,6 +37,7 @@ import {
   partSize,
   warningVariant,
 } from "./sand-serpent";
+import { frameStep } from "./frame-step";
 
 /**
  * The Sand Serpent drawn (sand-serpent.ts tells where it is): low poly, in the island's
@@ -432,8 +433,7 @@ export class SerpentView {
     this.showZone(this.dive, "dive", serpent.dive, diveWarning, variant, now);
     this.showArc(diveWarning !== null);
     // The sand thrown up as it comes out, dives
-    const dt =
-      this.lastRender < 0 ? 0 : Math.min(0.1, (now - this.lastRender) / 1000);
+    const dt = frameStep(now, this.lastRender, 0.1);
     this.lastRender = now;
     this.sand.update(dt);
     // The rocks in flight (the last phase: where they land, in orange)
