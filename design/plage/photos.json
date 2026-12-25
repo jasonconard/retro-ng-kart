@@ -11,6 +11,6 @@
 {"place": "plage", "eye": [16860, 18660, 40], "look": [16790, 18870, 50], "out": "rateau.png", "fov": 85},
 {"place": "plage", "eye": [17390, 18950, 22], "look": [17416, 19020, 14], "out": "coquillage.png", "fov": 60},
 {"place": "plage", "eye": [17330, 18990, 28], "look": [17270, 19030, 18], "out": "gardien.png", "fov": 70},
-{"place": "plage", "eye": [17250, 18520, 160], "look": [17230, 18850, 30], "out": "carnet.png", "fov": 68, "res": [1280, 720]},
+{"place": "plage", "eye": [17470, 18560, 170], "look": [17215, 18850, 38], "out": "carnet.png", "fov": 68, "res": [1280, 720]},
 {"place": "plageloin", "eye": [17300, 17750, 160], "look": [17100, 18830, 60], "out": "loin.png", "fov": 50}
 ]

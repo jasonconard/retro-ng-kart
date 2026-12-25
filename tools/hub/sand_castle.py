@@ -197,7 +197,8 @@ def build(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, s
                             (-330, 170, "turtle", 3), (600, 290, "turtle", 2)):
         for _ in range(n * 3):
             if n and put(kind, *(np.array(at((ox, oy))) + rng.normal(0, 52, 2)),
-                         rng.uniform(85, 110), hue=0, apart=16, dry=8, gate=24):
+                         rng.uniform(*((46, 53) if kind == "turtle" else (35, 46))), hue=0, apart=16,
+                         dry=8, gate=24):
                 n -= 1
     for ox, oy in ((60, 330), (-330, 60), (520, 330)):
         put("birds", *at((ox, oy)), rng.uniform(95, 115), hue=1, apart=0, free=False, gate=0,
