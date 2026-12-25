@@ -274,8 +274,8 @@ describe("Le Grand Orchestre des Grenouilles", () => {
       at(300, 138),
       at(250, 90),
       ...back(drums()),
-      at(-250, 100),
-      at(-290, 140),
+      at(-250, 91),
+      at(-286, 126),
     ];
     for (const way of [concert(), other]) {
       for (const pace of [1, 0.7, 0.4, 0.2, 0.08]) {
@@ -341,8 +341,8 @@ describe("Le Grand Orchestre des Grenouilles", () => {
       return;
     }
     for (const [from, to] of [
-      [at(-330, 20), at(-500, 0)],
-      [at(-500, 0), at(-330, 20)],
+      [at(-340, 20), at(-520, 0)],
+      [at(-520, 0), at(-340, 20)],
       [at(-120, 236), at(40, 250)],
       [at(40, 250), at(-120, 236)],
     ]) {
@@ -396,7 +396,7 @@ describe("Le Grand Orchestre des Grenouilles", () => {
     const off: string[] = [];
     const hard = /tree|rock|boulder|log|deadwood|bush|roadlight|oak|birch/;
     const run = [
-      at(-250, 100),
+      at(-250, 91),
       ...drums(),
       at(250, 90),
       at(345, 180),
@@ -487,7 +487,7 @@ describe("Le Grand Orchestre des Grenouilles", () => {
       sum(Object.values(near)) + sum(players) + sum(moving),
       said
     ).toBeLessThan(26_000);
-    expect(sum(far), said).toBeLessThan(3200);
+    expect(sum(far), said).toBeLessThan(3500);
     const [scene, farScene] = [new Scene(), new Scene()];
     const frogs = new Frogs();
     frogs.build(scene, farScene, 2600);

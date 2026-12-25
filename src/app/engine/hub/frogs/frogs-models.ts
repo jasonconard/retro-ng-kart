@@ -93,7 +93,7 @@ interface Frog {
 /** ~58 de haut */
 function frog(b: LowPolyBuilder, { tint, coat, far, sides, hands }: Frog) {
   const skin = SKINS[tint % SKINS.length];
-  const round = sides ?? (far ? 7 : 16);
+  const round = sides ?? (far ? 6 : 16);
   const wide = (a: number) => 1 + 0.16 * Math.abs(Math.sin(a));
   lathe(
     b,
@@ -146,12 +146,14 @@ function frog(b: LowPolyBuilder, { tint, coat, far, sides, hands }: Frog) {
   for (const s of [1, -1]) {
     // Les yeux, posés dessus
     b.blob([7, s * 10.5, 51], 6.2, 6.4, skin[1], 0.03);
-    b.blob([10, s * 11.2, 52], 4.7, 4.9, SHIRT[0], 0.02);
-    b.blob([13.6, s * 11.6, 52.2], 2, 2.9, DARK, 0.02);
+    if (!far) {
+      b.blob([10, s * 11.2, 52], 4.7, 4.9, SHIRT[0], 0.02);
+    }
+    b.blob([far ? 12 : 13.6, s * 11.6, 52.2], far ? 3 : 2, 2.9, DARK, 0.02);
     // Les cuisses repliées, les pieds palmés
     b.blob([3, s * 19, 7.5], 10.5, 9, skin[k3(s)], 0.05);
-    b.prism([7, s * 22, 2], [19, s * 21, 1.6], 3.2, 2.2, 5, skin[1]);
     if (!far) {
+      b.prism([7, s * 22, 2], [19, s * 21, 1.6], 3.2, 2.2, 5, skin[1]);
       for (const t of [-0.5, 0, 0.5]) {
         const tip: Vec = [27, s * 21 + t * 13, 0.7];
         b.tri([17, s * 21 - 2, 1.6], [17, s * 21 + 2, 1.6], tip, skin[0], true);
@@ -159,9 +161,9 @@ function frog(b: LowPolyBuilder, { tint, coat, far, sides, hands }: Frog) {
       }
     }
   }
-  for (const [n, hand] of (hands ?? []).entries()) {
+  for (const [n, hand] of (far && !coat ? [] : (hands ?? [])).entries()) {
     const s = n ? -1 : 1;
-    arm(b, [3, s * 15, 29], hand, coat === "frac" ? COAT : skin, skin);
+    arm(b, [3, s * 15, 29], hand, coat === "frac" ? COAT : skin, skin, far);
   }
 }
 const k3 = (s: number) => (s > 0 ? 2 : 0);
@@ -172,7 +174,8 @@ function arm(
   from: Vec,
   to: Vec,
   sleeve: readonly string[],
-  skin: readonly string[]
+  skin: readonly string[],
+  far = false
 ) {
   const s = Math.sign(from[1]) || 1;
   const elbow: Vec = [
@@ -185,6 +188,9 @@ function arm(
   b.blob(elbow, 3.2, 3.2, sleeve[2 % sleeve.length], 0.04);
   b.prism(elbow, to, 2.8, 2.3, 6, sleeve[0]);
   b.blob(to, 3.2, 3, skin[2], 0.06);
+  if (far) {
+    return;
+  }
   for (const t of [-1, 0, 1]) {
     b.blob(
       [to[0] + 2.4, to[1] + t * 2.4, to[2] + 0.6],
@@ -356,8 +362,8 @@ const PLAYING: Record<string, Playing> = {
       ],
     });
     const c: Vec = [24, -1, 21];
-    const ring = Array.from({ length: far ? 7 : 13 }, (_, k): Vec => {
-      const a = (k / (far ? 6 : 12)) * TURN;
+    const ring = Array.from({ length: far ? 6 : 13 }, (_, k): Vec => {
+      const a = (k / (far ? 5 : 12)) * TURN;
       return [c[0], c[1] + Math.cos(a) * 10, c[2] + Math.sin(a) * 13];
     });
     tube(
@@ -492,7 +498,7 @@ const PLAYING: Record<string, Playing> = {
         [24, -22, 34],
       ],
     });
-    const sides = far ? 9 : 20;
+    const sides = far ? 7 : 20;
     b.prism([18, 0, 19], [33, 0, 19], 18, 18, sides, RED[0], CREAM[0]);
     b.prism([33, 0, 19], [33.6, 0, 19], 15.8, 15.6, sides, CREAM[1], CREAM[0]);
     for (const x of [18, 32]) {
@@ -1172,7 +1178,7 @@ export const farModels = (): BufferGeometry[] => [
     const tip: Vec = [sx + BATON[0], sy + BATON[1], z + BATON[2]];
     const hand: Vec = [sx + 12 * ARM, sy + 22 * ARM, z + 14 * ARM];
     b.prism([sx, sy, z], hand, 5.5, 4, 5, COAT[0]);
-    b.prism(hand, tip, 2, 1.4, 4, SHIRT[0]);
+    b.prism(hand, tip, 2, 1.4, 3, SHIRT[0]);
     for (const [n, one] of WILLOWS.entries()) {
       const [wx, wy] = local(one.x, one.y, 0);
       b.prism(

@@ -80,7 +80,7 @@ export const DRUMS: readonly Drum[] = ground.drums.map(([x, y]) => ({
   y: CY + y,
 }));
 /** Le rayon qui lance (px) */
-export const DRUM_R = 16;
+export const DRUM_R = 19;
 
 // ---- Ce qui arrête ----
 
@@ -197,7 +197,7 @@ export function frogsClear(
 
 /** Les emprises sans herbe (x0, y0, x1, y1) : le xylophone, le kiosque, les mares */
 export const frogsGrassless = (): [number, number, number, number][] => [
-  [CX - 445, CY - 230, CX - 225, CY + 165],
+  [CX - 465, CY - 230, CX - 225, CY + 176],
   [CX - 215, CY - 130, CX + 215, CY + 130],
   [CX + 320, CY - 102, CX + 404, CY - 18],
   [CX - 155, CY + 180, CX + 75, CY + 345],
@@ -209,7 +209,7 @@ export const inFrogs = (x: number, y: number, h: number) =>
 
 /** La touche du xylophone sous le kart (-1 : aucune) */
 export function barUnder({ x, y, h }: Pick<Racer, "x" | "y" | "h">): number {
-  if (Math.abs(x - CX + 335) > 120 || Math.abs(y - CY + 30) > 220) {
+  if (Math.abs(x - CX + 345) > 120 || Math.abs(y - CY + 30) > 220) {
     return -1;
   }
   const { away, z, k } = nearest(XYLOPHONE.line, x, y);

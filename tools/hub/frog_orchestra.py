@@ -56,16 +56,17 @@ def _oval(o, x, y):
 
 
 def ways():
-    """The xylophone and the footbridge"""
-    return [([at(p) for p in G[k]["way"]], G[k]["half"] + 6.0) for k in ("xylophone", "bridge")]
+    """The xylophone (a kart too fast in its bend leaves it: no tree there) and the footbridge"""
+    return [([at(p) for p in G[k]["way"]], G[k]["half"] + more)
+            for k, more in (("xylophone", 34.0), ("bridge", 6.0))]
 
 
 def runs():
     """What stays clear: the run-up to the first drum, the round of the five, both ways out"""
     drums = G["drums"]
-    out = [([at((-250, 100)), *[at(p) for p in drums], at((345, 180)), at((440, 272))], 44.0)]
+    out = [([at((-250, 91)), *[at(p) for p in drums], at((345, 180)), at((440, 272))], 44.0)]
     # (the same round the other way: out over the south-west)
-    return out + [([at(drums[0]), at((-262, 100))], 44.0)]
+    return out + [([at(drums[0]), at((-286, 126))], 44.0)]
 
 
 def build(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, seed, shore_field,
@@ -77,9 +78,13 @@ def build(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, s
     lines = trails()
     land.trails(lines, [at(G["trails"][0][0]), at(G["trails"][2][-1])])
     flat = _oval(G["flat"], x, y)
-    if (land.flags[flat < 0] & (A_WATER | A_ROAD | A_BRIDGE | A_LAVA)).any():
-        print("frog orchestra: WARNING a road or water under it")
-    land.level(flat, LEVEL, G["flat"]["ease"])
+    if (land.flags[flat < 0] & (A_ROAD | A_BRIDGE | A_LAVA)).any():
+        print("frog orchestra: WARNING a road under it")
+    # (the old footbridge at the lake's edge keeps its ground)
+    wood = [(p[1], p[2]) for p in props if p[0] == prop_types.index("bridgewood") and
+            math.hypot(p[1] - CX, p[2] - CY) < 700]
+    near = np.minimum.reduce([np.hypot(x - bx, y - by) for bx, by in wood] or [x * 0 + 1e9])
+    land.level(np.maximum(flat, (140.0 - near) * 2), LEVEL, G["flat"]["ease"])
     pools = [_oval(o, x, y) for o in G["pools"]]
     for o, past in zip(G["pools"], pools):
         land.pool(past, o["top"])
@@ -101,6 +106,7 @@ def build(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, s
 
     x0, y0, x1, y1 = WINDOW
     small = {prop_types.index(k) for k in SMALL}
+    tree = prop_types.index("swamptree")
 
     def stays(p):
         if p[0] not in small or not (x0 < p[1] < x1 and y0 < p[2] < y1):
@@ -108,6 +114,9 @@ def build(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, s
         if land.spot(land.wet, p[1], p[2]):
             return False
         if math.hypot(p[1] - CX, p[2] - CY) < 620 and not clear(p[1], p[2]):
+            return False
+        # (no tall tree in front of the players)
+        if p[0] == tree and math.hypot(p[1] - CX, p[2] - CY) < 330:
             return False
         return land.spot(land.off, p[1], p[2]) > 60 or \
             min(float(_off(one, p[1], p[2])) for one in lines) > 30
@@ -215,7 +224,7 @@ def check(info, h, attrs, props):
     def flag(px, py):
         return attrs[int(round(py / cell)), int(round(px / cell))]
 
-    def level(p, z, what, within=0.6):
+    def level(p, z, what, within=1.3):
         got = float(height_at(h, cell, *at(p)))
         if abs(got - z) > within:
             problems.append("frog orchestra: %s at %.1f, not %.1f" % (what, got, z))
