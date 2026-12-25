@@ -3541,6 +3541,23 @@ place with its own random numbers (`SEED + 32000`).
 
 `check_island.py` runs its `check`: the lagoon's level, the level places, the trails' grade.
 
+### The Giants' Golf (`giants_golf.py`)
+
+The karts' crazy golf in the bare meadow of the west, laid after every other place with its own
+random numbers (`SEED + 33000`).
+
+- `golf-ground.json` (`src/app/engine/hub/golf/`): the level, the fairways, greens, cups, humps,
+  bunkers, funnel and pond, read here and by the game: one set of numbers. `golf_ground` is
+  `golf-layout.ts`'s `groundZ`: change one, change the other (`golf.spec.ts` compares them).
+- `WEST`, `EAST`, `SOUTH`: its trails, to Retro City's north road, the forest's road and the
+  farms' lanes. `KNOLLS`: low mounds between the holes.
+- `FARMS` (a cottage, a barn, a paddock, a trail to the door), `MERES` (wadeable), and `_dress`:
+  woods, broken hedges, hay, herds, flowers over `MEADOW`, never evenly. `light`: one more light
+  of the glow map.
+
+`check_island.py` runs its `check`: the ground against `golf_ground`, the pond, the trails dry,
+clear, gentle and joined to the network.
+
 ### The Lava Titan's crater (`titan_crater.py`)
 
 The volcano's boss arena (« Le Titan de lave », the notebook's « volcan » zone): a small cone

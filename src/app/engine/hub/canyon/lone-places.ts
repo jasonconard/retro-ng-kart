@@ -40,4 +40,10 @@ export const LONE_PLACES: Readonly<Record<string, LonePlace | undefined>> = {
     at: [8336, 18_290, 21, 5],
     lent: "pneus à griffes prêtés (hubDebug.amphibie() pour l'eau)",
   },
+  // (au départ du premier trou, le plongeoir devant)
+  golf: {
+    name: "Le Golf des Géants",
+    at: [7150, 9580, 62, 108],
+    lent: "hubDebug.rapetisser() pour le trou de la taupe",
+  },
 };
