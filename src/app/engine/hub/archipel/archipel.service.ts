@@ -150,6 +150,7 @@ export class ArchipelService {
     lines: runsOf(this.pieces()).map(({ parts }) => lineOf(parts)),
     style: this.style(),
     land: landFor(this.kept()),
+    decor: this.plot().decor,
   }));
   /** La longueur d'un tour (px), 0 : boucle ouverte */
   readonly length = computed(() => this.loop()?.length ?? 0);

@@ -1,5 +1,6 @@
 import type { TrackStyle } from "../../../engine/hub/archipel/track-decks";
 import { DOCKS, PLOT_AT } from "../../../engine/hub/archipel/ferry";
+import type { Decor } from "../../../engine/hub/archipel/decor";
 import type { Land } from "../../../engine/hub/archipel/land";
 import { PLOT_SIZE, offShore } from "../../../engine/hub/archipel/plot-shape";
 import { TRACK_HALF } from "../../../engine/hub/archipel/pieces";
@@ -39,12 +40,13 @@ export interface PlotSketch {
   lines: readonly (readonly { x: number; y: number }[])[];
   style: TrackStyle;
   land: Land;
+  decor: readonly Decor[];
 }
 
 export function drawPlot({ ctx, at, scale, ratio }: MapPen, plot: PlotSketch) {
   ctx.save();
   ctx.lineJoin = "round";
-  const picture = plotPicture(plot.land);
+  const picture = plotPicture(plot.land, plot.decor);
   // (l'image a sa côte à elle, ses criques : dessous, les hauts-fonds seulement)
   for (const [past, color] of picture ? SHALLOWS : RINGS) {
     ctx.beginPath();

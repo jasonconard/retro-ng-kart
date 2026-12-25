@@ -265,6 +265,7 @@ describe("la construction d'une île", () => {
 
   it("un décor posé ne refait pas le terrain", async () => {
     const service = make();
+    service.attach();
     await service.open();
     service.setTab("decor");
     const [before] = hub.setPlotLand.mock.lastCall;
