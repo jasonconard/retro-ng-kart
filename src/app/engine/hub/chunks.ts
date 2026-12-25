@@ -262,6 +262,10 @@ export class Chunks {
     step: number;
     slices: Generator<void, Mesh, void>;
   } | null = null;
+  /** Les morceaux dont le sol a changé (`redo`), à refaire ensemble */
+  private readonly stale = new Set<number>();
+  /** Ceux déjà refaits : montrés d'un coup avec le dernier (jamais une fente entre eux) */
+  private readonly redone = new Map<number, Chunk>();
   private readonly material = litByHub(
     new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     withHubGround("terrain")
@@ -521,6 +525,9 @@ export class Chunks {
       (a, b) => built(a.cx, a.cy) - built(b.cx, b.cy) || a.ring - b.ring
     );
     const start = performance.now();
+    if (this.stale.size > 0 && !this.redoing(wanted, start, budget)) {
+      return;
+    }
     // (at least a slice a call, however short the budget)
     let worked = false;
     const job = this.job;
@@ -558,20 +565,115 @@ export class Chunks {
   }
 
   /**
+   * Le sol de cette boîte (px de la carte) a changé (une île construite) : ses morceaux
+   * montrés sont refaits, l'ancien dessin gardé jusqu'à ce que tous soient prêts
+   */
+  redo([x0, y0, x1, y1]: readonly [number, number, number, number]) {
+    const size = CHUNK * this.island.info.cell;
+    // (celui en cours lisait peut-être l'ancien sol)
+    this.job = null;
+    this.dropRedone();
+    for (const [key, { cx, cy }] of this.chunks) {
+      if (
+        cx * size < x1 &&
+        (cx + 1) * size > x0 &&
+        cy * size < y1 &&
+        (cy + 1) * size > y0
+      ) {
+        this.stale.add(key);
+      }
+    }
+  }
+
+  /** Des morceaux attendent encore d'être refaits */
+  get busy(): boolean {
+    return this.stale.size > 0;
+  }
+
+  /** Les morceaux changés refaits, puis montrés ensemble ; false : pas encore */
+  private redoing(
+    wanted: readonly { cx: number; cy: number; ring: number }[],
+    start: number,
+    budget: number
+  ): boolean {
+    for (const key of this.stale) {
+      const want = wanted.find((w) => w.cy * 4096 + w.cx === key);
+      if (!want || !this.chunks.has(key)) {
+        // (plus à portée : il reviendra à neuf)
+        this.stale.delete(key);
+        this.forget(key);
+        continue;
+      }
+      if (this.redone.has(key)) {
+        continue;
+      }
+      const { cx, cy } = want;
+      const step = this.stepFor(want);
+      if (this.job?.cx !== cx || this.job.cy !== cy || this.job.step !== step) {
+        this.job = { cx, cy, step, slices: this.building(cx, cy, step) };
+      }
+      const mesh = this.slice(start, budget);
+      if (!mesh) {
+        return false;
+      }
+      this.job = null;
+      this.redone.set(key, { cx, cy, step, mesh });
+      if (performance.now() - start > budget) {
+        break;
+      }
+    }
+    if (this.redone.size < this.stale.size) {
+      return false;
+    }
+    for (const { cx, cy, step, mesh } of this.redone.values()) {
+      this.install(cx, cy, step, mesh);
+    }
+    this.redone.clear();
+    this.stale.clear();
+    return true;
+  }
+
+  /** Un morceau hors de portée : le sien, montré, avec */
+  private forget(key: number) {
+    const chunk = this.chunks.get(key);
+    if (chunk) {
+      this.dispose(chunk);
+      this.chunks.delete(key);
+    }
+  }
+
+  private dropRedone() {
+    for (const chunk of this.redone.values()) {
+      this.dispose(chunk);
+    }
+    this.redone.clear();
+  }
+
+  /**
    * The chunk under way built on, slice by slice, until done (shown: true) or the
    * budget spent since `start` (false: on at the next frame)
    */
   private advance(start: number, budget: number): boolean {
-    const job = this.job!;
-    let next = job.slices.next();
+    const { cx, cy, step } = this.job!;
+    const mesh = this.slice(start, budget);
+    if (!mesh) {
+      return false;
+    }
+    this.install(cx, cy, step, mesh);
+    return true;
+  }
+
+  /** Le morceau en cours, avancé ; null : à continuer à l'image suivante */
+  private slice(start: number, budget: number): Mesh | null {
+    const { slices } = this.job!;
+    let next = slices.next();
     while (!next.done) {
       if (performance.now() - start > budget) {
-        return false;
+        return null;
       }
-      next = job.slices.next();
+      next = slices.next();
     }
-    this.install(job.cx, job.cy, job.step, next.value);
-    return true;
+    return next.value;
   }
 
   /** A chunk's level of detail (the portals' chunks always the finest) */
@@ -666,6 +768,8 @@ export class Chunks {
       this.dispose(c);
     }
     this.chunks.clear();
+    this.dropRedone();
+    this.stale.clear();
     this.job = null;
     this.material.dispose();
     this.ribbonMaterial.dispose();

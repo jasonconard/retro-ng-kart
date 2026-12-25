@@ -508,6 +508,28 @@ export function landOf(plan: LandPlan): Land {
   return { heights, liquid, biomes, shore };
 }
 
+/** La hauteur du sol, de l'eau, à cet endroit (px), entre les points de la grille */
+export function heightOf({ heights }: Land, x: number, y: number): number {
+  const clip = (value: number) =>
+    Math.max(0, Math.min(LAND_SIDE - 1.001, value / LAND_CELL + HALF));
+  const [u, v] = [clip(x), clip(y)];
+  const [i, j] = [Math.floor(u), Math.floor(v)];
+  const [a, b] = [u - i, v - j];
+  const k = j * LAND_SIDE + i;
+  return (
+    (heights[k] * (1 - a) + heights[k + 1] * a) * (1 - b) +
+    (heights[k + LAND_SIDE] * (1 - a) + heights[k + LAND_SIDE + 1] * a) * b
+  );
+}
+
+/** Les mêmes hauteurs, eaux et biomes, partout */
+export const sameLand = (a: Land, b: Land): boolean =>
+  a === b ||
+  (["heights", "liquid", "biomes", "shore"] as const).every((key) => {
+    const [one, other] = [a[key], b[key]];
+    return one.every((value, k) => value === other[k]);
+  });
+
 /** Une île neuve : plate, sa plage, rien de posé */
 export const BARE: LandPlan = {
   shapes: [],

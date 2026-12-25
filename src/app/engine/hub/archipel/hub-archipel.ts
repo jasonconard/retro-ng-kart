@@ -10,12 +10,14 @@ import type { TunnelTerrain } from "../hub-tunnels";
 import type { HubRaceCourse } from "../race/hub-race-data";
 import { BuildCamera, Eye, onPlane } from "./build-camera";
 import { FerryView } from "./ferry-view";
-import { BARE, Land, landOf } from "./land";
+import { BARE, GRASS, LIQUID, Land, heightOf, landOf } from "./land";
+import { LandGhost } from "./land-ghost";
 import type { LandView, Place } from "./land-tools";
 import { Piece, Pose } from "./pieces";
 import type { Shape } from "./shapes";
 import { Aim, Loop, freeEnds } from "./track";
-import { TrackStyle, trackDecks } from "./track-decks";
+import { gridAt } from "./paint";
+import { PIER_DIP, TrackStyle, trackDecks } from "./track-decks";
 import { GhostTone, TrackGhost } from "./track-ghost";
 import { PlotBase, levelHeight } from "./track-line";
 import { finishOf, trackRace } from "./track-race";
@@ -38,6 +40,10 @@ export class HubArchipel implements LandView {
   /** Le sol montré (HubService.setPlotLand) */
   land: Land = landOf(BARE);
   private readonly ghost: TrackGhost;
+  private readonly landGhost: LandGhost;
+  /** La piste posée : son style, ses pièces ; ses tabliers tels que dessinés */
+  private track: { pieces: readonly Piece[]; style: TrackStyle } | null = null;
+  private drawn = "";
   /** Les bateaux de la navette */
   readonly ferry: FerryView;
   private readonly eye: Eye = { x: 0, y: 0, z: 0 };
@@ -52,21 +58,40 @@ export class HubArchipel implements LandView {
     readonly base: PlotBase
   ) {
     this.ghost = new TrackGhost(scene, base);
+    this.landGhost = new LandGhost(scene, base);
     this.ferry = new FerryView(scene);
   }
 
   /** La piste refaite : son sol, son dessin (l'arrivée de `course`), ses bouts libres */
   setTrack(pieces: readonly Piece[], style: TrackStyle) {
-    const { course } = this;
+    this.track = { pieces, style };
+    this.layTrack();
+    this.ends(pieces);
+  }
+
+  /** Le sol a changé : les rambardes, les piliers de la piste le suivent */
+  layTrack() {
+    if (!this.track) {
+      return;
+    }
+    const { base, course, land } = this;
+    const { pieces, style } = this.track;
     const decks = trackDecks(
       pieces,
-      this.base,
+      base,
       style,
-      course && finishOf(course)
+      course && finishOf(course),
+      (x, y) => {
+        const wet = land.liquid[gridAt(x, y)] !== LIQUID.none;
+        return base.h - GRASS + heightOf(land, x, y) - (wet ? PIER_DIP : 0);
+      }
     );
-    this.decks.setBuilt(decks);
-    this.terrain.built = decks.length > 0 ? new PlatformSet([], decks) : null;
-    this.ends(pieces);
+    const drawn = JSON.stringify(decks);
+    if (drawn !== this.drawn) {
+      this.drawn = drawn;
+      this.decks.setBuilt(decks);
+      this.terrain.built = decks.length > 0 ? new PlatformSet([], decks) : null;
+    }
   }
 
   /** La boucle prête à courir (null : ouverte, ou refusée) */
@@ -89,6 +114,7 @@ export class HubArchipel implements LandView {
   close() {
     this.building = false;
     this.ghost.hide();
+    this.landGhost.hide();
   }
 
   hold(piece: Piece | null, tone: GhostTone = "ok") {
@@ -100,15 +126,15 @@ export class HubArchipel implements LandView {
   }
 
   holdShape(shape: Shape | null, bad = false) {
-    void [shape, bad];
+    this.landGhost.hold(this.building ? shape : null, bad, this.land);
   }
 
   chooseShape(shape: Shape | null) {
-    void shape;
+    this.landGhost.choose(this.building ? shape : null, this.land);
   }
 
   brushAt(place: Place | null, radius: number) {
-    void [place, radius];
+    this.landGhost.brush(this.building ? place : null, radius, this.land);
   }
 
   /** Une pose de la piste, sur la carte : où poser le kart, son cap */
@@ -210,6 +236,7 @@ export class HubArchipel implements LandView {
     this.decks.setBuilt([]);
     this.terrain.built = null;
     this.ghost.dispose();
+    this.landGhost.dispose();
     this.ferry.dispose();
   }
 }

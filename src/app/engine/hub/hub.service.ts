@@ -186,7 +186,7 @@ import {
   landing,
 } from "./archipel/ferry";
 import { BUILD_HOUR, HubArchipel } from "./archipel/hub-archipel";
-import { BARE, LandPlan, landOf } from "./archipel/land";
+import { BARE, Land, LandPlan, landOf, sameLand } from "./archipel/land";
 import type { Piece, Pose } from "./archipel/pieces";
 import { PLOTS, plotBase, plotRegion, plotShore } from "./archipel/plot";
 import { shoreDistance } from "./archipel/plot-shape";
@@ -1689,7 +1689,7 @@ export class HubService implements HubDebugHost {
         // (les îles construites de l'archipel, dans leurs cases de mer)
         for (const plot of PLOTS) {
           island.setLocalRegion(plot.rx, plot.ry, () =>
-            plotRegion(island.info, plot, landOf(this.plotPlan))
+            plotRegion(island.info, plot, this.landOfPlot())
           );
         }
       }
@@ -2450,13 +2450,76 @@ export class HubService implements HubDebugHost {
   archipel: HubArchipel | null = null;
   /** L'archipel prêt : sa piste enregistrée à poser (archipel.service.ts) */
   onArchipel: (() => void) | null = null;
-  /** Le terrain voulu sur l'île construite (archipel/land.ts) */
+  /** Le terrain voulu sur l'île construite (archipel/land.ts), et ce sol, calculé */
   private plotPlan: LandPlan = BARE;
+  private plotLand: { plan: LandPlan; land: Land } | null = null;
+  /**
+   * Ce qui reste à refaire sur l'île construite : son sol ; puis, une fois ses morceaux
+   * montrés, ce qui y pousse ; et, un geste fini, l'herbe, les ombres, la piste
+   */
+  private readonly plotWork = {
+    land: false,
+    props: false,
+    rest: false,
+    /** Le sol a bougé depuis la dernière herbe */
+    moved: false,
+  };
 
-  /** Le terrain de l'île construite ; `live` : un geste en cours, un autre suit */
+  /**
+   * Le terrain de l'île construite, refait aux images suivantes ; `live` : un geste en
+   * cours, un autre terrain suit (le dernier voulu seulement est calculé)
+   */
   setPlotLand(plan: LandPlan, live: boolean) {
-    void live;
     this.plotPlan = plan;
+    this.plotWork.land = true;
+    this.plotWork.rest ||= !live;
+  }
+
+  /** Le sol de l'île construite, calculé une fois par terrain voulu */
+  private landOfPlot(): Land {
+    const plan = this.plotPlan;
+    if (this.plotLand?.plan !== plan) {
+      this.plotLand = { plan, land: landOf(plan) };
+    }
+    return this.plotLand.land;
+  }
+
+  /** L'île construite refaite, un pas par image (rien à faire : rien) */
+  private workOnPlot(x: number, y: number) {
+    const { archipel, island, plotWork: work } = this;
+    if (!archipel || !island || this.chunks.busy) {
+      return;
+    }
+    if (work.land) {
+      work.land = false;
+      const [plot] = PLOTS;
+      const [was, land] = [archipel.land, this.landOfPlot()];
+      if (!sameLand(was, land)) {
+        archipel.land = land;
+        const patch = plotShore(island.info, plot, this.plotPlan.shapes);
+        if (island.refreshLocalRegion(plot.rx, plot.ry)) {
+          this.chunks.redo(patch.box);
+        }
+        if (land.shore.some((d, k) => d < 0 !== was.shore[k] < 0)) {
+          this.water.reshore([patch]);
+        }
+        work.props = true;
+        work.moved = true;
+        return;
+      }
+    }
+    if (work.props) {
+      work.props = false;
+      this.props.update(x, y, true);
+    } else if (work.rest) {
+      work.rest = false;
+      archipel.layTrack();
+      if (work.moved) {
+        work.moved = false;
+        this.grass?.invalidate();
+        this.shadows?.invalidate();
+      }
+    }
   }
 
   /** Le ponton de la navette où se trouve le kart ; null : aucun */
@@ -3290,7 +3353,9 @@ export class HubService implements HubDebugHost {
       FAR_VIEW * 2.2,
       { half: profile.waveHalf, cell: profile.waveCell },
       island.info.id === "island1"
-        ? PLOTS.map((plot) => plotShore(island.info, plot))
+        ? PLOTS.map((plot) =>
+            plotShore(island.info, plot, this.plotPlan.shapes)
+          )
         : []
     );
     this.chunks.waterMaterial = this.water.material;
@@ -6888,6 +6953,7 @@ export class HubService implements HubDebugHost {
     // (each stage timed: the slow frames' detail, under the FPS)
     const stages = this.compileWatch;
 
+    this.workOnPlot(x, y);
     this.chunks.update(x, y);
     this.streets?.update(x, y);
     stages.lap("terrain");

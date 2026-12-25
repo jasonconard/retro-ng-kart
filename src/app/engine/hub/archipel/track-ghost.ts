@@ -21,7 +21,7 @@ import { PlotBase, levelHeight } from "./track-line";
 
 export type GhostTone = "ok" | "bad" | "chosen" | "link";
 
-const TONES: Record<GhostTone, readonly [number, number, number]> = {
+export const TONES: Record<GhostTone, readonly [number, number, number]> = {
   ok: [0.21, 0.84, 1],
   bad: [1, 0.24, 0.2],
   chosen: [1, 0.66, 0.15],
@@ -43,7 +43,7 @@ const EDGES: Bands = [
   [-WIDE, EDGE - WIDE],
 ];
 
-const material = (opacity: number) =>
+export const ghostMaterial = (opacity: number) =>
   new MeshBasicMaterial({
     transparent: true,
     opacity,
@@ -53,9 +53,9 @@ const material = (opacity: number) =>
   });
 
 /** Un tampon de triangles, gardé, dessiné jusqu'où il est rempli */
-class Triangles {
+export class Triangles {
   readonly mesh: Mesh<BufferGeometry, MeshBasicMaterial>;
-  private readonly positions: Float32Array;
+  readonly positions: Float32Array;
 
   constructor(triangles: number, look: MeshBasicMaterial, order: number) {
     const geometry = new BufferGeometry();
@@ -119,7 +119,8 @@ class Triangles {
     this.mesh.visible = false;
   }
 
-  private filled(count: number) {
+  /** Rempli jusque-là (nombres) */
+  filled(count: number) {
     const { geometry } = this.mesh;
     geometry.setDrawRange(0, count / 3);
     geometry.attributes.position.needsUpdate = true;
@@ -129,8 +130,8 @@ class Triangles {
 
 /** Une pièce peinte en transparence, son bord plus vif */
 class Painted {
-  private readonly fill = material(0.42);
-  private readonly edge = material(0.95);
+  private readonly fill = ghostMaterial(0.42);
+  private readonly edge = ghostMaterial(0.95);
   private readonly inside: Triangles;
   private readonly border: Triangles;
 
@@ -165,7 +166,7 @@ class Painted {
 export class TrackGhost {
   private readonly held = new Painted(20);
   private readonly picked = new Painted(16);
-  private readonly endLook = material(0.9);
+  private readonly endLook = ghostMaterial(0.9);
   private readonly ends = new Triangles(ENDS, this.endLook, 14);
 
   constructor(

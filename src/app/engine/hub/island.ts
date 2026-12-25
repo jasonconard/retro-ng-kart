@@ -2394,6 +2394,21 @@ export class Island implements TerrainProvider {
     this.regions.delete(key);
   }
 
+  /**
+   * Cette île construite a changé : sa région refaite sur place, tout de suite, si elle
+   * était chargée (false : elle le sera à neuf). Qui en a tiré son dessin le refait
+   */
+  refreshLocalRegion(rx: number, ry: number): boolean {
+    const key = this.key(rx, ry);
+    const own = this.local.get(key);
+    if (!own || !this.regions.has(key)) {
+      return false;
+    }
+    const { heights, attrs, shore, props } = own();
+    this.regions.set(key, this.regionOf(heights, attrs, shore, props));
+    return true;
+  }
+
   /** Loads a region (its points and props), once */
   ensureRegion(rx: number, ry: number): Promise<IslandRegion | null> {
     const { regionCols, regionRows } = this.info;

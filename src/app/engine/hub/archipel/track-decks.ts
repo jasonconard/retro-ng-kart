@@ -33,6 +33,11 @@ const RAIL_FROM = 7;
 /** Un pilier dès cette hauteur (px), un tous les tant de points (16 px chacun) */
 const PIER_FROM = 20;
 const PIER_EVERY = 10;
+/** Au-dessus de l'eau, un pilier descend d'autant sous elle (px) */
+export const PIER_DIP = 24;
+
+/** Le sol sous la piste (px depuis le milieu de l'île) : sa hauteur ; le fond, dans l'eau */
+export type Floor = (x: number, y: number) => number;
 /** Le pied d'un pilier : à cette distance de l'axe (px) */
 const FOOT = TRACK_HALF + TRACK_RIM - 2;
 /** De l'axe d'une piste au pilier d'une autre, au moins (px) */
@@ -75,7 +80,8 @@ function feetOf(point: PathPoint): { x: number; y: number }[] {
 function piersOf(
   line: readonly PathPoint[],
   others: readonly PathPoint[],
-  base: PlotBase
+  base: PlotBase,
+  floor: Floor
 ): number[][] {
   const clear = (point: PathPoint) =>
     feetOf(point).every((foot) =>
@@ -89,7 +95,11 @@ function piersOf(
   let last = -PIER_EVERY;
   for (const [k, point] of line.entries()) {
     const height = levelHeight(base, point.level);
-    if (k - last < PIER_EVERY || height - base.h < PIER_FROM || !clear(point)) {
+    if (
+      k - last < PIER_EVERY ||
+      height - floor(point.x, point.y) < PIER_FROM ||
+      !clear(point)
+    ) {
       continue;
     }
     last = k;
@@ -99,9 +109,9 @@ function piersOf(
       ...at(point),
       height,
       ...at(feet[0]),
-      base.h,
+      floor(feet[0].x, feet[0].y),
       ...at(feet[4]),
-      base.h,
+      floor(feet[4].x, feet[4].y),
     ]);
   }
   return piers;
@@ -112,7 +122,8 @@ function deckOf(
   index: number,
   others: readonly PathPoint[],
   base: PlotBase,
-  style: TrackStyle
+  style: TrackStyle,
+  floor: Floor
 ): IslandDeck {
   const line = lineOf(run.closed ? fromStraight(run.parts) : run.parts);
   return {
@@ -128,9 +139,10 @@ function deckOf(
     ]),
     rails: railsOf(
       line,
-      (point) => levelHeight(base, point.level) - base.h > RAIL_FROM
+      (point) =>
+        levelHeight(base, point.level) - floor(point.x, point.y) > RAIL_FROM
     ),
-    piers: piersOf(line, others, base),
+    piers: piersOf(line, others, base, floor),
   };
 }
 
@@ -154,11 +166,12 @@ export function trackDecks(
   pieces: readonly Piece[],
   base: PlotBase,
   style: TrackStyle,
-  finish: Finish | null = null
+  finish: Finish | null = null,
+  floor: Floor = () => base.h
 ): IslandDeck[] {
   const others = lowerPoints(pieces);
   return runsOf(pieces).map((run, k) => {
-    const deck = deckOf(run, k, others, base, style);
+    const deck = deckOf(run, k, others, base, style, floor);
     if (finish && run.closed) {
       deck.finish = finishSegment(deck.line, finish);
     }

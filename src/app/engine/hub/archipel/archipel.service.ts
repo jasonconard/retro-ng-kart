@@ -182,9 +182,12 @@ export class ArchipelService {
 
   /** La piste enregistrée posée sur l'île dès qu'elle est prête */
   attach() {
-    this.hub.onArchipel = () => this.lay();
-    this.hub.setPlotLand(this.landPlan(), false);
-    this.lay();
+    const lay = () => {
+      this.hub.setPlotLand(this.landPlan(), false);
+      this.lay();
+    };
+    this.hub.onArchipel = lay;
+    lay();
   }
 
   async open(screen: ArchipelScreen = "build"): Promise<boolean> {
