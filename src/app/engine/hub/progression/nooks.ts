@@ -3,6 +3,7 @@ import { BLACK_BOX } from "../eastcoast/cargo-layout";
 import { HOARD } from "../canopy/canopy-layout";
 import { HARE } from "../orrery/orrery-layout";
 import { HOWLER } from "../ixcalune/ixcalune-layout";
+import { LETTERBOX, onMap as onRelay, wayOf } from "../relay/relay-layout";
 import { SHRINK_FITS, TINY_WORLD as S } from "./shrink";
 
 /**
@@ -310,6 +311,27 @@ export const NOOKS: readonly Nook[] = [
       v: 51,
       coins: 80,
       name: "Les noisettes en or de l'écureuil",
+    },
+  },
+  // Sous la boîte aux lettres du Relais des Quatre Vents (relay/)
+  {
+    ...BURROW,
+    id: "terrier-relais",
+    name: "Le tri du petit facteur",
+    nameEn: "The Tiny Postman's Sorting Room",
+    look: "terre",
+    biome: "meadow",
+    x: onRelay(...LETTERBOX)[0],
+    y: onRelay(...LETTERBOX)[1],
+    way: wayOf(0, 1),
+    base: 74,
+    tilt: [0, 0],
+    path: burrow(6),
+    treasure: {
+      u: 0,
+      v: 51,
+      coins: 80,
+      name: "Une carte postale de chaque lieu",
     },
   },
   // (sous le bord de la terrasse du Grand Planétaire, orrery/orrery-layout.ts)

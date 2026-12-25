@@ -6,6 +6,7 @@ import { CANOPY } from "../../canopy/canopy-layout";
 import { DISC, IXCALUNE } from "../../ixcalune/ixcalune-layout";
 import { climbNpcs } from "../../progression/climb-folk";
 import { CLIMB_SITES, onMap } from "../../progression/climb-sites";
+import { RELAY } from "../../relay/relay-layout";
 import { WORM } from "../../sandworm/sandworm-layout";
 import { CLIMB_WALLS } from "../../progression/climb-places";
 import { OLD_TREE, TREE_CLEARING } from "../../oldtree/old-tree";
@@ -87,6 +88,7 @@ export function takenSpots(arenas: {
       r,
       what: "L'Allée des Mille Toriis",
     })),
+    { x: RELAY.x, y: RELAY.y, r: 300, what: "Le Relais des Quatre Vents" },
     { x: CARGO.x, y: CARGO.y, r: 340, what: "Le Pélican posé" },
     { x: ORGAN.x, y: ORGAN.y, r: 80, what: "L'Orgue de la Côte noire" },
     { x: CANOPY.x + 60, y: CANOPY.y, r: 480, what: "Hautebranche" },

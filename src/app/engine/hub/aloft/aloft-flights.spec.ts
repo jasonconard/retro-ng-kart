@@ -41,7 +41,7 @@ const FLIGHTS = UPDRAFTS.filter(({ id }) => id !== CAPE).map((draft) => ({
       ? "gres-nuage"
       : draft.id === "gres-colonne"
         ? "gres-temple"
-        : draft.id.replace("vers-", ""),
+        : draft.id.replace("vers-", "")
   ),
 }));
 
@@ -57,7 +57,7 @@ function foot(draft: Updraft): [number, number, number] {
   const under = SKY_ISLETS.find(
     (one) =>
       one.top === draft.base &&
-      Math.hypot(one.x - draft.x, one.y - draft.y) < one.radius + draft.radius,
+      Math.hypot(one.x - draft.x, one.y - draft.y) < one.radius + draft.radius
   );
   if (!under) {
     return [draft.x, draft.y, draft.base + 20];
@@ -91,7 +91,7 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
           const bytes = fs.readFileSync(url) as Uint8Array;
           return bytes.buffer.slice(
             bytes.byteOffset,
-            bytes.byteOffset + bytes.byteLength,
+            bytes.byteOffset + bytes.byteLength
           );
         },
       };
@@ -99,8 +99,8 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
     island = await Island.load("src/assets/hub/island1/");
     await Promise.all(
       [...SKY_ISLETS, ...UPDRAFTS].map(({ x, y }) =>
-        island.ensureAround(x, y, 1500),
-      ),
+        island.ensureAround(x, y, 1500)
+      )
     );
     // (la vraie hauteur des piliers et des arbres)
     new HubProps(island, new Object3D() as Scene, 2600);
@@ -112,7 +112,7 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
     terrain = new TunnelTerrain(island);
     terrain.perches = aloftWall;
     const data = JSON.parse(
-      fs.readFileSync("src/assets/json/gamedata.json", "utf8") as string,
+      fs.readFileSync("src/assets/json/gamedata.json", "utf8") as string
     ) as { drivers: DriverJson[] };
     drivers = data.drivers.map((one) => Driver.fromJson(one));
   }, 60_000);
@@ -137,7 +137,7 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
       TestBed.inject(DriverService),
       terrain,
       driver,
-      drafts,
+      drafts
     );
 
   /** Le pilote le moins agile, le moins rapide */
@@ -145,7 +145,7 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
     drivers.reduce((a, b) =>
       a.stats.handling + a.stats.speed <= b.stats.handling + b.stats.speed
         ? a
-        : b,
+        : b
     );
 
   it("chaque île s'atteint de son courant, même maladroit, avec de la marge", () => {
@@ -167,7 +167,7 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
           if (!down) {
             report.push(
               `${draft.id} ${driver.name} ${difficulty} ${error} : parti ${from.toFixed(0)}, monté ${up} (${start}), ` +
-                `fini ${one.racer.x.toFixed(0)}, ${one.racer.y.toFixed(0)}, ${one.racer.h.toFixed(0)} pour ${to.top}`,
+                `fini ${one.racer.x.toFixed(0)}, ${one.racer.y.toFixed(0)}, ${one.racer.h.toFixed(0)} pour ${to.top}`
             );
           }
         }
@@ -193,7 +193,7 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
       expect(one.climb(draft, draft.top - 14), `${difficulty}`).toBe(true);
       expect(
         one.landOn(to),
-        `${difficulty} : ${one.racer.x}, ${one.racer.y}, ${one.racer.h}`,
+        `${difficulty} : ${one.racer.x}, ${one.racer.y}, ${one.racer.h}`
       ).toBe(true);
     }
   });
@@ -218,7 +218,7 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
         }
         if (high < draft.top - 14) {
           report.push(
-            `${draft.id} ${difficulty} ${Math.round(way)} : ${Math.round(high)}`,
+            `${draft.id} ${difficulty} ${Math.round(way)} : ${Math.round(high)}`
           );
         }
       }
@@ -247,10 +247,10 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
   it("rien au-dessus d'un circuit, d'une arène de boss, ni sur un défi", async () => {
     const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as NodeFs;
     const { circuits } = JSON.parse(
-      fs.readFileSync("src/assets/hub/island1/races.json", "utf8") as string,
+      fs.readFileSync("src/assets/hub/island1/races.json", "utf8") as string
     ) as { circuits: { id: string; checkpoints: number[][] }[] };
     const { bosses } = JSON.parse(
-      fs.readFileSync("src/assets/hub/island1/island.json", "utf8") as string,
+      fs.readFileSync("src/assets/hub/island1/island.json", "utf8") as string
     ) as { bosses: { id: string; x: number; y: number; radius: number }[] };
     const hits: string[] = [];
     for (const one of [...SKY_ISLETS, ...UPDRAFTS]) {
@@ -259,7 +259,7 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
       for (const { id, checkpoints } of circuits) {
         if (
           checkpoints.some(
-            ([x0, y0, x1, y1]) => gap((x0 + x1) / 2, (y0 + y1) / 2) < 100,
+            ([x0, y0, x1, y1]) => gap((x0 + x1) / 2, (y0 + y1) / 2) < 100
           )
         ) {
           hits.push(`${one.id} : circuit ${id}`);
@@ -300,7 +300,7 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
         }
       }
       expect(islet.top - best, islet.id).toBeGreaterThan(
-        islet.id === "gres-nuage" ? -20 : 40,
+        islet.id === "gres-nuage" ? -20 : 40
       );
     }
     // (au pied de chaque courant, la touche gardée ne fait que sauter)
@@ -354,7 +354,7 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
       for (let k = 4; k < 196 && clear; k++) {
         const s = k / 200;
         const [x, y, h] = [draft.x, draft.y, z].map(
-          (to, n) => eye[n] + (to - eye[n]) * s,
+          (to, n) => eye[n] + (to - eye[n]) * s
         );
         clear = Math.max(island.groundHeight(x, y), island.solidTop(x, y)) < h;
       }
@@ -369,7 +369,7 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
       error: number,
       slow: number,
       driver: Driver,
-      difficulty = Difficulty.cc100,
+      difficulty = Difficulty.cc100
     ) => {
       const one = pilot(driver);
       one.difficulty = difficulty;
@@ -403,8 +403,8 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
             one.racer.accelerationLevel,
             glideTop(
               TestBed.inject(DriverService).getCarMaxSpeed(one.racer),
-              one.racer.difficulty,
-            ),
+              one.racer.difficulty
+            )
           );
         }
       }
@@ -415,7 +415,7 @@ describe("les vols vers les îles du ciel, sur la vraie île", () => {
     const slow = fly(6, 12, clumsy());
     expect(good.events.at(-1)).toBe("end");
     expect(good.events.filter((one) => one === "ring")).toHaveLength(
-      DESCENT_COUNT - 1,
+      DESCENT_COUNT - 1
     );
     expect(good.race.time).toBeLessThan(DESCENT_MEDALS[0].time - 1.5);
     for (const run of [loose, slow]) {

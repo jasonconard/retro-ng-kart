@@ -91,6 +91,7 @@ import canopy_village
 import north_orrery
 import ixcalune
 import sandworm
+import wind_relay
 import jungle_floor
 import torii_coast
 import bamboo_biome
@@ -4761,6 +4762,19 @@ def export(data, out_dir, holes=()):
         road_styles.append(style)
         house_ways.append(pts)
     fin["glow_layers"].append(canopy_village.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Le Relais des Quatre Vents (wind_relay.py : la terrasse, les allées et le parking du relais
+    # du carrefour central, les quatre paysages autour ; après tout le reste, son propre
+    # aléatoire : le grand poteau, l'auberge et la station sont posés par le jeu)
+    relay = wind_relay.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                             HEIGHT_UNIT, SEED + 39000, all_roads, road_halves)
+    hq, biomes, props = (relay[k] for k in ("hq", "biomes", "props"))
+    for pts, half, look in relay["ways"]:
+        own_surfaces[len(all_roads)] = look
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append("trail")
+        house_ways.append(pts)
+    fin["glow_layers"].append(wind_relay.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # Le Grand Planétaire du Bout du Monde (north_orrery.py : sa terrasse taillée dans le cap
     # rocheux du nord, ses pistes, ses cratères de météorites et la lande autour ; après tout le
     # reste, son propre aléatoire : la coupole, les planètes et l'anneau sont posés par le jeu)
@@ -4810,7 +4824,8 @@ def export(data, out_dir, holes=()):
         # (ni dans les bâtiments et les fosses des circuits, ni au prélude)
         [robot_factory.HALL, *gala["halls"], *champi["halls"], toxic_lab.pit(),
          *mine["halls"], *quarters[1]["halls"], toxic_lab.entrance_box()[:4],
-         crystal_mine.entrance_box()[:4], pre["prelude"]["box"], *prairie_fair.UNLIT],
+         crystal_mine.entrance_box()[:4], pre["prelude"]["box"], *prairie_fair.UNLIT, *wind_relay.UNLIT,
+         *north_orrery.UNLIT],
         lit, CELL, SEED + 2263, street_kit.Streets(street_plan).edge)
     props = lights["props"]
     # Les bords de piste illisibles de nuit, les faisceaux des phares (night_marks.py)

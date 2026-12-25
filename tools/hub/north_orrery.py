@@ -47,6 +47,8 @@ JOIN, JOIN_EASE = 4.0, 44.0
 #: The moor: round this point, as far as that, thinner over the last px
 MOOR, REACH, FADE = (20340, 1700), 930.0, 330.0
 STEP = 62.0
+#: No road lamp under the jump nor where it lands (x0, y0, x1, y1): road_lights.py
+UNLIT = [(20430, 1440, 20900, 1625)]
 BRASS, SUNLIGHT, STAR, FIRE = (255, 206, 128), (255, 190, 90), (120, 190, 255), (255, 160, 80)
 ROOM = {"livestock": 26.0, "ibex": 22.0}
 
