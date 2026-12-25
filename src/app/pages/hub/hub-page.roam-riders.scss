@@ -892,6 +892,14 @@ $top-radius: 12px;
   .stele-card {
     bottom: max(16px, var(--safe-bottom));
   }
+  // (a treasure's clue, taller with its drawing: at the top, between the map and the
+  // buttons, the kart and the focus button left in sight)
+  @media (orientation: landscape) {
+    app-treasure-card.stele-card {
+      top: max(12px, var(--safe-top, 0px));
+      bottom: auto;
+    }
+  }
   &.stele-open .speedometer {
     opacity: 0;
     transition: opacity 0.3s;

@@ -564,7 +564,7 @@ import { toriiNpcs } from "./torii/torii-folk";
 import { CARILLON } from "./torii/torii-layout";
 import { HubToriis } from "./torii/hub-toriis";
 import { HubRelay } from "./relay/hub-relay";
-import { MUSEUM_GRASSLESS } from "./museum/museum-layout";
+import { MUSEUM_GRASSLESS, inMuseum } from "./museum/museum-layout";
 import {
   HIDEOUT_STARTS,
   HubTreasures,
@@ -2109,10 +2109,9 @@ export class HubService implements HubDebugHost {
       this.perf.step("Graines de la faune, pages du sol");
       // (the creatures' seeds read on the GPU: its pass drawn once now, not at the
       // first animal found)
-      if (this.mirror) {
-        this.faunaSeeds ??= new FaunaSeedReader();
-        this.faunaSeeds.read(this.renderer, spawn.x, -spawn.y);
-      }
+      // (a touch screen too: the focus looks at them, hub-focus.ts)
+      this.faunaSeeds ??= new FaunaSeedReader();
+      this.faunaSeeds.read(this.renderer, spawn.x, -spawn.y);
       // (the ground's pages: on the GPU before the first frame, their bindings with
       // them in the materials compiled)
       for (const page of await decalPages) {
@@ -2168,7 +2167,16 @@ export class HubService implements HubDebugHost {
       this.perf.step("Miroir des découvertes");
       // (the discoveries' mirror drawn once now: its image and its resources made on
       // the GPU under the loading screen, not at the first discovery)
-      this.mirror?.prime(this.renderer, this.scene, this.camera);
+      if (this.mirror) {
+        this.mirror.prime(this.renderer, this.scene, this.camera);
+      } else if (this.motionBlur) {
+        // (a touch screen, no mirror: the frame's own image drawn once the same way)
+        const before = this.renderer.getRenderTarget();
+        this.renderer.setRenderTarget(this.motionBlur.target);
+        this.renderer.clear();
+        this.renderer.render(this.scene, this.camera);
+        this.renderer.setRenderTarget(before);
+      }
       this.racerService.resetHeight(this.player);
       this.cameraGround = this.player.h;
       this.controls.setMode(ControlsType.keyboard);
@@ -3768,7 +3776,7 @@ export class HubService implements HubDebugHost {
         return true;
       }
     }
-    return false;
+    return inMuseum(x, y, this.player?.h ?? 0);
   }
 
   /**
@@ -13217,6 +13225,7 @@ export class HubService implements HubDebugHost {
     this.debugClimb = true;
     this.debugGlider = true;
     this.debugDive = true;
+    this.studs.debug = true;
   }
 
   /**
