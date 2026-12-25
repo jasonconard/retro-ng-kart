@@ -58,6 +58,10 @@ EXCEPTIONS = [
     (19050, 6500, 400, "le cottage dans l'arène de la Patinoire Glacier"),
     (18056, 17088, 40, "une tourelle de Gorge rouage perchée sur sa terrasse"),
     (18152, 17254, 40, "une tourelle de Gorge rouage perchée sur sa terrasse"),
+    (8090, 18330, 40, "une cabane isolée du marais de Brumevase : on y vient en barque"),
+    (7452, 18672, 40, "la cabane du cimetière des barques, sur la plage de Brumevase"),
+    (9070, 18742, 40, "une cabane isolée du marais de Brumevase : on y vient en barque"),
+    (8540, 19040, 40, "une cabane isolée de la côte de Brumevase : on y vient en barque"),
 ]
 
 #: Les rues tracées d'abord : (centre x, y, rayon px, angle de départ, d'arrivée (degrés,

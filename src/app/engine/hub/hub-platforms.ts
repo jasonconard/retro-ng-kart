@@ -140,6 +140,8 @@ export interface IslandDeck {
   land?: string;
   /** That end of it in the air too: a jump's reception */
   catch?: "start" | "end";
+  /** Its reception, a lip too: a jump taken both ways */
+  bothWays?: boolean;
   /** A lip's glowing rings over its flight (hub-rings.ts: a boost through each) */
   rings?: JumpRing[];
   /** Its conveyor belts, two lanes swapping (hub-lanes.ts) */
@@ -596,8 +598,10 @@ export class PlatformSet {
     const line = deck.line;
     const reach = deck.half + deck.rim;
     const last = line.length - 2;
-    const first = deck.lip === "start" ? -MITRE_EDGE : -DECK_END;
-    const end = deck.lip === "end" ? -MITRE_EDGE : -DECK_END;
+    const back = deck.bothWays ? deck.catch : undefined;
+    const first =
+      deck.lip === "start" || back === "start" ? -MITRE_EDGE : -DECK_END;
+    const end = deck.lip === "end" || back === "end" ? -MITRE_EDGE : -DECK_END;
     let best = Infinity;
     let at = -1;
     let share = 0;

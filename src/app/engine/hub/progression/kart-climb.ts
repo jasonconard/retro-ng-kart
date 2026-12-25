@@ -2,6 +2,7 @@ import { Object3D, PerspectiveCamera, Scene, Vector3 } from "three";
 import type { Actions } from "../../ai/ai-driver";
 import { MoveAction, Racer } from "../../models/racer";
 import { canyonCrags } from "../canyon/canyon-layout";
+import { brumevaseCrags } from "../brumevase/brumevase-layout";
 import { CLIMB_WALLS } from "./climb-places";
 import { CLIMB_SITES, siteCrags } from "./climb-sites";
 import { ClimbSitesView } from "./climb-sites-view";
@@ -34,6 +35,7 @@ const FIGHT = "fight";
 const SITES = "sites";
 const FROST = "frost";
 const CANYON = "canyon";
+const BRUMEVASE = "brumevase";
 
 /** Celles que leur lieu dessine : le vieil arbre, le sanctuaire */
 const BARE_WALLS = [...TREE_WALLS, ...SANCTUARY_WALLS];
@@ -71,6 +73,7 @@ export class KartClimb {
     this.crags.set(SITES, CLIMB_SITES.flatMap(siteCrags));
     this.crags.set(FROST, frostCrags());
     this.crags.set(CANYON, canyonCrags());
+    this.crags.set(BRUMEVASE, brumevaseCrags());
   }
 
   get on(): boolean {
