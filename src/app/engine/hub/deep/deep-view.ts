@@ -9,6 +9,7 @@ import {
   SphereGeometry,
   Vector3,
 } from "three";
+import { LID, type LidPart, lidFaces } from "../chest-lid";
 import { DeepBuilder, P3, Rgb, blend, rgb, shade } from "./deep-builder";
 import {
   DEEP_CELL,
@@ -172,7 +173,7 @@ export function modelGeometry(kind: string, seed = 1): BufferGeometry {
 }
 
 /** Un coffre, fermé ou ouvert, tourné vers +x */
-function chestGeometry(open: boolean): BufferGeometry {
+export function chestGeometry(open: boolean): BufferGeometry {
   const b = new DeepBuilder();
   const wood = rgb("#9a6236");
   const gold = rgb("#f2c341");
@@ -180,9 +181,24 @@ function chestGeometry(open: boolean): BufferGeometry {
   for (const y of [-5.4, 0, 5.4]) {
     b.box(4.7, y, -1, 0.3, 0.7, 6.4, gold);
   }
+  // Le couvercle de tous les coffres (chest-lid.ts), à cette taille, tourné vers +x
+  const tints: Record<LidPart, Rgb> = {
+    wood: shade(wood, 1.1),
+    pale: shade(wood, 1.22),
+    inside: shade(wood, 0.55),
+    rim: shade(wood, 0.9),
+    gold,
+  };
+  const [deep, wide] = [9.5 / LID.deep, 13.8 / LID.wide];
   const lid = () => {
-    b.box(4.6, 0, 0, 4.9, 6.9, 2.6, shade(wood, 1.1), gold);
-    b.lit(open ? 0.4 : 0.9, () => b.box(9.7, 0, -1.4, 0.5, 1.3, 2.8, gold));
+    for (const { part, p } of lidFaces()) {
+      const [a, c, d, e] = p.map(
+        ([x, y, z]) => [-x * deep, -y * wide, z * deep] as const
+      );
+      b.lit(part === "gold" ? 0.4 : 0, () =>
+        b.quad([...a], [...c], [...d], [...e], tints[part])
+      );
+    }
   };
   b.at({ x: -4.6, y: 0, z: 5.4, lean: open ? -1.75 : 0 }, lid);
   if (open) {

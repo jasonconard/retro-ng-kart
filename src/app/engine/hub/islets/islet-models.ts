@@ -8,6 +8,7 @@ import {
   Vector3,
 } from "three";
 import { LowPolyBuilder, Vec } from "../../world/lowpoly";
+import { type LidPart, lidFaces } from "../chest-lid";
 import { MATERIAL } from "../hub-materials";
 import { villager } from "../hub-props";
 import {
@@ -382,19 +383,37 @@ export function galleonWreck(model: Object3D): BufferGeometry {
   );
 }
 
-/** Le coffre : son bac et son trésor ; son couvercle à part (sa charnière à l'origine) */
+/** Le bois du couvercle, son creux plus sombre, ses ferrures (chest-lid.ts) */
+const LID_TINTS: Record<LidPart, string> = {
+  wood: WOOD_PALE,
+  pale: "#ad8250",
+  inside: "#54381f",
+  rim: "#8c6539",
+  gold: "#d9a53a",
+};
+/**
+ * Le coffre : son bac, ouvert sur son trésor ; son couvercle à part (chest-lid.ts), sa
+ * charnière à l'origine : à poser en (6.5, 0, 8), l'arrière du bac
+ */
 export function chestBox(): BufferGeometry {
   return build((b) => {
-    b.box([0, 0, 0], 13, 18, 8, 0, WOOD);
-    for (const v of [-6.5, 6.5]) {
-      b.box([0, v, 0], 13.6, 2, 8.3, 0, "#d9a53a");
+    b.box([0, 0, 0], 13, 18, 1.4, 0, WOOD);
+    for (const s of [-1, 1]) {
+      b.box([s * 5.9, 0, 0], 1.2, 18, 8, 0, WOOD);
+      b.box([0, s * 8.4, 0], 10.6, 1.2, 8, 0, WOOD);
     }
-    b.box([-6.8, 0, 4], 1, 3.4, 3.6, 0, "#ffd65c");
-    for (let k = 0; k < 9; k++) {
+    b.box([0, 0, 1.4], 10.6, 15.6, 4.8, 0, "#c98f2a");
+    for (const v of [-6.5, 6.5]) {
+      for (const u of [-6.6, 6.6]) {
+        b.box([u, v, 0], 0.7, 2, 8.1, 0, "#d9a53a");
+      }
+    }
+    b.box([-6.9, 0, 2.6], 0.9, 3.4, 3.6, 0, "#ffd65c");
+    for (let k = 0; k < 11; k++) {
       b.blob(
-        [((k * 5) % 9) - 4, ((k * 7) % 13) - 6, 8.2],
-        1.7,
-        1.2,
+        [((k * 4) % 9) - 4, k * 1.25 - 6.2, 6.5 + (k % 3) * 0.5],
+        1.8,
+        1.4,
         "#ffd23f",
         0.1,
         true
@@ -404,9 +423,9 @@ export function chestBox(): BufferGeometry {
 }
 export function chestLid(): BufferGeometry {
   return build((b) => {
-    b.prism([-6.5, -9, 0], [-6.5, 9, 0], 6.8, 6.8, 10, WOOD_PALE);
-    for (const v of [-6.5, 6.5]) {
-      b.prism([-6.5, v - 1, 0], [-6.5, v + 1, 0], 7.2, 7.2, 10, "#d9a53a");
+    for (const { part, p } of lidFaces()) {
+      b.tri(p[0], p[1], p[2], LID_TINTS[part]);
+      b.tri(p[0], p[2], p[3], LID_TINTS[part]);
     }
   });
 }
