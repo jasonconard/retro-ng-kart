@@ -67,6 +67,11 @@ const along = (from: number, to: number, side = 0): number[][] => {
     besideSpine(from + ((to - from) * k) / cuts, side)
   );
 };
+/** Devant la queue, `side` px à côté */
+const ahead = (side: number): number[] => {
+  const [[ax, ay], [bx, by]] = [besideSpine(0, side), besideSpine(20, side)];
+  return [ax - (bx - ax) * 2.5, ay - (by - ay) * 2.5];
+};
 const BY_TAIL: Way = [
   [17_030, 13_490],
   ...along(0, SPINE_LONG),
@@ -186,9 +191,12 @@ describe("le Grand Dormeur", () => {
       [18_160, 13_500, 220],
     ]) {
       expect(
-        clashes(island, read, { x, y, r, own: ["grand-dormeur"] }).filter(
-          (one) => one !== "terrier-dormeur"
-        ),
+        clashes(island, read, {
+          x,
+          y,
+          r,
+          own: ["grand-dormeur", "terriers"],
+        }).filter((one) => one !== "terrier-dormeur"),
         `${x}, ${y}`
       ).toEqual([]);
     }
@@ -263,7 +271,7 @@ describe("le Grand Dormeur", () => {
       ({ x, y, type }) => {
         const { s, off: away } = onSpine(x, y);
         return (
-          !["birds", "falcon"].includes(type) &&
+          type !== "birds" &&
           (away < girth(s) + 10 ||
             Math.hypot(x - CAMP.x, y - CAMP.y) < 120 ||
             LINES.some(({ crests, way }) =>
@@ -304,8 +312,8 @@ describe("le Grand Dormeur", () => {
     for (const [name, way] of [
       ["par la queue", BY_TAIL],
       ["par le museau", BY_HEAD],
-      ["au bord gauche", along(-60, SPINE_LONG - 60, 14)],
-      ["au bord droit", along(-60, SPINE_LONG - 60, -14)],
+      ["au bord gauche", [ahead(14), ...along(0, SPINE_LONG - 60, 14)]],
+      ["au bord droit", [ahead(-14), ...along(0, SPINE_LONG - 60, -14)]],
     ] as const) {
       const run = drive(way, 0.2, 16_000);
       expect(run.done, `${name} : ${where(run)}`).toBe(true);

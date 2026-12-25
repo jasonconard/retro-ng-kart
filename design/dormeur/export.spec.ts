@@ -30,9 +30,7 @@ it("dump", async () => {
   const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {
     writeFileSync(path: string, text: string): void;
   };
-  const { island } = await readIsland([
-    { ...WORM, r: 2300 },
-  ]);
+  const { island } = await readIsland([{ ...WORM, r: 2300 }]);
   const v = new Vector3();
   for (const [zone, [x0, y0, x1, y1]] of Object.entries(ZONES)) {
     const p: number[] = [];
@@ -146,7 +144,13 @@ it("dump", async () => {
     const [scene, far, away] = [new Scene(), new Scene(), new Scene()];
     const run = new DuneRun();
     run.count = 2;
-    new SandwormView(scene, far, 99_999, run).render(1, WORM.x, WORM.y, null, null);
+    new SandwormView(scene, far, 99_999, run).render(
+      1,
+      WORM.x,
+      WORM.y,
+      null,
+      null
+    );
     new NookView(
       scene,
       far,

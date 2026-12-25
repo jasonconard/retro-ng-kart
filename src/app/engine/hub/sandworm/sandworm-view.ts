@@ -223,6 +223,8 @@ export class SandwormView {
     const night = Math.min(1, Math.max(0, HUB_LIGHT.uNight.value));
     this.halos.visible = this.detail.visible;
     this.glow.opacity = Math.min(1, Math.max(0.35, night * 1.1));
+    // (le sable soufflé n'éclaire pas la nuit)
+    this.dust.opacity = 1 - 0.8 * night;
     if (this.halos.visible) {
       this.shine(night);
     }

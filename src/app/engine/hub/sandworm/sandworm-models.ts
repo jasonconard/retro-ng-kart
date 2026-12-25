@@ -119,8 +119,11 @@ function slice(s: number, wide: number, dip: number, far: boolean): Vec[] {
   // (la tête s'épaissit de part et d'autre de ce qui se roule : front, joues, lèvres)
   const swell =
     Math.max(0, 1 - Math.abs(s - HEAD.crown - 90) / 175) * (far ? 5 : 7);
+  // (la lèvre s'arrondit au bout du museau)
+  const lip = Math.max(0, (s - HEAD.tip + 40) / 40);
+  const narrow = Math.sqrt(1 - 0.78 * lip * lip);
   const at = (v: number, z: number): Vec => {
-    const [x, y] = besideSpine(s, v);
+    const [x, y] = besideSpine(s, v * narrow);
     return here(x, y, top + z + (Math.abs(v) >= w && z > -t / 2 ? swell : 0));
   };
   return [
@@ -181,7 +184,14 @@ function body(b: LowPolyBuilder, far: boolean) {
         const rim = !far && c === 2;
         for (let k = 0; k < sides; k++) {
           const j = (k + 1) % sides;
-          const own = faceColor(n, k, sides, (cuts[c][0] + cuts[c + 1][0]) / 2);
+          const face = faceColor(
+            n,
+            k,
+            sides,
+            (cuts[c][0] + cuts[c + 1][0]) / 2
+          );
+          // (de loin, le tapis garde ses deux couleurs les plus vues de près)
+          const own = far && CARPET.includes(face) ? CARPET[1 + (n % 2)] : face;
           quad(
             b,
             [one[k], one[j], two[j], two[k]],

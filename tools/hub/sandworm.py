@@ -360,7 +360,7 @@ def _dress(prop_types, props, rng, lines, biomes, names, cell, land):
                               (18310, 13920, "deadtree", 104)):
         put(kind, x, y, scale, hue=0 if kind == "bones" else None, apart=12, slope=0.6)
     for x, y in ((16760, 13980), (17960, 12200)):
-        put("falcon", x, y, 48, hue=1, apart=0, biome=None, slope=9)
+        put("birds", x, y, 96, hue=1, apart=0, biome=None, slope=9)
     return out
 
 
