@@ -559,6 +559,7 @@ export const EN: Record<TextKey, string> = {
   // La pause de l'île : les aides du bas
   "pause.hint.travel": "Fast travel",
   "pause.hint.center": "Center on me",
+  "pause.hint.isles": "Archipelago",
   "pause.hint.follow": "Follow this challenge",
   "pause.hint.open": "Open",
   "pause.hint.random": "Random",

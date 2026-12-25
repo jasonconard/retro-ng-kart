@@ -567,6 +567,7 @@ export const FR = {
   // La pause de l'île : les aides du bas
   "pause.hint.travel": "Voyage rapide",
   "pause.hint.center": "Centrer sur moi",
+  "pause.hint.isles": "Archipel",
   "pause.hint.follow": "Suivre ce défi",
   "pause.hint.open": "Ouvrir",
   "pause.hint.random": "Aléatoire",

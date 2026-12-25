@@ -72,6 +72,9 @@ export class ArchipelTrackComponent extends BuildPanel {
   readonly tools = TOOLS;
   readonly families = FAMILIES;
   readonly styles = TRACK_STYLES;
+  readonly toolKey = computed(
+    () => TOOLS.find(({ id }) => id === this.archipel.tool()).label
+  );
   readonly family = signal<Family>("all");
   readonly drawer = computed(() => {
     const family = this.family();
@@ -114,6 +117,14 @@ export class ArchipelTrackComponent extends BuildPanel {
     this.archipel.setTool(TOOLS[n].id);
   }
 
+  toolAt(): number {
+    return TOOLS.findIndex(({ id }) => id === this.archipel.tool());
+  }
+
+  picked(): boolean {
+    return !!this.archipel.chosen();
+  }
+
   turn() {
     this.archipel.turn();
     this.sfx.play("move");
@@ -134,6 +145,11 @@ export class ArchipelTrackComponent extends BuildPanel {
   }
 
   /** La pièce suivante du tiroir, parmi celles qu'on peut poser */
+  override vary() {
+    this.archipel.setStyle(after(TRACK_STYLES, this.archipel.style(), 1));
+    this.sfx.play("move");
+  }
+
   nextTile(way: 1 | -1) {
     const kinds = this.drawer().flatMap(({ kind }) => (kind ? [kind] : []));
     if (kinds.length > 0) {

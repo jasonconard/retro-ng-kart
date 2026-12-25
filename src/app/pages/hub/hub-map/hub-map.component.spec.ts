@@ -274,16 +274,22 @@ describe("HubMapComponent: the island's big map", () => {
     expect(name()?.textContent).toContain("Mon archipel");
     name()!.click();
     expect(asked).toHaveBeenCalledTimes(1);
-    // (loin de ses îles : rien sur la carte)
+    // (loin de ses îles : rien sur la carte, mais sa touche y mène encore)
     await look(5000, 5000);
     expect(name()).toBeNull();
+    await key("i");
+    expect(asked).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the archipelago closed during the prelude", async () => {
     localStorage.removeItem(PRELUDE_STORAGE_KEY);
     await create();
+    const asked = vi.fn();
+    map.isles.subscribe(asked);
     expect(map.prelude.active()).toBe(true);
     expect(element.querySelector(".isles")).toBeNull();
+    await key("i");
+    expect(asked).not.toHaveBeenCalled();
   });
 
   it("opens where openMapAt asks, the place ringed", async () => {

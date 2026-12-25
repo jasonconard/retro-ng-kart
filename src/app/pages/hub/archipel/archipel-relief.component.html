@@ -99,6 +99,11 @@
       <span><i>X</i>{{ "arch.turn" | t }}</span>
       <span><i>↕</i>{{ "arch.height" | t }}</span>
     }
+    @if (land.chosen()) {
+      <span><i>↔</i>{{ "arch.size" | t }}</span>
+      <span><i>R3</i>{{ "arch.remove" | t }}</span>
+    }
+    <span><i>L3</i>{{ "arch.tools" | t }}</span>
     <span><i>Y</i>{{ "arch.undo" | t }}</span>
     <span><i>RS</i>{{ "arch.view" | t }}</span>
   } @else {

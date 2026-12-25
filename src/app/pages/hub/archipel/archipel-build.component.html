@@ -114,7 +114,11 @@
   [disabled]="archipel.pieces().length === 0"
   (click)="try()"
 >
-  <app-icon name="play" />
+  @if (pad.active()) {
+    <app-pad-button glyph="Start" />
+  } @else {
+    <app-icon name="play" />
+  }
   <span>{{ "arch.try" | t }}</span>
 </button>
 
@@ -141,7 +145,11 @@
 <!-- La boucle fermée : au départ -->
 @if (archipel.tab() === "track" && archipel.ready()) {
   <button class="race" type="button" data-sfx="none" (click)="race()">
-    <app-icon name="flag" />
+    @if (pad.active()) {
+      <app-pad-button glyph="Select" />
+    } @else {
+      <app-icon name="flag" />
+    }
     <span>{{ "arch.race.go" | t }}</span>
   </button>
 }

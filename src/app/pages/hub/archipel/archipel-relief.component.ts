@@ -110,6 +110,14 @@ export class ArchipelReliefComponent extends BuildPanel {
     this.land.setReliefTool(RELIEF_TOOLS[n].id);
   }
 
+  toolAt(): number {
+    return RELIEF_TOOLS.findIndex(({ id }) => id === this.land.reliefTool());
+  }
+
+  picked(): boolean {
+    return !!this.land.chosen();
+  }
+
   turn() {
     this.adjust(() => this.land.turn());
   }
@@ -147,6 +155,15 @@ export class ArchipelReliefComponent extends BuildPanel {
     const kinds = this.drawer().map(({ kind }) => kind);
     this.take(after(kinds, this.land.kind(), way));
     this.reveal();
+  }
+
+  /** Une forme choisie : sa taille (sa hauteur est sur la croix, de haut en bas) */
+  override side(way: 1 | -1) {
+    if (this.picked()) {
+      this.grow(way);
+    } else {
+      this.nextTile(way);
+    }
   }
 
   nextFamily(way: 1 | -1) {

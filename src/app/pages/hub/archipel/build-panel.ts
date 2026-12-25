@@ -18,15 +18,23 @@ export abstract class BuildPanel {
   abstract use(aim: Aim, touch: boolean): void;
   /** Le n-ième outil (de 0 à 3) */
   abstract setTool(n: number): void;
+  /** Le rang de l'outil en main */
+  abstract toolAt(): number;
+  /** Quelque chose est choisi sur l'île (à retoucher, à retirer) */
+  abstract picked(): boolean;
   abstract turn(): void;
   /** Plus haut, plus bas ; un pinceau : plus grand, plus petit */
   abstract raise(by: 1 | -1): void;
   /** Plus grand, plus petit ; `held` : la touche reste enfoncée */
   abstract grow(by: 1 | -1, held?: boolean): void;
   abstract remove(): void;
-  /** La variante suivante, si l'onglet en a */
+  /** Ce qui se décline : la variante d'un décor, le style de la piste ; le suivant */
   vary(): void {
-    // (rien, sauf l'onglet Décor)
+    // (rien d'autre à décliner)
+  }
+  /** La croix de la manette, de côté */
+  side(way: 1 | -1): void {
+    this.nextTile(way);
   }
   abstract nextTile(way: 1 | -1): void;
   abstract nextFamily(way: 1 | -1): void;

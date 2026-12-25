@@ -30,7 +30,7 @@ import {
 import { I18nService } from "../../../shared/i18n/i18n.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 import { ArchipelBuildComponent } from "./archipel-build.component";
-import { BIOME_PLACE } from "./land-catalog";
+import { BIOME_PLACE, biomeThumb } from "./land-catalog";
 
 /** Une manette : ce qu'elle tient, ce qu'elle vient de presser */
 function fakePad() {
@@ -306,6 +306,43 @@ describe("le relief et les biomes de l'île construite", () => {
     expect(steps(service)).toBe(1);
   });
 
+  it("à la manette, L3 change d'outil, R3 retire ce qui est choisi, la croix l'élargit", async () => {
+    const { fixture, pad, point, service } = await open("relief", [hill()]);
+    const { land } = service;
+    const tools = ["pick", "soften", "erase", "place"];
+    for (const tool of tools) {
+      pad.press(PAD.LS);
+      expect(land.reliefTool()).toBe(tool);
+    }
+    const held = land.kind();
+    pad.press(PAD.RIGHT);
+    expect(land.kind()).not.toBe(held);
+    pad.press(PAD.LS);
+    point("down", 0, 0);
+    point("up", 0, 0);
+    await fixture.whenStable();
+    expect(land.chosen()).not.toBeNull();
+    const kind = land.kind();
+    const { size } = land.shapes()[0];
+    pad.press(PAD.RIGHT);
+    expect(land.shapes()[0].size).toBeGreaterThan(size);
+    expect(land.kind()).toBe(kind);
+    pad.press(PAD.RS);
+    expect(land.shapes()).toHaveLength(0);
+  });
+
+  it("à la manette, R3 passe au style de piste suivant, à la variante suivante", async () => {
+    const { fixture, pad, service } = await open("decor");
+    const next = vi.spyOn(service.decor, "nextVariant");
+    pad.press(PAD.RS);
+    expect(next).toHaveBeenCalledTimes(1);
+    service.setTab("track");
+    await fixture.whenStable();
+    const style = service.style();
+    pad.press(PAD.RS);
+    expect(service.style()).not.toBe(style);
+  });
+
   it("les touches : la taille du pinceau, tourner, Échap d'abord sur ce qui est choisi", async () => {
     const { fixture, service } = await open("relief", [hill()]);
     const page = fixture.componentInstance;
@@ -387,6 +424,15 @@ describe("le relief et les biomes de l'île construite", () => {
     for (const paint of PAINTS) {
       const place = CARNET_PLACES.find(({ id }) => id === BIOME_PLACE[paint]);
       expect(place?.biome, paint).toBe(paint);
+    }
+  });
+
+  it("chaque biome a sa vignette, tirée de cette photo", async () => {
+    const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {
+      existsSync(path: string): boolean;
+    };
+    for (const paint of PAINTS) {
+      expect(fs.existsSync(`src/${biomeThumb(paint)}`), paint).toBe(true);
     }
   });
 

@@ -141,6 +141,14 @@ export class ArchipelDecorComponent extends BuildPanel {
     this.decor.setTool(DECOR_TOOLS[n].id);
   }
 
+  toolAt(): number {
+    return DECOR_TOOLS.findIndex(({ id }) => id === this.decor.tool());
+  }
+
+  picked(): boolean {
+    return !!this.decor.chosen();
+  }
+
   turn() {
     this.adjust(() => this.decor.turn());
   }

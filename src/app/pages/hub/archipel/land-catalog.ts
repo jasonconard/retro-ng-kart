@@ -177,7 +177,10 @@ export function brushChange(dial: Dial<"radius" | "edge">, value: number) {
 /** Agrandir, réduire un pinceau d'un cran (touches, manette) */
 export const BRUSH_STEP = 1.15;
 
-/** Le lieu du carnet dont la photo montre ce biome (carnet-catalog.ts) */
+/**
+ * Le lieu du carnet dont la photo montre ce biome (carnet-catalog.ts) ; ses vignettes
+ * en sont tirées (tools/archipel/biome_thumbs.py)
+ */
 export const BIOME_PLACE: Record<Paint, string> = {
   meadow: "moulins",
   sakura: "temple-sakura",
@@ -203,3 +206,6 @@ export const BIOME_PLACE: Record<Paint, string> = {
   sandstone: "gres-belvedere",
   city: "retro-city",
 };
+
+export const biomeThumb = (paint: Paint) =>
+  `assets/hub/archipel/biomes/${paint}.webp`;

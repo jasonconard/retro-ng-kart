@@ -20,6 +20,7 @@ import { GamepadService, PAD } from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { TextKey, TranslatePipe } from "../../../shared/i18n/i18n.service";
+import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 import { ArchipelBiomesComponent } from "./archipel-biomes.component";
 import { ArchipelDecorComponent } from "./archipel-decor.component";
@@ -76,6 +77,7 @@ interface Finger {
     ArchipelReliefComponent,
     ArchipelTrackComponent,
     IconComponent,
+    PadButtonComponent,
     TranslatePipe,
   ],
 })
@@ -663,10 +665,10 @@ export class ArchipelBuildComponent {
         this.adjust((panel) => panel.raise(-1));
         return;
       case PAD.LEFT:
-        this.panel().nextTile(-1);
+        this.adjust((panel) => panel.side(-1));
         return;
       case PAD.RIGHT:
-        this.panel().nextTile(1);
+        this.adjust((panel) => panel.side(1));
         return;
       case PAD.LB:
         this.nextTab(-1);
@@ -679,6 +681,17 @@ export class ArchipelBuildComponent {
         return;
       case PAD.RT:
         this.panel().nextFamily(1);
+        return;
+      case PAD.LS: {
+        const panel = this.panel();
+        panel.setTool((panel.toolAt() + 1) % 4);
+        this.sfx.play("move");
+        return;
+      }
+      case PAD.RS:
+        this.adjust((panel) =>
+          panel.picked() ? panel.remove() : panel.vary()
+        );
         return;
       case PAD.START:
         this.try();

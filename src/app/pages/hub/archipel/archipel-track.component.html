@@ -160,15 +160,20 @@
 
 <div class="keys" aria-hidden="true">
   @if (pad.active()) {
-    <span><i>A</i>{{ "arch.tool.place" | t }}</span>
+    <span><i>A</i>{{ toolKey() | t }}</span>
     <span><i>X</i>{{ "arch.turn" | t }}</span>
     <span><i>↕</i>{{ "arch.height" | t }}</span>
+    <span
+      ><i>R3</i
+      >{{ (archipel.chosen() ? "arch.remove" : "arch.style") | t }}</span
+    >
+    <span><i>L3</i>{{ "arch.tools" | t }}</span>
     <span><i>Y</i>{{ "arch.undo" | t }}</span>
     <span><i>RS</i>{{ "arch.view" | t }}</span>
   } @else {
     <span
       ><i>{{ "arch.key.click" | t }}</i
-      >{{ "arch.tool.place" | t }}</span
+      >{{ toolKey() | t }}</span
     >
     <span><i>R</i>{{ "arch.turn" | t }}</span>
     <span><i>H</i><i>B</i>{{ "arch.height" | t }}</span>

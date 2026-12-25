@@ -14,7 +14,7 @@ import {
 } from "@angular/core";
 import { HubService } from "../../../engine/hub/hub.service";
 import type { IslandInfo } from "../../../engine/hub/island";
-import { GamepadService } from "../../../engine/services/gamepad.service";
+import { GamepadService, PAD } from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
 import { IconComponent } from "../../../menu/ui/icon.component";
@@ -288,6 +288,13 @@ export class HubMapComponent {
       : { left: sx, top: sy };
   });
 
+  /** La touche, le bouton de l'archipel : fermé pendant le prélude */
+  private openIsles() {
+    if (!this.prelude.active()) {
+      this.isles.emit();
+    }
+  }
+
   /**
    * A challenge's start aimed at: its window (its kind, its region, how far, its
    * three medals, the one won, the record), « Voyage rapide », follow it or no longer
@@ -551,6 +558,13 @@ export class HubMapComponent {
 
   constructor() {
     const destroy = inject(DestroyRef);
+    // (la croix et les sticks tiennent la carte : X pour l'archipel)
+    const presses = this.pad.pressed$.subscribe(({ button, driving }) => {
+      if (button === PAD.X && !driving) {
+        this.openIsles();
+      }
+    });
+    destroy.onDestroy(() => presses.unsubscribe());
     if (typeof matchMedia === "function") {
       // (a phone: folded, a « Filtres » button)
       this.legendOpen.set(
@@ -969,6 +983,8 @@ export class HubMapComponent {
       this.zoomBy(event.shiftKey ? 1 / ZOOM_STEP : ZOOM_STEP);
     } else if (event.code === "KeyC" || key === "0") {
       this.recentre();
+    } else if (key.toLowerCase() === "i" && !event.repeat) {
+      this.openIsles();
     } else {
       handled = false;
     }

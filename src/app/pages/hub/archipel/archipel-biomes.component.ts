@@ -10,7 +10,6 @@ import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
 import { BRUSH_RADIUS } from "../../../engine/hub/archipel/land-tools";
 import { PAINTS, Paint } from "../../../engine/hub/archipel/paint";
 import type { Aim } from "../../../engine/hub/archipel/track";
-import { placeThumb } from "../../../engine/hub/carnet/carnet.service";
 import { GamepadService } from "../../../engine/services/gamepad.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import {
@@ -27,9 +26,9 @@ import {
 import { ArchipelToolsComponent } from "./archipel-tools.component";
 import { BuildPanel, after } from "./build-panel";
 import {
-  BIOME_PLACE,
   BIOME_TOOLS,
   BRUSH_STEP,
+  biomeThumb,
   brushChange,
   brushDials,
 } from "./land-catalog";
@@ -107,7 +106,7 @@ export class ArchipelBiomesComponent extends BuildPanel {
     () => BIOME_TOOLS.find(({ id }) => id === this.land.biomeTool()).label
   );
   readonly biomeKey = (paint: Paint) => `arch.biome.${paint}` as const;
-  readonly photo = (paint: Paint) => placeThumb(BIOME_PLACE[paint]);
+  readonly photo = biomeThumb;
   readonly brushChange = brushChange;
 
   constructor() {
@@ -138,6 +137,14 @@ export class ArchipelBiomesComponent extends BuildPanel {
 
   setTool(n: number) {
     this.land.setBiomeTool(BIOME_TOOLS[n].id);
+  }
+
+  toolAt(): number {
+    return BIOME_TOOLS.findIndex(({ id }) => id === this.land.biomeTool());
+  }
+
+  picked(): boolean {
+    return false;
   }
 
   turn() {
