@@ -91,8 +91,8 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   palm: {
-    count: 782,
-    biomes: ["jungle", "beach", "meadow"],
+    count: 825,
+    biomes: ["jungle", "desert", "beach"],
     hues: [0],
     tools: [
       "tools/hub/basalt_biome.py",
@@ -124,14 +124,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   cactus: {
-    count: 310,
+    count: 331,
     biomes: ["desert", "redcanyon", "forest"],
     hues: [0],
     tools: [
       "tools/hub/open_lands.py",
       "tools/crater_arena_map.py",
       "tools/hub/sandworm.py",
-      "tools/hub/circuits.py",
+      "tools/hub/sand_castle.py",
     ],
   },
   deadtree: {
@@ -146,18 +146,18 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   bush: {
-    count: 4047,
+    count: 4077,
     biomes: ["jungle", "forest", "meadow"],
     hues: [0, 1],
     tools: [
       "tools/hub/island1_map.py",
       "tools/hub/giants_golf.py",
       "tools/hub/open_lands.py",
-      "tools/hub/sandstone_biome.py",
+      "tools/hub/sand_castle.py",
     ],
   },
   rock: {
-    count: 2431,
+    count: 2443,
     biomes: ["rock", "redcanyon", "meadow"],
     hues: [0, 1, 2, 3, 4, 5, 6, 7],
     tools: [
@@ -355,14 +355,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     landmarks: 11,
   },
   grass: {
-    count: 2772,
+    count: 2810,
     biomes: ["rock", "sandstone", "meadow"],
     hues: [0],
     tools: [
       "tools/hub/sandstone_biome.py",
       "tools/hub/mars_base.py",
       "tools/hub/prelude_island.py",
-      "tools/hub/alpine_north.py",
+      "tools/hub/sand_castle.py",
     ],
   },
   flowers: {
@@ -623,8 +623,8 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   pebbles: {
-    count: 3826,
-    biomes: ["rock", "swamp", "desert"],
+    count: 3873,
+    biomes: ["rock", "desert", "swamp"],
     hues: [0, 1, 2, 3, 4, 5],
     tools: [
       "tools/hub/ground_details.py",
@@ -895,7 +895,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   birds: {
-    count: 139,
+    count: 142,
     biomes: ["forest", "jungle", "taiga"],
     hues: [0, 1, 2],
     tools: [
@@ -928,14 +928,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   crabs: {
-    count: 33,
+    count: 37,
     biomes: ["beach", "blacksand"],
     hues: [0, 1, 2],
     tools: [
+      "tools/hub/sand_castle.py",
       "tools/hub/basalt_biome.py",
       "tools/hub/biome_fauna.py",
       "tools/hub/landmarks_country.py",
-      "tools/hub/bamboo_biome.py",
     ],
   },
   crate: {
@@ -1946,14 +1946,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   turtle: {
-    count: 24,
+    count: 27,
     biomes: ["beach", "blacksand", "meadow"],
     hues: [0, 1],
     tools: [
+      "tools/hub/sand_castle.py",
       "tools/hub/basalt_biome.py",
       "tools/hub/sandworm.py",
       "tools/hub/bamboo_biome.py",
-      "tools/hub/bamboo_grove.py",
     ],
   },
   lizard: {
@@ -2157,7 +2157,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   jerboa: {
-    count: 53,
+    count: 52,
     biomes: ["desert", "redcanyon", "wasteland"],
     hues: [0, 1],
     tools: [
@@ -2627,14 +2627,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     tools: ["tools/hub/city_life.py", "tools/hub/island1_map.py"],
   },
   roadlight: {
-    count: 1342,
+    count: 1352,
     biomes: ["desert", "meadow", "jungle"],
     hues: [1, 2, 4, 8, 16],
     tools: [
+      "tools/hub/sand_castle.py",
       "tools/hub/beaver_dam.py",
       "tools/hub/check_island.py",
       "tools/hub/giants_golf.py",
-      "tools/hub/island1_map.py",
     ],
   },
   raceedge: {
@@ -2685,5 +2685,11 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     biomes: ["forest", "sakura", "meadow"],
     hues: [1, 2, 4, 8],
     tools: ["tools/hub/beaver_dam.py", "tools/hub/island1_map.py"],
+  },
+  beachprop: {
+    count: 101,
+    biomes: ["beach", "desert"],
+    hues: [1, 2, 4, 8, 16, 32],
+    tools: ["tools/hub/island1_map.py", "tools/hub/sand_castle.py"],
   },
 };
