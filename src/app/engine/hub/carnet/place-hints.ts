@@ -124,4 +124,5 @@ export const PLACE_HINTS: Readonly<Record<string, string>> = {
   "village-perche": "Deux grands yeux au-dessus de la forêt",
   "grand-planetaire": "Un soleil de laiton, tout au nord",
   "grand-barrage": "Des souches taillées comme des crayons",
+  "chateau-de-sable": "Un enfant géant a oublié sa pelle",
 };

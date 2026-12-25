@@ -47,6 +47,7 @@ import {
 import { RACE_EDGE, lightCone, raceEdgeParts } from "./props/race-edges";
 import { ROAD_LIGHT, roadLightParts } from "./props/road-lights";
 import { UNDERGROWTH, undergrowthParts } from "./props/undergrowth";
+import { BEACH_PROP, beachPropParts } from "./props/beachprop";
 import { BEAVER_WOOD, beaverWoodParts } from "./props/beaverwood";
 import {
   GRAIN_ALONG_MATERIALS,
@@ -2367,6 +2368,8 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
   undergrowth: () => undefined,
   /** Le bois rongé du Grand Barrage (props/beaverwood.ts) : PARTS, ses variantes */
   beaverwood: () => undefined,
+  /** Les choses de la Plage du Château de sable (props/beachprop.ts) : PARTS, ses variantes */
+  beachprop: () => undefined,
   /** La côte de basalte (basalt_biome.py) : orgues, souches et pavés de colonnes,
    * armérie, blocs à lichens, filets qui sèchent : PARTS, ses variantes, un maillage
    * chacune (basaltParts, SPLIT_VARIANTS) */
@@ -17154,6 +17157,7 @@ const PARTS: Record<string, (b: LowPolyBuilder, part: PropPart) => void> = {
   tundraprop: tundraParts,
   undergrowth: undergrowthParts,
   beaverwood: beaverWoodParts,
+  beachprop: beachPropParts,
   basaltprop: basaltParts,
   sandstoneprop: sandstoneParts,
   lavaworks: (b, part) => lavaWorksParts(b, part),
@@ -24823,6 +24827,8 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
   undergrowth: Object.values(UNDERGROWTH.bits),
   // (le bois rongé des castors : une pièce, son maillage)
   beaverwood: Object.values(BEAVER_WOOD.bits),
+  // (la plage : une pièce, son maillage)
+  beachprop: Object.values(BEACH_PROP.bits),
   // (la côte de basalte, basalt_biome.py : ses ~400 touffes d'armérie et ses ~300 pavés
   // ne passant jamais par les colonnes des orgues)
   basaltprop: Object.values(BASALT_PROP.bits),

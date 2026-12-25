@@ -3717,6 +3717,25 @@ The plane, the arches, the lighthouse, the great organ and the geysers are the g
 `check_island.py` runs its `check`: the levels, the waters, the ground under the boards, the jump's
 way clear, the trails dry (but the ford), clear, gentle.
 
+### The giant sandcastle's beach (`sand_castle.py`)
+
+- SEED + 42000, after everything else, round (17100, 18830) on the desert's empty south coast (the
+  notebook's `chateau-de-sable`): the sand levelled at 10 px under the castle, the shovel and the
+  towel, eased out before the sea (`SHORE`: the shore's own slope stays); the rake's furrows (soft
+  bumps, one crest every 64 px); three tide pools, wadeable; the ground repainted `beach`.
+- Three trails: to the desert's trails in the north-east (18002, 18194) and in the north-west
+  (16448, 17728, down the west of the colossus's mesa), and the promenade round the towel. Only what `SMALL` lists is
+  ever cleared: a colossus or a ruin in the way stays.
+- The beach to 880 px round it: palms in clumps, `beachprop`, the one new prop type (variants: 1 a
+  parasol, 2 a surfboard, 4 a shell, 8 a failed castle, 16 driftwood, 32 a starfish), crabs,
+  turtles, gulls.
+- `runs`: the way in, the jump's flight, landing and run-out: nothing solid, no water (`check`).
+- `beach-ground.json` (`src/app/engine/hub/beach/`): every height and place, read by the game too.
+- `light`: one more light of the glow map.
+
+`check_island.py` runs its `check`: the castle's foot, the jump's way, the shell and the bar level,
+the pools wet, the trails dry, clear, gentle, joined.
+
 ### The jungle's undergrowth (`jungle_floor.py`)
 
 `sow` (SEED + 34500), the last of the props: uneven bouquets over the whole jungle, a slow noise

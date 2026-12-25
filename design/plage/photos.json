@@ -1,0 +1,16 @@
+[
+{"place": "plage", "eye": [17250, 19560, 520], "look": [17240, 18800, 10], "out": "haut.png", "fov": 62, "res": [1400, 900]},
+{"place": "plage", "eye": [17060, 18600, 32], "look": [17110, 18760, 35], "out": "arrivee.png", "fov": 80},
+{"place": "plage", "eye": [17030, 18945, 48], "look": [16995, 18850, 45], "out": "rampe.png", "fov": 85},
+{"place": "plage", "eye": [17040, 18752, 70], "look": [17190, 18762, 44], "out": "manche.png", "fov": 85},
+{"place": "plage", "eye": [17362, 18752, 28], "look": [17530, 18762, 14], "out": "lame.png", "fov": 80},
+{"place": "plage", "eye": [17600, 18890, 60], "look": [17632, 18762, 10], "out": "serviette.png", "fov": 75},
+{"place": "plage", "eye": [17520, 18900, 26], "look": [17580, 19008, 24], "out": "paillote.png", "fov": 75},
+{"place": "plage", "eye": [17400, 18880, 20], "look": [17447, 18848, 18], "out": "glacier.png", "fov": 60},
+{"place": "plage", "eye": [17330, 18660, 24], "look": [17340, 18580, 20], "out": "cabines.png", "fov": 80},
+{"place": "plage", "eye": [16860, 18660, 40], "look": [16790, 18870, 50], "out": "rateau.png", "fov": 85},
+{"place": "plage", "eye": [17390, 18950, 22], "look": [17416, 19020, 14], "out": "coquillage.png", "fov": 60},
+{"place": "plage", "eye": [17330, 18990, 28], "look": [17270, 19030, 18], "out": "gardien.png", "fov": 70},
+{"place": "plage", "eye": [17470, 18560, 170], "look": [17215, 18850, 38], "out": "carnet.png", "fov": 68, "res": [1280, 720]},
+{"place": "plageloin", "eye": [17300, 17750, 160], "look": [17100, 18830, 60], "out": "loin.png", "fov": 50}
+]

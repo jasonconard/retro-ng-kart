@@ -156,6 +156,14 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
     rise: 0.4,
     points: { 0: { x: 7300, y: 7470, z: 100 } },
   },
+  // (le château et ses tours, la pelle et la serviette, la mer derrière)
+  "chateau-de-sable": {
+    radius: 330,
+    lift: 120,
+    side: "n",
+    rise: 0.4,
+    points: { 0: { x: 17_230, y: 18_830, z: 50 } },
+  },
   // (le grand virage : le refuge et ses cordes, du fond du canyon)
   "canyon-vents": {
     radius: 150,

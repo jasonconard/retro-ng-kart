@@ -4,6 +4,7 @@ import { ORGAN } from "../../eastcoast/black-layout";
 import { SUN } from "../../orrery/orrery-layout";
 import { CANOPY } from "../../canopy/canopy-layout";
 import { DAM } from "../../dam/dam-layout";
+import { BEACH } from "../../beach/beach-layout";
 import { DISC, IXCALUNE } from "../../ixcalune/ixcalune-layout";
 import { climbNpcs } from "../../progression/climb-folk";
 import { CLIMB_SITES, onMap } from "../../progression/climb-sites";
@@ -95,6 +96,7 @@ export function takenSpots(arenas: {
     { x: CANOPY.x + 60, y: CANOPY.y, r: 480, what: "Hautebranche" },
     { x: SUN.x, y: SUN.y, r: 440, what: "Le Grand Planétaire" },
     { x: DAM.x, y: DAM.y, r: 560, what: "Le Grand Barrage" },
+    { x: BEACH.x + 200, y: BEACH.y, r: 560, what: "Le Château de sable" },
     {
       ...TREE_CLEARING,
       what: OLD_TREE.name,

@@ -89,4 +89,10 @@ export const LONE_PLACES: Readonly<Record<string, LonePlace | undefined>> = {
     at: [6782, 7612, 74, 108],
     lent: "hubDebug.rapetisser() pour le garde-manger de la berge",
   },
+  // (au bout des sentiers, sous la pelle, la rampe devant)
+  plage: {
+    name: "La Plage du Château de sable",
+    at: [17_080, 18_640, 10, 37],
+    lent: "hubDebug.rapetisser() pour le grand coquillage",
+  },
 };
