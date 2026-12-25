@@ -2011,7 +2011,16 @@ const duckAngle = (k: number, seed: number, t: number) =>
  * How far up their motion lifts these low ones (model units): a prop stands half a px
  * into the ground (hub-props.ts PropPlacer), which would bury a salamander flat on it
  */
-const SINK = { pigeon: 0.6, salamander: 0.75, snail: 0.5 } as const;
+const SINK = {
+  pigeon: 0.6,
+  salamander: 0.75,
+  snail: 0.5,
+  // (tiny ones, about a third of their model's size: only a tail stood out)
+  scorpion: 1.6,
+  lizard: 1.3,
+  // (its jaws and back out of the water, not only its eyes)
+  crocodile: 0.65,
+} as const;
 
 const PIGEON = "#b4b8c4";
 const PIGEON_DARK = "#646a7a";
@@ -3084,7 +3093,7 @@ export const WILDLIFE: Record<string, WildType> = {
         hubPitch(transformed - vec3(2.6, 0.0, 0.2), hubOpen) + vec3(2.6, 0.0, 0.2), hubIs(2.0));
       hubB.y += hubIs(3.0) * sin(hubT * 1.4 + hubB.x * 0.5) * 0.2 * (-4.4 - hubB.x);
       hubP = hubTurn(hubB, hubA + hubDir * 1.5708) + vec3(cos(hubA) * 4.0, sin(hubA) * 4.0,
-        sin(hubT * 0.7 + hubSeed * 5.0) * 0.1);`,
+        ${SINK.crocodile.toFixed(2)} + sin(hubT * 0.7 + hubSeed * 5.0) * 0.1);`,
     // (green, a dark olive)
     tints: [
       [1, 1, 1],
@@ -3108,7 +3117,7 @@ export const WILDLIFE: Record<string, WildType> = {
       hubB.z += hubIs(1.0) * max(0.0, sin(hubT * 10.0 + hubB.x * 3.0)) * 0.3 * hubMoving;
       hubB.x += hubIs(2.0) * (0.2 * sin(hubT * 1.3 + hubSeed * 9.0) + 0.9 * hubStrike)
         * max(0.0, hubB.z - 0.9);
-      hubP = hubB + vec3(0.0, smoothstep(-0.6, 0.6, hubStep) * 6.0 - 3.0, 0.0);`,
+      hubP = hubB + vec3(0.0, smoothstep(-0.6, 0.6, hubStep) * 6.0 - 3.0, ${SINK.scorpion.toFixed(2)});`,
     // (black, sandy, rust)
     tints: [
       [0.3, 0.27, 0.26],
@@ -3389,7 +3398,7 @@ export const WILDLIFE: Record<string, WildType> = {
       hubB.z += max(0.0, sin(hubT * 5.0)) * 0.3 * step(0.45, hubF) * step(hubF, 0.7)
         * (1.0 - hubIs(1.0)) * smoothstep(-1.3, 1.7, hubB.x);
       hubP = hubTurn(hubB, hubTo > hubFrom ? 0.0 : 3.1416)
-        + vec3(mix(hubFrom, hubTo, hubU), 0.0, 0.0);`,
+        + vec3(mix(hubFrom, hubTo, hubU), 0.0, ${SINK.lizard.toFixed(2)});`,
     // (sandy, green, rust)
     tints: [
       [0.98, 0.86, 0.6],
@@ -4006,7 +4015,7 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
     radius: 7.8,
     at: (_k, seed, t, _night, out) => {
       const a = (seed > 0.5 ? 1 : -1) * t * 0.05 + seed * TAU;
-      out.set(Math.cos(a) * 4, Math.sin(a) * 4, 0.3);
+      out.set(Math.cos(a) * 4, Math.sin(a) * 4, 0.3 + SINK.crocodile);
       return true;
     },
   },
@@ -4014,7 +4023,7 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
     members: 1,
     radius: 2.6,
     at: (_k, seed, t, _night, out) => {
-      out.set(0.4, scorpionStep(seed, t), 1.1);
+      out.set(0.4, scorpionStep(seed, t), 1.1 + SINK.scorpion);
       return true;
     },
   },
@@ -4168,7 +4177,7 @@ export const WILD_TRACKS: Record<string, FaunaTrack> = {
     radius: 3.4,
     at: (_k, seed, t, _night, out) => {
       const { from, to, along } = lizardDash(seed, t);
-      out.set(from + (to - from) * along, 0, 0.5);
+      out.set(from + (to - from) * along, 0, 0.5 + SINK.lizard);
       return true;
     },
   },
