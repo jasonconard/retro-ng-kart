@@ -1446,6 +1446,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: 190,
     apart: true,
   },
+  // Le Golf des Géants (golf/) : trouvé en y roulant
+  {
+    id: "golf-geants",
+    name: "Le Golf des Géants",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Six trous, un moulin, un évier. Les géants ont laissé leur drapeau et leurs balles ; les gens du coin y jouent depuis, avec des clubs normaux et beaucoup de patience.",
+    points: [p(7860, 9672)],
+    radius: 260,
+    apart: true,
+  },
   // Ixcalune (ixcalune/) : trouvée au pied de la pyramide
   {
     id: "ixcalune",

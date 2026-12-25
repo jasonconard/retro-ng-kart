@@ -67,6 +67,7 @@ from prairie_fair import check as check_prairie_fair
 from harvest_field import check as check_harvest_field
 from carp_falls import check as check_carp_falls
 from brumevase import check as check_brumevase
+from giants_golf import check as check_giants_golf
 from ixcalune import check as check_ixcalune
 from jungle_floor import check as check_jungle_floor
 from bamboo_biome import check as check_bamboo_biome
@@ -220,7 +221,7 @@ WET_OK = {"waterfall", "plungefall", "foam", "pier", "wreck", "birds", "fish", "
           # (Valhalla's crater's mist, over its lake too: valhalla_decor.py)
           "helmist",
           # (the animals of the water and the ice: wildlife.py)
-          "crocodile", "frog", "flamingo", "penguin"}
+          "crocodile", "frog", "flamingo", "penguin", "duck"}
 #: The ships moored in the sea (circuits.py HARBOUR_SHIP: Neon Harbour's, its race's
 #: model 3 times its size): type -> their footprint along their model's x (stern, bow)
 #: and either side (over the bridge's wings), model units at 100 %. All of it on the
@@ -305,7 +306,7 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: de la ville (city_life.py light), les luminaires des routes (road_lights.py)...); its
 #: index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 40
+GLOW_LIGHTS = 41
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1350,6 +1351,10 @@ def main():
     # The village on stilts (brumevase.py): its lagoon, its fords, its islet, its trails
     more, fishers_report = check_brumevase(info, h, a, props)
     report.update(fishers_report)
+    problems += more
+    # The karts' crazy golf (giants_golf.py): its ground as the game reads it, its trails
+    more, golf_report = check_giants_golf(info, h, a, props)
+    report.update(golf_report)
     problems += more
     # The lost city (ixcalune.py): its level ground, its well, its ways; the whole jungle's
     # undergrowth (jungle_floor.py)

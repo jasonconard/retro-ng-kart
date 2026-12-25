@@ -85,6 +85,7 @@ import kraken_cove
 import titan_crater
 import wind_canyon
 import brumevase
+import giants_golf
 import ixcalune
 import jungle_floor
 import bamboo_biome
@@ -4671,6 +4672,19 @@ def export(data, out_dir, holes=()):
         road_styles.append(style)
         house_ways.append(pts)
     fin["glow_layers"].append(prairie_fair.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Le Golf des Géants (giants_golf.py : le sol du mini-golf des karts dans la prairie de
+    # l'ouest, ses trois chemins, les fermes, les mares, les haies tout autour ; après tout le
+    # reste, son propre aléatoire : le golf lui-même est posé par le jeu)
+    golf = giants_golf.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                             HEIGHT_UNIT, SEED + 33000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (golf[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                          "props"))
+    for pts, half, style in golf["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(giants_golf.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # Ixcalune, la cité perdue (ixcalune.py : le sol, le puits, l'allée pavée et les sentiers de
     # la cité de la jungle du centre-est ; après tout le reste, son propre aléatoire : la
     # pyramide et les ruines sont posées par le jeu)

@@ -571,6 +571,15 @@ import {
 import { brumevaseNpcs } from "./brumevase/brumevase-folk";
 import { BrumevaseView } from "./brumevase/brumevase-view";
 import {
+  golfBlocks,
+  golfDecks,
+  golfGrassless,
+  inGolf,
+} from "./golf/golf-layout";
+import { golfNpcs } from "./golf/golf-folk";
+import { GOLF_PRIZE, GolfRound, SPIT_PACE, spitOf } from "./golf/golf-round";
+import { GolfView } from "./golf/golf-view";
+import {
   grottoBlocks,
   grottoTop,
   inGrotto,
@@ -1860,7 +1869,12 @@ export class HubService implements HubDebugHost {
         [
           ...(island.info.decks ?? []),
           ...(island.info.id === "island1"
-            ? [krakenPier(), ...canyonDecks(), ...brumevaseDecks()]
+            ? [
+                krakenPier(),
+                ...canyonDecks(),
+                ...brumevaseDecks(),
+                ...golfDecks(),
+              ]
             : []),
         ],
         (x, y) => island.biomeIndexAt(x, y),
@@ -1972,6 +1986,7 @@ export class HubService implements HubDebugHost {
         features.blocks(racer, x, y) ||
         (this.race?.blocks(racer, x, y) ?? false) ||
         this.kartClimb.into(racer, x, y) ||
+        (this.golfView !== null && golfBlocks(racer, x, y)) ||
         (this.grottoView !== null && grottoBlocks(racer, x, y)) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
         this.tiny.blocks(racer, x, y) ||
@@ -2664,6 +2679,8 @@ export class HubService implements HubDebugHost {
     this.canyonView = null;
     this.brumevaseView?.dispose();
     this.brumevaseView = null;
+    this.golfView?.dispose();
+    this.golfView = null;
     this.ixcaluneView?.dispose();
     this.ixcaluneView = null;
     this.grottoView?.dispose();
@@ -3026,6 +3043,7 @@ export class HubService implements HubDebugHost {
         island.info.id === "island1"
           ? [
               ...nookClearings(),
+              ...golfGrassless(),
               ...tinyGrassless(),
               TREE_GRASSLESS,
               ...SANCTUARY_GRASSLESS,
@@ -3112,6 +3130,12 @@ export class HubService implements HubDebugHost {
         farScene,
         far * LANDMARK_NEAR_REACH,
         () => this.climbFinds.has("brumevase-heron")
+      );
+      this.golfView = new GolfView(
+        scene,
+        farScene,
+        far * LANDMARK_NEAR_REACH,
+        this.golf
       );
       this.ixcaluneView = new IxcaluneView(
         scene,
@@ -3378,6 +3402,7 @@ export class HubService implements HubDebugHost {
     this.isletFinds(player, now);
     this.climbTreasure(player);
     this.frostTreasure(player);
+    this.golfTick(player);
     this.nookTick(player);
     this.tinyTick(player);
     this.nudge(player, this.oldTree.tick(player));
@@ -4167,6 +4192,9 @@ export class HubService implements HubDebugHost {
   private canyonView: CanyonView | null = null;
   /** Les Pilotis de Brumevase (brumevase/) */
   private brumevaseView: BrumevaseView | null = null;
+  /** Le Golf des Géants (golf/), la partie en cours */
+  private golfView: GolfView | null = null;
+  private readonly golf = new GolfRound();
   /** Ixcalune, la cité perdue (ixcalune/) */
   private ixcaluneView: IxcaluneView | null = null;
   /** La Grotte engloutie (grotto/) */
@@ -4839,6 +4867,45 @@ export class HubService implements HubDebugHost {
         name: this.i18n.t("hud.frost.locked"),
         waiting: this.i18n.t("hud.frost.eyebrow"),
       });
+    }
+  }
+
+  /** Le Golf des Géants : une coupe de plus au tableau, l'Évier qui recrache */
+  private golfTick(player: Racer) {
+    if (this.golfView === null || this.race || this.challengeMarks !== null) {
+      return;
+    }
+    const cup = this.golf.tick(player);
+    if (cup >= 0) {
+      const { count, complete, done } = this.golf;
+      this.notices.push({
+        kind: "hint",
+        eyebrow: this.i18n.t("hud.golf.eyebrow"),
+        name: this.i18n.t("hud.golf.cup", {
+          n: cup + 1,
+          done: count,
+          all: done.length,
+        }),
+        waiting: this.i18n.t("hud.golf.eyebrow"),
+      });
+      this.playGame(complete ? "course-public" : "course-porte");
+      if (complete && this.climbFinds.claim(GOLF_PRIZE.id)) {
+        this.onClimbTreasure?.(
+          this.i18n.language() === "en" ? GOLF_PRIZE.nameEn : GOLF_PRIZE.name,
+          GOLF_PRIZE.coins
+        );
+      }
+    }
+    const vz = spitOf(player);
+    if (vz > 0) {
+      player.airborne = true;
+      player.airTicks = 0;
+      player.vz = vz;
+      player.accelerationLevel = Math.max(
+        player.accelerationLevel,
+        this.drivers.getCarMaxSpeed(player) * SPIT_PACE
+      );
+      this.playGame("lieu-champignon");
     }
   }
 
@@ -6304,6 +6371,9 @@ export class HubService implements HubDebugHost {
           (inBrumevase(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.brumevase")
             : null) ??
+          (inGolf(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.golf")
+            : null) ??
           (inIxcalune(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.ixcalune")
             : null) ??
@@ -6635,6 +6705,7 @@ export class HubService implements HubDebugHost {
                 ...canyonNpcs(),
                 ...brumevaseNpcs(),
                 ...fairNpcs(),
+                ...golfNpcs(),
                 ...ixcaluneNpcs(),
               ]
             : []),
@@ -6878,6 +6949,13 @@ export class HubService implements HubDebugHost {
         this.camera.position.x,
         -this.camera.position.y,
         this.camera.quaternion
+      );
+      this.golfView?.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion,
+        this.player
       );
       this.ixcaluneView?.render(
         Math.min(0.1, delta / 1000),

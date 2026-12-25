@@ -223,6 +223,22 @@ export const NOOKS: readonly Nook[] = [
     tilt: [0, 0],
     to: "tuyau-usine",
   },
+  // Le septième trou du Golf des Géants (golf/), derrière la dernière coupe
+  {
+    ...BURROW,
+    id: "terrier-golf",
+    name: "Le trou de la taupe",
+    nameEn: "The Mole's Hole",
+    look: "terre",
+    biome: "meadow",
+    x: 7282,
+    y: 9806,
+    way: 285,
+    base: 61,
+    tilt: [0, 0],
+    path: burrow(6),
+    treasure: { u: 0, v: 51, coins: 80, name: "La balle en or de la taupe" },
+  },
   // (entre les dents de la grande tête de pierre d'Ixcalune, ixcalune/ixcalune-layout.ts)
   {
     ...HOLE,

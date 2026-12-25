@@ -28,7 +28,9 @@ const ZONES = {
 } as const;
 
 it("dump", async () => {
-  const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as any;
+  const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {
+    writeFileSync(path: string, text: string): void;
+  };
   const { island } = await readIsland([
     { x: 20_000, y: 10_500, r: 1600 },
     { x: 24_950, y: 12_900, r: 1100 },
@@ -46,7 +48,7 @@ it("dump", async () => {
       const n = index ? index.count : at.count;
       for (let k = 0; k < n; k++) {
         const i = index ? index.getX(k) : k;
-        v.fromBufferAttribute(at as any, i).applyMatrix4(m);
+        v.fromBufferAttribute(at, i).applyMatrix4(m);
         p.push(+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2));
         c.push(
           ...[
@@ -66,7 +68,7 @@ it("dump", async () => {
       canyon: [0.6, 0.3, 0.18],
     };
     const roads = island.info.roads;
-    const halves = (island.info as any).roadHalves ?? [];
+    const halves = island.info.roadHalves ?? [];
     const near = (x: number, y: number) =>
       roads.some((line, r) => {
         for (let k = 1; k < line.length; k++) {

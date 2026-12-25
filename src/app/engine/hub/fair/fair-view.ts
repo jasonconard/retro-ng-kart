@@ -1,10 +1,16 @@
 import {
   type BufferGeometry,
+  Color,
   Group,
+  type InstancedMesh,
   Mesh,
   type MeshBasicMaterial,
+  Object3D,
   type Scene,
 } from "three";
+import { haloDisc } from "../brumevase/brumevase-models";
+import { HUB_LIGHT } from "../hub-light";
+import { airMaterial, airMesh } from "../progression/draft-view";
 import { villagerModel } from "../hub-props";
 import { lowPoly } from "../progression/climb-models";
 import { tinyMaterial } from "../tiny/tiny-village-view";
@@ -22,6 +28,7 @@ import {
   WHEEL,
 } from "./fair-layout";
 import {
+  WHEEL_HALOS,
   alleyModel,
   barsModel,
   cabinModel,
@@ -52,6 +59,8 @@ const HEADS_SEEN = 430;
 const BARS_SEEN = 380;
 /** Les barres baissées disparaissent dans le plancher (px) */
 const BARS_DOWN = 5;
+/** Les halos de la roue s'allument à partir de là (la nuit, 0..1) */
+const DUSK = 0.05;
 
 interface Shown {
   x: number;
@@ -72,6 +81,8 @@ export class FairView {
   private readonly bars: Mesh[];
   private readonly carousel: Mesh;
   private readonly pins: Mesh[];
+  private readonly glow = airMaterial();
+  private readonly halos: readonly InstancedMesh[];
   private readonly crowd: Mesh;
   private readonly strollers: Mesh[];
   private readonly heads: Mesh[];
@@ -101,6 +112,7 @@ export class FairView {
     }
     this.wheelPlace.near.add(this.wheel);
     this.wheelPlace.far!.add(this.wheelFar);
+    this.halos = this.lightWheel();
     const baskets = Array.from({ length: 6 }, (_, k) =>
       this.keep(cabinModel(k))
     );
@@ -159,6 +171,28 @@ export class FairView {
       return mesh;
     });
     scene.add(this.crowd);
+  }
+
+  /** Un halo par ampoule de la roue, de près comme de loin : ils tournent avec elle */
+  private lightWheel(): InstancedMesh[] {
+    const disc = this.keep(haloDisc());
+    const spot = new Object3D();
+    // (le disque debout, dans le plan de la roue)
+    spot.rotation.x = Math.PI / 2;
+    return [this.wheel, this.wheelFar].map((wheel) => {
+      const far = wheel === this.wheelFar;
+      const mesh = airMesh(disc, this.glow, WHEEL_HALOS.length, "fair-halos");
+      WHEEL_HALOS.forEach(({ x, z, size, color }, k) => {
+        spot.position.set(x, 0, z);
+        spot.scale.setScalar(far ? size * 2.2 : size);
+        spot.updateMatrix();
+        mesh.setMatrixAt(k, spot.matrix);
+        mesh.setColorAt(k, new Color(color));
+      });
+      mesh.renderOrder = 5;
+      wheel.add(mesh);
+      return mesh;
+    });
   }
 
   private keep(geometry: BufferGeometry): BufferGeometry {
@@ -225,6 +259,11 @@ export class FairView {
     }
     this.carousel.rotation.z =
       rides.turnBefore + (rides.turn - rides.turnBefore) * alpha;
+    const night = Math.min(1, Math.max(0, HUB_LIGHT.uNight.value));
+    this.glow.opacity = night;
+    for (const mesh of this.halos) {
+      mesh.visible = night > DUSK;
+    }
     this.renderLife(cameraX, cameraY);
   }
 
@@ -275,6 +314,10 @@ export class FairView {
     for (const geometry of this.geometries) {
       geometry.dispose();
     }
+    for (const mesh of this.halos) {
+      mesh.dispose();
+    }
+    this.glow.dispose();
     this.material.dispose();
   }
 }
