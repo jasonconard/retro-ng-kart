@@ -1506,6 +1506,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: 190,
     apart: true,
   },
+  // Le Grand Dormeur (sandworm/) : trouvé en y roulant
+  {
+    id: "grand-dormeur",
+    name: "Le Grand Dormeur",
+    region: "desert",
+    biome: "desert",
+    description:
+      "Un ver des sables long d'un demi-kilomètre, endormi depuis mille ans. Les nomades ont accroché des lanternes à ses flancs : c'est plus prudent que de le contourner à tâtons.",
+    points: [p(17_600, 13_850)],
+    radius: 320,
+    apart: true,
+  },
 ];
 
 // ---- The wildlife ----

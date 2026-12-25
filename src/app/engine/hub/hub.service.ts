@@ -589,6 +589,14 @@ import { cargoGrassless } from "./eastcoast/cargo-layout";
 import { CARGO_PRIZE } from "./eastcoast/cargo-round";
 import { EastCoast } from "./eastcoast/east-coast";
 import {
+  WORM_GRASSLESS,
+  inSandworm,
+  sandwormBlocks,
+} from "./sandworm/sandworm-layout";
+import { sandwormNpcs } from "./sandworm/sandworm-folk";
+import { CARAVAN_PRIZE, DuneRun } from "./sandworm/sandworm-run";
+import { SandwormView } from "./sandworm/sandworm-view";
+import {
   grottoBlocks,
   grottoTop,
   inGrotto,
@@ -1997,6 +2005,7 @@ export class HubService implements HubDebugHost {
         this.kartClimb.into(racer, x, y) ||
         (this.golfView !== null && golfBlocks(racer, x, y)) ||
         this.eastCoast.blocks(racer, x, y) ||
+        (this.sandwormView !== null && sandwormBlocks(racer, x, y)) ||
         (this.grottoView !== null && grottoBlocks(racer, x, y)) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
         this.tiny.blocks(racer, x, y) ||
@@ -2692,6 +2701,8 @@ export class HubService implements HubDebugHost {
     this.brumevaseView = null;
     this.golfView?.dispose();
     this.golfView = null;
+    this.sandwormView?.dispose();
+    this.sandwormView = null;
     this.ixcaluneView?.dispose();
     this.ixcaluneView = null;
     this.eastCoast.dispose();
@@ -3057,6 +3068,7 @@ export class HubService implements HubDebugHost {
           ? [
               ...nookClearings(),
               ...golfGrassless(),
+              ...WORM_GRASSLESS,
               ...tinyGrassless(),
               TREE_GRASSLESS,
               ...SANCTUARY_GRASSLESS,
@@ -3151,6 +3163,12 @@ export class HubService implements HubDebugHost {
         farScene,
         far * LANDMARK_NEAR_REACH,
         this.golf
+      );
+      this.sandwormView = new SandwormView(
+        scene,
+        farScene,
+        far * LANDMARK_NEAR_REACH,
+        this.duneRun
       );
       this.ixcaluneView = new IxcaluneView(
         scene,
@@ -3423,6 +3441,7 @@ export class HubService implements HubDebugHost {
     this.frostTreasure(player);
     this.golfTick(player);
     this.eastTick(player);
+    this.sandwormTick(player);
     this.nookTick(player);
     this.tinyTick(player);
     this.nudge(player, this.oldTree.tick(player));
@@ -4216,6 +4235,9 @@ export class HubService implements HubDebugHost {
   /** Le Golf des Géants (golf/), la partie en cours */
   private golfView: GolfView | null = null;
   private readonly golf = new GolfRound();
+  /** Le Grand Dormeur (sandworm/), la ligne des caravanes en cours */
+  private sandwormView: SandwormView | null = null;
+  private readonly duneRun = new DuneRun();
   /** Ixcalune, la cité perdue (ixcalune/) */
   private ixcaluneView: IxcaluneView | null = null;
   /** La côte est (eastcoast/) : l'avion-cargo, la Côte noire */
@@ -4911,6 +4933,42 @@ export class HubService implements HubDebugHost {
         name: this.i18n.t("hud.frost.locked"),
         waiting: this.i18n.t("hud.frost.eyebrow"),
       });
+    }
+  }
+
+  /** Le Grand Dormeur : une dune de plus d'affilée, la ligne entière et sa prime */
+  private sandwormTick(player: Racer) {
+    if (
+      this.sandwormView === null ||
+      this.race ||
+      this.challengeMarks !== null
+    ) {
+      return;
+    }
+    const event = this.duneRun.tick(player);
+    if (event === null || event === "lost") {
+      return;
+    }
+    const { count } = this.duneRun;
+    if (event === "leap") {
+      this.playGame("course-porte");
+      return;
+    }
+    this.notices.push({
+      kind: "hint",
+      eyebrow: this.i18n.t("hud.sandworm.eyebrow"),
+      name: this.i18n.t("hud.sandworm.line", { n: count }),
+      waiting: this.i18n.t("hud.sandworm.eyebrow"),
+    });
+    this.playGame("course-public");
+    this.sandwormView.wake();
+    if (this.climbFinds.claim(CARAVAN_PRIZE.id)) {
+      this.onClimbTreasure?.(
+        this.i18n.language() === "en"
+          ? CARAVAN_PRIZE.nameEn
+          : CARAVAN_PRIZE.name,
+        CARAVAN_PRIZE.coins
+      );
     }
   }
 
@@ -6455,6 +6513,9 @@ export class HubService implements HubDebugHost {
           (inGolf(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.golf")
             : null) ??
+          (inSandworm(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.sandworm")
+            : null) ??
           (inIxcalune(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.ixcalune")
             : null) ??
@@ -6789,6 +6850,7 @@ export class HubService implements HubDebugHost {
                 ...brumevaseNpcs(),
                 ...fairNpcs(),
                 ...golfNpcs(),
+                ...sandwormNpcs(),
                 ...ixcaluneNpcs(),
                 ...toriiNpcs(),
                 ...cargoNpcs(),
@@ -7035,6 +7097,13 @@ export class HubService implements HubDebugHost {
         this.camera.position.x,
         -this.camera.position.y,
         this.camera.quaternion
+      );
+      this.sandwormView?.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion,
+        this.player
       );
       this.golfView?.render(
         Math.min(0.1, delta / 1000),
