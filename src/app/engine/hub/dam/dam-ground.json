@@ -57,8 +57,8 @@
     "half": 16
   },
   "mere": { "x": -215, "y": 655, "along": 92, "across": 54, "turn": 12, "top": 62.8 },
-  "clearing": { "x": -110, "y": 482, "along": 190, "across": 78, "level": 66, "ease": 80 },
-  "target": { "x": -14, "y": 480, "r": 46 },
+  "clearing": { "x": -150, "y": 482, "along": 215, "across": 78, "level": 66, "ease": 80 },
+  "target": { "x": -126, "y": 481, "r": 52 },
   "hut": { "x": -150, "y": -330, "r": 92, "tall": 102, "room": 60, "roof": 54, "door": 20, "lintel": 27 },
   "beavers": {
     "sleeper": { "x": 112, "y": -352, "r": 36 },

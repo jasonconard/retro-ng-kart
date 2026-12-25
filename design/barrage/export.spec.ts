@@ -33,7 +33,7 @@ it("dump", async () => {
             tint?.getX(i) ?? 0.7,
             tint?.getY(i) ?? 0.6,
             tint?.getZ(i) ?? 0.4,
-          ].map((x) => +x.toFixed(3)),
+          ].map((x) => +x.toFixed(3))
         );
       }
     });

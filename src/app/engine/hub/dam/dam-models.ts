@@ -306,9 +306,29 @@ function flumeModel(): BufferGeometry {
             6
           );
         }
-        // (un cercle de corde à chaque joint)
-        const p = beside(line, k, s, wide + 2.4);
-        b.box(here(p[0], p[1], line[k][2] - 1), 7.5, 7.5, 10.4, 0.4, "#c9b083");
+        // (une bague de corde à chaque joint, autour des deux rondins du haut)
+        for (const [off, up, r] of [
+          [1.4, 2.4, 4],
+          [3.4, 7.2, 3.5],
+        ]) {
+          const p = beside(line, k, s, wide + off);
+          const q = beside(line, k + 1, s, wide + off);
+          const long = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          const t = Math.min(2.6 / long, 1);
+          b.prism(
+            here(p[0], p[1], line[k][2] + up),
+            here(
+              p[0] + (q[0] - p[0]) * t,
+              p[1] + (q[1] - p[1]) * t,
+              line[k][2] + (line[k + 1][2] - line[k][2]) * t + up
+            ),
+            r,
+            r,
+            6,
+            "#a88c5c",
+            "#a88c5c"
+          );
+        }
       }
     }
     // Des traverses dessous

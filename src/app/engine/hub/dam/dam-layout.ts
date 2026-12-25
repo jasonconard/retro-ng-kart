@@ -66,7 +66,7 @@ function crestLine(): Point3[] {
   const whole = gone.at(-1)!;
   return flat.map(([x, y], k) => {
     const west = gone[k] < whole / 2;
-    const low = (west ? LOW : FOOT) + 0.3;
+    const low = (west ? LOW : FOOT) + 1;
     return [
       x,
       y,

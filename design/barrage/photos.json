@@ -10,9 +10,9 @@
 {"place": "barrage", "eye": [7183, 7156, 110], "look": [7120, 7086, 104], "out": "salle.png", "fov": 95},
 {"place": "barrage", "eye": [7560, 7050, 170], "look": [7300, 7330, 95], "out": "etang.png", "fov": 70},
 {"place": "barrage", "eye": [7330, 7330, 112], "look": [7385, 7270, 95], "out": "queue.png", "fov": 60},
-{"place": "barrage", "eye": [7480, 7180, 125], "look": [7412, 7098, 98], "out": "dormeur.png", "fov": 60},
-{"place": "barrage", "eye": [7150, 7860, 110], "look": [7060, 7780, 115], "out": "rongeur.png", "fov": 65},
+{"place": "barrage", "eye": [7350, 7180, 118], "look": [7412, 7098, 98], "out": "dormeur.png", "fov": 60},
+{"place": "barrage", "eye": [7130, 7880, 100], "look": [7060, 7780, 112], "out": "rongeur.png", "fov": 65},
 {"place": "barrage", "eye": [6900, 7672, 86], "look": [6908, 7702, 80], "out": "chef.png", "fov": 60},
-{"place": "barrage", "eye": [7180, 7900, 190], "look": [7300, 7420, 110], "out": "carnet.png", "fov": 66, "res": [1280, 720]},
+{"place": "barrage", "eye": [7230, 7900, 235], "look": [7300, 7380, 90], "out": "carnet.png", "fov": 70, "res": [1280, 720]},
 {"place": "barrageloin", "eye": [7300, 9100, 140], "look": [7300, 7450, 130], "out": "loin.png", "fov": 50}
 ]

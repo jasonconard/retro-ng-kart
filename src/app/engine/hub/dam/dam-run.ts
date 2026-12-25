@@ -17,7 +17,7 @@ export const SLIDE_PRIZE = {
 } as const;
 
 /** Le temps donné, de la crête à la cible (pas de 1/60 s) */
-export const RUN_TIME = 9 * 60;
+export const RUN_TIME = 7 * 60;
 /** Elle entraîne jusqu'à tant de fois la vitesse de pointe, d'autant par pas */
 export const FLUME_PACE = 1.25;
 export const FLUME_PULL = 0.035;

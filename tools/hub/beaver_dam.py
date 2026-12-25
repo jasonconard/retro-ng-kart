@@ -36,7 +36,7 @@ STUMP, PILE, STICKS, CHIPS = 1, 2, 4, 8
 REACH, FADE = 900.0, 300.0
 STEP, SIZES, BARE, FULL = 62.0, (460.0, 190.0), 0.32, 0.66
 #: The cut places: x, y (offsets), how far: stumps, chips and piles, few trees left
-CUTS = [(-560, 330, 150), (-300, 480, 110), (520, 330, 130), (420, -160, 120), (-560, -260, 120),
+CUTS = [(-560, 330, 150), (-420, 600, 80), (520, 330, 130), (420, -160, 120), (-560, -260, 120),
         (120, -520, 110), (-40, 760, 110)]
 FIRE = (255, 184, 104)
 #: No road's light there (px: x0, y0, x1, y1): the dam has its own, and its ramps' feet stay clear
@@ -66,7 +66,7 @@ def crest():
     line = np.array(dense([at(p) for p in G["crest"]["way"]], 9.0), float)
     gone = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))])
     whole, west = gone[-1], gone < gone[-1] / 2
-    low = np.where(west, LOW, FOOT) + 0.3
+    low = np.where(west, LOW, FOOT) + 1
     return line, low + (TOP - low) * _climbed(np.where(west, gone, whole - gone))
 
 
@@ -119,7 +119,7 @@ def runs():
     the crest at both ends"""
     lip = at(G["flume"]["way"][-1][:2])
     way = G["crest"]["way"]
-    return [([lip, at((-330, 482))], 58.0),
+    return [([lip, at((-470, 484))], 58.0),
             ([at(way[0]), at((way[0][0] - 90, way[0][1] + 34))], 44.0),
             ([at(way[-1]), at((way[-1][0] + 100, way[-1][1] + 38))], 44.0)]
 
@@ -357,7 +357,7 @@ def check(info, h, attrs, props):
     level(way[-1], FOOT, "the crest's east foot")
     level((G["hut"]["x"], G["hut"]["y"]), HIGH, "the lodge's floor")
     level((G["nook"]["x"], G["nook"]["y"]), HIGH, "the larder")
-    level((-90, 482), G["clearing"]["level"], "the landing")
+    level((-126, 481), G["clearing"]["level"], "the landing")
     for name in ("pond", "pool", "mere"):
         if not flag(*at((G[name]["x"], G[name]["y"]))) & A_WATER:
             problems.append("beaver dam: no %s" % name)

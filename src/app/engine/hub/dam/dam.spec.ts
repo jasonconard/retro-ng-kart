@@ -215,7 +215,7 @@ describe("Le Grand Barrage des castors", () => {
     ...every(CREST.line.filter(([x]) => x < DAM.x + 118)),
     ...every(FLUME.line.slice(2)),
     [TARGET.x, TARGET.y],
-    at(-230, 484),
+    at(-300, 484),
   ];
 
   it("la place est libre : ni circuit, ni arène, ni défi, ni autre lieu", () => {
@@ -479,7 +479,7 @@ describe("Le Grand Barrage des castors", () => {
         }
       }
     }
-    for (let x = 100; x > -330; x -= 20) {
+    for (let x = 100; x > -470; x -= 20) {
       for (const prop of propsAround(island, ...at(x, 481), 56)) {
         if (hard.test(prop.type)) {
           off.push(`saut ${prop.type} ${prop.x}, ${prop.y}`);
@@ -490,7 +490,7 @@ describe("Le Grand Barrage des castors", () => {
     // (le terrain ne perce ni la crête ni la gouttière)
     for (const { line } of [CREST, FLUME]) {
       for (const [x, y, z] of line) {
-        expect(island.heightAt(x, y), `${x}, ${y}`).toBeLessThan(z + 0.3);
+        expect(island.heightAt(x, y), `${x}, ${y}`).toBeLessThan(z + 0.05);
       }
     }
     const nook = NOOKS.find((one) => one.id === "terrier-barrage")!;
@@ -517,7 +517,7 @@ describe("Le Grand Barrage des castors", () => {
     expect(game.best).toBe(2);
     expect(go()).toBe("part");
     game.tick(kartAt(air, true));
-    expect(game.tick(kartAt([TARGET.x - 90, TARGET.y, TARGET.z]))).toBe("rate");
+    expect(game.tick(kartAt([TARGET.x + 70, TARGET.y, TARGET.z]))).toBe("rate");
     expect(go()).toBe("part");
     for (let n = 0; n < RUN_TIME; n++) {
       expect(game.tick(kartAt(FLUME.line[20]))).toBeNull();
