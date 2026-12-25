@@ -1,4 +1,5 @@
 import { BEACH_TOP, GROTTO, GROTTO_DOOR } from "../grotto/grotto-layout";
+import { IXCALUNE_PLACE } from "../ixcalune/ixcalune-layout";
 import { CANYON_RIM } from "./canyon-layout";
 
 /** Un lieu où `hubDebug.lieu` emmène : où poser le kart (x, y, hauteur, cap) */
@@ -39,5 +40,11 @@ export const LONE_PLACES: Readonly<Record<string, LonePlace | undefined>> = {
     name: "Les Pilotis de Brumevase",
     at: [8336, 18_290, 21, 5],
     lent: "pneus à griffes prêtés (hubDebug.amphibie() pour l'eau)",
+  },
+  // (au bout de l'allée pavée, la première rampe de la pyramide devant)
+  ixcalune: {
+    name: "Ixcalune, la cité perdue",
+    at: [IXCALUNE_PLACE.x - 32, IXCALUNE_PLACE.y - 16, 81, 90],
+    lent: "pneus à griffes prêtés",
   },
 };

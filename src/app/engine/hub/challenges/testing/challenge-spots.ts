@@ -1,4 +1,5 @@
 import { FAIR } from "../../fair/fair-layout";
+import { DISC, IXCALUNE } from "../../ixcalune/ixcalune-layout";
 import { climbNpcs } from "../../progression/climb-folk";
 import { CLIMB_SITES, onMap } from "../../progression/climb-sites";
 import { CLIMB_WALLS } from "../../progression/climb-places";
@@ -62,6 +63,8 @@ export function takenSpots(arenas: {
       r: FAIR.r,
       what: "La Foire aux Mille Ampoules",
     },
+    { x: IXCALUNE.x, y: IXCALUNE.y, r: 520, what: "Ixcalune" },
+    { x: DISC.x, y: DISC.y, r: 130, what: "Le Disque du Soleil" },
     {
       ...TREE_CLEARING,
       what: OLD_TREE.name,

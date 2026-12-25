@@ -54,7 +54,7 @@ GATE = 13.0
 #: its run-up, the heads, the camp, the arch
 FREE = [(20033, 11080, 74), (20033, 11222, 150), (19500, 11170, 118), (20500, 10080, 84),
         (20420, 10080, 50), (19420, 10860, 74), (20560, 10630, 96), (20310, 11180, 58),
-        (19700, 9700, 40), (19300, 10440, 60), (19360, 10250, 60)]
+        (19829, 9700, 66), (20640, 10469, 60), (19580, 10226, 60)]
 #: … nor in the plaza: half its side
 BARE = 440.0
 WINDOW = (19000, 9400, 22700, 11600)
@@ -200,7 +200,7 @@ def _dress(prop_types, props, rng, clear, lines):
         for s in (-1, 1):
             put("torch", *(avenue[k] + np.array([way[1], -way[0]]) * s * 35), 100, free=False,
                 apart=0)
-    for x, y in ((20310, 10170), (20318, 10940), (19585, 10950), (19420, 11100), (19585, 11090),
+    for x, y in ((20306, 10196), (20318, 10940), (19600, 10930), (19420, 11100), (19585, 11090),
                  (19930, 11130), (20136, 11130)):
         put("torch", x, y, 100, free=False, apart=0)
     # The camp: three tents round their fire, what they dug up in crates

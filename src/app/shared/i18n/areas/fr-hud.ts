@@ -484,6 +484,7 @@ export const FR_HUD = {
   "hud.boss.heart": "CŒUR EN FUITE",
   "hud.place.canyon": "Le Grand Canyon des Vents",
   "hud.place.brumevase": "Les Pilotis de Brumevase",
+  "hud.place.ixcalune": "Ixcalune, la cité perdue",
   "hud.place.grotto": "La Grotte engloutie",
   "hud.place.fair": "La Foire aux Mille Ampoules",
   "hud.fair.aboard": "En route ! Les barres s'ouvrent tout en haut, et en bas",

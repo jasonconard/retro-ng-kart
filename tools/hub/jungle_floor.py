@@ -23,29 +23,29 @@ from scipy.spatial import cKDTree
 LEAF, BLOOM, THICKET, ROCK = 1, 2, 4, 8
 KIND = "undergrowth"
 #: The bouquets' grid (px, moved by ±45 %); the share kept at its thickest
-STEP, KEEP = 118.0, 0.95
+STEP, KEEP = 92.0, 0.95
 #: The slow noise: its two sizes (px); under BARE (0..1) a clearing, over FULL the thickest
 SIZES, BARE, FULL = (900.0, 330.0), 0.36, 0.62
 #: The bouquets: their weight in thin and thick jungle, [(type, variant, how many, scale %,
 #: how far from its middle px)]
 BOUQUETS = [
     # (a thicket and its leaves)
-    (2, 6, [(KIND, THICKET, (1, 2), (85, 135), 16), (KIND, LEAF, (2, 4), (80, 145), 34),
-            ("fern", 0, (1, 3), (120, 190), 40)]),
+    (2, 6, [(KIND, THICKET, (1, 2), (65, 115), 16), (KIND, LEAF, (2, 4), (55, 110), 30),
+            ("fern", 0, (1, 3), (100, 170), 36)]),
     # (a bed of ferns)
-    (5, 4, [("fern", 0, (4, 8), (110, 200), 34), (KIND, LEAF, (0, 1), (70, 110), 20)]),
+    (5, 4, [("fern", 0, (4, 8), (90, 170), 30), (KIND, LEAF, (0, 1), (55, 85), 20)]),
     # (flowers in the light)
-    (4, 2, [(KIND, BLOOM, (2, 4), (80, 130), 26), ("flowers", 0, (1, 3), (90, 140), 34)]),
+    (4, 2, [(KIND, BLOOM, (2, 4), (60, 95), 24), ("flowers", 0, (1, 3), (90, 140), 34)]),
     # (trees standing together, their foot hidden)
-    (1, 5, [("jungletree", 0, (2, 4), (75, 150), 44), (KIND, THICKET, (0, 1), (80, 115), 30),
-            (KIND, LEAF, (1, 3), (80, 130), 44)]),
+    (1, 5, [("jungletree", 0, (2, 4), (75, 150), 44), (KIND, THICKET, (0, 1), (65, 100), 30),
+            (KIND, LEAF, (1, 3), (55, 100), 40)]),
     # (bamboo)
     (1, 1.6, [("bamboo", 0, (3, 6), (80, 130), 28), ("fern", 0, (1, 3), (100, 160), 34)]),
     # (a fallen trunk, a mossy rock)
     (1, 1, [("log", 0, (1, 1), (85, 125), 4), ("fern", 0, (2, 4), (100, 170), 26),
-            (KIND, BLOOM, (0, 1), (80, 110), 30)]),
-    (1, 1.4, [(KIND, ROCK, (1, 2), (80, 170), 22), ("fern", 0, (1, 3), (100, 160), 32),
-              (KIND, LEAF, (0, 2), (70, 110), 34)]),
+            (KIND, BLOOM, (0, 1), (60, 85), 26)]),
+    (1, 1.4, [(KIND, ROCK, (1, 2), (70, 170), 22), ("fern", 0, (1, 3), (100, 160), 32),
+              (KIND, LEAF, (0, 2), (55, 85), 32)]),
 ]
 #: What stops the kart: kept farther from the ways and the courses, apart from each other
 SOLID = {"jungletree": 30.0, "bamboo": 22.0, "log": 34.0, KIND: 24.0}
@@ -58,7 +58,7 @@ STEEP = 0.55
 #: Places the game lays by itself, or already dressed: x, y, r
 PLACES = [(20876, 9000, 340), (19950, 10560, 470), (20033, 11150, 150), (20033, 11240, 160),
           (19500, 11170, 116), (20490, 10080, 90), (19420, 10860, 76), (20560, 10630, 100),
-          (20310, 11180, 58), (19300, 10440, 62), (19360, 10250, 62), (24521, 8850, 420)]
+          (20310, 11180, 58), (19829, 9700, 66), (20640, 10469, 60), (19580, 10226, 62), (24521, 8850, 420)]
 #: At most so many of a type on the island (hub-props.ts MAX_PER_TYPE: 12 000)
 MOST = 11000
 A_WATER, A_ROAD, A_BRIDGE, A_LAVA = 0x10, 0x20, 0x40, 0x80

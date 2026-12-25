@@ -3586,6 +3586,26 @@ lights are kept off the fairground (UNLIT); `light` adds its layer to the glow m
 more: 38). The wheel, the rides and the stalls are the game's own (engine/hub/fair/
 fair-layout.ts: the same numbers, compared by fair.spec.ts). check_island.py `check`.
 
+### Ixcalune, the lost city (`ixcalune.py`)
+
+The city in the middle of the eastern jungle (the notebook's `ixcalune`), round (19950, 10560).
+`build` (SEED + 34000), after every other place: its plaza levelled at 79 px (a rounded square),
+the sun disc's clearing at 82 px, the sacred well dug (deep in its middle, its north bank gentle
+to drive out), its ways (the paved avenue from the north road, the loop round the pyramid, the
+trail east to the river's), the great trees round it, torches, the archaeologists' camp, its
+beasts; `light` adds its layer to the glow map (one box more: 40). The pyramid, the disc, the
+ruins and the tower are the game's own (engine/hub/ixcalune/ixcalune-layout.ts: the same
+numbers, driven by ixcalune.spec.ts). check_island.py `check`.
+
+### The jungle's undergrowth (`jungle_floor.py`)
+
+`sow` (SEED + 34500), the last of the props: uneven bouquets over the whole jungle, a slow noise
+making them thick or leaving clearings. One new type, `undergrowth` (variants: 1 great leaves,
+2 heliconias, 4 a thicket, 8 a mossy rock, the only one stopping the kart), with ferns, bamboo,
+trees, logs and flowers. Kept off the roads, the challenges' courses, the circuits, the arenas,
+the decks, the doors, the steles, the rare animals' spots, the water, the steep slopes and
+PLACES. At most 11 000 of a type on the island. check_island.py `check`.
+
 ### The Azure Dragon's terrace (`dragon_terrace.py`)
 
 The sandstone pillars' boss arena (« Dragon azur », the notebook's « gres » zone): a flat
