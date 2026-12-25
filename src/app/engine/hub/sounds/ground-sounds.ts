@@ -53,11 +53,13 @@ const NATURE: Record<string, Ground> = {
   crystalwaste: "gravier",
   wasteland: "gravier",
   basalt: "gravier",
+  blacksand: "sable",
 };
 
 /** Un chemin de terre : le sable et la neige tassés gardent leur bruit */
 const LOOSE: Record<string, Ground> = {
   beach: "sable",
+  blacksand: "sable",
   desert: "sable",
   snow: "neige",
 };

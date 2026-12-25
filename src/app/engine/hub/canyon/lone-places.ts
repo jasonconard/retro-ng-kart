@@ -53,4 +53,16 @@ export const LONE_PLACES: Readonly<Record<string, LonePlace | undefined>> = {
     at: [IXCALUNE_PLACE.x - 32, IXCALUNE_PLACE.y - 16, 81, 90],
     lent: "pneus à griffes prêtés",
   },
+  // (devant la cassure du nez, la passerelle de la soute dans l'axe)
+  cargo: {
+    name: "Le Pélican posé",
+    at: [25_655, 10_710, 54, 296 - 180],
+    lent: "hubDebug.rapetisser() pour le trou du crabe",
+  },
+  // (sur le sentier, au nord de l'arche du sud, le phare devant)
+  noire: {
+    name: "La Côte noire",
+    at: [26_470, 4980, 20, 208],
+    lent: "pneus à griffes prêtés",
+  },
 };

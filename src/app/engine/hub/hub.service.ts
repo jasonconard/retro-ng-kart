@@ -582,6 +582,12 @@ import {
 import { golfNpcs } from "./golf/golf-folk";
 import { GOLF_PRIZE, GolfRound, SPIT_PACE, spitOf } from "./golf/golf-round";
 import { GolfView } from "./golf/golf-view";
+import { BLACK_GRASSLESS, blackChestAt } from "./eastcoast/black-layout";
+import { blackNpcs } from "./eastcoast/black-folk";
+import { cargoNpcs } from "./eastcoast/cargo-folk";
+import { cargoGrassless } from "./eastcoast/cargo-layout";
+import { CARGO_PRIZE } from "./eastcoast/cargo-round";
+import { EastCoast } from "./eastcoast/east-coast";
 import {
   grottoBlocks,
   grottoTop,
@@ -1990,6 +1996,7 @@ export class HubService implements HubDebugHost {
         (this.race?.blocks(racer, x, y) ?? false) ||
         this.kartClimb.into(racer, x, y) ||
         (this.golfView !== null && golfBlocks(racer, x, y)) ||
+        this.eastCoast.blocks(racer, x, y) ||
         (this.grottoView !== null && grottoBlocks(racer, x, y)) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
         this.tiny.blocks(racer, x, y) ||
@@ -2687,6 +2694,7 @@ export class HubService implements HubDebugHost {
     this.golfView = null;
     this.ixcaluneView?.dispose();
     this.ixcaluneView = null;
+    this.eastCoast.dispose();
     this.grottoView?.dispose();
     this.grottoView = null;
     this.spectralView?.dispose();
@@ -3054,6 +3062,8 @@ export class HubService implements HubDebugHost {
               ...SANCTUARY_GRASSLESS,
               ...FAIR_GRASSLESS,
               ...IXCALUNE_GRASSLESS,
+              ...cargoGrassless(),
+              ...BLACK_GRASSLESS,
             ]
           : [],
     });
@@ -3147,6 +3157,9 @@ export class HubService implements HubDebugHost {
         farScene,
         far * LANDMARK_NEAR_REACH,
         () => this.climbFinds.has("ixcalune-disque")
+      );
+      this.eastCoast.build(scene, farScene, far * LANDMARK_NEAR_REACH, (id) =>
+        this.climbFinds.has(id)
       );
       this.grottoView = new GrottoView(
         scene,
@@ -3409,6 +3422,7 @@ export class HubService implements HubDebugHost {
     this.climbTreasure(player);
     this.frostTreasure(player);
     this.golfTick(player);
+    this.eastTick(player);
     this.nookTick(player);
     this.tinyTick(player);
     this.nudge(player, this.oldTree.tick(player));
@@ -4204,6 +4218,8 @@ export class HubService implements HubDebugHost {
   private readonly golf = new GolfRound();
   /** Ixcalune, la cité perdue (ixcalune/) */
   private ixcaluneView: IxcaluneView | null = null;
+  /** La côte est (eastcoast/) : l'avion-cargo, la Côte noire */
+  private readonly eastCoast = new EastCoast();
   /** La Grotte engloutie (grotto/) */
   private grottoView: GrottoView | null = null;
   private debugObsidian = false;
@@ -4937,14 +4953,51 @@ export class HubService implements HubDebugHost {
     }
   }
 
-  /** Le coffre d'une langue de glace, de l'aiguille du canyon, de l'îlot du Héron, du Disque du Soleil : une seule fois */
+  /** Le nom de la côte est là où l'on roule (null ailleurs) */
+  private eastName(x: number, y: number): string | null {
+    const key = this.eastCoast.zone(x, y, this.player?.h ?? 0);
+    return key && this.i18n.t(key);
+  }
+
+  /** La côte est : un colis du cargo retrouvé, un geyser qui lance le kart */
+  private eastTick(player: Racer) {
+    if (!this.eastCoast.on || this.race || this.challengeMarks !== null) {
+      return;
+    }
+    if (this.eastCoast.geysersThrow(player)) {
+      this.playGame("lieu-champignon");
+    }
+    const { round } = this.eastCoast;
+    if (round.tick(player) < 0) {
+      return;
+    }
+    this.notices.push({
+      kind: "hint",
+      eyebrow: this.i18n.t("hud.cargo.eyebrow"),
+      name: this.i18n.t("hud.cargo.parcel", {
+        done: round.count,
+        all: round.done.length,
+      }),
+      waiting: this.i18n.t("hud.cargo.eyebrow"),
+    });
+    this.playGame(round.complete ? "course-public" : "course-porte");
+    if (round.complete && this.climbFinds.claim(CARGO_PRIZE.id)) {
+      this.onClimbTreasure?.(
+        this.i18n.language() === "en" ? CARGO_PRIZE.nameEn : CARGO_PRIZE.name,
+        CARGO_PRIZE.coins
+      );
+    }
+  }
+
+  /** Le coffre d'une langue de glace, de l'aiguille du canyon, de l'îlot du Héron, du Disque du Soleil, de l'Orgue noir : une seule fois */
   private frostTreasure(player: Racer) {
     const found = player.airborne
       ? null
       : (frostTreasureAt(player.x, player.y, player.h) ??
         canyonChestAt(player.x, player.y, player.h) ??
         brumevaseChestAt(player.x, player.y, player.h) ??
-        ixcaluneChestAt(player.x, player.y, player.h));
+        ixcaluneChestAt(player.x, player.y, player.h) ??
+        blackChestAt(player.x, player.y, player.h));
     if (found && this.climbFinds.claim(found.id)) {
       if (!this.silent) {
         this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
@@ -6405,6 +6458,7 @@ export class HubService implements HubDebugHost {
           (inIxcalune(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.ixcalune")
             : null) ??
+          this.eastName(x, y) ??
           this.oldTree.zoneName(this.i18n.language() === "en") ??
           this.sanctuary.zoneName(this.i18n.language() === "en") ??
           (this.fair.inside ? this.i18n.t("hud.place.fair") : null) ??
@@ -6737,6 +6791,8 @@ export class HubService implements HubDebugHost {
                 ...golfNpcs(),
                 ...ixcaluneNpcs(),
                 ...toriiNpcs(),
+                ...cargoNpcs(),
+                ...blackNpcs(),
               ]
             : []),
         ],
@@ -6988,6 +7044,12 @@ export class HubService implements HubDebugHost {
         this.player
       );
       this.ixcaluneView?.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
+      );
+      this.eastCoast.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y,

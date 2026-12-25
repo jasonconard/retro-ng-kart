@@ -86,6 +86,7 @@ import titan_crater
 import wind_canyon
 import brumevase
 import giants_golf
+import east_coast
 import ixcalune
 import jungle_floor
 import torii_coast
@@ -332,6 +333,9 @@ BIOMES = {
     # (the sandstone pillars on the new land of the south-east, raised in the sea after
     # everything else, sandstone_biome.py, no seed; last: the others keep their index)
     "sandstone": (112, 152, 72),
+    # (the Black Coast's sand, under the volcano's east flank: the shore repainted after every
+    # other place, east_coast.py; last: the others keep their index)
+    "blacksand": (62, 58, 60),
 }
 SEEDS = [
     ("city", 0.12, 0.52), ("city", 0.13, 0.63),
@@ -1327,7 +1331,7 @@ GROUND = {"sea": 0, "beach": 0.85, "city": 1.0, "meadow": 0.92, "forest": 0.9,
           "mushroom": 0.88, "gorge": 0.9, "redcanyon": 0.86,
           "crystalwaste": 0.9, "forgevalley": 0.9, "helcrater": 0.9,
           "bamboo": 0.9, "tundra": 0.88, "basalt": 0.9,
-          "sandstone": 0.9}
+          "sandstone": 0.9, "blacksand": 0.9}
 BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prairie",
                 "forest": "Forêt", "sakura": "Collines sakura", "taiga": "Taïga",
                 "rock": "Roche", "snow": "Neige", "jungle": "Jungle",
@@ -1338,7 +1342,8 @@ BIOME_LABELS = {"sea": "Mer", "beach": "Plage", "city": "Ville", "meadow": "Prai
                 "forgevalley": "Vallée des forges",
                 "helcrater": "Cratère du Valhalla",
                 "bamboo": "Bambouseraie", "tundra": "Toundra",
-                "basalt": "Côte de basalte", "sandstone": "Piliers de grès"}
+                "basalt": "Côte de basalte", "sandstone": "Piliers de grès",
+                "blacksand": "Sable noir"}
 ROAD_COLOR = (118, 110, 104)
 BRIDGE_COLOR = (164, 116, 72)
 LAVA_COLOR = (255, 104, 28)
@@ -4712,6 +4717,21 @@ def export(data, out_dir, holes=()):
         road_styles.append(style)
         house_ways.append(pts)
     fin["glow_layers"].append(torii_coast.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # La côte est (east_coast.py : l'avion-cargo échoué dans la jungle, puis la Côte noire sous
+    # le volcan ; après tout le reste, chacun son propre aléatoire : l'avion, les arches, le
+    # phare et les geysers sont posés par le jeu)
+    for lay, more in ((east_coast.cargo, 36000), (east_coast.black, 36100)):
+        shored = lay(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL, HEIGHT_UNIT,
+                     SEED + more, shore_field, wade_bits)
+        hq, attrs, biomes, shore, props = (shored[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                               "props"))
+        for pts, half, style in shored["ways"]:
+            all_roads.append(pts)
+            road_halves.append(half)
+            road_styles.append(style)
+            house_ways.append(pts)
+    fin["glow_layers"].append(east_coast.cargo_light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    fin["glow_layers"].append(east_coast.black_light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,

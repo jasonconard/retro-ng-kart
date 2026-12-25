@@ -271,7 +271,7 @@ def check(info, h, attrs, biomes, props):
                 " nor ".join(missing)], report
     attrs = np.asarray(attrs)
     rows, cols = attrs.shape
-    homes = {"pigeon": ("city",), "salamander": ("forgevalley", "volcano"),
+    homes = {"pigeon": ("city",), "salamander": ("forgevalley", "volcano", "blacksand"),
              "snail": ("mushroom",)}
     found = {}
     for p in props:

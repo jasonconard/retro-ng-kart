@@ -13,7 +13,7 @@ REGIONS = {
     "city": "ville", "meadow": "campagne", "sakura": "sakura", "bamboo": "bambou",
     "forest": "nord", "taiga": "nord", "mushroom": "nord", "helcrater": "nord",
     "tundra": "toundra", "rock": "montagne", "snow": "montagne", "jungle": "volcan",
-    "volcano": "volcan", "forgevalley": "volcan", "basalt": "basalte",
+    "volcano": "volcan", "forgevalley": "volcan", "basalt": "basalte", "blacksand": "volcan",
     "sandstone": "gres", "desert": "desert", "redcanyon": "desert", "gorge": "desert",
     "crystalwaste": "desert", "swamp": "sud", "wasteland": "sud",
 }

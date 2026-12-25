@@ -364,6 +364,18 @@ const LOOKS: Record<string, Partial<GroundLook>> = {
     strata: 0.03,
     cracks: 0.25,
   },
+  // La Côte noire (east_coast.py) : un sable de lave presque noir, en rides, des grains
+  // clairs qui brillent (ses taches), la roche sombre des coulées
+  blacksand: {
+    dry: [1.22, 1.18, 1.14],
+    lush: [0.82, 0.82, 0.88],
+    patches: 0.8,
+    grain: 0.1,
+    specks: 0.03,
+    speck: [2.1, 2, 2],
+    rock: [0.34, 0.31, 0.33],
+    strata: 0.04,
+  },
   // Les piliers de grès (sandstone_biome.py) : l'herbe verte et drue des corniches, ses
   // taches de mousse sombre et ses fleurs claires semées (ses taches) ; le grès ocre en
   // strates sur les falaises, les gorges et les buttes (ses bandes sur la roche des

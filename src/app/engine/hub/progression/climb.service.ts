@@ -3,6 +3,8 @@ import { NEEDLE_CHEST } from "../canyon/canyon-layout";
 import { HERON_CHEST } from "../brumevase/brumevase-layout";
 import { CARILLON } from "../torii/torii-layout";
 import { FAIR_PRIZES } from "../fair/fair-layout";
+import { EMBER_CHEST } from "../eastcoast/black-layout";
+import { CARGO_PRIZE } from "../eastcoast/cargo-round";
 import { GOLF_PRIZE } from "../golf/golf-round";
 import { DISC_CHEST } from "../ixcalune/ixcalune-layout";
 import { CLIMB_WALLS } from "./climb-places";
@@ -19,6 +21,8 @@ const TREASURES = [
   CARILLON.id,
   ...Object.values(FAIR_PRIZES).map((one) => one.id),
   GOLF_PRIZE.id,
+  CARGO_PRIZE.id,
+  EMBER_CHEST.id,
 ];
 
 const clean = (saved: unknown): string[] =>
