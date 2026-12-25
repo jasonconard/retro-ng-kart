@@ -3,14 +3,18 @@
  * tout ce qui n'est pas reconnu est laissé de côté, jamais d'erreur.
  */
 import { CATALOG, LEVEL_TOP, Piece, PieceKind } from "./pieces";
+import { LandGrid, PAINTS, isEmpty, packGrid, unpackGrid } from "./paint";
 import { PLOT_SIZE } from "./plot-shape";
+import { MAX_SHAPES, SHAPES, Shape, ShapeKind, clampShape } from "./shapes";
 import { MAX_PIECES } from "./track";
 import { TRACK_STYLES, TrackStyle } from "./track-decks";
 
 export const ARCHIPEL_STORAGE_KEY = "retro-ng-kart.archipel";
 /** Une copie de ce qu'on n'a pas su lire, avant la première modification */
 export const ARCHIPEL_BACKUP_KEY = `${ARCHIPEL_STORAGE_KEY}.old`;
-export const ARCHIPEL_FORMAT = 1;
+/** 2 : le relief et les biomes ; 1 : la piste seule (relue telle quelle) */
+export const ARCHIPEL_FORMAT = 2;
+const OLDEST = 1;
 const NAME_LENGTH = 24;
 
 export const LAPS = [1, 2, 3, 5] as const;
@@ -21,14 +25,24 @@ export interface PlotSave {
   circuit: string;
   style: TrackStyle;
   pieces: Piece[];
+  shapes: Shape[];
+  /** Le relief adouci, les biomes peints (paint.ts) ; null : rien */
+  soft: LandGrid | null;
+  paint: LandGrid | null;
   laps: number;
   opponents: number;
   items: boolean;
 }
 
+/** Une île telle qu'elle s'écrit : ses grilles en texte */
+type PlotText = Omit<PlotSave, "soft" | "paint"> & {
+  soft: string | null;
+  paint: string | null;
+};
+
 export interface ArchipelSave {
   format: number;
-  plots: PlotSave[];
+  plots: PlotText[];
 }
 
 const CIRCUIT = "Ma boucle";
@@ -39,6 +53,9 @@ export function newPlot(name: string): PlotSave {
     circuit: CIRCUIT,
     style: "wood",
     pieces: [],
+    shapes: [],
+    soft: null,
+    paint: null,
     laps: 3,
     opponents: 7,
     items: true,
@@ -102,6 +119,34 @@ function readPiece(value: unknown, id: number): Piece | null {
     : null;
 }
 
+const SHAPE_KINDS = new Set<unknown>(SHAPES.map(({ kind }) => kind));
+
+function readShape(value: unknown, id: number): Shape | null {
+  const one = record(value);
+  if (
+    !one ||
+    !SHAPE_KINDS.has(one["kind"]) ||
+    !within(one["x"], -REACH, REACH) ||
+    !within(one["y"], -REACH, REACH) ||
+    !within(one["dir"], 0, 360) ||
+    !within(one["size"], 0, PLOT_SIZE) ||
+    !within(one["height"], 0, PLOT_SIZE) ||
+    !within(one["round"], 0, 1)
+  ) {
+    return null;
+  }
+  return clampShape({
+    id,
+    kind: one["kind"] as ShapeKind,
+    x: one["x"],
+    y: one["y"],
+    dir: one["dir"],
+    size: one["size"],
+    height: one["height"],
+    round: one["round"],
+  });
+}
+
 export const cleanPlotName = (name: string) =>
   name.replaceAll(/\s+/g, " ").trim().slice(0, NAME_LENGTH);
 
@@ -111,7 +156,8 @@ function readPlot(value: unknown, name: string): PlotSave {
   if (!one) {
     return plot;
   }
-  const list = Array.isArray(one["pieces"]) ? one["pieces"] : [];
+  const list = (key: string) =>
+    Array.isArray(one[key]) ? (one[key] as unknown[]) : [];
   const text = (key: string, otherwise: string) => {
     const saved = one[key];
     return (typeof saved === "string" && cleanPlotName(saved)) || otherwise;
@@ -120,10 +166,16 @@ function readPlot(value: unknown, name: string): PlotSave {
     name: text("name", name),
     circuit: text("circuit", CIRCUIT),
     style: oneOf(one["style"], TRACK_STYLES, plot.style),
-    pieces: list
+    pieces: list("pieces")
       .slice(0, MAX_PIECES)
       .map((piece, k) => readPiece(piece, k + 1))
       .filter((piece) => piece !== null),
+    shapes: list("shapes")
+      .slice(0, MAX_SHAPES)
+      .map((shape, k) => readShape(shape, k + 1))
+      .filter((shape) => shape !== null),
+    soft: unpackGrid(one["soft"], 255),
+    paint: unpackGrid(one["paint"], PAINTS.length),
     laps: oneOf<number>(one["laps"], LAPS, plot.laps),
     opponents: oneOf<number>(one["opponents"], OPPONENTS, plot.opponents),
     items: one["items"] !== false,
@@ -147,20 +199,33 @@ export function readArchipel(
   } catch {
     value = null;
   }
-  if (value?.["format"] !== ARCHIPEL_FORMAT || !Array.isArray(value["plots"])) {
+  if (
+    !within(value?.["format"], OLDEST, ARCHIPEL_FORMAT) ||
+    !Array.isArray(value["plots"])
+  ) {
     return { plot: newPlot(name), known: false };
   }
   const [first] = value["plots"] as unknown[];
   const plot = readPlot(first, name);
-  const count = record(first)?.["pieces"];
+  const saved = record(first) ?? {};
+  // (tout ce qui était écrit a été compris)
+  const whole = (key: "pieces" | "shapes") => {
+    const list = saved[key];
+    return !Array.isArray(list) || list.length === plot[key].length;
+  };
+  const grid = (key: "soft" | "paint") =>
+    typeof saved[key] !== "string" || plot[key] !== null;
   return {
     plot,
-    known: !Array.isArray(count) || count.length === plot.pieces.length,
+    known: whole("pieces") && whole("shapes") && grid("soft") && grid("paint"),
   };
 }
+
+const text = (grid: LandGrid | null) =>
+  grid && !isEmpty(grid) ? packGrid(grid) : null;
 
 export const writeArchipel = (plot: PlotSave): string =>
   JSON.stringify({
     format: ARCHIPEL_FORMAT,
-    plots: [plot],
+    plots: [{ ...plot, soft: text(plot.soft), paint: text(plot.paint) }],
   } satisfies ArchipelSave);

@@ -5,7 +5,9 @@ import {
   writeArchipel,
 } from "./archipel-save";
 import { at, eight, lay, ring } from "./testing/tracks";
+import { PAINTS, emptyGrid, paintStroke, softStroke } from "./paint";
 import { Piece } from "./pieces";
+import { SHAPES, newShape } from "./shapes";
 import { linkFor, loopOf } from "./track";
 
 const plot = (pieces: Piece[]): PlotSave => ({
@@ -35,6 +37,46 @@ describe("l'enregistrement d'une île", () => {
       expect(back).toEqual({ plot: saved, known: true });
       expect(loopOf(back.plot.pieces)).not.toBeNull();
     }
+  });
+
+  it("garde le relief et les biomes", () => {
+    const here = { x: 40, y: -90 };
+    const brush = { radius: 220, edge: 0.5 };
+    const saved: PlotSave = {
+      ...plot(ring()),
+      shapes: SHAPES.map(({ kind }, k) =>
+        newShape(kind, k * 20, 30 - k * 30, k + 1)
+      ),
+      soft: softStroke(emptyGrid(), here, here, brush, 0.4),
+      paint: paintStroke(emptyGrid(), here, here, brush, PAINTS.length),
+    };
+    expect(readArchipel(writeArchipel(saved), "Mon île")).toEqual({
+      plot: saved,
+      known: true,
+    });
+  });
+
+  it("relit une île d'avant le relief sans rien en perdre", () => {
+    const { shapes, soft, paint, ...before } = plot(eight());
+    void [shapes, soft, paint];
+    const { plot: back, known } = read({ format: 1, plots: [before] });
+    expect(back).toEqual(plot(eight()));
+    expect(known).toBe(true);
+  });
+
+  it("écarte un relief impossible, et le signale", () => {
+    const good = newShape("lake", 10, 20, 1);
+    const one = read({
+      format: 2,
+      plots: [
+        { shapes: [{ ...good, kind: "trou" }, { ...good, x: 1e9 }, good] },
+      ],
+    });
+    expect(one.plot.shapes).toEqual([{ ...good, id: 3 }]);
+    expect(one.known).toBe(false);
+    const other = read({ format: 2, plots: [{ paint: "abîmé", soft: null }] });
+    expect(other.plot.paint).toBeNull();
+    expect(other.known).toBe(false);
   });
 
   it("commence une île vide sans enregistrement", () => {

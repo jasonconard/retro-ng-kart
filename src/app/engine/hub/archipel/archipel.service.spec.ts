@@ -4,6 +4,7 @@ import { HubService } from "../hub.service";
 import { recordRace, loadRecords } from "../race/race-rewards";
 import {
   ARCHIPEL_BACKUP_KEY,
+  ARCHIPEL_FORMAT,
   ARCHIPEL_STORAGE_KEY,
   newPlot,
   writeArchipel,
@@ -187,7 +188,9 @@ describe("la construction d'une île", () => {
     expect(localStorage.getItem(ARCHIPEL_BACKUP_KEY)).toBeNull();
     service.use(over(0, 0));
     expect(localStorage.getItem(ARCHIPEL_BACKUP_KEY)).toContain('"format":9');
-    expect(localStorage.getItem(ARCHIPEL_STORAGE_KEY)).toContain('"format":1');
+    expect(localStorage.getItem(ARCHIPEL_STORAGE_KEY)).toContain(
+      `"format":${ARCHIPEL_FORMAT}`
+    );
   });
 
   it("oublie les temps d'une piste changée, pas ceux d'un nouveau nom", async () => {
