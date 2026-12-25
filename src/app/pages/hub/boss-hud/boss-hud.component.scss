@@ -805,9 +805,9 @@ $line: rgba(255, 255, 255, 0.2);
   width: 250px;
   height: 266px;
   border-radius: 6px 22px 6px 22px;
-  // (a pixel portrait as the drivers', twice its size, its foot on the card's edge)
-  background: url("/assets/img/boss/sand-serpent.png") center bottom / 256px
-    no-repeat;
+  // (a pixel portrait as the drivers', twice its size, its foot on the card's edge; the
+  // picture itself: BossHudComponent.picture)
+  background: center bottom / 256px no-repeat;
   background-color: #1d3344;
   image-rendering: pixelated;
   outline: 3px solid $rr-red;
