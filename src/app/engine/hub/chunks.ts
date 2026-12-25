@@ -602,6 +602,11 @@ export class Chunks {
         // (plus à portée : il reviendra à neuf)
         this.stale.delete(key);
         this.forget(key);
+        const spare = this.redone.get(key);
+        if (spare) {
+          this.dispose(spare);
+          this.redone.delete(key);
+        }
         continue;
       }
       if (this.redone.has(key)) {
