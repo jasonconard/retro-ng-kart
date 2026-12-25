@@ -178,6 +178,13 @@ import {
   propsAround,
   waterfallNear,
 } from "./animal-sounds";
+import {
+  DockId,
+  PIER_REACH,
+  dockAt,
+  ferryDecks,
+  landing,
+} from "./archipel/ferry";
 import { HubArchipel } from "./archipel/hub-archipel";
 import type { Piece, Pose } from "./archipel/pieces";
 import { PLOTS, plotBase, plotRegion, plotShore } from "./archipel/plot";
@@ -1934,6 +1941,7 @@ export class HubService implements HubDebugHost {
           ...(island.info.id === "island1"
             ? [
                 krakenPier(),
+                ...ferryDecks(),
                 ...canyonDecks(),
                 ...brumevaseDecks(),
                 ...golfDecks(),
@@ -2442,13 +2450,20 @@ export class HubService implements HubDebugHost {
   /** L'archipel prêt : sa piste enregistrée à poser (archipel.service.ts) */
   onArchipel: (() => void) | null = null;
 
-  /** Le kart est sur l'île construite (ou au-dessus de sa plage) */
+  /** Le ponton de la navette où se trouve le kart ; null : aucun */
+  dock(): DockId | null {
+    const { player } = this;
+    return this.archipel && player ? dockAt(player.x, player.y) : null;
+  }
+
+  /** Le kart est sur l'île construite, ou sur son ponton */
   onPlot(): boolean {
     const { archipel, player } = this;
     return (
       !!archipel &&
       !!player &&
-      shoreDistance(player.x - archipel.base.x, player.y - archipel.base.y) > 0
+      shoreDistance(player.x - archipel.base.x, player.y - archipel.base.y) >
+        -PIER_REACH
     );
   }
 
@@ -6236,6 +6251,14 @@ export class HubService implements HubDebugHost {
       : "ciel : téléportation refusée";
   });
 
+  /** `hubDebug.navette()` : au pied du ponton de la navette, tourné vers la mer */
+  private readonly installNavette = addHubDebug("navette", async () => {
+    const { x, y } = landing("home");
+    return (await this.teleport(x, y, 0, true))
+      ? "Au ponton de la navette"
+      : "Pas possible ici (une course en cours ?)";
+  });
+
   /** `hubDebug.lieu("canyon")` : au bord d'un lieu, les capacités qu'il demande prêtées */
   private readonly installLieu = addHubDebug("lieu", async (id = "") => {
     const place = LONE_PLACES[id];
@@ -8695,6 +8718,7 @@ export class HubService implements HubDebugHost {
         this.challengeMarks !== null || this.race !== null
       );
     }
+    this.archipel?.ferry.update(camera.x, -camera.y, performance.now() / 1000);
     // (la Station orbitale : tout dessiné la caméra dans son volume, rien sinon)
     this.station?.update(
       camera.x,

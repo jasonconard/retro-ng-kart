@@ -115,6 +115,11 @@ export class ArchipelService {
   readonly canRedo = signal(false);
 
   readonly loop = computed(() => loopOf(this.pieces()));
+  /** La piste vue de haut, pour les cartes : le milieu de chaque suite de pièces */
+  readonly sketch = computed(() => ({
+    lines: runsOf(this.pieces()).map(({ parts }) => lineOf(parts)),
+    style: this.style(),
+  }));
   /** La longueur d'un tour (px), 0 : boucle ouverte */
   readonly length = computed(() => this.loop()?.length ?? 0);
   readonly levels = computed(

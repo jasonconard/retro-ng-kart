@@ -14,6 +14,8 @@ import { CHALLENGES } from "../../../engine/hub/challenges/challenge-catalog";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import { DeepService } from "../../../engine/hub/deep/deep.service";
 import { HubService } from "../../../engine/hub/hub.service";
+import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
+import { PLOT_AT, landing } from "../../../engine/hub/archipel/ferry";
 import { MUSEUM } from "../../../engine/hub/museum/museum-layout";
 import { ProgressionService } from "../../../engine/hub/progression/progression.service";
 import {
@@ -32,6 +34,7 @@ import { secretPois } from "./map-secrets";
 export class MapPointsService {
   private readonly hub = inject(HubService);
   private readonly i18n = inject(I18nService);
+  private readonly archipel = inject(ArchipelService);
   private readonly carnet = inject(CarnetService);
   private readonly challenges = inject(ChallengeService);
   private readonly bosses = inject(BossService);
@@ -126,7 +129,36 @@ export class MapPointsService {
             },
           ]
         : [];
-    return [...pois, ...museum, ...secrets, ...bosses, ...places, ...starts];
+    // (l'archipel : la navette sur la plage du sud, l'île construite)
+    const archipel: MapPoi[] =
+      info.id === "island1"
+        ? [
+            {
+              id: "ferry",
+              kind: "port",
+              name: this.i18n.t("arch.ferry"),
+              ...landing("home"),
+              rank: 1,
+            },
+            {
+              id: "archipel",
+              kind: "port",
+              name: this.archipel.name(),
+              ...PLOT_AT,
+              rank: 1,
+              land: landing("plot"),
+            },
+          ]
+        : [];
+    return [
+      ...pois,
+      ...museum,
+      ...archipel,
+      ...secrets,
+      ...bosses,
+      ...places,
+      ...starts,
+    ];
   });
 
   /** The challenge followed: its start's id among the points */

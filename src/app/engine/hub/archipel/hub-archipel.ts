@@ -3,12 +3,13 @@
  * dessin, sa course ; et le mode construction, une caméra du ciel sur l'île en pause.
  * Ce qui se construit, se choisit et s'enregistre : archipel.service.ts.
  */
-import { Fog, Object3D, PerspectiveCamera, Scene, Vector3 } from "three";
+import { Fog, PerspectiveCamera, Scene, Vector3 } from "three";
 import type { HubDecks } from "../hub-decks";
 import { PlatformSet } from "../hub-platforms";
 import type { TunnelTerrain } from "../hub-tunnels";
 import type { HubRaceCourse } from "../race/hub-race-data";
 import { BuildCamera, Eye, onPlane } from "./build-camera";
+import { FerryView } from "./ferry-view";
 import { Piece, Pose } from "./pieces";
 import { offShore } from "./plot-shape";
 import { Aim, Loop, freeEnds } from "./track";
@@ -33,6 +34,8 @@ export class HubArchipel {
   /** La course de la boucle fermée, faite quand on la demande ; null : aucune */
   course: HubRaceCourse | null = null;
   private readonly ghost: TrackGhost;
+  /** Les bateaux de la navette */
+  readonly ferry: FerryView;
   private readonly eye: Eye = { x: 0, y: 0, z: 0 };
   private readonly ray = new Vector3();
   /** La caméra du jeu, une fois passée au-dessus de l'île */
@@ -45,11 +48,7 @@ export class HubArchipel {
     readonly base: PlotBase
   ) {
     this.ghost = new TrackGhost(scene, base);
-  }
-
-  /** Ce qui ne sert qu'en construisant : préparé au chargement (HubService.warm) */
-  get objects(): Object3D[] {
-    return this.ghost.meshes;
+    this.ferry = new FerryView(scene);
   }
 
   /** La plage où le kart arrive (px de la carte) */
@@ -201,5 +200,6 @@ export class HubArchipel {
     this.decks.setBuilt([]);
     this.terrain.built = null;
     this.ghost.dispose();
+    this.ferry.dispose();
   }
 }

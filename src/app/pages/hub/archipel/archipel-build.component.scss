@@ -147,6 +147,11 @@ button {
   }
 }
 
+// (son mot : un téléphone couché seulement, au bas de la colonne)
+.back span {
+  display: none;
+}
+
 .title {
   display: flex;
   flex-direction: column;
@@ -882,6 +887,15 @@ button {
     border-radius: 0;
     background: $rr-bg;
     color: $rr-text-2;
+    align-content: center;
+    gap: 4px;
+
+    span {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1;
+    }
   }
 
   .chip {

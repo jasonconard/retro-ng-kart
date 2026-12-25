@@ -384,7 +384,26 @@
       (closed)="archipel.back()"
     />
   }
-  @if (onArchipel()) {
+  @if (dock(); as from) {
+    <!-- Au bout d'un ponton : la navette, vers l'île construite ou vers la grande -->
+    <div class="site">
+      <span class="label">
+        <span class="eyebrow">{{ "arch.ferry" | t }}</span>
+        <b>{{
+          from === "home" ? archipel.name() : ("island.islandOne" | t)
+        }}</b>
+      </span>
+      <button class="go" type="button" data-sfx="confirm" (click)="board()">
+        @if (padActive()) {
+          <app-pad-button glyph="A" />
+        }
+        {{
+          (showTouch() || padActive() ? "arch.ferry.go" : "arch.ferry.enter")
+            | t
+        }}
+      </button>
+    </div>
+  } @else if (onArchipel()) {
     <!-- Sur son île : construire, courir, rentrer -->
     <div class="site plot">
       <span class="label">

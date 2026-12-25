@@ -27,8 +27,10 @@ import { CARNET_REGIONS } from "../../../engine/hub/carnet/carnet-catalog";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { HubMapService } from "./hub-map.service";
+import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
 import { AloftService } from "../../../engine/hub/aloft/aloft.service";
 import { DeepService } from "../../../engine/hub/deep/deep.service";
+import { drawPlot } from "./map-plots";
 import { type MapPen, drawPassages, drawSky } from "./map-secrets";
 import {
   I18nService,
@@ -201,6 +203,7 @@ export class HubMapComponent {
   private readonly bosses = inject(BossService);
   private readonly deep = inject(DeepService);
   private readonly aloft = inject(AloftService);
+  private readonly archipel = inject(ArchipelService);
   private readonly progression = inject(ProgressionService);
   /** The prelude not done: the big island veiled, its basin only (prelude.service.ts) */
   readonly prelude = inject(PreludeService);
@@ -1043,6 +1046,7 @@ export class HubMapComponent {
       if (!this.hidden().has("sky")) {
         drawSky(pen, (treasure) => this.aloft.chests().has(treasure));
       }
+      drawPlot(pen, this.archipel.sketch());
     }
     // (the prelude not done: a veil over all but its island, lifted at the
     // belvedere's flyover)

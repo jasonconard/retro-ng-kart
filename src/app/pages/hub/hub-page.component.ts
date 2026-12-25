@@ -94,6 +94,7 @@ import {
   ArchipelScreen,
   ArchipelService,
 } from "../../engine/hub/archipel/archipel.service";
+import { landing } from "../../engine/hub/archipel/ferry";
 import { isPlot } from "../../engine/hub/archipel/plot";
 import { HubRaceChoiceComponent } from "./hub-race-choice/hub-race-choice.component";
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
@@ -715,6 +716,8 @@ export class HubPageComponent implements OnDestroy {
     }
     if (event.key === "Escape") {
       this.back();
+    } else if (event.key === "Enter" && this.dock()) {
+      void this.board();
     } else if (event.key === "Enter" && this.onArchipel()) {
       void this.openArchipel();
     } else if (event.key === "Enter" && this.calling()) {
@@ -1100,6 +1103,8 @@ export class HubPageComponent implements OnDestroy {
       // (an online party: the emotes' wheel, the cross then picks, A sends; not
       // while the object's button is held, the right stick aiming it)
       this.emotesView()?.toggle();
+    } else if (button === PAD.A && driving && this.dock()) {
+      void this.board();
     } else if (button === PAD.A && driving && this.onArchipel()) {
       void this.openArchipel();
     } else if (button === PAD.A && this.calling() && !this.pauseOpen()) {
@@ -1120,6 +1125,7 @@ export class HubPageComponent implements OnDestroy {
     this.hub.hud();
     return (
       this.hub.onPlot() &&
+      !this.dock() &&
       !this.hub.raceHud() &&
       !this.challenges.run() &&
       !this.pauseOpen() &&
@@ -1127,6 +1133,37 @@ export class HubPageComponent implements OnDestroy {
       !this.archipel.building()
     );
   });
+  /** Sur un ponton de la navette : lequel ; null : aucun, ou pas maintenant */
+  readonly dock = computed(() => {
+    this.hub.hud();
+    const free =
+      !this.hub.raceHud() &&
+      !this.challenges.run() &&
+      !this.pauseOpen() &&
+      !this.teleporting() &&
+      !this.archipel.building() &&
+      !this.multi.active() &&
+      !this.prelude.active();
+    return free ? this.hub.dock() : null;
+  });
+
+  /** La navette : d'un ponton au pied de l'autre */
+  async board() {
+    const dock = this.dock();
+    if (!dock) {
+      return;
+    }
+    const to = landing(dock === "home" ? "plot" : "home");
+    this.teleporting.set(true);
+    const crossed = await this.hub.teleport(to.x, to.y, to.rotation);
+    this.teleporting.set(false);
+    if (!crossed) {
+      this.sfx.play("back");
+    } else if (dock === "home") {
+      this.archipelFrom = landing("home");
+    }
+  }
+
   /** D'où le kart est venu : « Rentrer » l'y ramène */
   private archipelFrom: { x: number; y: number; rotation: number } | null =
     null;

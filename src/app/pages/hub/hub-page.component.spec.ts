@@ -12,6 +12,7 @@ import { DriverService } from "../../engine/services/driver.service";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { SettingsService } from "../../shared/services/settings.service";
 import { DriverStats } from "../../engine/models/driverStats";
+import { landing } from "../../engine/hub/archipel/ferry";
 import { AudioService } from "../../engine/services/audio.service";
 import { CircuitService } from "../../engine/services/circuit.service";
 import { Difficulty, GameMode, Rules } from "../../engine/models/rules";
@@ -87,6 +88,7 @@ class FakeHub {
   /** Sur l'île construite de l'archipel */
   plot = false;
   onPlot = () => this.plot;
+  dock = (): "home" | "plot" | null => null;
   deepVeil = signal(false);
   deepRound = signal(null);
   shrinkHud = signal<ShrinkHud | null>(null);
@@ -278,6 +280,31 @@ describe("HubPageComponent: the pause menu", () => {
     hub.hud.update((hud) => ({ ...hud, biome: "Coquilleville" }));
     expect(page.pauseWhere().name).toBe("Coquilleville");
     expect(page.pauseWhere().eyebrow).toContain("Le grand fond");
+  });
+
+  it("au bout du ponton : la navette passe d'une île à l'autre", async () => {
+    const page = fixture.componentInstance;
+    const teleport = vi.fn(async (x: number, y: number) => ({ x, y }));
+    Object.assign(hub, { teleport, dock: () => "home" });
+    // (pas de navette avant la fin du prélude)
+    expect(page.prelude.active()).toBe(true);
+    expect(page.dock()).toBeNull();
+    Object.assign(page.prelude, { active: () => false });
+    hub.hud.update((hud) => ({ ...hud }));
+    await fixture.whenStable();
+    expect(element.querySelector(".site b")?.textContent).toContain(
+      page.archipel.name()
+    );
+    await page.board();
+    const there = landing("plot");
+    expect(teleport).toHaveBeenLastCalledWith(there.x, there.y, there.rotation);
+    // (« Rentrer » ramène au pied du ponton d'où l'on est parti)
+    await page.leaveArchipel();
+    const home = landing("home");
+    expect(teleport).toHaveBeenLastCalledWith(home.x, home.y, home.rotation);
+    // (une course en cours : pas de navette)
+    hub.raceHud.set(raceHud());
+    expect(page.dock()).toBeNull();
   });
 
   it("sur l'île construite : son nom, et sa carte pour construire ou courir", async () => {

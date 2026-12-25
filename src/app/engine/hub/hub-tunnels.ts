@@ -4,6 +4,7 @@ import { isCaveBat } from "./hub-wildlife";
 import { ATTR_LAVA, ICE_GRIP } from "./island";
 import type { Island, IslandProp } from "./island";
 import type { IsletGround, IsletSpot } from "./islets/islets";
+import { ferryDecks } from "./archipel/ferry";
 import { krakenPier } from "./boss/kraken-cove";
 import { canyonDecks } from "./canyon/canyon-layout";
 import { brumevaseDecks } from "./brumevase/brumevase-layout";
@@ -310,6 +311,8 @@ export class TunnelTerrain implements TerrainProvider {
               ...(island.info.id === "island1"
                 ? [
                     krakenPier(),
+                    // (la navette de l'archipel)
+                    ...ferryDecks(),
                     shipDeck(),
                     ...canyonDecks(),
                     ...brumevaseDecks(),

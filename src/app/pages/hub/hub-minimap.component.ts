@@ -14,6 +14,7 @@ import { HubService } from "../../engine/hub/hub.service";
 import { MultiService } from "../../engine/multi/multi.service";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
+import { ArchipelService } from "../../engine/hub/archipel/archipel.service";
 import {
   PRELUDE_PLACES,
   insidePrelude,
@@ -112,6 +113,7 @@ export class HubMinimapComponent implements OnDestroy {
   private readonly points = inject(MapPointsService);
   private readonly prelude = inject(PreludeService);
   private readonly aloft = inject(AloftService);
+  private readonly archipel = inject(ArchipelService);
   private settings = inject(SettingsService).settings;
   private readonly canvas =
     viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
@@ -161,6 +163,7 @@ export class HubMinimapComponent implements OnDestroy {
       this.points.hidden();
       this.aloft.chests();
       this.prelude.active();
+      this.archipel.sketch();
       this.backdrop?.touch();
     });
     afterNextRender(() => {
@@ -312,6 +315,7 @@ export class HubMinimapComponent implements OnDestroy {
       passages: !hidden.has("deep"),
       sky: !hidden.has("sky"),
       awake: (treasure) => this.aloft.chests().has(treasure),
+      plot: info.id === "island1" ? this.archipel.sketch() : null,
       veil: this.prelude.active() ? PRELUDE_PLACES.box : null,
     });
   }
