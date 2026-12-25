@@ -9,6 +9,7 @@ import { nookClearings } from "../../progression/nooks";
 import { SCHOOL_SITE } from "../../school/exam-specs";
 import { TINY_CIRCUIT, TINY_REACH } from "../../tiny/tiny-course";
 import { TINY_VILLAGE } from "../../tiny/tiny-village";
+import { ALLEY_LONG, GREAT, PAGODA, along } from "../../torii/torii-layout";
 import { villageNpcs } from "../../village/hub-village";
 
 /** Un endroit déjà pris sur l'île : un rond, et ce qu'il y a là */
@@ -65,6 +66,21 @@ export function takenSpots(arenas: {
     },
     { x: IXCALUNE.x, y: IXCALUNE.y, r: 520, what: "Ixcalune" },
     { x: DISC.x, y: DISC.y, r: 130, what: "Le Disque du Soleil" },
+    ...[
+      ...Array.from({ length: Math.floor(ALLEY_LONG / 90) }, (_, k) => ({
+        ...along(k * 90),
+        r: 60,
+      })),
+      { ...PAGODA, r: 80 },
+      { ...GREAT, r: 200 },
+      { x: 7500, y: 1846, r: 60 },
+      { x: 8340, y: 1300, r: 90 },
+    ].map(({ x, y, r }) => ({
+      x,
+      y,
+      r,
+      what: "L'Allée des Mille Toriis",
+    })),
     {
       ...TREE_CLEARING,
       what: OLD_TREE.name,

@@ -8,6 +8,7 @@ import { krakenPier } from "./boss/kraken-cove";
 import { canyonDecks } from "./canyon/canyon-layout";
 import { brumevaseDecks } from "./brumevase/brumevase-layout";
 import { golfDecks } from "./golf/golf-layout";
+import { toriisDecks } from "./torii/torii-layout";
 import { shipDeck } from "./boss/ghost-ship";
 import { lighthouseDecks } from "./islets/islets";
 import { LAVA_GROUND } from "./progression/obsidian";
@@ -298,6 +299,8 @@ export class TunnelTerrain implements TerrainProvider {
                     ...canyonDecks(),
                     ...brumevaseDecks(),
                     ...golfDecks(),
+                    // (dessinés par torii/torii-view.ts)
+                    ...toriisDecks(),
                   ]
                 : []),
             ]
