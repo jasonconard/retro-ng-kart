@@ -15,6 +15,22 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.68",
+    date: "2026-12-26",
+    notes: [
+      "Construis tes propres îles : relief, biomes, décors et circuit en pièces, avec loopings, tremplins, raccourcis et pièges. La première est offerte, au large de la plage du sud.",
+      "En ligne, tes amis visitent tes îles et courent sur tes circuits.",
+      "Sept nouveaux boss : le Roi champignon, le Colosse de givre, le Titan de lave, le Capitaine fantôme, DJ Néon, la Moissonneuse et la Carpe céleste. Les battre donne de nouveaux pouvoirs, véhicules et pilotes.",
+      "Rapetisse ton kart pour te glisser dans les terriers, visiter un village miniature et courir entre les brins d'herbe.",
+      "L'île a dix-huit nouveaux lieux : une fête foraine, un golf géant, un village perché, une cité perdue, un grand canyon à traverser en planeur…",
+      "Une nouvelle course t'attend au fond de la mer, dans la Cité engloutie.",
+      "Treize trésors légendaires sont cachés sur l'île. Suis leurs indices et remplis ton musée.",
+      "Le menu Progression réunit tes défis et tes découvertes, zone par zone, et la mini-carte est peinte comme la grande carte.",
+      "Sur l'île, le kart roule toujours en 200cc. Tu choisis la cylindrée au départ de chaque course.",
+      "En ligne, un joueur lent à charger ne disparaît plus de la course.",
+    ],
+  },
+  {
     version: "0.1.67",
     date: "2026-12-24",
     notes: [
