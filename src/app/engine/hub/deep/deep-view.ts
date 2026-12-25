@@ -192,6 +192,10 @@ export function chestGeometry(open: boolean): BufferGeometry {
   const [deep, wide] = [9.5 / LID.deep, 13.8 / LID.wide];
   const lid = () => {
     for (const { part, p } of lidFaces()) {
+      // (fermé, son creux ne se voit jamais)
+      if (part === "inside" && !open) {
+        continue;
+      }
       const [a, c, d, e] = p.map(
         ([x, y, z]) => [-x * deep, -y * wide, z * deep] as const
       );
