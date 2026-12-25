@@ -104,11 +104,35 @@ def srgb(v):
     return np.where(v <= 0.0031308, v * 12.92, 1.055 * v ** (1 / 2.4) - 0.055)
 
 
+#: The rocks standing in the sea that the game builds itself, not the island's relief
+#: (x, y, half axes, height: px): Grotte engloutie (grotto-layout.ts ROCK)
+SEA_ROCKS = ((9760, 830, 246, 192, 150),)
+
+
+def sea_rocks(h, flags, biome, rock):
+    """Those rocks raised in the painted relief: steep sides, a rough top"""
+    for x, y, a, b, high in SEA_ROCKS:
+        r0, r1 = int((y - b * 1.2) / CELL), int((y + b * 1.2) / CELL) + 2
+        c0, c1 = int((x - a * 1.2) / CELL), int((x + a * 1.2) / CELL) + 2
+        gy, gx = np.mgrid[r0:r1, c0:c1]
+        u, v = (gx * CELL - x) / a, (gy * CELL - y) / b
+        turn = np.arctan2(v, u)
+        part = np.hypot(u, v) / (1 + 0.07 * np.sin(3 * turn + 1.3) + 0.04 * np.sin(7 * turn))
+        inside, at = part < 1, np.s_[r0:r1, c0:c1]
+        rough = nd.gaussian_filter(np.random.default_rng(x).standard_normal(u.shape), 1.5)
+        top = high * (0.72 + 0.28 * np.sqrt(np.clip(1 - part ** 2, 0, 1))
+                      + 0.22 * rough)
+        h[at] = np.where(inside, top, h[at])
+        flags[at] = np.where(inside, 0, flags[at])
+        biome[at] = np.where(inside, rock, biome[at])
+
+
 def prepare():
     """What the tiles share (inherited by the workers): the data by cell, the props by
     model, the painted grounds' pages"""
     info, h, flags, biome, props = load()
     ids = [b["id"] for b in info["biomes"]]
+    sea_rocks(h, flags, biome, ids.index("rock"))
     sea = (biome == ids.index("sea")) & ((flags & 16) > 0)
     # (the sea and the nowheres take the nearest land's biome: no blue on the shores)
     near = nd.distance_transform_edt((biome == ids.index("sea")) | (biome == 255),
