@@ -929,7 +929,7 @@ function garage(b: LowPolyBuilder, far: boolean) {
   );
   for (const s of [-1, 1]) {
     // L'enseigne, le volet roulé dessous
-    write(b, "GARAGE", 1.15, RED, (x, z) => [
+    write(b, "GARAGE", 0.98, RED, (x, z) => [
       -s * x,
       s * (d + 0.6),
       tall + 1.4 + z,

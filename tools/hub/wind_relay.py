@@ -57,7 +57,7 @@ WINDOW = (14720, 9560, 16840, 11520)
 REACH, MIDDLE = 900.0, (15640, 10540)
 #: The fields: x, y, half sizes, turn (radians), croprow's variant (None: a paddock)
 FIELDS = [(15110, 11085, 104, 58, 0.24, 1), (14866, 11172, 70, 74, 0.24, 2),
-          (15005, 10832, 86, 42, 0.24, 0), (15390, 11060, 92, 62, -0.06, None),
+          (15005, 10828, 86, 52, 0.24, 0), (15390, 11060, 92, 62, -0.06, None),
           (15120, 10440, 78, 54, 0.4, None)]
 #: The Old Tree, drawn by the game (oldtree/old-tree.ts): nothing changes round it (px)
 OLD_TREE, TREE_CLEAR = (14880, 10624), 150
@@ -109,8 +109,11 @@ def build(fin, hq, attrs, biomes, props, prop_types, names, cell, unit, seed, ro
     hq, biomes = hq.copy(), biomes.copy()
     ground = hq[win] * unit
     flags = attrs[win]
-    if (flags[past_flat(x, y) < 0] & (A_WATER | A_ROAD | A_BRIDGE | A_LAVA)).any():
-        print("wind relay: WARNING a road or water under it")
+    # (the forest's road cuts a corner of it: `free` leaves the roads as they are)
+    under = (past_flat(x, y) < 0) & ((flags & (A_WATER | A_BRIDGE | A_LAVA)) > 0)
+    if under.any():
+        print("wind relay: WARNING water or a bridge under it, %d cells, first at %d, %d" % (
+            under.sum(), x[under][0], y[under][0]))
     lines = [dense(points, 16.0) for points in LANES]
     # The roads there, off their edge
     near = [(np.asarray(r, float), half) for r, half in zip(roads, halves)
@@ -262,9 +265,8 @@ def _dress(prop_types, props, rng, clear, screens, road, steep):
             put(lead if rng.uniform() < 0.72 else "oak", *around(cx, cy, wide),
                 rng.uniform(82, 150), apart=24)
         for _ in range(int(rng.integers(4, 11))):
-            kind = ("bush", "fern", "fern", "undergrowth")[int(rng.integers(4))]
-            put(kind, *around(cx, cy, wide * 1.4), rng.uniform(70, 125),
-                hue=(1, 2, 4)[int(rng.integers(3))] if kind == "undergrowth" else None, apart=12)
+            put(("bush", "fern", "fern")[int(rng.integers(3))], *around(cx, cy, wide * 1.4),
+                rng.uniform(70, 125), apart=12)
     for _ in range(24):
         cx, cy = somewhere((14900, 9680, 16250, 10420))
         hue = int(rng.integers(1, 7))
@@ -324,7 +326,7 @@ def _dress(prop_types, props, rng, clear, screens, road, steep):
             ("squirrel", north, 7, (90, 118), 3), ("fox", north, 3, (38, 41), 1),
             ("owl", north, 3, (92, 118), 3), ("hare", west, 7, (35, 39), 1),
             ("fox", west, 1, (38, 41), 1), ("lizard", (15700, 10880, 16400, 11400), 5, (24, 29), 3),
-            ("jerboa", (15760, 11050, 16400, 11400), 3, (29, 31), 2),
+            ("lizard", (15760, 11050, 16400, 11400), 3, (24, 29), 2),
             ("butterflies", north, 6, (84, 106), 5)):
         for _ in range(count):
             for _ in range(20):
@@ -350,10 +352,16 @@ def check(info, h, attrs, props):
     cell = info["cell"]
     problems = []
     uneven = 0.0
+    roads = [(np.asarray(r, float), half) for r, half in zip(info["roads"], info["roadHalves"])
+             if half >= 20 and any(WINDOW[0] < a < WINDOW[2] and WINDOW[1] < b < WINDOW[3]
+                                   for a, b in r)]
+
+    def road(x, y):
+        return min(float(_off(line, x, y)) - half for line, half in roads)
     for u in range(int(FLAT["u0"]) + 20, int(FLAT["u1"]) - 10, 24):
         for v in range(int(FLAT["v0"]) + 20, int(FLAT["v1"]) - 20, 24):
             x, y = on_map(u, v)
-            if past_flat(x, y) < -20:
+            if past_flat(x, y) < -20 and road(x, y) > ROAD_CLEAR + ROAD_EASE:
                 uneven = max(uneven, abs(float(height_at(h, cell, x, y)) - LEVEL))
     if uneven > 1.6:
         problems.append("wind relay: its ground %.1f px uneven" % uneven)
@@ -382,11 +390,8 @@ def check(info, h, attrs, props):
             problems.append("wind relay: its %s lane joins nothing (%d px)" % (lane["id"], ends[1]))
     if steepest > 0.34:
         problems.append("wind relay: a lane %.0f %% steep" % (steepest * 100))
-    roads = [(np.asarray(r, float), half) for r, half in zip(info["roads"], info["roadHalves"])
-             if half >= 20 and any(WINDOW[0] < a < WINDOW[2] and WINDOW[1] < b < WINDOW[3]
-                                   for a, b in r)]
-    solid = [p for p in near if types[p[0]] not in ("signpost", "glowshroom", "undergrowth")]
+    solid = [p for p in near if types[p[0]] not in ("signpost", "glowshroom")]
     over = [types[p[0]] for p in solid
-            if min(float(_off(line, p[1], p[2])) - half for line, half in roads) < 6]
+            if road(p[1], p[2]) < 6]
     return problems, {"wind relay": "ground %.1f px uneven, lanes %.0f %% at most; by the roads: %s"
                                     % (uneven, steepest * 100, sorted(set(over)) or "nothing")}
