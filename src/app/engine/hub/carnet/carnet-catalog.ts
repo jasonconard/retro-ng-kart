@@ -288,6 +288,17 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(7968, 13_856)],
     radius: M,
   },
+  // La foire (fair/ ; tools/hub/prairie_fair.py) : son allée, son vallon
+  {
+    id: "foire",
+    name: "La Foire aux Mille Ampoules",
+    region: "campagne",
+    biome: "meadow",
+    description:
+      "Elle devait rester trois jours, elle est là depuis douze ans. La grande roue emporte les karts, le manège aussi, et sous le chapiteau dix quilles attendent leur kart. La nuit, on la voit depuis le désert.",
+    points: [p(12_330, 13_500)],
+    radius: 300,
+  },
   {
     id: "rucher-pres",
     name: "Rucher des Prés",

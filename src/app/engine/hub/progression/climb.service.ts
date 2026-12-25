@@ -1,5 +1,6 @@
 import { Injectable, signal } from "@angular/core";
 import { NEEDLE_CHEST } from "../canyon/canyon-layout";
+import { FAIR_PRIZES } from "../fair/fair-layout";
 import { CLIMB_WALLS } from "./climb-places";
 import { FROST_TREASURES } from "./frost-runs";
 
@@ -9,6 +10,7 @@ const TREASURES = [
   ...CLIMB_WALLS.filter((wall) => wall.treasure).map((wall) => wall.id),
   ...FROST_TREASURES.map((one) => one.id),
   NEEDLE_CHEST.id,
+  ...Object.values(FAIR_PRIZES).map((one) => one.id),
 ];
 
 const clean = (saved: unknown): string[] =>

@@ -551,6 +551,9 @@ import {
 } from "./canyon/canyon-layout";
 import { canyonNpcs } from "./canyon/canyon-folk";
 import { CanyonView } from "./canyon/canyon-view";
+import { fairNpcs } from "./fair/fair-folk";
+import { FAIR_GRASSLESS, FAIR_PRIZES, fairStrips } from "./fair/fair-layout";
+import { type FairNews, HubFair } from "./fair/hub-fair";
 import { LONE_PLACES } from "./canyon/lone-places";
 import {
   grottoBlocks,
@@ -1703,7 +1706,7 @@ export class HubService implements HubDebugHost {
         ...challengeRamps(),
         // (the sky's small islands, reached under the glider's sail)
         ...(island.info.id === "island1"
-          ? [...HubAloft.surfaces(), ...canyonSurfaces()]
+          ? [...HubAloft.surfaces(), ...canyonSurfaces(), ...fairStrips()]
           : []),
       ];
       this.terrain = new TunnelTerrain(island);
@@ -1730,6 +1733,7 @@ export class HubService implements HubDebugHost {
                   this.tiny,
                   this.oldTree,
                   this.sanctuary,
+                  this.fair,
                 ]) {
                   const top = place.at(x, y, level);
                   if (!Number.isNaN(top)) {
@@ -1953,6 +1957,7 @@ export class HubService implements HubDebugHost {
         this.tiny.blocks(racer, x, y) ||
         this.oldTree.blocks(racer, x, y) ||
         this.sanctuary.blocks(racer, x, y) ||
+        this.fair.blocks(racer, x, y) ||
         (this.ghostShip !== null &&
           shipBlocks(
             CAPITAINE_ARENA,
@@ -2647,6 +2652,7 @@ export class HubService implements HubDebugHost {
     this.tiny.hide();
     this.oldTree.hide();
     this.sanctuary.hide();
+    this.fair.hide();
     this.aerieView?.dispose();
     this.aerieView = null;
     this.mist?.dispose();
@@ -2999,6 +3005,7 @@ export class HubService implements HubDebugHost {
               ...tinyGrassless(),
               TREE_GRASSLESS,
               ...SANCTUARY_GRASSLESS,
+              ...FAIR_GRASSLESS,
             ]
           : [],
     });
@@ -3083,6 +3090,7 @@ export class HubService implements HubDebugHost {
       this.tiny.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.oldTree.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.sanctuary.show(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.fair.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       if (this.ghostModels) {
         this.ghostShip = new GhostShipView(
           scene,
@@ -3337,6 +3345,7 @@ export class HubService implements HubDebugHost {
     this.tinyTick(player);
     this.nudge(player, this.oldTree.tick(player));
     this.nudge(player, this.sanctuary.tick(player));
+    this.fairTick(player);
     this.aloftTick(player, now);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
@@ -4389,6 +4398,49 @@ export class HubService implements HubDebugHost {
       player.x += aim.dx;
       player.y += aim.dy;
     }
+  }
+
+  /** La Foire aux Mille Ampoules (fair/) : sa roue, son manège, ses quilles */
+  readonly fair = new HubFair({
+    tell: (news) => this.fairNews(news),
+    prize: (id) => {
+      const prize = FAIR_PRIZES[id];
+      if (this.climbFinds.claim(prize.id)) {
+        this.onClimbTreasure?.(prize.name, prize.coins);
+      }
+    },
+  });
+
+  /** La nacelle, le manège : le kart posé dessus va avec eux */
+  private fairTick(player: Racer) {
+    const carried = this.fair.tick(player);
+    if (carried) {
+      this.nudge(player, carried);
+      player.rotation = (player.rotation + carried.turn + 360) % 360;
+      player.heading = (player.heading + carried.turn + 360) % 360;
+    }
+  }
+
+  private fairNews(news: FairNews) {
+    const strike = news.kind === "pins" && news.count === 10;
+    this.playGame(
+      strike || (news.kind === "ring" && news.ring === 0)
+        ? "course-victoire"
+        : "kart-anneau"
+    );
+    this.notices.push({
+      kind: "hint",
+      eyebrow: this.i18n.t("hud.place.fair"),
+      name:
+        news.kind === "aboard"
+          ? this.i18n.t("hud.fair.aboard")
+          : news.kind === "ring"
+            ? this.i18n.t(news.ring ? "hud.fair.ring" : "hud.fair.bullseye")
+            : strike
+              ? this.i18n.t("hud.fair.strike")
+              : this.i18n.t("hud.fair.pins", { count: news.count }),
+      waiting: this.i18n.t("hud.place.fair"),
+    });
   }
 
   /** Les racines du vieil arbre (oldtree/) : ses galeries, sa branche, son peuple */
@@ -6208,6 +6260,7 @@ export class HubService implements HubDebugHost {
               : null) ??
           this.oldTree.zoneName(this.i18n.language() === "en") ??
           this.sanctuary.zoneName(this.i18n.language() === "en") ??
+          (this.fair.inside ? this.i18n.t("hud.place.fair") : null) ??
           this.zoneName(island, x, y),
         fps: Math.round(this.fps),
         compiles: watched.sync,
@@ -6527,7 +6580,7 @@ export class HubService implements HubDebugHost {
           ...schoolNpcs(),
           ...villageNpcs(),
           ...(island.info.id === "island1"
-            ? [...isletNpcs(), ...climbNpcs(), ...canyonNpcs()]
+            ? [...isletNpcs(), ...climbNpcs(), ...canyonNpcs(), ...fairNpcs()]
             : []),
         ],
         (npc) =>
@@ -6792,6 +6845,12 @@ export class HubService implements HubDebugHost {
         this.camera.position.x,
         -this.camera.position.y,
         HUB_LIGHT.uNight.value
+      );
+      this.fair.render(
+        Math.min(0.1, delta / 1000),
+        alpha,
+        this.camera.position.x,
+        -this.camera.position.y
       );
       this.kartClimb.render(
         Math.min(0.1, delta / 1000),
@@ -12326,6 +12385,7 @@ export class HubService implements HubDebugHost {
       {
         arbre: HubOldTree.spots(),
         sanctuaire: HubSanctuary.spots(),
+        foire: HubFair.spots(),
       },
       async ({ x, y, h, way }) => {
         this.debugShrink = true;

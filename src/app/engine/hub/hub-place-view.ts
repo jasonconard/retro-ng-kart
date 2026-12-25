@@ -102,6 +102,8 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
   },
   "nid-montgolfieres": { radius: 110, lift: 40, points: { 0: { z: 290 } } },
   "phare-perche": { radius: 95, lift: 45, points: { 0: { z: 290 } } },
+  // (la grande roue et l'allée, depuis les tulipes)
+  foire: { radius: 230, lift: 95, side: "n", rise: 0.2 },
   // (le grand virage : le refuge et ses cordes, du fond du canyon)
   "canyon-vents": {
     radius: 150,
