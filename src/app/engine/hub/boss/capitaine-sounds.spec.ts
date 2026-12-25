@@ -20,6 +20,8 @@ describe("les bruits du Capitaine fantôme", () => {
     expect(heard({ boned: at })).toEqual(["capitaine-os"]);
     expect(heard({ gateOpened: true })).toEqual(["capitaine-grille"]);
     expect(heard({ planted: at })).toEqual(["capitaine-plante"]);
+    expect(heard({ hurt: { ...at, z: 0 } })).toEqual(["capitaine-touche"]);
+    expect(heard({ parried: { ...at, z: 0 } })).toEqual(["capitaine-lame"]);
     expect(heard({ died: true })).toEqual(["capitaine-meurt"]);
   });
 

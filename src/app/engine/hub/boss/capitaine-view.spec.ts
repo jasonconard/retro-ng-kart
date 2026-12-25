@@ -1,4 +1,13 @@
-import { InstancedMesh, Matrix4, Mesh, Object3D, Scene, Vector3 } from "three";
+import {
+  Color,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  Object3D,
+  Quaternion,
+  Scene,
+  Vector3,
+} from "three";
 import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { node } from "../../ai/testing/circuit-files";
 import {
@@ -48,6 +57,8 @@ function triangles(root: Object3D): number {
   });
   return sum;
 }
+
+const NOBODY = fromFrame(CAPITAINE_ARENA, 60, -200);
 
 describe("le Capitaine fantôme dessiné", () => {
   it("ses quatre phases : le budget tenu, rien de créé en route", async () => {
@@ -123,6 +134,41 @@ describe("le Capitaine fantôme dessiné", () => {
     expect(list()).toEqual(objects);
     view.dispose();
     expect(scene.children).toHaveLength(0);
+  });
+
+  it("touché : il se cabre, blanchit, un éclair ; puis tout revient", async () => {
+    const look = await model("boss-capitaine");
+    const foe = new Capitaine(CAPITAINE_ARENA, 0, sequence(6));
+    const view = new CapitaineView(new Scene(), foe, look, () => FLOOR);
+    const parts = view as unknown as {
+      skin: { color: Color };
+      flashes: { glow: { mesh: Mesh } }[];
+      rig: { body: Object3D; flinch: number };
+    };
+    const head = () => {
+      const torso = parts.rig.body.children[0].children[1];
+      return new Quaternion().setFromEuler(torso.rotation);
+    };
+    let now = 0;
+    const calm = () => {
+      for (const end = now + 1500; now < end; now += 1000 / 60) {
+        view.render(now, null);
+      }
+      return head();
+    };
+    const before = calm();
+    const quiet = foe.tick(now, { ...NOBODY, vx: 0, vy: 0, airborne: false });
+    foe.hurtAt = now;
+    view.moved({ ...quiet, hurt: { x: foe.x, y: foe.y, z: foe.z } }, now);
+    view.render(now + 40, null);
+    expect(head().angleTo(before)).toBeGreaterThan(0.3);
+    expect(parts.skin.color.r).toBeGreaterThan(1.5);
+    expect(parts.flashes.some(({ glow }) => glow.mesh.visible)).toBe(true);
+    now += 700;
+    calm();
+    expect(parts.rig.flinch).toBe(0);
+    expect(parts.skin.color.r).toBe(1);
+    view.dispose();
   });
 
   it("son galion : dessiné là où il arrête et porte le kart", async () => {

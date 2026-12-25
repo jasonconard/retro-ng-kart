@@ -55,7 +55,9 @@ export function capitaineShots(
   add(events.charged, "capitaine-charge");
   add(events.lodged, "capitaine-pont");
   add(events.rolled || events.kicked, "capitaine-roule");
-  add(events.hurt, "capitaine-touche");
+  add(events.hurt, "capitaine-touche", { at: undefined });
+  // (il se garde : sa lame tinte, plus grave que celle d'un marin)
+  add(events.parried, "capitaine-lame", { rate: 0.8, at: undefined });
   add(events.died, "capitaine-meurt");
   return shots;
 }
