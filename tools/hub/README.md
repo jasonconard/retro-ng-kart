@@ -3742,7 +3742,8 @@ the pools wet, the trails dry, clear, gentle, joined.
   swamp (the notebook's `orchestre-grenouilles`): the mud levelled at 20 px, the pit's pool and a
   pond (2 px deep, waded through everywhere). The creek and the lake of the north-east, the deep
   lake of the south-east stay as they are, outside the levelled mud; the tuba sits in a puddle
-  that was already there.
+  that was already there. The fair's landing disc (`prairie_fair.TARGET`, just north-west) and the
+  old footbridge on the lake keep their ground; nothing is laid on the disc nor on its way on.
 - Three trails: from the end of the northern trail (12630, 14300) to the xylophone, the promenade
   round the pit to the footbridge, and south round the deep lake to the fishing hut's trail
   (13238, 16334).

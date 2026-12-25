@@ -19,6 +19,7 @@ import numpy as np
 from scipy import ndimage
 
 from brumevase import _off, dense
+from prairie_fair import TARGET
 from east_coast import _Land, _Sower, A_BRIDGE, A_LAVA, A_ROAD, A_WATER, LIGHT_PAD
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -66,7 +67,9 @@ def runs():
     drums = G["drums"]
     out = [([at((-250, 91)), *[at(p) for p in drums], at((345, 180)), at((440, 272))], 44.0)]
     # (the same round the other way: out over the south-west)
-    return out + [([at(drums[0]), at((-286, 126))], 44.0)]
+    # (and the way on from the fair's landing disc, down to the pit)
+    return out + [([at(drums[0]), at((-286, 126))], 44.0),
+                  ([TARGET[:2], at((-150, -180))], 34.0)]
 
 
 def build(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, seed, shore_field,
@@ -77,7 +80,10 @@ def build(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, s
     x, y = land.x, land.y
     lines = trails()
     land.trails(lines, [at(G["trails"][0][0]), at(G["trails"][2][-1])])
-    flat = _oval(G["flat"], x, y)
+    # (the fair's jump lands beside the concert: its disc keeps its ground)
+    disc = np.hypot(x - TARGET[0], y - TARGET[1]) - TARGET[2]
+    land.h = np.where(disc < 20, land.ground, land.h)
+    flat = np.maximum(_oval(G["flat"], x, y), (46.0 - disc) * 4)
     if (land.flags[flat < 0] & (A_ROAD | A_BRIDGE | A_LAVA)).any():
         print("frog orchestra: WARNING a road under it")
     # (the old footbridge at the lake's edge keeps its ground)
@@ -100,7 +106,8 @@ def build(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, s
     free, made = runs(), ways()
 
     def clear(px, py):
-        return all(math.hypot(px - tx, py - ty) > r for tx, ty, r in solids) and \
+        return math.hypot(px - TARGET[0], py - TARGET[1]) > TARGET[2] + 16 and \
+            all(math.hypot(px - tx, py - ty) > r for tx, ty, r in solids) and \
             float(_off(case, px, py)) > 26 and \
             all(float(_off(way, px, py)) > half + 12 for way, half in free + made)
 
