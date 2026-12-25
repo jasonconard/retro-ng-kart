@@ -53,12 +53,13 @@ describe("Kart3d monté", () => {
       kart as unknown as {
         vehicle: {
           root: Object3D;
+          body: Object3D;
           wheels: { pivot: Object3D; r: number }[];
         };
       }
     ).vehicle;
 
-  it.each(VEHICLES.map((v) => v.id))(
+  it.each(VEHICLES.map((v) => v.id).filter((id) => id !== "traineau"))(
     "%s : ses roues touchent le sol",
     async (id) => {
       for (const wheel of ["slick", "classique", "tout-terrain"]) {
@@ -72,6 +73,39 @@ describe("Kart3d monté", () => {
       }
     }
   );
+
+  it("le rover : six roues, les deux du milieu droites dans le virage", async () => {
+    const kart = await build("rover");
+    const { wheels } = inner(kart);
+    expect(wheels).toHaveLength(6);
+    kart.update(1 / 60, { speed: 5, steer: 1, boost: 0 });
+    expect(wheels[0].pivot.rotation.y).not.toBe(0);
+    expect(wheels[4].pivot.rotation.y).toBe(0);
+    // (la fumée et les traînées : aux deux roues arrière seulement)
+    const { trails } = kart as unknown as { trails: Object3D[] };
+    expect(trails).toHaveLength(2);
+  });
+
+  it("le traîneau : ses patins au sol, sans roue, quels que soient les pneus et l'allure", async () => {
+    for (const wheel of ["slick", "classique", "tout-terrain"]) {
+      const kart = await build("traineau", wheel);
+      const { body, wheels } = inner(kart);
+      for (const { pivot } of wheels) {
+        expect(new Box3().setFromObject(pivot, true).isEmpty()).toBe(true);
+      }
+      for (const state of [
+        { speed: 0, steer: 0, boost: 0 },
+        { speed: 10, steer: 1, boost: 1 },
+        { speed: 10, steer: 1, boost: 0, drift: 1 },
+      ]) {
+        kart.update(1 / 60, state);
+        kart.group.updateMatrixWorld(true);
+        const low = new Box3().setFromObject(body, true).min.y;
+        expect(low, wheel).toBeGreaterThan(-0.02);
+        expect(low, wheel).toBeLessThan(0.05);
+      }
+    }
+  });
 
   it("le tracteur : de grandes roues arrière", async () => {
     const { wheels } = inner(await build("tracteur"));

@@ -11,8 +11,9 @@
  * *_accent take the pilot's livery, *_emblem its emblem, the wheels' *_rim a steel;
  * empties for the mounts (m_seat, m_steer, m_wing, m_exhaust_R/L, m_bumper,
  * m_antenna) and the wheels (w_front_R/L, w_rear_R/L; an empty's scale: its wheel's
- * width and radius, the tractor's big ones). The body's extras: its footprint, a
- * motorbike's « straddle » (the pilot's thighs opened) and « lean » (into the turns).
+ * width and radius, the tractor's big ones; the rover's two more, w_mid_R/L). The
+ * body's extras: its footprint, a motorbike's « straddle » (the pilot's thighs opened)
+ * and « lean » (into the turns), a sleigh's « skis » (runners, no wheels).
  */
 import {
   AdditiveBlending,
@@ -208,6 +209,7 @@ interface Mounts {
     x: number;
     z: number;
     front: boolean;
+    rear: boolean;
     /** The wheel's width and radius there, as shares of the ordinary wheel's */
     width: number;
     radius: number;
@@ -218,13 +220,25 @@ interface Vehicle {
   root: Group;
   body: Group;
   steer: Object3D;
-  wheels: { pivot: Group; wheel: Group; front: boolean; r: number }[];
+  /** (the last pair: the smoke, the trails, the drift's flames; the others only turn) */
+  wheels: {
+    pivot: Group;
+    wheel: Group;
+    front: boolean;
+    rear: boolean;
+    r: number;
+  }[];
   mounts: Mounts;
   foot: { w: number; l: number; h: number };
   lift: number;
   /** A motorbike: its pilot's thighs opened (rad), its lean into the turns (0…1) */
   straddle: number;
   lean: number;
+  /**
+   * On runners (the sleigh): half the distance between them, 0 on wheels. Its wheels
+   * are bare pivots (nothing drawn, whatever the tyres), its body never raised
+   */
+  skis: number;
 }
 
 function buildVehicle(
@@ -236,13 +250,15 @@ function buildVehicle(
   emblem: Texture | null,
   accessory: string | null
 ): Vehicle {
-  const r = WHEEL_RADIUS[wheel] ?? BASE_WHEEL_R;
+  const model = gltf.scene.clone(true);
+  const ex = find(model, "body")?.userData ?? {};
+  const skis: number = ex.skis ?? 0;
+  const r = skis ? BASE_WHEEL_R : (WHEEL_RADIUS[wheel] ?? BASE_WHEEL_R);
   const lift = r - BASE_WHEEL_R;
   const root = new Group();
   const body = new Group();
   body.position.y = lift;
   root.add(body);
-  const model = gltf.scene.clone(true);
   const [paint, stripe, pin] = colors;
   toonify(model, { paint, stripe, pin, accent }, emblem);
   body.add(model);
@@ -255,19 +271,25 @@ function buildVehicle(
     bumper: at("m_bumper"),
     antenna: at("m_antenna"),
     exhaust: [at("m_exhaust_R"), at("m_exhaust_L")],
-    wheels: ["w_front_R", "w_front_L", "w_rear_R", "w_rear_L"].map((n) => {
+    wheels: [
+      "w_front_R",
+      "w_front_L",
+      "w_rear_R",
+      "w_rear_L",
+      ...(find(model, "w_mid_R") ? ["w_mid_R", "w_mid_L"] : []),
+    ].map((n) => {
       const p = at(n);
       const scale = find(model, n)?.scale;
       return {
         x: p.x,
         z: p.z,
         front: n.includes("front"),
+        rear: n.includes("rear"),
         width: scale?.x ?? 1,
         radius: scale?.y ?? 1,
       };
     }),
   };
-  const ex = find(model, "body")?.userData ?? {};
   const foot = { w: ex.foot_w ?? 1.4, l: ex.foot_l ?? 1.9, h: ex.foot_h ?? 1 };
 
   // the stock exhausts give way to the accessory's bigger ones
@@ -297,13 +319,15 @@ function buildVehicle(
     const wr = BASE_WHEEL_R * wm.radius + lift;
     pivot.position.set(wm.x, wr, wm.z);
     const w = new Group();
-    const m = wheelGltf.scene.clone(true);
-    toonify(m, { rim: STEEL }, null);
-    m.scale.set(wm.x < 0 ? -wm.width : wm.width, wr / r, wr / r);
-    w.add(m);
+    if (!skis) {
+      const m = wheelGltf.scene.clone(true);
+      toonify(m, { rim: STEEL }, null);
+      m.scale.set(wm.x < 0 ? -wm.width : wm.width, wr / r, wr / r);
+      w.add(m);
+    }
     pivot.add(w);
     root.add(pivot);
-    wheels.push({ pivot, wheel: w, front: wm.front, r: wr });
+    wheels.push({ pivot, wheel: w, front: wm.front, rear: wm.rear, r: wr });
   }
   for (const v of [
     mounts.seat,
@@ -325,6 +349,7 @@ function buildVehicle(
     lift,
     straddle: ex.straddle ?? 0,
     lean: ex.lean ?? 0,
+    skis,
   };
 }
 
@@ -898,7 +923,7 @@ export class Kart3d {
     shadow.position.y = 0.01;
     group.add(shadow);
     const trails = v.wheels
-      .filter((w) => !w.front)
+      .filter((w) => w.rear)
       .map((w) => {
         const m = new Mesh(
           new PlaneGeometry(0.13, 2.6),
@@ -912,7 +937,7 @@ export class Kart3d {
       });
     // drift flames: three tongues behind each rear wheel, on the ground
     const driftFlames = v.wheels
-      .filter((w) => !w.front)
+      .filter((w) => w.rear)
       .map((w) => {
         const g = driftFlame();
         g.position.set(w.pivot.position.x * 1.04, 0, w.pivot.position.z - 0.12);
@@ -923,18 +948,19 @@ export class Kart3d {
     v.root.add(floats);
     const sail = buildSail(foot, ramps().cloth);
     v.body.add(sail);
-    // (turning with each wheel, drawn in: hidden)
-    const claws = v.wheels.map(({ wheel: turning, r }) => {
+    // (turning with each wheel, drawn in: hidden; none on runners)
+    const rolling = v.skis ? [] : v.wheels;
+    const claws = rolling.map(({ wheel: turning, r }) => {
       const crown = buildClaws(r, foot.w * 0.17, ramps().cloth);
       turning.add(crown);
       return crown;
     });
-    const studs = v.wheels.map(({ wheel: turning, r }) => {
+    const studs = rolling.map(({ wheel: turning, r }) => {
       const nails = buildStuds(r, foot.w * 0.17, ramps().cloth);
       turning.add(nails);
       return nails;
     });
-    const obsidian = v.wheels.map(({ wheel: turning, r }) => {
+    const obsidian = rolling.map(({ wheel: turning, r }) => {
       // (à la largeur de son vrai pneu, qu'elle recouvre)
       const tread = new Box3().setFromObject(turning.children[0]);
       const tyre = buildObsidian(r, tread.max.x - tread.min.x, ramps().cloth);
@@ -946,7 +972,7 @@ export class Kart3d {
     });
     // (les roues runiques : à la largeur du pneu, la lueur sur le flanc du dehors)
     const runes = look.runes
-      ? v.wheels.map(({ wheel: turning, pivot, r }) => {
+      ? rolling.map(({ wheel: turning, pivot, r }) => {
           const tread = new Box3().setFromObject(turning.children[0]);
           const wide = tread.max.x - tread.min.x;
           const middle =
@@ -1075,6 +1101,11 @@ export class Kart3d {
     v.steer.rotation.set(v.steer.userData["base"] ?? 0, 0, -s.steer * 1.3);
     v.body.rotation.x = -s.boost * 0.05;
     v.body.position.y = v.lift + (s.speed > 0 ? Math.sin(t * 17) * 0.007 : 0);
+    if (v.skis) {
+      // (it tips up on a runner, on their tails: never one of them into the ground)
+      v.body.position.y +=
+        Math.abs(v.body.rotation.z) * v.skis + s.boost * 0.05 * v.foot.l * 0.45;
+    }
     if (this.pilot && (!far || this.frames % FAR_POSE_EVERY === 0)) {
       posePilot(this.pilot, {
         torso: [-s.boost * 0.12, 0, s.steer * 0.18],
@@ -1144,7 +1175,7 @@ export class Kart3d {
     // (the kart's own velocity, world units/s: ahead, opposite to back)
     const ahead = speed * sc;
     for (const w of this.vehicle.wheels) {
-      if (w.front) {
+      if (!w.rear) {
         continue;
       }
       w.pivot.getWorldPosition(this.at);
