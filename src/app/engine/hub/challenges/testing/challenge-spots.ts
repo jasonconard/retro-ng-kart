@@ -1,3 +1,4 @@
+import { FAIR } from "../../fair/fair-layout";
 import { climbNpcs } from "../../progression/climb-folk";
 import { CLIMB_SITES, onMap } from "../../progression/climb-sites";
 import { CLIMB_WALLS } from "../../progression/climb-places";
@@ -54,6 +55,12 @@ export function takenSpots(arenas: {
       y: TINY_VILLAGE.y,
       r: TINY_VILLAGE.cap + 30,
       what: TINY_VILLAGE.name,
+    },
+    {
+      x: FAIR.x,
+      y: FAIR.y,
+      r: FAIR.r,
+      what: "La Foire aux Mille Ampoules",
     },
     {
       ...TREE_CLEARING,

@@ -466,6 +466,13 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.place.canyon": "The Great Canyon of the Winds",
   "hud.place.brumevase": "The Stilts of Brumevase",
   "hud.place.grotto": "The Sunken Grotto",
+  "hud.place.fair": "The Thousand Bulbs Fair",
+  "hud.fair.aboard":
+    "Up we go! The bars open at the very top, and at the bottom",
+  "hud.fair.strike": "Strike! All ten pins at once",
+  "hud.fair.pins": "{count} pins out of ten",
+  "hud.fair.ring": "On the target! Closer to the middle now",
+  "hud.fair.bullseye": "Right in the bullseye!",
   "hud.frost.eyebrow": "Frozen slope",
   "hud.frost.locked": "You would need studded tyres to climb here",
   "hud.ghost.eyebrow": "Ghost marker",

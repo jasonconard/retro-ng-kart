@@ -35,6 +35,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from island1_map import H, LAKES, SEED, W  # noqa: E402
+from prairie_fair import LAND as FAIR_LAND  # noqa: E402
 from prelude_island import HAMLET_NAME, HAMLET_SQUARE  # noqa: E402
 
 DEFAULT_DIR = os.path.join(HERE, "..", "..", "src", "assets", "hub", "island1")
@@ -373,6 +374,12 @@ def find_places(info, heights, attrs, biomes, props, landmarks):
     def add(kind, x, y, **extra):
         places.append({"type": kind, "x": int(x), "y": int(y),
                        "biome": extra.pop("biome", None) or biome_at(x, y), **extra})
+
+    # (the fair's farms and windmills, prairie_fair.py: the fair's, no places of their
+    # own; the others keep their middles and their names)
+    x0, y0, x1, y1 = FAIR_LAND
+    props = [p for p in props if not (x0 < p[1] < x1 and y0 < p[2] < y1)]
+    landmarks = [m for m in landmarks if not (x0 < m[1] < x1 and y0 < m[2] < y1)]
 
     # The landmarks, by place (a line's ends: kept apart, ENDS)
     by_place = {}
