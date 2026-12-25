@@ -1,5 +1,6 @@
-import { Vector3 } from "three";
+import { Color, Scene, Vector2, Vector3 } from "three";
 import {
+  HubMirror,
   MIRROR_HEIGHT,
   MIRROR_WIDTH,
   mirrorSize,
@@ -72,5 +73,50 @@ describe("Rétroviseur des découvertes", () => {
       expect(Math.abs(width / height - aspect)).toBeLessThan(0.03);
     }
     expect(mirrorSize(1)).toEqual({ width: 126, height: 126 });
+  });
+
+  it("keeps its target's size while materials are compiled for it", () => {
+    const mirror = new HubMirror(1);
+    const target = mirror.renderTarget;
+    let freed = 0;
+    target.addEventListener("dispose", () => freed++);
+    const renderer = {
+      getClearColor: (out: Color) => out,
+      getClearAlpha: () => 1,
+      getSize: (out: Vector2) => out.set(800, 600),
+      setClearColor: () => undefined,
+      setRenderTarget: () => undefined,
+      setViewport: () => undefined,
+      clear: () => undefined,
+      render: () => undefined,
+    } as unknown as Parameters<HubMirror["render"]>[0];
+    const frame = (busy: boolean) =>
+      mirror.render(
+        renderer,
+        new Scene(),
+        new Color(),
+        { x: 0, y: 0, z: 0, radius: 5 },
+        { left: 0, top: 0, width: 200, height: 200 } as DOMRect,
+        { left: 0, top: 0 } as DOMRect,
+        10,
+        16,
+        true,
+        () => 0,
+        undefined,
+        undefined,
+        busy
+      );
+    mirror.watch(0, 1000, 0);
+    frame(true);
+    expect([target.width, target.height]).toEqual([
+      MIRROR_WIDTH,
+      MIRROR_HEIGHT,
+    ]);
+    expect(freed).toBe(0);
+    // (not stretched meanwhile: the camera has the frame's shape)
+    expect(mirror.camera.aspect).toBe(1);
+    frame(false);
+    expect([target.width, target.height]).toEqual([126, 126]);
+    expect(freed).toBe(1);
   });
 });

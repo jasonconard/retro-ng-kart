@@ -7157,7 +7157,8 @@ export class HubService implements HubDebugHost {
       this.fps >= MIRROR_MIN_FPS,
       groundAt,
       blocked,
-      () => this.compileWatch.lap("découverte : image")
+      () => this.compileWatch.lap("découverte : image"),
+      this.compileQueue !== null
     );
   }
 

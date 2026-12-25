@@ -370,7 +370,9 @@ export class HubMirror {
     /** A building's footprint at (x, y) (map px): a place's camera not turned into it */
     blocked?: (x: number, y: number) => boolean,
     /** Told when its image is drawn (the slow frames' detail: the image, the frame) */
-    drawn?: () => void
+    drawn?: () => void,
+    /** Materials are being compiled for its target: its size kept */
+    busy = false
   ) {
     if (!this.watching) {
       return;
@@ -387,13 +389,20 @@ export class HubMirror {
     const camera = this.camera;
     // (the frame's shape: its image and its camera the same, not stretched)
     const size = mirrorSize(slot.width / slot.height);
+    const aspect = size.width / size.height;
+    if (camera.aspect !== aspect) {
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      this.drawn = false;
+    }
+    // (materials being compiled for its target: a new size lets its depth texture go
+    // under them, WebGPU refuses their pipelines. Its size kept until they are done:
+    // the camera has the frame's shape already, the image is not stretched)
     if (
-      size.width !== this.target.width ||
-      size.height !== this.target.height
+      !busy &&
+      (size.width !== this.target.width || size.height !== this.target.height)
     ) {
       this.target.setSize(size.width, size.height);
-      camera.aspect = size.width / size.height;
-      camera.updateProjectionMatrix();
       this.drawn = false;
     }
     if (!this.drawn || (fresh && this.frames % this.every === 0)) {
