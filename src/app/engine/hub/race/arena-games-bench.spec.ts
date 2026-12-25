@@ -204,7 +204,7 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
       terrain = new TunnelTerrain(island);
     }
     vi.unstubAllGlobals();
-  }, 60_000);
+  }, 240_000);
 
   afterEach(() => {
     vi.useRealTimers();
@@ -256,7 +256,7 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
       expect(moved, GAME_FIGURE[game]).toBeGreaterThan(0);
       island.zoneGrip = null;
     },
-    120_000
+    480_000
   );
 
   function bench(

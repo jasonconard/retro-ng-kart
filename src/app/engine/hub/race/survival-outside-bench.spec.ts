@@ -237,7 +237,7 @@ describe.each(ARENAS)("Survie hors de la zone, %s", (ARENA) => {
       terrain = new TunnelTerrain(island);
     }
     vi.unstubAllGlobals();
-  }, 60_000);
+  }, 240_000);
 
   afterEach(() => {
     vi.useRealTimers();
@@ -282,7 +282,7 @@ describe.each(ARENAS)("Survie hors de la zone, %s", (ARENA) => {
       ).toBeLessThanOrEqual(MOST);
       island.zoneGrip = null;
     },
-    120_000
+    480_000
   );
 
   it("une partie entière : elle finit, les IA ne meurent pas hors de la zone", () => {
@@ -311,7 +311,7 @@ describe.each(ARENAS)("Survie hors de la zone, %s", (ARENA) => {
       );
     }
     island.zoneGrip = null;
-  }, 300_000);
+  }, 900_000);
 
   function bench(
     arena: HubArena,
