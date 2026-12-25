@@ -196,7 +196,7 @@ const OIL_GLINT_COLOR = 0x9c_f4_ff;
  * height an object reaches a kart, how fast a shot goes back to the track's height
  */
 const BUBBLE = { radius: 7.5, touch: 13, swell: 350, bob: 1.6 } as const;
-const BUBBLE_INK = 0x5a_35_a8;
+const BUBBLE_INK = 0x34_1c_74;
 const BUBBLE_POTION = 0x5f_d8_5a;
 const INK_PUFF = 0x4a_2c_90;
 const WATER_REACH = 24;
@@ -2881,7 +2881,7 @@ export class Powers {
     const { ball, shell, [kind]: inside } = this.bubbles;
     const mesh = new Mesh(ball, inside);
     const skin = new Mesh(ball, shell);
-    skin.scale.setScalar(1.22);
+    skin.scale.setScalar(1.12);
     mesh.add(skin);
     return mesh;
   }

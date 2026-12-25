@@ -638,6 +638,7 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.deep.progress":
     "Chests: {chests}/{allChests} · Pages: {pages}/{allPages}",
   "hud.deep.best": "Pearl round: {time} s",
+  "hud.deep.ink": "Ink bubble",
   "hud.deep.wayOut": "To go back up: a column of bubbles",
   "hud.deep.medal.or": "gold",
   "hud.deep.medal.argent": "silver",

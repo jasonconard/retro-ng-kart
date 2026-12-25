@@ -211,7 +211,13 @@
         [class.arena-power-up]="bombIsMine(race)"
         [class.arena-power-paint]="race.battle?.gameId === 'paint'"
         [power]="race.power"
-        [label]="race.boss?.gong ? ('hud.boss.rocket' | t) : null"
+        [label]="
+          race.boss?.gong
+            ? ('hud.boss.rocket' | t)
+            : race.power === 'oil' && hub.inDeep()
+              ? ('hud.deep.ink' | t)
+              : null
+        "
         [uses]="race.powerUses"
         [rolling]="race.powerRolling"
         [keyHint]="!isTouchScreen"

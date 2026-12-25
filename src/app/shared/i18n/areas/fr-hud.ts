@@ -656,6 +656,7 @@ export const FR_HUD = {
   "hud.deep.progress":
     "Coffres : {chests}/{allChests} · Pages : {pages}/{allPages}",
   "hud.deep.best": "Ronde des perles : {time} s",
+  "hud.deep.ink": "Bulle d'encre",
   "hud.deep.wayOut": "Pour remonter : une colonne de bulles",
   "hud.deep.medal.or": "or",
   "hud.deep.medal.argent": "argent",
