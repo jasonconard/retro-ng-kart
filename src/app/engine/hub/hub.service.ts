@@ -168,6 +168,8 @@ import {
 import { HubStreets } from "./hub-streets";
 import { HubTraffic } from "./traffic/hub-traffic";
 import type { Obstacle, TrafficKart } from "./traffic/traffic-sim";
+import { Interiors } from "./interiors/interior-plan";
+import type { InteriorPlan } from "./interiors/interior-plan";
 import { TunnelTerrain, mouthPull, tunnelFloorAt } from "./hub-tunnels";
 import { Notice, NoticeService } from "./notices/notice.service";
 import { noticeSound } from "./notices/notice-sounds";
@@ -5887,6 +5889,59 @@ export class HubService implements HubDebugHost {
     return at && atCityStart(at.u, at.v)
       ? (this.island?.info.sites.find((site) => site.id === CITY_RACE) ?? null)
       : null;
+  }
+
+  /** Les plans des lieux couverts (interiors/interior-plan.ts), faits à la demande */
+  private interiors: { island: Island; plans: Interiors } | null = null;
+
+  /** Le plan du lieu couvert où est le kart, pour la minimap ; null : dehors */
+  interior(): InteriorPlan | null {
+    const { island, player } = this;
+    if (!island || !player || island.info.id !== "island1") {
+      return null;
+    }
+    if (this.interiors?.island !== island) {
+      const { station, mothership, tunnels, halls } = island.info;
+      const floor = (x: number, y: number, level: number) =>
+        this.terrain?.platforms?.floor(x, y, level) ?? null;
+      this.interiors = {
+        island,
+        plans: new Interiors({
+          tunnels: tunnels ?? [],
+          halls: halls ?? [],
+          ground: island,
+          volumes: [
+            ...(station
+              ? [
+                  {
+                    id: "station",
+                    box: station.box,
+                    low: station.z,
+                    high: station.volume[1],
+                    floor,
+                    exits: [
+                      { x: station.teleporter[0], y: station.teleporter[1] },
+                    ],
+                  },
+                ]
+              : []),
+            ...(mothership
+              ? [
+                  {
+                    id: "vaisseau",
+                    box: mothership.box,
+                    low: mothership.z,
+                    high: mothership.z + 400,
+                    floor,
+                    exits: [{ x: mothership.iris[0], y: mothership.iris[1] }],
+                  },
+                ]
+              : []),
+          ],
+        }),
+      };
+    }
+    return this.interiors.plans.at(player.x, player.y, player.h);
   }
 
   /** Le kart au fond, pour les cartes ; null : il est sur l'île */

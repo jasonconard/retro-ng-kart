@@ -1,0 +1,122 @@
+import { Injectable, computed, inject, signal } from "@angular/core";
+import { BossId } from "../../../engine/hub/boss/boss-catalog";
+import { BossService } from "../../../engine/hub/boss/boss.service";
+import {
+  arenaEntry,
+  islandBossArenas,
+} from "../../../engine/hub/boss/kraken-cove";
+import {
+  CARNET_PLACES,
+  CARNET_REGIONS,
+} from "../../../engine/hub/carnet/carnet-catalog";
+import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
+import { CHALLENGES } from "../../../engine/hub/challenges/challenge-catalog";
+import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
+import { DeepService } from "../../../engine/hub/deep/deep.service";
+import { HubService } from "../../../engine/hub/hub.service";
+import { ProgressionService } from "../../../engine/hub/progression/progression.service";
+import {
+  SCHOOL_NAME,
+  SCHOOL_SITE,
+} from "../../../engine/hub/school/exam-specs";
+import { I18nService } from "../../../shared/i18n/i18n.service";
+import { MapPoi, challengePois, islandPois, loadHiddenKinds } from "./map-poi";
+import { secretPois } from "./map-secrets";
+
+/**
+ * Les points de l'île, les mêmes sur la grande carte et sur la minimap : ce qui est
+ * ouvert, ce qui est trouvé, ce que la légende cache.
+ */
+@Injectable({ providedIn: "root" })
+export class MapPointsService {
+  private readonly hub = inject(HubService);
+  private readonly i18n = inject(I18nService);
+  private readonly carnet = inject(CarnetService);
+  private readonly challenges = inject(ChallengeService);
+  private readonly bosses = inject(BossService);
+  private readonly deep = inject(DeepService);
+  private readonly progression = inject(ProgressionService);
+
+  /** Les genres que la légende cache */
+  readonly hidden = signal(loadHiddenKinds());
+
+  /** The island's points, and the challenges' starts (to do, or won: a medal) */
+  readonly pois = computed(() => {
+    const info = this.hub.islandInfo();
+    if (!info) {
+      return [];
+    }
+    const medals = this.challenges.medals();
+    const starts: MapPoi[] = CHALLENGES.flatMap((challenge) => {
+      const start = this.challenges.startOf(challenge);
+      return start
+        ? [
+            {
+              id: `challenge-${challenge.id}`,
+              kind: medals[challenge.id] > 0 ? "won" : "todo",
+              name: challenge.name,
+              x: start.x,
+              y: start.y,
+              rank: 1,
+            } satisfies MapPoi,
+          ]
+        : [];
+    });
+    // (the bosses' arenas open: their zone's 3 challenges in bronze)
+    const unlocked = this.bosses.unlocked();
+    const bosses: MapPoi[] = islandBossArenas(info)
+      .filter((arena) => unlocked.includes(arena.id as BossId))
+      .map((arena) => ({
+        id: `boss-${arena.id}`,
+        kind: "boss",
+        name: arena.name,
+        ...arenaEntry(arena),
+        rank: 1,
+      }));
+    // (the weapons school, the relays open: étapes 2 and 3 of the challenges)
+    const open = this.progression.openRelays();
+    const relays = CARNET_REGIONS.flatMap((region) => {
+      const at = open.has(region.id)
+        ? this.progression.relayOf(region.id)
+        : null;
+      return at
+        ? [
+            {
+              zone: region.id,
+              name: this.i18n.t("island.map.relayName", { name: region.name }),
+              ...at,
+            },
+          ]
+        : [];
+    });
+    const places = challengePois(
+      {
+        x: SCHOOL_SITE.x,
+        y: SCHOOL_SITE.y,
+        name:
+          this.i18n.language() === "en"
+            ? this.i18n.t("island.map.kind.school")
+            : SCHOOL_NAME,
+      },
+      relays
+    );
+    const found = this.carnet.places();
+    const pois = islandPois(info, undefined, (place) => place in found);
+    const secrets =
+      info.id === "island1"
+        ? secretPois(
+            found,
+            this.deep.zones(),
+            this.i18n.language() === "en",
+            CARNET_PLACES
+          )
+        : [];
+    return [...pois, ...secrets, ...bosses, ...places, ...starts];
+  });
+
+  /** The challenge followed: its start's id among the points */
+  readonly trackedId = computed(() => {
+    const tracked = this.challenges.tracked();
+    return tracked ? `challenge-${tracked.id}` : null;
+  });
+}
