@@ -68,7 +68,7 @@ function place(
   from: number,
   [x, y, z]: readonly [number, number, number],
   turn: number,
-  size = 1,
+  size = 1
 ) {
   b.resize(from, size);
   b.turn(from, [0, 0, 0], turn);
@@ -87,7 +87,7 @@ function crenels(
   [cx, cy, z]: Vec,
   r: number,
   count: number,
-  size: number,
+  size: number
 ) {
   for (let k = 0; k < count; k++) {
     const a = ((k + 0.5) / count) * TURN;
@@ -97,7 +97,7 @@ function crenels(
       size,
       size * 0.9,
       a,
-      pick(SAND, k),
+      pick(SAND, k)
     );
   }
 }
@@ -110,7 +110,7 @@ function flag(b: LowPolyBuilder, [x, y, z]: Vec, tall: number, tint: string) {
     [x, y, z + tall * 0.55],
     [x + tall * 0.6, y + 1.5, z + tall * 0.78],
     tint,
-    true,
+    true
   );
 }
 
@@ -120,7 +120,7 @@ function pate(
   c: Vec,
   r: number,
   tall: number,
-  far: boolean,
+  far: boolean
 ) {
   const from = b.vertexCount;
   const sides = far ? 8 : 18;
@@ -139,7 +139,7 @@ function pate(
     sides,
     (j, k) =>
       j === 5 ? pick(ROAD, k) : sandAt(c[2] + rows[j][1], j * 3 + (k % 2)),
-    (a, j) => (far || j > 2 ? 1 : 1 + 0.018 * Math.cos(a * 9)),
+    (a, j) => (far || j > 2 ? 1 : 1 + 0.018 * Math.cos(a * 9))
   );
   b.shift(from, c[0], c[1]);
   b.lift(from, c[2]);
@@ -149,7 +149,7 @@ function pate(
       [c[0], c[1], c[2] + tall],
       r * 0.84,
       Math.max(5, Math.round(r / 3.4)),
-      Math.max(3.4, r * 0.2),
+      Math.max(3.4, r * 0.2)
     );
   }
 }
@@ -221,7 +221,7 @@ function sandWay(b: LowPolyBuilder, way: BeachWay, far: boolean) {
       b,
       [edge(k, 1, 0), edge(k, -1, 0), edge(n, -1, 0), edge(n, 1, 0)],
       pick(ROAD, k),
-      pick(ROAD, k + 1),
+      pick(ROAD, k + 1)
     );
     for (const s of [1, -1]) {
       if (way === RING) {
@@ -298,7 +298,7 @@ function castleModel(far: boolean): BufferGeometry {
         [0.6, TOP + 118],
       ],
       far ? 6 : 14,
-      (j, k) => pick((j + k) % 2 ? ["#d99a4e"] : ["#c98840"], k),
+      (j, k) => pick((j + k) % 2 ? ["#d99a4e"] : ["#c98840"], k)
     );
     if (far) {
       return;
@@ -310,7 +310,7 @@ function castleModel(far: boolean): BufferGeometry {
         [Math.cos(a) * 43.5, Math.sin(a) * 43.5, TOP + 14 + (k % 3) * 4],
         a,
         4,
-        11,
+        11
       );
       fan(
         b,
@@ -320,7 +320,7 @@ function castleModel(far: boolean): BufferGeometry {
           TOP + 24 - (k % 2) * 7,
         ],
         a + 0.52,
-        5 + (k % 3),
+        5 + (k % 3)
       );
     }
     for (const a of [0.9, 2.6, 4.2, 5.7]) {
@@ -333,7 +333,7 @@ function castleModel(far: boolean): BufferGeometry {
     fan(b, [dx * (WALL + 0.8), dy * (WALL + 0.8), LEVEL + 28], door, 8);
     // L'entrée de la rampe : deux bâtons de glace, une guirlande de fanions
     const posts = [1, -1].map((s) =>
-      beside(RAMP.line, 1, s, RAMP.half + BEACH_RIM + 4),
+      beside(RAMP.line, 1, s, RAMP.half + BEACH_RIM + 4)
     );
     const [p, q] = posts.map(([x, y]) => here(x, y, LEVEL + 33));
     for (const [n, one] of [p, q].entries()) {
@@ -366,7 +366,7 @@ function plastic(
   way: BeachWay,
   tints: readonly string[],
   thick: number,
-  lift: number,
+  lift: number
 ) {
   const { line, half } = way;
   const out = half + BEACH_RIM;
@@ -379,7 +379,7 @@ function plastic(
     quad(
       b,
       [spot(k, 1, 0), spot(k, -1, 0), spot(k + 1, -1, 0), spot(k + 1, 1, 0)],
-      pick(tints, k),
+      pick(tints, k)
     );
     quad(
       b,
@@ -389,12 +389,12 @@ function plastic(
         spot(k + 1, 1, -thick),
         spot(k + 1, -1, -thick),
       ],
-      RED[1],
+      RED[1]
     );
     // Ses bords relevés
     for (const s of [1, -1]) {
       const railed = rails.some(
-        ([a, c, sides]) => k >= a && k < c && sides & (s > 0 ? 1 : 2),
+        ([a, c, sides]) => k >= a && k < c && sides & (s > 0 ? 1 : 2)
       );
       // (ses bords montent avec elle)
       const rise = (n: number) =>
@@ -431,7 +431,7 @@ function shovelModel(far: boolean): BufferGeometry {
       HANDLE,
       [...Array(6).fill(RED[0]), ...Array(3).fill(CREAM[0])],
       3,
-      0.25,
+      0.25
     );
     plastic(b, BLADE, [YELLOW[0], YELLOW[1]], 2.4, 0.3);
     // Le sable qui cale la lame
@@ -458,7 +458,7 @@ function shovelModel(far: boolean): BufferGeometry {
         here(x - 1, y - half - 7, ROOT),
         here(x - 1, y - half - 3, z - 2),
       ],
-      SAND[1],
+      SAND[1]
     );
     // La poignée, à cheval sur le mur : deux bouts ronds qui dépassent sous la voie
     b.prism(local(98, -94, 38.4), local(98, -46, 38.4), 5, 5, 8, YELLOW[0]);
@@ -482,7 +482,7 @@ function toysModel(far: boolean): BufferGeometry {
           3.6,
           5.4,
           7,
-          pick(BLUE, k),
+          pick(BLUE, k)
         );
         b.blob(here(x, y - 8, LEVEL - 1), 12, 5, SAND[k % 4], 0.12);
       }
@@ -497,7 +497,7 @@ function toysModel(far: boolean): BufferGeometry {
       11,
       8,
       8,
-      YELLOW[0],
+      YELLOW[0]
     );
     b.blob(tip, 9, 9, YELLOW[1], 0.03);
 
@@ -527,7 +527,7 @@ function toysModel(far: boolean): BufferGeometry {
             ? YELLOW[k % 2]
             : j === 9
               ? pick(SAND, k)
-              : RED[k % 2],
+              : RED[k % 2]
     );
     if (!far) {
       // (une étoile de mer peinte de chaque côté)
@@ -551,7 +551,7 @@ function toysModel(far: boolean): BufferGeometry {
             p(k),
             p(k + 1),
             "#f08a3c",
-            true,
+            true
           );
         }
       }
@@ -593,7 +593,7 @@ function towelModel(): BufferGeometry {
           flat(u(k + 1), -across),
           flat(u(k), -across),
         ],
-        tint,
+        tint
       );
     }
     // Les franges, aux deux bouts
@@ -605,7 +605,7 @@ function towelModel(): BufferGeometry {
           flat(s * along, v + 1.4),
           flat(s * (along + 7), v + (k % 3) - 1),
           CREAM[k % 2],
-          true,
+          true
         );
       }
     }
@@ -618,14 +618,14 @@ function towelModel(): BufferGeometry {
         ring(sun, k, 0.9),
         ring(sun, k + 1, 0.9),
         YELLOW[0],
-        true,
+        true
       );
       b.tri(
         flat(0, 0, 1.1),
         ring(12, k, 1.1),
         ring(12, k + 1, 1.1),
         RED[0],
-        true,
+        true
       );
       if (k % 2 === 0) {
         b.tri(
@@ -633,7 +633,7 @@ function towelModel(): BufferGeometry {
           ring(sun + 2, k + 0.7, 0.8),
           ring(sun + 13, k, 0.8),
           "#f39a3a",
-          true,
+          true
         );
       }
     }
@@ -674,7 +674,7 @@ function person(b: LowPolyBuilder, pose: Pose, n: number, hat?: string) {
       0.5,
       0.4,
       5,
-      skin,
+      skin
     );
   }
   b.prism([0, 0, 3.6 + low], [0, 0, 5 + low], 1.5, 1.4, 7, suit);
@@ -685,7 +685,7 @@ function person(b: LowPolyBuilder, pose: Pose, n: number, hat?: string) {
     1.55,
     1.2,
     pick([DARK, "#c98b3a", "#2f2723"], n),
-    0.08,
+    0.08
   );
   if (hat) {
     b.prism([0, 0, 10 + low], [0, 0, 10.3 + low], 2.8, 2.7, 9, hat);
@@ -728,7 +728,7 @@ function campsModel(): BufferGeometry {
           b,
           n % 3 ? "debout" : "assis",
           n + 5,
-          n % 3 ? STRAW[0] : undefined,
+          n % 3 ? STRAW[0] : undefined
         );
         b.turn(other, [0, 0, 0], n);
         b.shift(other, 3, -6);
@@ -770,7 +770,7 @@ function cabinsModel(): BufferGeometry {
             12.4 / 6,
             tall,
             0,
-            k % 2 ? CREAM[1] : tint,
+            k % 2 ? CREAM[1] : tint
           );
         }
       }
@@ -793,7 +793,7 @@ function cabinsModel(): BufferGeometry {
           [w, s * 6.8, tall],
           [0, s * 6.8, ridge - 0.6],
           CREAM[0],
-          true,
+          true
         );
       }
       // La porte, son cœur découpé, une marche, une lampe
@@ -806,7 +806,7 @@ function cabinsModel(): BufferGeometry {
         b,
         from,
         [x, y, LEVEL - 0.6],
-        (GROUND.cabins[n][2] * Math.PI) / 180,
+        (GROUND.cabins[n][2] * Math.PI) / 180
       );
     }
   }, 347);
@@ -857,7 +857,7 @@ function barModel(far: boolean): BufferGeometry {
         ],
         far ? 7 : 16,
         (j, n) => pick(STRAW, n * 2 + j + k),
-        (a, j) => (j === 0 ? 1 + 0.05 * Math.cos(a * 8 + k) : 1),
+        (a, j) => (j === 0 ? 1 + 0.05 * Math.cos(a * 8 + k) : 1)
       );
       lathe(
         b,
@@ -866,7 +866,7 @@ function barModel(far: boolean): BufferGeometry {
           [r, z0],
         ],
         far ? 7 : 16,
-        () => STRAW[1],
+        () => STRAW[1]
       );
     }
     if (!far) {
@@ -877,7 +877,7 @@ function barModel(far: boolean): BufferGeometry {
           1.3,
           1,
           6,
-          pick(WOOD, a * 3),
+          pick(WOOD, a * 3)
         );
       }
       // Le comptoir rond, ouvert derrière
@@ -889,7 +889,7 @@ function barModel(far: boolean): BufferGeometry {
           5.2,
           8,
           a,
-          pick(WOOD, k),
+          pick(WOOD, k)
         );
         b.box(
           [Math.cos(a) * 14.6, Math.sin(a) * 14.6, 7],
@@ -897,7 +897,7 @@ function barModel(far: boolean): BufferGeometry {
           5.4,
           0.8,
           a,
-          WOOD[2],
+          WOOD[2]
         );
         if (k % 4 === 1) {
           b.prism(
@@ -906,7 +906,7 @@ function barModel(far: boolean): BufferGeometry {
             0.7,
             1,
             6,
-            pick([YELLOW[0], "#e8743c", "#8fd0c0"], k),
+            pick([YELLOW[0], "#e8743c", "#8fd0c0"], k)
           );
         }
       }
@@ -926,7 +926,7 @@ function barModel(far: boolean): BufferGeometry {
           1.1,
           0.8,
           5,
-          WOOD[1],
+          WOOD[1]
         );
         continue;
       }
@@ -950,7 +950,7 @@ function barModel(far: boolean): BufferGeometry {
         0.7,
         0.7,
         5,
-        WOOD[1],
+        WOOD[1]
       );
       b.prism(
         [c[0], c[1], LEVEL + 6],
@@ -958,7 +958,7 @@ function barModel(far: boolean): BufferGeometry {
         3.4,
         3.4,
         9,
-        WOOD[2],
+        WOOD[2]
       );
       for (const s of [1, -1]) {
         const one = b.vertexCount;
@@ -980,7 +980,7 @@ function smallModel(): BufferGeometry {
         7,
         6.4,
         0,
-        k % 2 ? CREAM[0] : "#f08aa0",
+        k % 2 ? CREAM[0] : "#f08aa0"
       );
     }
     b.box([0, 0, 8.8], 15.6, 8, 0.8, 0, CREAM[0]);
@@ -1007,7 +1007,7 @@ function smallModel(): BufferGeometry {
       from,
       [VENDOR.x, VENDOR.y, VENDOR.z],
       VENDOR.turn,
-      VENDOR.tall / 11.6,
+      VENDOR.tall / 11.6
     );
     // La chaise du maître-nageur, et lui dessus, une bouée au montant
     const chair = b.vertexCount;
@@ -1019,7 +1019,7 @@ function smallModel(): BufferGeometry {
           0.8,
           0.7,
           5,
-          CREAM[1],
+          CREAM[1]
         );
       }
       b.prism([5, s * 4.6, 5], [5, s * -4.6, 5], 0.5, 0.5, 5, CREAM[0]);
@@ -1088,14 +1088,14 @@ export const bannerModel = (): BufferGeometry =>
         at(p, -h0),
         at(q, -h1),
         k % 4 < 2 ? RED[0] : CREAM[0],
-        true,
+        true
       );
       b.tri(
         at(p, h0),
         at(q, -h1),
         at(q, h1),
         k % 4 < 2 ? RED[0] : CREAM[0],
-        true,
+        true
       );
     }
   }, 359);
@@ -1117,7 +1117,7 @@ export const ballModel = (): BufferGeometry =>
 const mast = (): BufferGeometry =>
   lowPoly(
     (b) => b.prism([0, 0, MAST.foot], [0, 0, MAST.top], 1.8, 1.2, 6, CREAM[0]),
-    373,
+    373
   );
 
 export const beachModels = {

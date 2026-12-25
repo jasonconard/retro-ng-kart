@@ -123,5 +123,5 @@ export const PLACE_HINTS: Readonly<Record<string, string>> = {
   "cote-noire": "Une plage de la couleur de la nuit",
   "village-perche": "Deux grands yeux au-dessus de la forêt",
   "grand-barrage": "Des souches taillées comme des crayons",
-  "chateau-de-sable": "Quelqu'un a oublié sa pelle, et quelle pelle",
+  "chateau-de-sable": "Un enfant géant a oublié sa pelle",
 };

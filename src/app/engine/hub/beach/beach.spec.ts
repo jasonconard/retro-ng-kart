@@ -98,7 +98,7 @@ describe("La Plage du Château de sable", () => {
       drivers[0],
       from,
       wayTo(from, goal),
-      {},
+      {}
     );
     racer.accelerationLevel = 0;
     const h = at[2] ?? island.heightAt(racer.x, racer.y);
@@ -115,7 +115,7 @@ describe("La Plage du Château de sable", () => {
       limit = 9000,
       pace = 1,
       near = 26,
-    }: { limit?: number; pace?: number; near?: number } = {},
+    }: { limit?: number; pace?: number; near?: number } = {}
   ) => {
     // (un point tous les 6 px : il vise toujours un peu plus loin sur sa route)
     const spots = points.slice(1).flatMap(([x, y], k) => {
@@ -158,7 +158,7 @@ describe("La Plage du Château de sable", () => {
         racer,
         Math.abs(off) > 28 && racer.speed > 1
           ? MoveAction.no_move
-          : MoveAction.go_forward,
+          : MoveAction.go_forward
       );
       service.rotate(
         racer,
@@ -166,7 +166,7 @@ describe("La Plage du Château de sable", () => {
           ? RotateDirection.front
           : off > 0
             ? RotateDirection.left
-            : RotateDirection.right,
+            : RotateDirection.right
       );
       terrain.follow(racer.x, racer.y, racer.h, racer.airborne);
       const before = racer.h;
@@ -246,7 +246,7 @@ describe("La Plage du Château de sable", () => {
           r,
           own: ["chateau-de-sable", "terriers"],
         }).filter((one) => one !== "terrier-plage"),
-        `${dx}, ${dy}`,
+        `${dx}, ${dy}`
       ).toEqual([]);
     }
     expect(beachNpcs().map((npc) => npc.id)).toEqual([VENDOR.id]);
@@ -297,7 +297,7 @@ describe("La Plage du Château de sable", () => {
     expect(told[1].at(-1), said).toMatch(/gagne|serviette/);
     expect(
       Object.values(told).filter((one) => one.includes("gagne")).length,
-      said,
+      said
     ).toBeGreaterThan(1);
     expect(told[0.2], said).not.toContain("gagne");
   });
@@ -315,7 +315,7 @@ describe("La Plage du Château de sable", () => {
         ...every(BLADE.line.slice(4)),
         at(600, -70),
       ],
-      { limit: 6000, pace: 0.5 },
+      { limit: 6000, pace: 0.5 }
     );
     expect(run.done, where(run)).toBe(true);
     expect(run.events).toEqual([]);
@@ -326,7 +326,7 @@ describe("La Plage du Château de sable", () => {
           ...every(back(HANDLE.line.slice(0, -2)), 4),
           ...spin(262, 200),
         ],
-        { limit: 40_000, pace },
+        { limit: 40_000, pace }
       );
       expect(up.done, `${pace} : ${where(up)}`).toBe(true);
       expect(up.slow, `${pace} : ${up.stuck}`).toBeLessThan(3);
@@ -391,7 +391,7 @@ describe("La Plage du Château de sable", () => {
           continue;
         }
         const drop = Math.abs(
-          island.heightAt(px, py) - island.heightAt(px, py + 16),
+          island.heightAt(px, py) - island.heightAt(px, py + 16)
         );
         if (drop > steep) {
           steep = drop;
@@ -418,7 +418,7 @@ describe("La Plage du Château de sable", () => {
           const long = Math.hypot(dx, dy);
           expect(
             beachSolid(x + (dy / long) * s, y - (dx / long) * s, z + 0.3),
-            `${x - BEACH.x} ${y - BEACH.y} ${s}`,
+            `${x - BEACH.x} ${y - BEACH.y} ${s}`
           ).toBe(false);
         }
       }
@@ -427,11 +427,7 @@ describe("La Plage du Château de sable", () => {
     expect(beachSolid(BEACH.x + WALL - 6, BEACH.y, LEVEL)).toBe(true);
     expect(beachSolid(BEACH.x + 70, BEACH.y, TOP)).toBe(false);
     expect(
-      beachClear(
-        { x: BEACH.x + 70, y: BEACH.y, h: TOP },
-        BEACH.x - 40,
-        BEACH.y,
-      ),
+      beachClear({ x: BEACH.x + 70, y: BEACH.y, h: TOP }, BEACH.x - 40, BEACH.y)
     ).toBeLessThan(0.5);
     for (const { x, y, r } of TOWERS) {
       for (const { line, half } of BEACH_WAYS) {
@@ -464,7 +460,7 @@ describe("La Plage du Château de sable", () => {
             (other) =>
               other.id !== id &&
               nearest(other.line, x, y).away < other.half + 5 &&
-              Math.abs(nearest(other.line, x, y).z - line[k][2]) < 6,
+              Math.abs(nearest(other.line, x, y).z - line[k][2]) < 6
           );
           expect(held, `${id} ${k} ${s}`).toBe(true);
         }
@@ -482,7 +478,7 @@ describe("La Plage du Château de sable", () => {
     for (const { line, half, id } of BEACH_WAYS) {
       for (const [x, y, z] of line) {
         expect(island.heightAt(x, y), `${id} ${x}, ${y}`).toBeLessThan(
-          z + 0.05,
+          z + 0.05
         );
         for (const prop of propsAround(island, x, y, half + 8)) {
           if (hard.test(prop.type)) {
@@ -498,7 +494,7 @@ describe("La Plage du Château de sable", () => {
         }
       }
       expect(beachSolid(...at(Math.max(x, 382), -70), LEVEL), `${x}`).toBe(
-        false,
+        false
       );
     }
     expect([...new Set(off)]).toEqual([]);
@@ -511,7 +507,7 @@ describe("La Plage du Château de sable", () => {
     for (const [n, [x, y]] of GROUND.camps.entries()) {
       const z = island.heightAt(...at(x, y));
       expect(Math.abs(z - CAMP_Z[n]), `${n} : ${z.toFixed(1)}`).toBeLessThan(
-        0.7,
+        0.7
       );
       expect(island.waterDepth(...at(x, y)), `${n}`).toBe(0);
     }
@@ -537,7 +533,7 @@ describe("La Plage du Château de sable", () => {
       const [lx, ly, lh] = LIP;
       expect(game.tick({ x: lx - 1, y: ly, h: lh, airborne: true })).toBeNull();
       expect(
-        game.tick({ x: lx + 30, y: ly, h: lh, airborne: true }),
+        game.tick({ x: lx + 30, y: ly, h: lh, airborne: true })
       ).toBeNull();
       return game.tick({ x, y, h: LEVEL, airborne: false });
     };
@@ -575,7 +571,7 @@ describe("La Plage du Château de sable", () => {
               const near = nearest(line, x, y);
               if (near.away < half - 2 && z > near.z + 1.5 && z < near.z + 17) {
                 off.add(
-                  `${name} ${id} ${(x - BEACH.x).toFixed(0)}, ${(y - BEACH.y).toFixed(0)}, +${(z - near.z).toFixed(0)}`,
+                  `${name} ${id} ${(x - BEACH.x).toFixed(0)}, ${(y - BEACH.y).toFixed(0)}, +${(z - near.z).toFixed(0)}`
                 );
               }
             }
@@ -591,7 +587,7 @@ describe("La Plage du Château de sable", () => {
     const tris = (g: BufferGeometry) =>
       (g.index?.count ?? g.getAttribute("position").count) / 3;
     const near = Object.fromEntries(
-      Object.entries(beachModels).map(([name, make]) => [name, tris(make())]),
+      Object.entries(beachModels).map(([name, make]) => [name, tris(make())])
     );
     const moving = [bannerModel(), ballModel()].map(tris);
     const far = farModels().map(tris);

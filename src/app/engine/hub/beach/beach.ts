@@ -37,7 +37,7 @@ export class Beach {
   /** La caméra ramenée hors des murs : (x, y) monde, y au nord */
   keepCamera(
     kart: { x: number; y: number; h: number },
-    at: { x: number; y: number },
+    at: { x: number; y: number }
   ) {
     const k = this.on ? beachClear(kart, at.x, -at.y) : 1;
     if (k < 1) {

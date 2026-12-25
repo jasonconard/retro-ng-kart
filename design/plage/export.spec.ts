@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { type BufferGeometry, Mesh, Quaternion, Scene, Vector3 } from "three";
 import { Beach } from "./beach";
 
@@ -40,7 +41,7 @@ it("dump", async () => {
   const [scene, far] = [new Scene(), new Scene()];
   const beach = new Beach();
   beach.build(scene, far, 2600);
-  beach.render(5, 17100, 18830, new Quaternion());
+  beach.render(5, 17_100, 18_830, new Quaternion());
   fs.writeFileSync(`${dir}plage.json`, JSON.stringify(dump(scene)));
   const [other, away] = [new Scene(), new Scene()];
   const two = new Beach();

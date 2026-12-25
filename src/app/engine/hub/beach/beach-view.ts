@@ -52,7 +52,7 @@ export function beachGlows(): Glow[] {
         size: 40,
         color: "#ffe28a",
         beat: "feu",
-      })),
+      }))
     ),
     // (la grande bougie du donjon : le repère)
     {
@@ -87,7 +87,7 @@ export function beachGlows(): Glow[] {
               color: ["#ff8a5a", "#ffd062", "#ff6f7d", "#9fe0b0"][k % 4],
               beat: "lave",
             },
-          ],
+          ]
     ),
     {
       x: BAR.x,
@@ -125,7 +125,7 @@ export class BeachView extends ShoreView {
     scene: Scene,
     farScene: Scene,
     reach: number,
-    private readonly leap: ShovelLeap,
+    private readonly leap: ShovelLeap
   ) {
     const small: readonly string[] = BEACH_SMALL;
     const made = (little: boolean) =>

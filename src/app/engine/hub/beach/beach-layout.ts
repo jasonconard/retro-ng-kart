@@ -81,8 +81,8 @@ function rampLine(): Point3[] {
       round(
         from + a,
         ramp + (ring - ramp) * s,
-        low + (top - low) * climbed(a * RAD * ramp, long),
-      ),
+        low + (top - low) * climbed(a * RAD * ramp, long)
+      )
     );
   }
   return out;
@@ -98,13 +98,13 @@ export const RING: BeachWay = {
   half: castle.half,
   // (fermé à l'est, loin de la rampe et de la pelle)
   line: Array.from({ length: 360 / TURN_STEP + 1 }, (_, k) =>
-    round(k * TURN_STEP, castle.ring, TOP),
+    round(k * TURN_STEP, castle.ring, TOP)
   ),
 };
 const straight = (way: number[][], step: number) =>
   smooth(
     way.map(([x, y, z]) => [...onMap(x, y), z]),
-    step,
+    step
   );
 export const HANDLE: BeachWay = {
   id: "plage-manche",
@@ -130,8 +130,8 @@ export const TOWEL = {
 export const TRAILS = ground.trails.map((line) =>
   smooth(
     line.map(([x, y]) => [...onMap(x, y), 0]),
-    22,
-  ).map(([x, y]) => [x, y] as const),
+    22
+  ).map(([x, y]) => [x, y] as const)
 );
 
 // ---- Les garde-corps ----
@@ -227,19 +227,18 @@ const post = (x: number, y: number, r: number, tall: number): Round => ({
   top: LEVEL + tall,
 });
 export const TOWERS: readonly Round[] = ground.towers.map(([x, y, r, tall]) =>
-  post(x, y, r, tall),
+  post(x, y, r, tall)
 );
 export const BUCKET = post(ground.bucket.x, ground.bucket.y, 36, 72);
 export const TINES: readonly Round[] = Array.from(
   { length: ground.rake.tines },
-  (_, k) =>
-    post(ground.rake.from + k * ground.rake.every, ground.rake.y, 5, 60),
+  (_, k) => post(ground.rake.from + k * ground.rake.every, ground.rake.y, 5, 60)
 );
 export const BAR = post(ground.bar.x, ground.bar.y, 17, 30);
 export const ICE = post(ground.ice.x, ground.ice.y, 8, 16);
 export const CHAIR = post(ground.chair.x, ground.chair.y, 7, 26);
 export const CABINS: readonly Round[] = ground.cabins.map(([x, y]) =>
-  post(x, y, 9, 24),
+  post(x, y, 9, 24)
 );
 const ROUNDS = [...TOWERS, BUCKET, ...TINES, BAR, ICE, CHAIR, ...CABINS];
 
@@ -293,14 +292,14 @@ function under({ line, half }: BeachWay, x: number, y: number, h: number) {
 export const beachBlocks = (
   racer: Pick<Racer, "x" | "y" | "h">,
   x: number,
-  y: number,
+  y: number
 ) => beachSolid(x, y, racer.h) && !beachSolid(racer.x, racer.y, racer.h);
 
 /** La caméra ramenée devant un mur : la part du chemin (0..1) du kart à elle */
 export function beachClear(
   kart: { x: number; y: number; h: number },
   x: number,
-  y: number,
+  y: number
 ): number {
   if (Math.abs(kart.x - CX) > 700 || Math.abs(kart.y - CY) > 440) {
     return 1;
@@ -312,7 +311,7 @@ export function beachClear(
       beachSolid(
         kart.x + (x - kart.x) * t,
         kart.y + (y - kart.y) * t,
-        kart.h + 14 * t,
+        kart.h + 14 * t
       )
     ) {
       return Math.max(0.12, (k - 2.5) / steps);
