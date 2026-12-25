@@ -14,6 +14,7 @@ import { CHALLENGES } from "../../../engine/hub/challenges/challenge-catalog";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import { DeepService } from "../../../engine/hub/deep/deep.service";
 import { HubService } from "../../../engine/hub/hub.service";
+import { MUSEUM } from "../../../engine/hub/museum/museum-layout";
 import { ProgressionService } from "../../../engine/hub/progression/progression.service";
 import {
   SCHOOL_NAME,
@@ -111,7 +112,21 @@ export class MapPointsService {
             CARNET_PLACES
           )
         : [];
-    return [...pois, ...secrets, ...bosses, ...places, ...starts];
+    const museum: MapPoi[] =
+      info.id === "island1"
+        ? [
+            {
+              id: "museum",
+              kind: "museum",
+              name: this.i18n.language() === "en" ? MUSEUM.nameEn : MUSEUM.name,
+              x: MUSEUM.x,
+              y: MUSEUM.y,
+              rank: 1,
+              land: { x: MUSEUM.x - 180, y: MUSEUM.y },
+            },
+          ]
+        : [];
+    return [...pois, ...museum, ...secrets, ...bosses, ...places, ...starts];
   });
 
   /** The challenge followed: its start's id among the points */

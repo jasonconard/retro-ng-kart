@@ -165,6 +165,26 @@
         </div>
       </section>
 
+      @if (treasure(); as gem) {
+        <section class="part treasure">
+          <h3 class="part-title">
+            <app-icon name="gem" />{{ "prog.treasure" | t }}
+            <b>{{ gem.found ? 1 : 0 }} / 1</b>
+            <i></i>
+            <small>{{
+              (gem.found ? "prog.treasure.found" : "prog.treasure.missing") | t
+            }}</small>
+          </h3>
+          <p class="note">
+            @if (gem.found) {
+              <b>{{ gem.name }}</b>
+            } @else {
+              {{ gem.clue }}
+            }
+          </p>
+        </section>
+      }
+
       @if (region()) {
         <section class="part places">
           <h3 class="part-title">

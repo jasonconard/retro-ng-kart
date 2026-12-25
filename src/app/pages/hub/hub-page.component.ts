@@ -78,6 +78,8 @@ import { CarnetPointerComponent } from "./hub-carnet/carnet-pointer.component";
 import { HubTalkComponent } from "./hub-talk/hub-talk.component";
 import { NoticePileComponent } from "./notice-pile/notice-pile.component";
 import { SteleCardComponent } from "./stele-card/stele-card.component";
+import { TreasureService } from "../../engine/hub/treasures/treasure.service";
+import { TreasureCardComponent } from "./treasure-card/treasure-card.component";
 import { HintSteleService } from "../../engine/hub/carnet/hint-steles";
 import { CoinGainComponent } from "./coin-gain/coin-gain.component";
 import { NoticeService } from "../../engine/hub/notices/notice.service";
@@ -200,6 +202,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     HubTalkComponent,
     NoticePileComponent,
     SteleCardComponent,
+    TreasureCardComponent,
     CoinGainComponent,
     HubArenaChoiceComponent,
     HubRaceChoiceComponent,
@@ -237,6 +240,7 @@ export class HubPageComponent implements OnDestroy {
   /** The island's notebook: its toasts, its badge on the pause button */
   readonly carnet = inject(CarnetService);
   readonly steles = inject(HintSteleService);
+  readonly treasures = inject(TreasureService);
   /** An online party: its chip in the HUD, its messages, its screens */
   readonly multi = inject(MultiService);
 

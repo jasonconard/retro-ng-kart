@@ -13,6 +13,8 @@ import { orreryCrags } from "../orrery/orrery-layout";
 import { golfCrags } from "../golf/golf-layout";
 import { sandwormCrags } from "../sandworm/sandworm-layout";
 import { ixcaluneCrags, ixcaluneRail } from "../ixcalune/ixcalune-layout";
+import { museumCrags } from "../museum/museum-layout";
+import { pillarCrags } from "../treasures/hideouts";
 import { CLIMB_WALLS } from "./climb-places";
 import { CLIMB_SITES, siteCrags } from "./climb-sites";
 import { ClimbSitesView } from "./climb-sites-view";
@@ -56,6 +58,8 @@ const BLACK = "cote-noire";
 const CANOPY = "hautebranche";
 const RELAY = "relais";
 const ORRERY = "planetaire";
+const TREASURES = "tresors";
+const MUSEUM = "musee";
 
 /** Celles que leur lieu dessine : le vieil arbre, le sanctuaire */
 const BARE_WALLS = [...TREE_WALLS, ...SANCTUARY_WALLS];
@@ -104,6 +108,8 @@ export class KartClimb {
     this.crags.set(CANOPY, canopyCrags());
     this.crags.set(RELAY, relayCrags());
     this.crags.set(ORRERY, orreryCrags());
+    this.crags.set(TREASURES, pillarCrags());
+    this.crags.set(MUSEUM, museumCrags());
   }
 
   get on(): boolean {

@@ -1,4 +1,5 @@
 import type { Point } from "../../models/point";
+import { PETAL_POSTS, PETAL_WAY } from "../treasures/hideouts";
 
 /**
  * Ce que la LANTERNE SPECTRALE (spectral.ts) révèle, la nuit : trois passerelles fantômes et
@@ -58,6 +59,8 @@ export const GHOST_WAYS: readonly GhostWay[] = [
       [25_765, 20_182, 202.2],
     ],
   },
+  // (au rocher de l'Éventail, treasures/)
+  PETAL_WAY,
 ];
 
 export interface GhostChest extends Point {
@@ -135,6 +138,7 @@ export const GHOST_POSTS: readonly GhostPost[] = [
   { place: "pilier", x: 25_420, y: 19_994, z: 230.4 },
   { place: "marais", x: 14_266, y: 16_818, z: 17 },
   { place: "foret", x: 10_938, y: 6432, z: 80 },
+  ...PETAL_POSTS,
 ];
 
 /** D'où l'essayer (hubDebug.lanterne) : sur l'axe, un peu avant, ou devant le coffre */

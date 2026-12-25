@@ -29,6 +29,7 @@ export type PoiKind =
   | "nature"
   | "sky"
   | "deep"
+  | "museum"
   | "friend";
 
 export type PoiRank = 1 | 2 | 3;
@@ -68,6 +69,8 @@ export const POI_KINDS: readonly { kind: PoiKind; label: string }[] = [
   // (trouvés seulement ; avant, une tache ou un nuage sans nom : map-secrets.ts)
   { kind: "sky", label: "Ciel" },
   { kind: "deep", label: "Fonds marins" },
+  // (le Musée des Trésors légendaires, toujours montré)
+  { kind: "museum", label: "Musée" },
   { kind: "friend", label: "Amis" },
 ];
 

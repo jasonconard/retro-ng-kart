@@ -19,6 +19,12 @@ export const EN_ISLAND: Record<keyof typeof FR_ISLAND, string> = {
   "island.stele.kicker": "Hint stele · Rare animal",
   "island.stele.added": "Hint added to the notebook · {name}",
   "island.stele.already": "Hint already in the notebook",
+  "island.treasure.clue": "Legendary treasure · Clue",
+  "island.treasure.plinth": "Museum · Empty pedestal",
+  "island.treasure.found": "Museum · Legendary treasure",
+  "island.treasure.empty": "This pedestal awaits its treasure",
+  "island.treasure.kept": "Brought back by you",
+  "island.treasure.goal": "Its pedestal awaits it at the museum",
   // La colonne de la carte dans la pause (hub-pause/map-side)
   "island.islandOne": "Island #1",
   "island.side.places": "Places",
@@ -82,6 +88,7 @@ export const EN_ISLAND: Record<keyof typeof FR_ISLAND, string> = {
   "island.map.kind.nature": "Nature",
   "island.map.kind.sky": "Sky island",
   "island.map.kind.deep": "Undersea passage",
+  "island.map.kind.museum": "Museum",
   "island.map.filter.todo": "Challenges to do",
   "island.map.filter.won": "Challenges done",
   "island.map.filter.circuit": "Circuits",
@@ -96,6 +103,7 @@ export const EN_ISLAND: Record<keyof typeof FR_ISLAND, string> = {
   "island.map.filter.nature": "Nature",
   "island.map.filter.sky": "Sky",
   "island.map.filter.deep": "Undersea",
+  "island.map.filter.museum": "Museum",
   "island.map.filter.friend": "Friends",
   // Le cadre du carnet (hub-carnet) ; le contenu des fiches reste en français
   "island.carnet.eyebrow": "Island #1 notebook",

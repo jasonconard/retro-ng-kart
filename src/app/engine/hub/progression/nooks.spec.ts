@@ -461,7 +461,12 @@ describe("les passages sur la vraie île", () => {
         const name = `${nook.id} ${side}`;
         let k = 0;
         const done = () =>
-          nook.to ? nooks.crossing(racer) : nooks.treasureAt(racer);
+          nook.to
+            ? nooks.crossing(racer)
+            : nook.treasure
+              ? nooks.treasureAt(racer)
+              : // (un trésor légendaire, ou rien : le fond, à portée de main)
+                deep().v > nook.path.at(-2)!.v - 7 || null;
         for (; k < 480 && !done(); k++) {
           const { v } = deep();
           const next =

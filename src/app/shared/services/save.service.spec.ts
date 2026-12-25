@@ -28,6 +28,7 @@ import { LavaFindService } from "../../engine/hub/progression/lava-find.service"
 import { GhostFindService } from "../../engine/hub/progression/ghost-find.service";
 import { CLIMB_WALLS } from "../../engine/hub/progression/climb-places";
 import { DeepService } from "../../engine/hub/deep/deep.service";
+import { TreasureService } from "../../engine/hub/treasures/treasure.service";
 
 describe("SaveService (Options › Données)", () => {
   /** The hub: anything asked of it answered by a spy; the kart on the big island */
@@ -188,6 +189,20 @@ describe("SaveService (Options › Données)", () => {
     delete file.sanctuary;
     saves.importData(file);
     expect(place.done()).toBe(false);
+  });
+
+  it("les trésors légendaires : exportés, rechargés, remis à zéro ; un fichier d'avant eux reste valide", () => {
+    const treasures = TestBed.inject(TreasureService);
+    expect(treasures.claim("gres")).toBe(true);
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    expect(file.treasures).toEqual(["gres"]);
+    saves.reset("challenges");
+    expect(treasures.count()).toBe(0);
+    saves.importData(file);
+    expect(treasures.has("gres")).toBe(true);
+    delete file.treasures;
+    saves.importData(file);
+    expect(treasures.count()).toBe(0);
   });
 
   it("les défis remis à zéro : tout trésor qui a donné des pièces se regagne, d'une seule règle", () => {

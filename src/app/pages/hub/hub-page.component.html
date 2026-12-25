@@ -7,7 +7,7 @@
   [class.map-off]="!showMinimap()"
   [style.--touch-scale]="buttonScale()"
   [style.--touch-row.px]="touchRow()"
-  [class.stele-open]="!!steles.card()"
+  [class.stele-open]="!!steles.card() || !!treasures.card()"
 >
   <div class="hub-screen" #screen></div>
   @if (hub.veil() > 0) {
@@ -295,6 +295,8 @@
   @if (!pauseOpen() && !hub.loading() && !hub.raceHud()) {
     <!-- A hint stele by the kart: its poem, open by itself (hint-steles.ts) -->
     <app-stele-card class="stele-card" [class.large]="!isTouchScreen" />
+    <!-- Un indice de trésor légendaire, un socle du musée (treasures/) -->
+    <app-treasure-card class="stele-card" [class.large]="!isTouchScreen" />
   }
   <app-carnet-pointer />
   @if (

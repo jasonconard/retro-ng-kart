@@ -18,6 +18,7 @@ const ORDER: readonly PoiKind[] = [
   "sky",
   "deep",
   "place",
+  "museum",
   "port",
   "nature",
   "bridge",
