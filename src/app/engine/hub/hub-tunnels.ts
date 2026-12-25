@@ -15,6 +15,7 @@ import { canopyDecks } from "./canopy/canopy-layout";
 import { orreryDecks } from "./orrery/orrery-layout";
 import { damDecks } from "./dam/dam-layout";
 import { beachDecks } from "./beach/beach-layout";
+import { frogsDecks } from "./frogs/frogs-layout";
 import { shipDeck } from "./boss/ghost-ship";
 import { lighthouseDecks } from "./islets/islets";
 import { LAVA_GROUND } from "./progression/obsidian";
@@ -314,6 +315,8 @@ export class TunnelTerrain implements TerrainProvider {
                     ...orreryDecks(),
                     ...damDecks(),
                     ...beachDecks(),
+                    // (dessinés par frogs/frogs-models.ts)
+                    ...frogsDecks(),
                   ]
                 : []),
             ]

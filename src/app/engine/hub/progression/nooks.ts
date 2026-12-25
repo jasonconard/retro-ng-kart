@@ -4,6 +4,7 @@ import { HOARD } from "../canopy/canopy-layout";
 import { HARE } from "../orrery/orrery-layout";
 import { LARDER } from "../dam/dam-layout";
 import { SHELL } from "../beach/beach-layout";
+import { CASE } from "../frogs/frogs-layout";
 import { HOWLER } from "../ixcalune/ixcalune-layout";
 import { LETTERBOX, onMap as onRelay, wayOf } from "../relay/relay-layout";
 import { SHRINK_FITS, TINY_WORLD as S } from "./shrink";
@@ -397,6 +398,27 @@ export const NOOKS: readonly Nook[] = [
       v: 51,
       coins: 80,
       name: "Les trois cornets impayés du bernard-l'ermite",
+    },
+  },
+  // (dans l'étui de la contrebasse du Grand Orchestre, frogs/frogs-layout.ts)
+  {
+    ...BURROW,
+    id: "terrier-orchestre",
+    name: "L'étui de la contrebasse",
+    nameEn: "The Double Bass Case",
+    look: "bois",
+    biome: "swamp",
+    x: CASE.x,
+    y: CASE.y,
+    way: CASE.way,
+    base: CASE.base,
+    tilt: [0, 0],
+    path: burrow(5),
+    treasure: {
+      u: 0,
+      v: 51,
+      coins: 80,
+      name: "Les clés de la contrebassiste",
     },
   },
 ];

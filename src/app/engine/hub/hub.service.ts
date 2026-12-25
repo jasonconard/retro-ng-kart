@@ -607,6 +607,10 @@ import { Beach } from "./beach/beach";
 import { beachNpcs } from "./beach/beach-folk";
 import { beachGrassless } from "./beach/beach-layout";
 import { LEAP_TOLD, TOWEL_PRIZE } from "./beach/beach-run";
+import { Frogs } from "./frogs/frogs";
+import { frogsNpcs } from "./frogs/frogs-folk";
+import { frogsGrassless } from "./frogs/frogs-layout";
+import { DRUM_PRIZE } from "./frogs/frogs-round";
 import { RUN_TIME, SLIDE_PRIZE, SLIDE_TOLD } from "./dam/dam-run";
 import {
   WORM_GRASSLESS,
@@ -2032,6 +2036,7 @@ export class HubService implements HubDebugHost {
         this.orrery.blocks(racer, x, y) ||
         this.dam.blocks(racer, x, y) ||
         this.beach.blocks(racer, x, y) ||
+        this.frogs.blocks(racer, x, y) ||
         (this.grottoView !== null && grottoBlocks(racer, x, y)) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
         this.tiny.blocks(racer, x, y) ||
@@ -2737,6 +2742,7 @@ export class HubService implements HubDebugHost {
     this.orrery.dispose();
     this.dam.dispose();
     this.beach.dispose();
+    this.frogs.dispose();
     this.grottoView?.dispose();
     this.grottoView = null;
     this.spectralView?.dispose();
@@ -3113,6 +3119,7 @@ export class HubService implements HubDebugHost {
               ...ORRERY_GRASSLESS,
               ...damGrassless(),
               ...beachGrassless(),
+              ...frogsGrassless(),
             ]
           : [],
     });
@@ -3220,6 +3227,7 @@ export class HubService implements HubDebugHost {
       this.orrery.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.dam.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.beach.build(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.frogs.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.grottoView = new GrottoView(
         scene,
         farScene,
@@ -3488,6 +3496,7 @@ export class HubService implements HubDebugHost {
     this.orreryTick(player);
     this.damTick(player);
     this.beachTick(player);
+    this.frogsTick(player);
     this.nookTick(player);
     this.tinyTick(player);
     this.nudge(player, this.oldTree.tick(player));
@@ -4297,6 +4306,8 @@ export class HubService implements HubDebugHost {
   private readonly dam = new Dam();
   /** La Plage du Château de sable (beach/) */
   private readonly beach = new Beach();
+  /** Le Grand Orchestre des Grenouilles (frogs/) */
+  private readonly frogs = new Frogs();
   /** La Grotte engloutie (grotto/) */
   private grottoView: GrottoView | null = null;
   private debugObsidian = false;
@@ -5185,6 +5196,50 @@ export class HubService implements HubDebugHost {
         this.i18n.language() === "en" ? STAR_PRIZE.nameEn : STAR_PRIZE.name,
         STAR_PRIZE.coins
       );
+    }
+  }
+
+  /** Le Grand Orchestre : les tambours qui lancent le kart, la série des cinq et sa prime */
+  private frogsTick(player: Racer) {
+    if (!this.frogs.on || this.race || this.challengeMarks !== null) {
+      return;
+    }
+    const step = this.frogs.tick(
+      player,
+      this.drivers.getCarMaxSpeed(player) * 0.6
+    );
+    this.nudge(player, step);
+    const { event } = step;
+    if (!event) {
+      return;
+    }
+    if (event !== "rate") {
+      this.foldSail(player);
+      this.playGame("lieu-champignon");
+    }
+    const { count } = this.frogs.round;
+    if (event === "touche" && (count < 2 || this.frogs.round.shine > 0)) {
+      return;
+    }
+    this.notices.push({
+      kind: "hint",
+      eyebrow: this.i18n.t("hud.frogs.eyebrow"),
+      name:
+        event === "gagne"
+          ? this.i18n.t("hud.frogs.won")
+          : event === "rate"
+            ? this.i18n.t("hud.frogs.lost")
+            : this.i18n.t("hud.frogs.count", { count }),
+      waiting: this.i18n.t("hud.frogs.eyebrow"),
+    });
+    if (event === "gagne") {
+      this.playGame("course-public");
+      if (this.climbFinds.claim(DRUM_PRIZE.id)) {
+        this.onClimbTreasure?.(
+          this.i18n.language() === "en" ? DRUM_PRIZE.nameEn : DRUM_PRIZE.name,
+          DRUM_PRIZE.coins
+        );
+      }
     }
   }
 
@@ -6755,6 +6810,9 @@ export class HubService implements HubDebugHost {
           (this.beach.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.beach")
             : null) ??
+          (this.frogs.inside(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.frogs")
+            : null) ??
           (this.dam.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.dam")
             : null) ??
@@ -7097,6 +7155,7 @@ export class HubService implements HubDebugHost {
                 ...canopyNpcs(),
                 ...damNpcs(),
                 ...beachNpcs(),
+                ...frogsNpcs(),
                 ...relayNpcs(),
                 ...orreryNpcs(),
               ]
@@ -7381,6 +7440,12 @@ export class HubService implements HubDebugHost {
         this.camera.quaternion
       );
       this.beach.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
+      );
+      this.frogs.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y,
@@ -7671,6 +7736,7 @@ export class HubService implements HubDebugHost {
       this.kartClimb.keepCamera({ x, y, h: ground }, camera.position);
       this.dam.keepCamera({ x, y, h: ground }, camera.position);
       this.beach.keepCamera({ x, y, h: ground }, camera.position);
+      this.frogs.keepCamera({ x, y, h: ground }, camera.position);
       camera.position.z =
         Math.max(
           // (player.z ne change jamais : c'est lui, à la taille du kart)

@@ -125,4 +125,5 @@ export const PLACE_HINTS: Readonly<Record<string, string>> = {
   "grand-planetaire": "Un soleil de laiton, tout au nord",
   "grand-barrage": "Des souches taillées comme des crayons",
   "chateau-de-sable": "Un enfant géant a oublié sa pelle",
+  "orchestre-grenouilles": "Une baguette bat la mesure au marais",
 };

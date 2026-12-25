@@ -3736,6 +3736,26 @@ way clear, the trails dry (but the ford), clear, gentle.
 `check_island.py` runs its `check`: the castle's foot, the jump's way, the shell and the bar level,
 the pools wet, the trails dry, clear, gentle, joined.
 
+### The frogs' great orchestra (`frog_orchestra.py`)
+
+- SEED + 43000, after everything else, round (12750, 14640) in the empty middle of the southern
+  swamp (the notebook's `orchestre-grenouilles`): the mud levelled at 20 px, the pit's pool and a
+  pond (2 px deep, waded through everywhere). The creek and the lake of the north-east, the deep
+  lake of the south-east stay as they are, outside the levelled mud; the tuba sits in a puddle
+  that was already there. The fair's landing disc (`prairie_fair.TARGET`, just north-west) and the
+  old footbridge on the lake keep their ground; nothing is laid on the disc nor on its way on.
+- Three trails: from the end of the northern trail (12630, 14300) to the xylophone, the promenade
+  round the pit to the footbridge, and south round the deep lake to the fishing hut's trail
+  (13238, 16334).
+- Reeds in tufts round the waters, lilies, the public (frogs, ducks, flamingos, turtles),
+  will-o'-the-wisps, the swamp in thickets to 760 px. No new prop type.
+- `runs`: the run-up, the round of the five drums, the ways out: nothing solid (`check`).
+- `frogs-ground.json` (`src/app/engine/hub/frogs/`): every height and place, read by the game too.
+- `light`: one more light of the glow map.
+
+`check_island.py` runs its `check`: what stands there level, the drums and pools wet, the drums'
+way clear, the trails dry, clear, gentle, joined.
+
 ### The jungle's undergrowth (`jungle_floor.py`)
 
 `sow` (SEED + 34500), the last of the props: uneven bouquets over the whole jungle, a slow noise
