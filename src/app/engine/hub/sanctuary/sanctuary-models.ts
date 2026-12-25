@@ -1385,6 +1385,33 @@ export function flameModel(seal: number): BufferGeometry {
   }, 74 + seal);
 }
 
+/** Entre la porte carrée du mur et la voûte ronde du couloir : son pan de pierre */
+function mouthFrame(b: LowPolyBuilder) {
+  const [t, wide, tall] = [-118.4, MOUTH.half + 1.2, MOUTH.tall + 1.4];
+  const N = 14;
+  const spots = Array.from({ length: N + 1 }, (_, k) => {
+    // (en éventail depuis le milieu du sol, d'un pied de la porte à l'autre)
+    const a = (k / N) * Math.PI;
+    const [ds, dz] = [Math.cos(a), Math.sin(a)];
+    const far = Math.min(
+      wide / Math.max(1e-6, Math.abs(ds)),
+      tall / Math.max(1e-6, dz)
+    );
+    let near = 0;
+    while (
+      near < far &&
+      HEART_HOLLOW.clear(ds * near, t, dz * near + 0.4) > 0
+    ) {
+      near += 0.1;
+    }
+    return [near - 0.3, far].map((r): Vec => [ds * r, t, dz * r]);
+  });
+  for (let k = 0; k < N; k++) {
+    const [[a, c], [d, e]] = [spots[k], spots[k + 1]];
+    quad(b, [a, c, e, d], pick(STONE, k));
+  }
+}
+
 /** Le dedans du petit temple (unités du petit monde, l'entrée vers −y) */
 export function heartInside(): BufferGeometry {
   const place = (s: number, t: number, z: number): Vec => [s, t, z];
@@ -1404,20 +1431,24 @@ export function heartInside(): BufferGeometry {
     carve(
       b,
       HEART_HOLLOW,
-      { from: [-86, -96, -5], to: [106, 96, 54] },
+      { from: [-86, -111, -5], to: [106, 96, 54] },
       5,
-      paint,
+      // (la première rangée de la grille ne se dessine pas ; le couloir est plus bas)
+      (s, t, z, up, k) => (t < -92 && s < 34 ? null : paint(s, t, z, up, k)),
       place
     );
     carve(
       b,
       HEART_HOLLOW,
-      { from: [-11, -122, -3.3], to: [11, -92, 13] },
+      // (le petit couloir, et le bout arrondi de la galerie où il débouche : elle est
+      // deux fois plus large et plus haute que lui)
+      { from: [-19, -122, -3.3], to: [40, -80, 24] },
       2.2,
       (s, t, z, up, k) =>
-        t < -118.6 || t > -94 ? null : paint(s, t, z, up, k),
+        t < -118.6 || t > -85 ? null : paint(s, t, z, up, k),
       place
     );
+    mouthFrame(b);
     // Des lampes le long de la galerie, aux couleurs des sceaux
     for (const [k, [s, t]] of [
       [20, -98.4],

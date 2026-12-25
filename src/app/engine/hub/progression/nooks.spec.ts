@@ -12,6 +12,7 @@ import { CHALLENGES } from "../challenges/challenge-catalog";
 import { TunnelTerrain } from "../hub-tunnels";
 import { Island } from "../island";
 import { CLIMB_WALLS } from "./climb-places";
+import { skyThrough } from "../testing/hollow-rays";
 import { nookModel } from "./nook-models";
 import {
   bodyDepth,
@@ -507,6 +508,25 @@ describe("les passages sur la vraie île", () => {
           place.radius / TINY_WORLD
         );
       }
+    }
+  });
+
+  it("dessinés sans trou : du dedans, on ne voit le ciel que par la bouche", () => {
+    for (const nook of NOOKS) {
+      const [{ half, height }] = nook.path;
+      const eyes = nook.path.map(({ u, v }): [number, number, number] => [
+        -u,
+        Math.max(2, v - 2),
+        3.5,
+      ]);
+      const sky = skyThrough(nookModel(nook), eyes, (eye, way) => {
+        const t = way.y < 0 ? -eye.y / way.y : Infinity;
+        return (
+          Math.abs(eye.x + way.x * t) < half + 1 &&
+          eye.z + way.z * t < height + 2.5
+        );
+      });
+      expect(sky, nook.id).toEqual([]);
     }
   });
 });
