@@ -112,4 +112,5 @@ export const PLACE_HINTS: Readonly<Record<string, string>> = {
   "grotte-engloutie": "La cascade sort d'un rocher sans rivière",
   "vieil-arbre": "Plus vieux que la forêt",
   "sanctuaire-sceaux": "Quatre serrures, aucune clé",
+  brumevase: "Une lanterne verte au-dessus du marais",
 };

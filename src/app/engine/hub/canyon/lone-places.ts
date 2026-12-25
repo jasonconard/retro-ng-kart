@@ -34,4 +34,10 @@ export const LONE_PLACES: Readonly<Record<string, LonePlace | undefined>> = {
     dive: true,
     lent: "plongée et pneus à griffes prêtés",
   },
+  // (sur le sentier du nord, la porte et la vigie devant)
+  brumevase: {
+    name: "Les Pilotis de Brumevase",
+    at: [8336, 18_290, 21, 5],
+    lent: "pneus à griffes prêtés (hubDebug.amphibie() pour l'eau)",
+  },
 };

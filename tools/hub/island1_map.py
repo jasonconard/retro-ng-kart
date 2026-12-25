@@ -83,6 +83,7 @@ import harvest_field
 import kraken_cove
 import titan_crater
 import wind_canyon
+import brumevase
 import bamboo_biome
 import tundra_biome
 import basalt_biome
@@ -4639,6 +4640,19 @@ def export(data, out_dir, holes=()):
     road_halves.append(carp["way"][1])
     road_styles.append("trail")
     house_ways.append(carp["way"][0])
+    # Les Pilotis de Brumevase (brumevase.py : la lagune du village sur pilotis du marais du
+    # sud-ouest, ses sentiers, ses arbres, ses lumières ; après tout le reste, son propre
+    # aléatoire : le village lui-même est posé par le jeu)
+    fishers = brumevase.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                              HEIGHT_UNIT, SEED + 32000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (fishers[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                            "props"))
+    for pts, half, style in fishers["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(brumevase.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,

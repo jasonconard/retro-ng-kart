@@ -3525,6 +3525,22 @@ jungle's road: laid after every other place, with its own random numbers (`SEED 
 `check_island.py` runs its `check`: the floor rolled, the trail's grade, every level place at its
 height, nothing in the way.
 
+### The Stilts of Brumevase (`brumevase.py`)
+
+A fishermen's village on a wading lagoon in the south-west marsh, laid after every other
+place with its own random numbers (`SEED + 32000`).
+
+- `LAGOON` (ellipses, a noisy edge) at `LEVEL`: shallow by its banks and in `FORD`, deep round
+  `ISLET` (`MOAT`: only a floating kart reaches the heron's chest).
+- `ROUNDS`: the level places of the game's own pieces (the frogs' rock, the three walkway ends);
+  `WALKS`: the walkways' axes, kept clear of plants. The same numbers as
+  `src/app/engine/hub/brumevase/brumevase-layout.ts`: move one, move the other.
+- `NORTH`, `EAST`, `WEST`: its trails, to the north road, the lab's side and the beach.
+- `CABINS` (without a path on purpose: `house_paths.py` exceptions), `WRECKS`, uneven groups of
+  swamp trees, reeds, lilies, frogs, flamingos. `light`: one more light of the glow map.
+
+`check_island.py` runs its `check`: the lagoon's level, the level places, the trails' grade.
+
 ### The Lava Titan's crater (`titan_crater.py`)
 
 The volcano's boss arena (« Le Titan de lave », the notebook's « volcan » zone): a small cone

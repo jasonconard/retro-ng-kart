@@ -553,6 +553,13 @@ import { canyonNpcs } from "./canyon/canyon-folk";
 import { CanyonView } from "./canyon/canyon-view";
 import { LONE_PLACES } from "./canyon/lone-places";
 import {
+  brumevaseChestAt,
+  brumevaseDecks,
+  inBrumevase,
+} from "./brumevase/brumevase-layout";
+import { brumevaseNpcs } from "./brumevase/brumevase-folk";
+import { BrumevaseView } from "./brumevase/brumevase-view";
+import {
   grottoBlocks,
   grottoTop,
   inGrotto,
@@ -1836,7 +1843,7 @@ export class HubService implements HubDebugHost {
         [
           ...(island.info.decks ?? []),
           ...(island.info.id === "island1"
-            ? [krakenPier(), ...canyonDecks()]
+            ? [krakenPier(), ...canyonDecks(), ...brumevaseDecks()]
             : []),
         ],
         (x, y) => island.biomeIndexAt(x, y),
@@ -2637,6 +2644,8 @@ export class HubService implements HubDebugHost {
     this.obsidianView = null;
     this.canyonView?.dispose();
     this.canyonView = null;
+    this.brumevaseView?.dispose();
+    this.brumevaseView = null;
     this.grottoView?.dispose();
     this.grottoView = null;
     this.spectralView?.dispose();
@@ -3074,6 +3083,12 @@ export class HubService implements HubDebugHost {
         farScene,
         far * LANDMARK_NEAR_REACH,
         () => this.climbFinds.has("canyon-aiguille")
+      );
+      this.brumevaseView = new BrumevaseView(
+        scene,
+        farScene,
+        far * LANDMARK_NEAR_REACH,
+        () => this.climbFinds.has("brumevase-heron")
       );
       this.grottoView = new GrottoView(
         scene,
@@ -4119,6 +4134,8 @@ export class HubService implements HubDebugHost {
   private obsidianView: ObsidianView | null = null;
   /** Le Grand Canyon des Vents (canyon/) */
   private canyonView: CanyonView | null = null;
+  /** Les Pilotis de Brumevase (brumevase/) */
+  private brumevaseView: BrumevaseView | null = null;
   /** La Grotte engloutie (grotto/) */
   private grottoView: GrottoView | null = null;
   private debugObsidian = false;
@@ -4749,12 +4766,13 @@ export class HubService implements HubDebugHost {
     }
   }
 
-  /** Le coffre d'une langue de glace, de l'aiguille du canyon : une seule fois */
+  /** Le coffre d'une langue de glace, de l'aiguille du canyon, de l'îlot du Héron : une seule fois */
   private frostTreasure(player: Racer) {
     const found = player.airborne
       ? null
       : (frostTreasureAt(player.x, player.y, player.h) ??
-        canyonChestAt(player.x, player.y, player.h));
+        canyonChestAt(player.x, player.y, player.h) ??
+        brumevaseChestAt(player.x, player.y, player.h));
     if (found && this.climbFinds.claim(found.id)) {
       if (!this.silent) {
         this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
@@ -6206,6 +6224,9 @@ export class HubService implements HubDebugHost {
             : inGrotto(x, y, this.player?.h ?? 0)
               ? this.i18n.t("hud.place.grotto")
               : null) ??
+          (inBrumevase(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.brumevase")
+            : null) ??
           this.oldTree.zoneName(this.i18n.language() === "en") ??
           this.sanctuary.zoneName(this.i18n.language() === "en") ??
           this.zoneName(island, x, y),
@@ -6527,7 +6548,12 @@ export class HubService implements HubDebugHost {
           ...schoolNpcs(),
           ...villageNpcs(),
           ...(island.info.id === "island1"
-            ? [...isletNpcs(), ...climbNpcs(), ...canyonNpcs()]
+            ? [
+                ...isletNpcs(),
+                ...climbNpcs(),
+                ...canyonNpcs(),
+                ...brumevaseNpcs(),
+              ]
             : []),
         ],
         (npc) =>
@@ -6763,6 +6789,12 @@ export class HubService implements HubDebugHost {
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y
+      );
+      this.brumevaseView?.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
       );
       this.canyonView?.render(
         Math.min(0.1, delta / 1000),

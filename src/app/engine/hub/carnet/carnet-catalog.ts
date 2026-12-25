@@ -1423,6 +1423,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     stamps: true,
     apart: true,
   },
+  // Les Pilotis de Brumevase (brumevase/) : trouvé en y roulant ; son îlot, en flottant
+  {
+    id: "brumevase",
+    name: "Les Pilotis de Brumevase",
+    region: "sud",
+    biome: "swamp",
+    description:
+      "Quatorze maisons de travers, une vigie qui penche, et pas un seul mur droit : le charpentier était pêcheur. On y vend des anguilles et on y achète des bottes.",
+    points: [p(8350, 18_640)],
+    radius: 190,
+    apart: true,
+  },
 ];
 
 // ---- The wildlife ----
