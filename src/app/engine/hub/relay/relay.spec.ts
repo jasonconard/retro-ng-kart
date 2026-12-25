@@ -55,7 +55,9 @@ import {
   relayGlows,
   sockAt,
 } from "./relay-layout";
-import { crossModel, housesModel, lifeModel } from "./relay-models";
+import { openLoops } from "../testing/open-bottoms";
+import { lowPoly } from "../progression/climb-models";
+import { crossModel, housesModel, letterbox, lifeModel } from "./relay-models";
 import { RelayView } from "./relay-view";
 import { WINDS_PRIZE, WIND_TIME, Winds } from "./relay-winds";
 
@@ -187,6 +189,12 @@ describe("le Relais des Quatre Vents", () => {
     `${inFrame(racer.x, racer.y)
       .map((one) => one.toFixed(0))
       .join(", ")}, ${(racer.h - LEVEL).toFixed(1)}`;
+
+  it("la boîte aux lettres est fermée dessous", () => {
+    // (rien d'ouvert, sinon ce qui est planté dans le sol)
+    const open = openLoops(lowPoly(letterbox));
+    expect(open.filter((one) => one.down > 0.5 && one.z > 0)).toEqual([]);
+  });
 
   it("chaque flèche montre vraiment son lieu, en toutes lettres", () => {
     expect(ARROWS.length).toBe(8);
