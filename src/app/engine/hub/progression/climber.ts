@@ -36,6 +36,11 @@ export interface ClimbWall {
   width: number;
   rock: number;
   depth: number;
+  /**
+   * Adossé à un relief qui monte à sa hauteur : passé ce recul, le dessus de son rocher
+   * plonge juste sous le sol (sinon les deux se dessinent au même endroit)
+   */
+  ledge?: number;
   look: ClimbLook;
   /** Sa pierre, si ce n'est pas celle de sa bande (climb-models.ts) */
   stone?: ClimbStone;

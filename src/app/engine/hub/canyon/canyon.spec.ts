@@ -15,6 +15,7 @@ import { CLIMB_WALLS } from "../progression/climb-places";
 import { chestSpot } from "../progression/climb-view";
 import { type ClimbEvent, wallSpot, wallTop } from "../progression/climber";
 import { KartClimb } from "../progression/kart-climb";
+import { wallRock } from "../progression/climb-models";
 import {
   clashes,
   driving,
@@ -428,6 +429,50 @@ describe("le Grand Canyon des Vents", () => {
     }
     const chest = chestSpot(CANYON_WALLS[1]);
     expect(island.heightAt(chest.x, chest.y)).toBeCloseTo(CANYON_RIM, -1);
+  });
+
+  it("les rochers des parois ne se dessinent pas au même endroit que le sol", () => {
+    if (!dug) {
+      return;
+    }
+    for (const wall of CANYON_WALLS) {
+      const at = wallRock(wall, 1).getAttribute("position");
+      let [same, all, chest] = [0, 0, Infinity];
+      for (let k = 0; k < at.count; k += 3) {
+        const [a, b, c] = [k, k + 1, k + 2].map((i) => [
+          at.getX(i),
+          at.getY(i),
+          at.getZ(i),
+        ]);
+        const flat =
+          (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        if (Math.min(a[2], b[2], c[2]) < wall.height - 3 || !flat) {
+          continue;
+        }
+        for (let i = 1; i < 9; i++) {
+          for (let j = 1; i + j < 10; j++) {
+            const [p, q] = [i / 10, j / 10];
+            const [x, y, z] = [0, 1, 2].map(
+              (n) => a[n] + (b[n] - a[n]) * p + (c[n] - a[n]) * q
+            );
+            const spot = wallSpot(wall, x, y);
+            const off = wall.base + z - island.heightAt(spot.x, spot.y);
+            all += Math.abs(flat);
+            same += Math.abs(off) < 0.4 ? Math.abs(flat) : 0;
+            const { x: tx, y: ty } = chestSpot(wall);
+            if (Math.hypot(spot.x - tx, spot.y - ty) < 14) {
+              chest = Math.min(chest, Math.abs(off));
+            }
+          }
+        }
+      }
+      expect(same / all, wall.id).toBeLessThan(0.1);
+      if (wall.treasure) {
+        expect(chest, wall.id).toBeGreaterThan(1);
+      }
+      // (la bande se grimpe sur toute la face)
+      expect(wall.width, wall.id).toBeGreaterThanOrEqual(wall.rock - 8);
+    }
   });
 
   it("dessiné : de près et de loin, dans son budget, tout prêt au départ", () => {

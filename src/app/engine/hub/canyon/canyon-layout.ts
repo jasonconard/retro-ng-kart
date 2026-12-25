@@ -99,6 +99,7 @@ export const CANYON_DRAFTS: readonly Updraft[] = [
 ];
 
 /** Ses parois marquées : fond → refuge → plateau ; cirque → table */
+/** Leur bande prend toute la face : rien, autour, qu'on ne puisse grimper */
 export const CANYON_WALLS: readonly ClimbWall[] = [
   {
     id: "canyon-refuge",
@@ -107,9 +108,10 @@ export const CANYON_WALLS: readonly ClimbWall[] = [
     way: 270,
     base: 54,
     height: 111,
-    width: 48,
+    width: 84,
     rock: 92,
     depth: 50,
+    ledge: 39,
     look: "roche",
     stone: "ocre",
   },
@@ -120,9 +122,10 @@ export const CANYON_WALLS: readonly ClimbWall[] = [
     way: 270,
     base: 165,
     height: 105,
-    width: 46,
+    width: 76,
     rock: 84,
     depth: 74,
+    ledge: 27,
     look: "roche",
     stone: "ocre",
     treasure: { coins: 60, name: "La boîte à vent de Tante Bise" },
@@ -134,9 +137,10 @@ export const CANYON_WALLS: readonly ClimbWall[] = [
     way: 180,
     base: 58,
     height: 212,
-    width: 54,
+    width: 96,
     rock: 104,
     depth: 52,
+    ledge: 19,
     look: "roche",
     stone: "ocre",
   },

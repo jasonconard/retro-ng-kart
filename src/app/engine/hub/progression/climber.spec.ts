@@ -328,7 +328,10 @@ describe("les parois de l'île", () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const wall of CLIMB_WALLS) {
       expect(wall.width).toBeGreaterThanOrEqual(36);
-      expect(wall.rock).toBeGreaterThanOrEqual(wall.width + 24);
+      // (adossée à un relief, sa bande prend presque toute sa face)
+      expect(wall.rock).toBeGreaterThanOrEqual(
+        wall.width + (wall.ledge === undefined ? 24 : 8)
+      );
       expect(wall.depth).toBeGreaterThanOrEqual(50);
       expect(wall.height).toBeGreaterThanOrEqual(60);
       expect(wall.height).toBeLessThanOrEqual(220);
