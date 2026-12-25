@@ -1,6 +1,7 @@
 import { Injectable, signal } from "@angular/core";
 import { NEEDLE_CHEST } from "../canyon/canyon-layout";
 import { HERON_CHEST } from "../brumevase/brumevase-layout";
+import { CARILLON } from "../torii/torii-layout";
 import { FAIR_PRIZES } from "../fair/fair-layout";
 import { EMBER_CHEST } from "../eastcoast/black-layout";
 import { CARGO_PRIZE } from "../eastcoast/cargo-round";
@@ -17,6 +18,7 @@ const TREASURES = [
   NEEDLE_CHEST.id,
   HERON_CHEST.id,
   DISC_CHEST.id,
+  CARILLON.id,
   ...Object.values(FAIR_PRIZES).map((one) => one.id),
   GOLF_PRIZE.id,
   CARGO_PRIZE.id,

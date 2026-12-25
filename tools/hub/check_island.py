@@ -71,6 +71,7 @@ from giants_golf import check as check_giants_golf
 from east_coast import check as check_east_coast
 from ixcalune import check as check_ixcalune
 from jungle_floor import check as check_jungle_floor
+from torii_coast import check as check_torii_coast
 from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
 from basalt_biome import check as check_basalt_biome
@@ -307,7 +308,7 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: de la ville (city_life.py light), les luminaires des routes (road_lights.py)...); its
 #: index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 43
+GLOW_LIGHTS = 44
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1364,6 +1365,10 @@ def main():
     problems += more
     more, floor_report = check_jungle_floor(info, h, a, biomes, props)
     report.update(floor_report)
+    problems += more
+    # The alley of the torii (torii_coast.py): its terrace, its court, its ford
+    more, torii_report = check_torii_coast(info, h, a, props)
+    report.update(torii_report)
     problems += more
     # The stranded cargo plane, the Black Coast (east_coast.py): their ground as the game reads
     # it, their trails

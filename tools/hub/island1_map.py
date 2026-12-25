@@ -89,6 +89,7 @@ import giants_golf
 import east_coast
 import ixcalune
 import jungle_floor
+import torii_coast
 import bamboo_biome
 import tundra_biome
 import basalt_biome
@@ -4704,6 +4705,18 @@ def export(data, out_dir, holes=()):
         road_styles.append("trail")
         house_ways.append(pts)
     fin["glow_layers"].append(ixcalune.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # L'Allée des Mille Toriis (torii_coast.py : la côte nord-ouest, son allée en terrasse, son
+    # gué, la cour de sa pagode ; après tout le reste, son propre aléatoire : les portiques,
+    # les rochers et les ponts sont posés par le jeu)
+    torii = torii_coast.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                              HEIGHT_UNIT, SEED + 35000, shore_field, wade_bits)
+    hq, attrs, shore, props = (torii[k] for k in ("hq", "attrs", "shore", "props"))
+    for pts, half, style in torii["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(torii_coast.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # La côte est (east_coast.py : l'avion-cargo échoué dans la jungle, puis la Côte noire sous
     # le volcan ; après tout le reste, chacun son propre aléatoire : l'avion, les arches, le
     # phare et les geysers sont posés par le jeu)

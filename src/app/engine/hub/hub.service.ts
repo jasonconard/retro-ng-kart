@@ -562,6 +562,9 @@ import {
 } from "./ixcalune/ixcalune-layout";
 import { ixcaluneNpcs } from "./ixcalune/ixcalune-folk";
 import { IxcaluneView } from "./ixcalune/ixcalune-view";
+import { toriiNpcs } from "./torii/torii-folk";
+import { CARILLON } from "./torii/torii-layout";
+import { HubToriis } from "./torii/hub-toriis";
 import { LONE_PLACES } from "./canyon/lone-places";
 import {
   brumevaseChestAt,
@@ -2000,6 +2003,7 @@ export class HubService implements HubDebugHost {
         this.oldTree.blocks(racer, x, y) ||
         this.sanctuary.blocks(racer, x, y) ||
         this.fair.blocks(racer, x, y) ||
+        this.toriis.blocks(racer, x, y) ||
         (this.ghostShip !== null &&
           shipBlocks(
             CAPITAINE_ARENA,
@@ -2702,6 +2706,7 @@ export class HubService implements HubDebugHost {
     this.oldTree.hide();
     this.sanctuary.hide();
     this.fair.hide();
+    this.toriis.hide();
     this.aerieView?.dispose();
     this.aerieView = null;
     this.mist?.dispose();
@@ -3165,6 +3170,7 @@ export class HubService implements HubDebugHost {
       this.oldTree.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.sanctuary.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.fair.show(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.toriis.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       if (this.ghostModels) {
         this.ghostShip = new GhostShipView(
           scene,
@@ -3422,6 +3428,7 @@ export class HubService implements HubDebugHost {
     this.nudge(player, this.oldTree.tick(player));
     this.nudge(player, this.sanctuary.tick(player));
     this.fairTick(player);
+    this.toriis.tick(player);
     this.aloftTick(player, now);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
@@ -4484,6 +4491,27 @@ export class HubService implements HubDebugHost {
       player.y += aim.dy;
     }
   }
+
+  /** L'Allée des Mille Toriis (torii/) : ses sept cloches, un gong déjà dans le jeu */
+  readonly toriis = new HubToriis({
+    rung: ({ count, all }) => {
+      this.playGame("dragon-gong", 0.55, 0.9 + 0.08 * count);
+      this.notices.push({
+        kind: "hint",
+        eyebrow: this.i18n.t("hud.place.toriis"),
+        name: all
+          ? this.i18n.t("hud.toriis.all")
+          : this.i18n.t("hud.toriis.bell", { count }),
+        waiting: this.i18n.t("hud.place.toriis"),
+      });
+      if (all) {
+        this.playGame("course-victoire", 1, 1, 0.8);
+        if (this.climbFinds.claim(CARILLON.id)) {
+          this.onClimbTreasure?.(CARILLON.name, CARILLON.coins);
+        }
+      }
+    },
+  });
 
   /** La Foire aux Mille Ampoules (fair/) : sa roue, son manège, ses quilles */
   readonly fair = new HubFair({
@@ -6434,6 +6462,7 @@ export class HubService implements HubDebugHost {
           this.oldTree.zoneName(this.i18n.language() === "en") ??
           this.sanctuary.zoneName(this.i18n.language() === "en") ??
           (this.fair.inside ? this.i18n.t("hud.place.fair") : null) ??
+          (this.toriis.inside ? this.i18n.t("hud.place.toriis") : null) ??
           this.zoneName(island, x, y),
         fps: Math.round(this.fps),
         compiles: watched.sync,
@@ -6761,6 +6790,7 @@ export class HubService implements HubDebugHost {
                 ...fairNpcs(),
                 ...golfNpcs(),
                 ...ixcaluneNpcs(),
+                ...toriiNpcs(),
                 ...cargoNpcs(),
                 ...blackNpcs(),
               ]
@@ -7059,6 +7089,12 @@ export class HubService implements HubDebugHost {
         alpha,
         this.camera.position.x,
         -this.camera.position.y
+      );
+      this.toriis.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
       );
       this.kartClimb.render(
         Math.min(0.1, delta / 1000),
@@ -12594,6 +12630,7 @@ export class HubService implements HubDebugHost {
         arbre: HubOldTree.spots(),
         sanctuaire: HubSanctuary.spots(),
         foire: HubFair.spots(),
+        toriis: HubToriis.spots(),
       },
       async ({ x, y, h, way }) => {
         this.debugShrink = true;
