@@ -16,6 +16,7 @@ import {
   TIDE_LEVEL,
   TIDE_RISE,
   TIDE_WARN,
+  TIDE_WAVES,
   TITAN_AT,
   TITAN_BUBBLES,
   TITAN_HP,
@@ -205,6 +206,30 @@ describe("le Titan de lave", () => {
     });
     expect(burnt).toBe(1);
     expect(one.seen.some((events) => (events.launch ?? 0) > 0)).toBe(true);
+  });
+
+  it("la marée se signale : trois vagues de lumière avant qu'elle monte, plus après", () => {
+    const one = game(1);
+    const { foe, until, run } = one;
+    expect(foe.tideWave(one.now)).toBe(-1);
+    expect(foe.tideRefuge(one.now)).toBe(false);
+    until(() => foe.state === "tide");
+    let waves = 1;
+    let last = foe.tideWave(one.now);
+    expect(last).toBeGreaterThanOrEqual(0);
+    run(TIDE_WARN - 60, () => {
+      const wave = foe.tideWave(one.now);
+      waves += wave < last ? 1 : 0;
+      last = wave;
+      // (jamais pendant que la lave est haute : elle prévient)
+      expect(foe.level(one.now)).toBeLessThan(0);
+    });
+    expect(waves).toBe(TIDE_WAVES);
+    run(120);
+    expect(foe.tideWave(one.now)).toBe(-1);
+    expect(foe.tideRefuge(one.now)).toBe(true);
+    run(TIDE_RISE);
+    expect(foe.tideRefuge(one.now)).toBe(false);
   });
 
   it("la pluie : les dalles lancent vers le poing gelé, le coup compte double", () => {

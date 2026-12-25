@@ -35,7 +35,9 @@ export function titanShots(
     id: "titan-brise",
     at: events.shattered ?? him,
   });
+  // (annoncée, puis rappelée tout bas quand elle monte vraiment)
   add(events.tideWarned, { id: "titan-maree" });
+  add(events.tideUp, { id: "titan-maree", rate: 1.12, volume: 0.6 });
   add(events.ember, {
     id: "titan-braise",
     at: events.ember ?? him,
