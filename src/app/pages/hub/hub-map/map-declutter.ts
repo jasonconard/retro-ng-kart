@@ -36,6 +36,7 @@ const KIND_ORDER: readonly PoiKind[] = [
   "boss",
   "town",
   "place",
+  "museum",
   "port",
   "sky",
   "deep",

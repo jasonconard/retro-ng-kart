@@ -1,0 +1,30 @@
+@use "../../../../styles/rr" as *;
+
+.title {
+  font-size: calc(var(--stele-poem) + 2px);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+// (le dessin à côté du texte : la carte reste basse, le kart visible au-dessus)
+.says {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+// (un bout de papier, son dessin au trait)
+.sketch {
+  flex: none;
+  width: 104px;
+  padding: 5px 7px;
+  border-radius: 3px 9px 4px 8px;
+  background: #fbeecb;
+  transform: rotate(-1.2deg);
+
+  path {
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}

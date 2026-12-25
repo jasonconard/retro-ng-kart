@@ -48,6 +48,8 @@ import {
   zoneChallenges,
   zoneState,
 } from "../../../engine/hub/progression/zone-progress";
+import { TreasureService } from "../../../engine/hub/treasures/treasure.service";
+import { clueOf, treasureOf } from "../../../engine/hub/treasures/treasures";
 import { GamepadService, PAD } from "../../../engine/services/gamepad.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import {
@@ -137,6 +139,7 @@ const ARROWS: Record<string, [number, number]> = {
 })
 export class HubProgressionComponent {
   private readonly carnet = inject(CarnetService);
+  private readonly treasures = inject(TreasureService);
   readonly challenges = inject(ChallengeService);
   private readonly bosses = inject(BossService);
   readonly progression = inject(ProgressionService);
@@ -344,6 +347,18 @@ export class HubProgressionComponent {
   readonly region = computed<CarnetRegionId | null>(() => {
     const zone = this.zone();
     return zone && zone !== "prelude" && zone !== "ecole" ? zone : null;
+  });
+  /** Le trésor légendaire de la zone : son nom une fois trouvé, sinon son indice */
+  readonly treasure = computed(() => {
+    const one = treasureOf(this.region() ?? "");
+    const english = this.english();
+    return one
+      ? {
+          found: this.treasures.has(one.id),
+          name: english ? one.nameEn : one.name,
+          clue: clueOf(one, english),
+        }
+      : null;
   });
   readonly list = computed(() => {
     const zone = this.zone();
