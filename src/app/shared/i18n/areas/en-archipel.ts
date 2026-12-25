@@ -198,7 +198,8 @@ export const EN_ARCHIPEL: Record<keyof typeof FR_ARCHIPEL, string> = {
   "arch.site.run": "Race",
   "arch.site.home": "Go back",
   "arch.site.enterBuild": "Enter: build",
-  "arch.map.text": "Build your circuit piece by piece, then race on it.",
+  "arch.map.text":
+    "Shape your island, decorate it, build its circuit, then race on it.",
   "arch.map.go": "Go there",
   "arch.map.online": "Closed during an online party.",
   "arch.ferry": "Ferry",

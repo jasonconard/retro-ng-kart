@@ -96,3 +96,10 @@
     display: none;
   }
 }
+
+// (couché, la jauge tient sous les réglages)
+@media #{$landscape} {
+  .room .eyebrow {
+    display: none;
+  }
+}

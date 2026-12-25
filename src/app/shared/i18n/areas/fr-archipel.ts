@@ -198,7 +198,7 @@ export const FR_ARCHIPEL = {
   "arch.site.home": "Rentrer",
   "arch.site.enterBuild": "Entrée : construire",
   "arch.map.text":
-    "Construis ton circuit pièce par pièce, puis viens y courir.",
+    "Façonne ton île, décore-la, construis son circuit, puis viens y courir.",
   "arch.map.go": "Y aller",
   "arch.map.online": "Fermé pendant une partie en ligne.",
   "arch.ferry": "Bateau-navette",
