@@ -118,4 +118,6 @@ export const PLACE_HINTS: Readonly<Record<string, string>> = {
   "grand-dormeur": "Une dune qui ronfle",
   "golf-geants": "Une balle plus haute que les arbres",
   ixcalune: "Un escalier que la jungle a voulu cacher",
+  "avion-cargo": "Une aile plantée au milieu des arbres",
+  "cote-noire": "Une plage de la couleur de la nuit",
 };

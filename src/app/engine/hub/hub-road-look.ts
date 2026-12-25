@@ -42,6 +42,7 @@ const EARTH: Record<string, Rgb> = {
   tundra: [132, 114, 84],
   basalt: [84, 82, 82],
   sandstone: [176, 122, 80],
+  blacksand: [92, 84, 80],
 };
 const EARTH_COMMON: Rgb = [146, 114, 78];
 /** Les pierres d'un pavage, l'asphalte (street_kit.py ASPHALT) */

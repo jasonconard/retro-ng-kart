@@ -3632,6 +3632,25 @@ beasts; `light` adds its layer to the glow map (one box more: 41). The pyramid, 
 ruins and the tower are the game's own (engine/hub/ixcalune/ixcalune-layout.ts: the same
 numbers, driven by ixcalune.spec.ts). check_island.py `check`.
 
+### The east coast (`east_coast.py`)
+
+Two places laid one after the other, after every other place, each with its own random numbers.
+
+- `cargo` (SEED + 36000): the stranded cargo plane's land, round (25800, 10640) (the notebook's
+  `avion-cargo`): the yard levelled at 52 px, the furrow it ploughed and the trees it threw down,
+  the wadeable pond under its nose, the level pads of the lost parcels, its two trails. `bare`
+  keeps every crown off the nose, the crab's hole and the lying wing's run-up and flight.
+- `black` (SEED + 36100): the Black Coast (`cote-noire`), round (26300, 4700): the `blacksand`
+  biome (the last of BIOMES) painted along the shore, the beds of the lava veins, the hot pools,
+  the level ground of the geysers, the lighthouse and the cabins, its trail, its organs
+  (`basaltprop`), its beasts. Scraps of jungle under `SCRAP` points against it turn to sand.
+- `cargo-ground.json`, `black-ground.json` (`src/app/engine/hub/eastcoast/`): the heights and
+  places read here and by the game: one set of numbers, driven by `east-coast.spec.ts`.
+- `cargo_light`, `black_light`: two more lights of the glow map.
+
+The plane, the arches, the lighthouse, the great organ and the geysers are the game's own.
+`check_island.py` runs its `check`: the yard, the pads, the pools, the trails dry, clear, gentle.
+
 ### The jungle's undergrowth (`jungle_floor.py`)
 
 `sow` (SEED + 34500), the last of the props: uneven bouquets over the whole jungle, a slow noise

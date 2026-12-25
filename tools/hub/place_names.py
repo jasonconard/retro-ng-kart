@@ -127,7 +127,7 @@ BIOME_GROUP = {
     "sakura": "sakura", "bamboo": "sakura", "taiga": "nord", "tundra": "nord", "helcrater": "nord", "rock": "montagne", "snow": "montagne",
     "jungle": "jungle", "volcano": "jungle", "forgevalley": "jungle",
     "desert": "desert", "gorge": "desert", "redcanyon": "desert",
-    "crystalwaste": "desert", "swamp": "marais", "beach": "cote", "basalt": "cote", "sea": "cote",
+    "crystalwaste": "desert", "swamp": "marais", "beach": "cote", "basalt": "cote", "blacksand": "cote", "sea": "cote",
     "city": "ville", "sandstone": "gres",
 }
 # The kinds of places drawing from one group whatever their biome (the lighthouses:

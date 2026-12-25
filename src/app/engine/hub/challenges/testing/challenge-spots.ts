@@ -1,4 +1,6 @@
 import { FAIR } from "../../fair/fair-layout";
+import { CARGO } from "../../eastcoast/cargo-layout";
+import { ORGAN } from "../../eastcoast/black-layout";
 import { DISC, IXCALUNE } from "../../ixcalune/ixcalune-layout";
 import { climbNpcs } from "../../progression/climb-folk";
 import { CLIMB_SITES, onMap } from "../../progression/climb-sites";
@@ -83,6 +85,8 @@ export function takenSpots(arenas: {
       r,
       what: "L'Allée des Mille Toriis",
     })),
+    { x: CARGO.x, y: CARGO.y, r: 340, what: "Le Pélican posé" },
+    { x: ORGAN.x, y: ORGAN.y, r: 80, what: "L'Orgue de la Côte noire" },
     {
       ...TREE_CLEARING,
       what: OLD_TREE.name,

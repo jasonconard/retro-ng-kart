@@ -475,6 +475,10 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.place.toriis": "The Path of a Thousand Torii",
   "hud.toriis.bell": "Bell {count} of 7",
   "hud.toriis.all": "The chime! All seven bells have rung",
+  "hud.place.cargo": "The Settled Pelican",
+  "hud.place.black": "The Black Coast",
+  "hud.cargo.eyebrow": "The Pelican's parcels",
+  "hud.cargo.parcel": "Parcel found ({done} of {all})",
   "hud.place.grotto": "The Sunken Grotto",
   "hud.place.fair": "The Thousand Bulbs Fair",
   "hud.fair.aboard":

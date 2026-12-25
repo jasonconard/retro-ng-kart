@@ -157,6 +157,7 @@ const GROUNDS: Record<string, GroundMood> = {
   helcrater: DARK,
   forgevalley: DARK,
   basalt: { ...DARK, timbre: "piano", brightness: 0.35 },
+  blacksand: { ...DARK, timbre: "piano", brightness: 0.35 },
 };
 
 /** Au-dessus de ça : la nuit, la pluie, les sommets se jouent */
