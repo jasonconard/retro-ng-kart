@@ -488,6 +488,12 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.canopy.bell": "Bell {done} of {all}, {left} s left",
   "hud.canopy.all": "All seven bells ring together!",
   "hud.canopy.silent": "The bells have fallen silent",
+  "hud.place.dam": "The Beavers' Great Dam",
+  "hud.dam.eyebrow": "The Great Slide",
+  "hud.dam.start": "Onto the target, in under {limit} s!",
+  "hud.dam.won": "Right in the sawdust: {time} s!",
+  "hud.dam.late": "Clean landing, but {time} s: make it {limit}",
+  "hud.dam.missed": "Off the target",
   "hud.place.grotto": "The Sunken Grotto",
   "hud.place.fair": "The Thousand Bulbs Fair",
   "hud.fair.aboard":

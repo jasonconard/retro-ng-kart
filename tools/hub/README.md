@@ -3682,6 +3682,26 @@ The plane, the arches, the lighthouse, the great organ and the geysers are the g
 
 `check_island.py` runs its `check`: the yard, the pools, the trails dry, clear, gentle.
 
+### The beavers' great dam (`beaver_dam.py`)
+
+- SEED + 41000, after everything else, round (7300, 7450) in the western forest (the notebook's
+  `grand-barrage`): two levels, the pond's bank upstream (88 px) and the yard downstream (74 px),
+  the step between them hidden under the dam's body; the pond, the pool under the leaks, the brook
+  (its bed falling to 62.8 px), its ford and its mere, all wadeable; the clearing the log flume
+  jumps into (66 px); the ground kept under the crest's ramps and the flume.
+- Three trails: to the dojo's (5990, 8320), under the dam by the ford, round to the lodge. The
+  circuit to the east (Forêt Potage) is left alone: no second way out.
+- The wood to 900 px round it: seven cut places (CUTS) of `beaverwood`, the one new prop type
+  (variants: 1 a stump cut like a pencil, 2 a pile of logs, 4 sticks, 8 chips), then Highbough's
+  bouquets after a noise, reeds, lilies, frogs, squirrels, owls.
+- `runs`: the jump's landing and run-out, the crest's two ends: nothing solid grows there
+  (`check`).
+- `dam-ground.json` (`src/app/engine/hub/dam/`): every height and place, read by the game too.
+- `light`: one more light of the glow map.
+
+`check_island.py` runs its `check`: the levels, the waters, the ground under the boards, the jump's
+way clear, the trails dry (but the ford), clear, gentle.
+
 ### The jungle's undergrowth (`jungle_floor.py`)
 
 `sow` (SEED + 34500), the last of the props: uneven bouquets over the whole jungle, a slow noise

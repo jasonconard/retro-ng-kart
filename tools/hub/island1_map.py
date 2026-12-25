@@ -88,6 +88,7 @@ import brumevase
 import giants_golf
 import east_coast
 import canopy_village
+import beaver_dam
 import ixcalune
 import sandworm
 import wind_relay
@@ -1671,7 +1672,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "rinkboard",
               # (le sous-bois de la jungle : grandes feuilles, héliconias, fourrés, rochers
               # moussus : variantes, jungle_floor.py)
-              "undergrowth"]
+              "undergrowth",
+              # (le bois rongé du Grand Barrage des castors : souches en crayon, tas de
+              # rondins, branches, copeaux : variantes, beaver_dam.py)
+              "beaverwood"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["lightbeam", "colossus", "colossushead", "lighthouse", "alienship",
@@ -4774,6 +4778,19 @@ def export(data, out_dir, holes=()):
         road_styles.append("trail")
         house_ways.append(pts)
     fin["glow_layers"].append(wind_relay.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Le Grand Barrage des castors (beaver_dam.py : ses deux niveaux, l'étang, le ruisseau et son
+    # gué, la clairière du saut, les sentiers, le bois coupé autour ; après tout le reste, son
+    # propre aléatoire : le barrage, la gouttière, la hutte et les castors sont posés par le jeu)
+    dam = beaver_dam.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                           HEIGHT_UNIT, SEED + 41000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (dam[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                        "props"))
+    for pts, half, style in dam["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(beaver_dam.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,
@@ -4810,7 +4827,8 @@ def export(data, out_dir, holes=()):
         # (ni dans les bâtiments et les fosses des circuits, ni au prélude)
         [robot_factory.HALL, *gala["halls"], *champi["halls"], toxic_lab.pit(),
          *mine["halls"], *quarters[1]["halls"], toxic_lab.entrance_box()[:4],
-         crystal_mine.entrance_box()[:4], pre["prelude"]["box"], *prairie_fair.UNLIT, *wind_relay.UNLIT],
+         crystal_mine.entrance_box()[:4], pre["prelude"]["box"], *prairie_fair.UNLIT, *wind_relay.UNLIT,
+         *beaver_dam.UNLIT],
         lit, CELL, SEED + 2263, street_kit.Streets(street_plan).edge)
     props = lights["props"]
     # Les bords de piste illisibles de nuit, les faisceaux des phares (night_marks.py)
