@@ -55,6 +55,14 @@ describe("les outils du terrain", () => {
     expect(tools.chosen()?.height).toBe(90);
     tools.release();
     expect(steps).toHaveLength(2);
+    // (à sa borne : plus rien à annuler)
+    tools.tune({ height: 1e6 });
+    tools.release();
+    expect(steps).toHaveLength(3);
+    tools.lift(1);
+    tools.tune({ height: 1e6 });
+    tools.release();
+    expect(steps).toHaveLength(3);
   });
 
   it("règle la prochaine forme tant qu'aucune n'est choisie", () => {

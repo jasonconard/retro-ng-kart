@@ -75,6 +75,8 @@ export interface LandHost {
 /** Les réglages d'une forme (px, degrés ; rondeur de 0 à 1) */
 export type Tuning = Partial<Pick<Shape, "size" | "height" | "round" | "dir">>;
 
+const SETTINGS = ["size", "height", "round", "dir"] as const;
+
 /** Un pinceau, du plus petit au plus grand rayon (px) */
 export const BRUSH_RADIUS = [24, 360] as const;
 /** Tourner, agrandir, monter d'un cran (touches, manette) */
@@ -237,23 +239,32 @@ export class LandTools {
       this.refresh();
       return;
     }
+    const next = clampShape({ ...chosen, ...change });
+    if (SETTINGS.every((key) => next[key] === chosen[key])) {
+      return; // (déjà à sa borne)
+    }
     this.gesture = "tune";
-    this.reshape(clampShape({ ...chosen, ...change }));
+    this.reshape(next);
   }
 
   turn(way: 1 | -1 = 1) {
-    this.tune({ dir: (this.tuned().dir + way * TURN_STEP + 360) % 360 });
-    this.release();
+    this.step({ dir: (this.tuned().dir + way * TURN_STEP + 360) % 360 });
   }
 
   grow(way: 1 | -1) {
-    this.tune({ size: this.tuned().size * GROW_STEP ** way });
-    this.release();
+    this.step({ size: this.tuned().size * GROW_STEP ** way });
   }
 
   lift(way: 1 | -1) {
-    this.tune({ height: this.tuned().height + way * LIFT_STEP });
+    this.step({ height: this.tuned().height + way * LIFT_STEP });
+  }
+
+  /** Un cran, gardé aussitôt ; refusé, son motif reste jusqu'au geste suivant */
+  private step(change: Tuning) {
+    this.tune(change);
+    const fault = this.fault();
     this.release();
+    this.fault.set(fault);
   }
 
   removeChosen() {
