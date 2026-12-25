@@ -10,10 +10,9 @@ import {
   type LocalRegion,
   WADE_SHIFT,
 } from "../island";
-import { BARE, GRASS, LIQUID, Land, coastDistance, landOf } from "./land";
+import { BARE, GRASS, LIQUID, Land, landOf, shoreOf } from "./land";
 import { PAINTS, gridAt, paintIndex } from "./paint";
 import { offShore } from "./plot-shape";
-import type { Shape } from "./shapes";
 import type { PlotBase } from "./track-line";
 
 export { GRASS };
@@ -127,17 +126,17 @@ function palms(
   });
 }
 
-/** Le rivage d'un emplacement pour les vagues : sa case, la distance à la côte */
+/** Les rives d'un emplacement pour les vagues : sa case, la distance à la terre */
 export function plotShore(
   info: Pick<IslandInfo, "region" | "cell">,
   plot: { rx: number; ry: number },
-  shapes: readonly Shape[] = []
+  land: Land = landOf(BARE)
 ): ShorePatch {
   const base = plotBase(info, plot);
   const half = (info.region * info.cell) / 2;
   return {
     box: [base.x - half, base.y - half, base.x + half, base.y + half],
-    distance: (x, y) => -coastDistance(shapes, x - base.x, y - base.y),
+    distance: (x, y) => -shoreOf(land, x - base.x, y - base.y),
   };
 }
 

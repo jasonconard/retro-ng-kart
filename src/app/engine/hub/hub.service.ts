@@ -186,7 +186,7 @@ import {
   landing,
 } from "./archipel/ferry";
 import { BUILD_HOUR, HubArchipel } from "./archipel/hub-archipel";
-import { BARE, Land, LandPlan, landOf, sameLand } from "./archipel/land";
+import { BARE, LandPlan, landFor, sameLand } from "./archipel/land";
 import type { Piece, Pose } from "./archipel/pieces";
 import { PLOTS, plotBase, plotRegion, plotShore } from "./archipel/plot";
 import { shoreDistance } from "./archipel/plot-shape";
@@ -1689,7 +1689,7 @@ export class HubService implements HubDebugHost {
         // (les îles construites de l'archipel, dans leurs cases de mer)
         for (const plot of PLOTS) {
           island.setLocalRegion(plot.rx, plot.ry, () =>
-            plotRegion(island.info, plot, this.landOfPlot())
+            plotRegion(island.info, plot, landFor(this.plotPlan))
           );
         }
       }
@@ -2450,9 +2450,8 @@ export class HubService implements HubDebugHost {
   archipel: HubArchipel | null = null;
   /** L'archipel prêt : sa piste enregistrée à poser (archipel.service.ts) */
   onArchipel: (() => void) | null = null;
-  /** Le terrain voulu sur l'île construite (archipel/land.ts), et ce sol, calculé */
+  /** Le terrain voulu sur l'île construite (archipel/land.ts) */
   private plotPlan: LandPlan = BARE;
-  private plotLand: { plan: LandPlan; land: Land } | null = null;
   /**
    * Ce qui reste à refaire sur l'île construite : son sol ; puis, une fois ses morceaux
    * montrés, ce qui y pousse ; et, un geste fini, l'herbe, les ombres, la piste
@@ -2475,15 +2474,6 @@ export class HubService implements HubDebugHost {
     this.plotWork.rest ||= !live;
   }
 
-  /** Le sol de l'île construite, calculé une fois par terrain voulu */
-  private landOfPlot(): Land {
-    const plan = this.plotPlan;
-    if (this.plotLand?.plan !== plan) {
-      this.plotLand = { plan, land: landOf(plan) };
-    }
-    return this.plotLand.land;
-  }
-
   /** L'île construite refaite, un pas par image (rien à faire : rien) */
   private workOnPlot(x: number, y: number) {
     const { archipel, island, plotWork: work } = this;
@@ -2493,10 +2483,10 @@ export class HubService implements HubDebugHost {
     if (work.land) {
       work.land = false;
       const [plot] = PLOTS;
-      const [was, land] = [archipel.land, this.landOfPlot()];
+      const [was, land] = [archipel.land, landFor(this.plotPlan)];
       if (!sameLand(was, land)) {
         archipel.land = land;
-        const patch = plotShore(island.info, plot, this.plotPlan.shapes);
+        const patch = plotShore(island.info, plot, landFor(this.plotPlan));
         if (island.refreshLocalRegion(plot.rx, plot.ry)) {
           this.chunks.redo(patch.box);
         }
@@ -3354,7 +3344,7 @@ export class HubService implements HubDebugHost {
       { half: profile.waveHalf, cell: profile.waveCell },
       island.info.id === "island1"
         ? PLOTS.map((plot) =>
-            plotShore(island.info, plot, this.plotPlan.shapes)
+            plotShore(island.info, plot, landFor(this.plotPlan))
           )
         : []
     );

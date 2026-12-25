@@ -1,0 +1,117 @@
+import {
+  LIQUID,
+  Land,
+  heightOf,
+  shoreOf,
+} from "../../../engine/hub/archipel/land";
+import { PAINTS, Paint, gridAt } from "../../../engine/hub/archipel/paint";
+import { PLOT_SIZE } from "../../../engine/hub/archipel/plot-shape";
+
+/**
+ * L'île construite vue du ciel, pour les cartes : ses biomes, ses reliefs ombrés (la
+ * lumière vient du nord-ouest, comme sur la carte peinte), ses lacs et ses rivières ; la
+ * mer transparente. Une image par terrain, faite quand une carte la demande.
+ */
+
+/** Un pixel de l'image : autant de px de la carte */
+const STEP = 8;
+const SIDE = PLOT_SIZE / STEP;
+
+type Rgb = readonly [number, number, number];
+/** Les couleurs de la carte peinte (tools/hub/painted_map.py), un ton plus doux */
+const COLORS: Record<Paint, Rgb> = {
+  meadow: [143, 181, 82],
+  sakura: [231, 160, 190],
+  snow: [240, 245, 250],
+  desert: [238, 192, 116],
+  mushroom: [96, 92, 140],
+  bamboo: [98, 148, 92],
+  redcanyon: [184, 112, 86],
+  forest: [74, 134, 70],
+  volcano: [112, 90, 82],
+  swamp: [108, 126, 78],
+  beach: [236, 217, 160],
+  taiga: [78, 116, 98],
+  tundra: [170, 158, 114],
+  rock: [146, 138, 126],
+  jungle: [56, 138, 78],
+  gorge: [140, 164, 94],
+  crystalwaste: [120, 106, 146],
+  wasteland: [186, 174, 142],
+  forgevalley: [96, 78, 80],
+  basalt: [104, 114, 98],
+  blacksand: [82, 78, 82],
+  sandstone: [130, 164, 86],
+  city: [164, 156, 172],
+};
+const WATER: Rgb = [86, 178, 212];
+const LAVA: Rgb = [255, 118, 40];
+/** L'ombre d'une pente : autant de clarté pour un px de haut sur un px de long */
+const SHADE = 0.55;
+
+const pictures = new WeakMap<Land, HTMLCanvasElement>();
+
+export function plotPicture(land: Land): HTMLCanvasElement | null {
+  const known = pictures.get(land);
+  if (known) {
+    return known;
+  }
+  const canvas =
+    typeof document === "undefined" ? null : document.createElement("canvas");
+  const context = canvas?.getContext("2d");
+  if (!canvas || !context) {
+    return null;
+  }
+  canvas.width = canvas.height = SIDE;
+  const image = context.createImageData(SIDE, SIDE);
+  for (let k = 0; k < SIDE * SIDE; k++) {
+    const x = ((k % SIDE) + 0.5) * STEP - PLOT_SIZE / 2;
+    const y = (Math.floor(k / SIDE) + 0.5) * STEP - PLOT_SIZE / 2;
+    const color = colorAt(land, x, y);
+    if (color) {
+      image.data.set([...color, 255], k * 4);
+    }
+  }
+  context.putImageData(image, 0, 0);
+  pictures.set(land, canvas);
+  return canvas;
+}
+
+/** La couleur de l'île à cet endroit (px depuis son milieu) ; null : la mer */
+export function colorAt(land: Land, x: number, y: number): Rgb | null {
+  const k = gridAt(x, y);
+  const liquid = land.liquid[k];
+  const wet = shoreOf(land, x, y) < 0;
+  if (liquid === LIQUID.lava) {
+    return LAVA;
+  }
+  if (wet) {
+    return freshNear(land, x, y) ? WATER : null;
+  }
+  const biome = land.biomes[k] || nearBiome(land, x, y);
+  const rgb = COLORS[PAINTS[biome - 1] ?? "beach"];
+  const slope =
+    (heightOf(land, x + STEP, y + STEP) - heightOf(land, x - STEP, y - STEP)) /
+    (2 * STEP);
+  const light = Math.max(0.6, Math.min(1.25, 1 + slope * SHADE));
+  return rgb.map((value) => Math.min(255, value * light)) as unknown as Rgb;
+}
+
+const AROUND = [
+  [0, 0],
+  [16, 0],
+  [-16, 0],
+  [0, 16],
+  [0, -16],
+] as const;
+
+/** Une eau douce, ou la mer ? (au bord, le point le plus proche peut être à terre) */
+const freshNear = (land: Land, x: number, y: number) =>
+  AROUND.some(
+    ([dx, dy]) => land.liquid[gridAt(x + dx, y + dy)] === LIQUID.fresh
+  );
+
+const nearBiome = (land: Land, x: number, y: number) =>
+  AROUND.map(([dx, dy]) => land.biomes[gridAt(x + dx, y + dy)]).find(
+    (biome) => biome > 0
+  ) ?? 0;

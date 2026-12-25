@@ -1,8 +1,10 @@
 import type { TrackStyle } from "../../../engine/hub/archipel/track-decks";
 import { DOCKS, PLOT_AT } from "../../../engine/hub/archipel/ferry";
-import { offShore } from "../../../engine/hub/archipel/plot-shape";
+import type { Land } from "../../../engine/hub/archipel/land";
+import { PLOT_SIZE, offShore } from "../../../engine/hub/archipel/plot-shape";
 import { TRACK_HALF } from "../../../engine/hub/archipel/pieces";
 import type { MapPen } from "./map-secrets";
+import { plotPicture } from "./plot-picture";
 
 /**
  * L'île construite sur la carte et la minimap : la carte peinte n'en montre que la mer.
@@ -17,6 +19,7 @@ const RINGS = [
   [0, "#ecd9a0"],
   [-58, "#8fb552"],
 ] as const;
+const SHALLOWS = [RINGS[0], RINGS[1], [0, "#79c9df"]] as const;
 const CORNERS = 72;
 const INK = "rgba(20, 30, 40, 0.75)";
 const PLANKS = "#a9713f";
@@ -35,12 +38,15 @@ export interface PlotSketch {
   /** Le milieu de chaque suite de pièces (px depuis le milieu de l'île) */
   lines: readonly (readonly { x: number; y: number }[])[];
   style: TrackStyle;
+  land: Land;
 }
 
 export function drawPlot({ ctx, at, scale, ratio }: MapPen, plot: PlotSketch) {
   ctx.save();
   ctx.lineJoin = "round";
-  for (const [past, color] of RINGS) {
+  const picture = plotPicture(plot.land);
+  // (l'image a sa côte à elle, ses criques : dessous, les hauts-fonds seulement)
+  for (const [past, color] of picture ? SHALLOWS : RINGS) {
     ctx.beginPath();
     for (let k = 0; k < CORNERS; k++) {
       const { x, y } = offShore((k / CORNERS) * Math.PI * 2, past);
@@ -49,6 +55,12 @@ export function drawPlot({ ctx, at, scale, ratio }: MapPen, plot: PlotSketch) {
     ctx.closePath();
     ctx.fillStyle = color;
     ctx.fill();
+  }
+  if (picture) {
+    const half = PLOT_SIZE / 2;
+    const from = at(PLOT_AT.x - half, PLOT_AT.y - half);
+    const to = at(PLOT_AT.x + half, PLOT_AT.y + half);
+    ctx.drawImage(picture, ...from, to[0] - from[0], to[1] - from[1]);
   }
   ctx.lineCap = "butt";
   const wide = Math.max(LEAST * ratio, 2 * TRACK_HALF * scale);

@@ -4,6 +4,7 @@ import {
   Shape,
   clampShape,
   craterOf,
+  cutOf,
   fromLocal,
   liftOf,
   local,
@@ -81,7 +82,13 @@ describe("les formes de relief", () => {
       liftOf(volcano, 0, 0),
       6
     );
-    expect(liftOf(one("valley"), 0, 0)).toBeCloseTo(-one("valley").height, 3);
+    // (une vallée : son fond sous l'herbe, une crête de chaque côté, ouverte aux bouts)
+    const valley = one("valley", { size: 600, height: 60 });
+    expect(liftOf(valley, 0, 0)).toBeLessThan(0);
+    expect(liftOf(valley, 0.62 * 0.55 * 300, 0)).toBeCloseTo(51, 0);
+    expect(liftOf(valley, 0.62 * 0.55 * 300, 299)).toBeLessThan(1);
+    expect(cutOf(valley, 0, 0)).toBe(1);
+    expect(cutOf(valley, 0.62 * 0.55 * 300, 0)).toBe(0);
   });
 
   it("passe d'un repère à l'autre sans se perdre", () => {

@@ -65,7 +65,7 @@ export const SHAPES: readonly ShapeInfo[] = [
   shape("volcano", "high", m(100, 300, 190), m(20, 90, 50), 0.4),
   shape("valley", "low", m(60, 360, 180), m(3, 60, 20), 0.5),
   shape("lake", "low", m(30, 220, 90), null, 0.6),
-  shape("river", "low", m(60, 500, 260), m(12, 30, 16), 0.5),
+  shape("river", "low", m(60, 500, 260), m(16, 45, 24), 0.5),
   shape("cove", "coast", m(40, 220, 110), m(20, 140, 70), 0.7),
 ];
 
@@ -133,7 +133,10 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Une rampe, une vallée : sa largeur pour sa longueur */
 const RAMP_WIDE = 0.7;
-const VALLEY_WIDE = 0.42;
+const VALLEY_WIDE = 0.55;
+/** Les crêtes d'une vallée : à cette part de sa demi-largeur ; son fond, sous l'herbe */
+const CREST = 0.62;
+const VALLEY_DIG = 9;
 /** Un à-pic : une case (px) */
 const SHEER = 16;
 /** Les bords d'un plateau montent d'autant, pour un px à plat */
@@ -190,8 +193,8 @@ export function craterOf(shape: Shape): { rim: number; lava: number } {
 }
 
 /**
- * Ce qu'une forme ajoute au sol à cet endroit (px ; une vallée : négatif). L'eau
- * (lac, rivière, crique) n'ajoute rien : waterDistance
+ * Ce qu'une forme ajoute au sol à cet endroit (px ; le fond d'une vallée : négatif).
+ * L'eau (lac, rivière, crique) n'ajoute rien : waterDistance
  */
 export function liftOf(shape: Shape, x: number, y: number): number {
   const [u, v] = local(shape, x, y);
@@ -250,17 +253,36 @@ export function liftOf(shape: Shape, x: number, y: number): number {
       return height * (1 - LAVA_DROP * down);
     }
     case "valley": {
-      const wide = half * VALLEY_WIDE;
-      const flat = round * 0.55;
-      const across = 1 - Math.max(0, Math.abs(v) / wide - flat) / (1 - flat);
-      // (ses deux bouts s'ouvrent)
-      const along = (half - Math.abs(u)) / (half * 0.35);
-      return -height * smooth(across) * smooth(along);
+      const s = Math.abs(v) / (half * VALLEY_WIDE);
+      const ridge =
+        s < CREST ? 1 - valleyFloor(shape, s) : smooth((1 - s) / (1 - CREST));
+      const dig = VALLEY_DIG * valleyFloor(shape, s);
+      return (Math.max(0, height - VALLEY_DIG) * ridge - dig) * along(shape, u);
     }
     default: {
       return 0;
     }
   }
+}
+
+/** Le creux d'une vallée : 1 au fond, 0 dès ses crêtes */
+function valleyFloor({ round }: Shape, s: number): number {
+  const flat = 0.12 + round * 0.24;
+  return smooth((CREST - s) / (CREST - flat));
+}
+
+/** Les deux bouts d'une vallée s'ouvrent */
+const along = ({ size }: Shape, u: number) =>
+  smooth((size / 2 - Math.abs(u)) / (size * 0.18));
+
+/** Une vallée coupe ce qui s'élève là : de 0 (rien) à 1 (jusqu'à l'herbe) */
+export function cutOf(shape: Shape, x: number, y: number): number {
+  if (shape.kind !== "valley") {
+    return 0;
+  }
+  const [u, v] = local(shape, x, y);
+  const s = Math.abs(v) / ((shape.size / 2) * VALLEY_WIDE);
+  return valleyFloor(shape, s) * along(shape, u);
 }
 
 /** Le milieu d'une rivière à cette distance le long de son cap : son écart (px) */
@@ -318,7 +340,7 @@ export function reachOf(shape: Shape): number {
       return Math.max(shape.size / 2, shape.height) * 1.2;
     }
     case "valley": {
-      return shape.size * 0.55;
+      return shape.size * 0.6;
     }
     case "plateau":
     case "cliff":

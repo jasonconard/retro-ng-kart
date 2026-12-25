@@ -13,7 +13,7 @@ import {
   writeArchipel,
 } from "./archipel-save";
 import { History } from "./history";
-import { Land, LandPlan, landOf } from "./land";
+import { Land, LandPlan, landFor } from "./land";
 import { LandSave, LandTools } from "./land-tools";
 import { PAINTS, Paint } from "./paint";
 import {
@@ -96,6 +96,9 @@ export class ArchipelService {
   /** Un enregistrement mal compris : copié à part avant d'être remplacé */
   private unread = !this.loaded.known;
 
+  /** Le terrain gardé : celui d'avant un geste en cours (les cartes) */
+  private readonly kept = signal<LandPlan>(this.landPlan());
+
   readonly pieces = computed<readonly Piece[]>(() => this.plot().pieces);
   readonly style = computed(() => this.plot().style);
   readonly name = computed(() => this.plot().name);
@@ -135,6 +138,7 @@ export class ArchipelService {
   readonly sketch = computed(() => ({
     lines: runsOf(this.pieces()).map(({ parts }) => lineOf(parts)),
     style: this.style(),
+    land: landFor(this.kept()),
   }));
   /** La longueur d'un tour (px), 0 : boucle ouverte */
   readonly length = computed(() => this.loop()?.length ?? 0);
@@ -183,7 +187,7 @@ export class ArchipelService {
   /** La piste enregistrée posée sur l'île dès qu'elle est prête */
   attach() {
     const lay = () => {
-      this.hub.setPlotLand(this.landPlan(), false);
+      this.hub.setPlotLand(this.kept(), false);
       this.lay();
     };
     this.hub.onArchipel = lay;
@@ -620,7 +624,8 @@ export class ArchipelService {
     if (track) {
       this.lay();
     }
-    this.hub.setPlotLand(this.landPlan(), false);
+    this.kept.set(this.landPlan());
+    this.hub.setPlotLand(this.kept(), false);
     this.land.restored();
     this.pickUp(null);
     this.refresh();
@@ -632,7 +637,7 @@ export class ArchipelService {
   }
 
   private shownLand(): Land {
-    return this.hub.archipel?.land ?? landOf(this.landPlan());
+    return this.hub.archipel?.land ?? landFor(this.kept());
   }
 
   private update(change: Partial<PlotSave>) {

@@ -56,7 +56,8 @@ describe("une île de l'archipel", () => {
     expect(distance(15_360, 21_504)).toBeLessThan(-800);
     expect(distance(14_336, 20_480)).toBeGreaterThan(100);
     const shore = offShore(0.7, 0);
-    expect(distance(15_360 + shore.x, 21_504 + shore.y)).toBeCloseTo(0, 6);
+    // (lue entre les points de la grille : au demi-pixel)
+    expect(distance(15_360 + shore.x, 21_504 + shore.y)).toBeCloseTo(0, 0);
   });
 
   it("plante ses palmiers sur le sable, hors de la piste", () => {

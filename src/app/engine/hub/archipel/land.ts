@@ -18,6 +18,7 @@ import { offShore, shoreDistance } from "./plot-shape";
 import {
   Shape,
   craterOf,
+  cutOf,
   liftOf,
   reachOf,
   riverLine,
@@ -186,9 +187,16 @@ const beachRise = (coast: number) =>
 function reliefOf(shapes: readonly Shape[], coast: Float32Array): Float32Array {
   const { clear } = stillGround();
   const lift = new Float32Array(POINTS);
-  for (const shape of shapes) {
+  const valley = ({ kind }: Shape) => kind === "valley";
+  for (const shape of shapes.filter((one) => !valley(one))) {
     near(shape.x, shape.y, reachOf(shape), (k, x, y) => {
       lift[k] += liftOf(shape, x, y);
+    });
+  }
+  // (les vallées ensuite, dans tout ce qui s'élève)
+  for (const shape of shapes.filter(valley)) {
+    near(shape.x, shape.y, reachOf(shape), (k, x, y) => {
+      lift[k] += liftOf(shape, x, y) - lift[k] * cutOf(shape, x, y);
     });
   }
   const heights = new Float32Array(POINTS);
@@ -471,6 +479,15 @@ function biomesOf(
   return biomes;
 }
 
+const lands = new WeakMap<LandPlan, Land>();
+
+/** Le sol d'un terrain voulu, calculé une fois (ni l'un ni l'autre ne changent) */
+export function landFor(plan: LandPlan): Land {
+  const land = lands.get(plan) ?? landOf(plan);
+  lands.set(plan, land);
+  return land;
+}
+
 export function landOf(plan: LandPlan): Land {
   const coast = coastOf(plan.shapes);
   const heights = reliefOf(plan.shapes, coast);
@@ -508,8 +525,16 @@ export function landOf(plan: LandPlan): Land {
   return { heights, liquid, biomes, shore };
 }
 
-/** La hauteur du sol, de l'eau, à cet endroit (px), entre les points de la grille */
-export function heightOf({ heights }: Land, x: number, y: number): number {
+/** La hauteur du sol, de l'eau, à cet endroit (px) */
+export const heightOf = ({ heights }: Land, x: number, y: number) =>
+  between(heights, x, y);
+
+/** La distance signée à l'eau la plus proche (px, négative dans l'eau) */
+export const shoreOf = ({ shore }: Land, x: number, y: number) =>
+  between(shore, x, y);
+
+/** Une valeur entre les points de la grille */
+function between(heights: Float32Array, x: number, y: number): number {
   const clip = (value: number) =>
     Math.max(0, Math.min(LAND_SIDE - 1.001, value / LAND_CELL + HALF));
   const [u, v] = [clip(x), clip(y)];
