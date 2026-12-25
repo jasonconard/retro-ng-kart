@@ -360,7 +360,7 @@ export const BOSSES: readonly BossInfo[] = [
     accessory: null,
     place: "Toit Néon",
     phases: 4,
-    playerHp: 7,
+    playerHp: 4,
     defeat: "DJ NÉON T'A MIS HORS TEMPO",
     tagline:
       "Il joue si fort que toute la ville danse sans dormir. Vole-lui le rythme, puis débranche ses enceintes.",
