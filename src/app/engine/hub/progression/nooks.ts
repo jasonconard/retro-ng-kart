@@ -259,7 +259,7 @@ export const NOOKS: readonly Nook[] = [
     name: "Le trou du crabe",
     nameEn: "The Crab's Hole",
     look: "sable",
-    biome: "jungle",
+    biome: "beach",
     x: BLACK_BOX[0],
     y: BLACK_BOX[1],
     way: 296,

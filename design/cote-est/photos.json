@@ -9,6 +9,7 @@
 {"place": "cargo", "eye": [25480, 10560, 85], "look": [25800, 10660, 85], "out": "c-nez.png", "fov": 66},
 {"place": "cargo", "eye": [25930, 10950, 75], "look": [25800, 10640, 95], "out": "c-sud.png", "fov": 66},
 {"place": "cargo", "eye": [25470, 10500, 150], "look": [25830, 10650, 85], "out": "c-carnet.png", "fov": 78, "res": [1280, 720]},
+{"place": "cargo", "eye": [25870, 10620, 190], "look": [25890, 10470, 52], "out": "c-mot.png", "fov": 60},
 {"place": "cargoloin", "eye": [24000, 11300, 260], "look": [25800, 10650, 130], "out": "c-loin.png", "fov": 50},
 {"place": "noire", "eye": [26900, 4700, 650], "look": [26250, 4700, 20], "out": "n-haut.png", "fov": 66, "res": [1400, 900]},
 {"place": "noire", "eye": [26470, 5000, 30], "look": [26400, 4700, 60], "out": "n-phare.png", "fov": 66},
@@ -18,6 +19,6 @@
 {"place": "noire", "eye": [26330, 4880, 60], "look": [26180, 4830, 24], "out": "n-bassins.png", "fov": 66},
 {"place": "noire", "eye": [26760, 5330, 35], "look": [26610, 5200, 25], "out": "n-cabanes.png", "fov": 66},
 {"place": "noire", "eye": [26130, 4430, 30], "look": [26060, 4350, 40], "out": "n-arche3.png", "fov": 66},
-{"place": "noire", "eye": [26560, 5030, 75], "look": [26350, 4700, 55], "out": "n-carnet.png", "fov": 70, "res": [1280, 720]},
+{"place": "noire", "eye": [26590, 5085, 85], "look": [26365, 4720, 78], "out": "n-carnet.png", "fov": 70, "res": [1280, 720]},
 {"place": "noire", "eye": [26150, 4960, 75], "look": [26140, 4850, 28], "out": "n-bassins2.png", "fov": 66},
 {"place": "noireloin", "eye": [26900, 7000, 160], "look": [26450, 4800, 80], "out": "n-loin.png", "fov": 50}]

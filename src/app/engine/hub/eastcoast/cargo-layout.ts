@@ -56,7 +56,7 @@ export const NOSE: readonly [Pair, Pair] = [
 ];
 export const NOSE_TIP: Pair = [282, 66];
 /** Le trou du crabe, devant son bec : la boîte noire (progression/nooks.ts) */
-export const BLACK_BOX = onMap(300, -20).map(Math.round) as [number, number];
+export const BLACK_BOX = onMap(284, -20).map(Math.round) as [number, number];
 /** Le plancher où l'on roule : sa demi-largeur, son bord */
 export const HOLD = { half: 15, rim: 4 } as const;
 

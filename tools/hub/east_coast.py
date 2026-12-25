@@ -151,9 +151,14 @@ class _Sower:
     def __init__(self, land, prop_types, rng, lines, clear, props):
         self.land, self.t, self.rng, self.lines = land, prop_types.index, rng, lines
         self.clear, self.new = clear, []
+        # (the challenges' courses stay as clear as they were)
+        from scipy.spatial import cKDTree
+        from bare_slopes import course_points
+        self.course = cKDTree(course_points())
         x0, y0, x1, y1 = land.box
         soft = {prop_types.index(k) for k in ("grass", "flowers", "pebbles", "birds", "fern",
                                               "butterflies", "bush", "parrot")}
+        self.soft = soft
         self.taken = {}
         for p in props:
             if p[0] not in soft and x0 < p[1] < x1 and y0 < p[2] < y1:
@@ -175,6 +180,8 @@ class _Sower:
         if self.land.spot(self.land.flags, x, y) & (A_ROAD | A_BRIDGE | A_LAVA):
             return False
         if free and not self.clear(x, y):
+            return False
+        if self.course.query((x, y))[0] < (30.0 if self.t(kind) in self.soft else 64.0):
             return False
         if gate and min(float(_off(line, x, y)) for line in self.lines) < gate:
             return False
@@ -251,9 +258,10 @@ def cargo(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, s
     land.paint((pond < 74 + 30 * rough) & ~land.was_wet, names.index("beach"))
 
     near_end = tuple(end)
-    # (its nose and the crab's hole; the lying wing, its run-up, its flight: no crown over them)
+    # (its nose, the crab's hole, the torn engines, the word in pillows; the lying wing, its run-up, its flight: no crown over them)
     bare = [([at(165, 12), at(345, 92)], 56), ([at(290, -20), at(350, -20)], 48),
-            ([at(-430, 128), at(190, 128)], 66)]
+            ([at(-430, 128), at(190, 128)], 66), ([at(-66, -209), at(66, -209)], 48)]
+    bare += [([at(u, v), at(u + 1, v)], 36) for u, v in ((-14, 196), (232, -84))]
 
     def bare_of(px, py):
         return all(float(_off(way, px, py)) > gap for way, gap in bare)
@@ -317,7 +325,7 @@ def cargo(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, s
         put("lilypads", cx + rng.normal(0, 40), cy + rng.normal(0, 30), rng.uniform(75, 115),
             hue=rng.integers(3), apart=24, free=False, afloat=True)
     for dx, dy in ((-52, 12), (-40, 26), (-60, 30)):
-        put("flamingo", cx + dx, cy + dy, 100, hue=0, apart=0, free=False, afloat=True)
+        put("flamingo", cx + dx, cy + dy, 34, hue=0, apart=0, free=False, afloat=True)
     put("crocodile", cx - 84, cy + 52, 50, turn=40, hue=0, apart=0, free=False, dry=0)
     # What came to look, what fell out along the way
     for _ in range(9):
@@ -502,22 +510,28 @@ def black(fin, hq, attrs, biomes, shore, props, prop_types, names, cell, unit, s
         j, i = low[int(rng.integers(len(low)))]
         return x0 // cell * cell + i * cell, y0 // cell * cell + j * cell
 
+    inner = ndimage.binary_erosion(sand)
+
+    def home(kind, px, py, scale, **more):
+        if land.spot(inner, px, py):
+            put(kind, px, py, scale, **more)
+
     for _ in range(9):
         px, py = beach()
         for _ in range(int(rng.integers(1, 4))):
-            put("puffin", px + rng.normal(0, 26), py + rng.normal(0, 26), rng.uniform(80, 94),
-                hue=0, apart=15)
+            home("puffin", px + rng.normal(0, 26), py + rng.normal(0, 26), rng.uniform(80, 94),
+                 hue=0, apart=15)
     for px, py in ((26548, 4674), (26570, 4690), (26500, 4672)):
         put("puffin", px, py, 88, hue=0, apart=0, free=False)
     for _ in range(7):
-        put("seal", *beach(), rng.uniform(86, 100), hue=rng.integers(2), apart=40)
+        home("seal", *beach(), rng.uniform(86, 100), hue=rng.integers(2), apart=40)
     for _ in range(12):
         put("crabs", *beach(), rng.uniform(80, 100), hue=rng.integers(3), apart=26)
-    for n in range(8):
+    for n in range(14):
         vein = BLACK["veins"][n % len(BLACK["veins"])]
         px, py, _ = vein[int(rng.integers(len(vein)))]
-        put("salamander", px + rng.choice((-1, 1)) * 16, py + rng.choice((-1, 1)) * 12,
-            rng.uniform(80, 100), hue=0, apart=10)
+        home("salamander", px + rng.choice((-1, 1)) * 16, py + rng.choice((-1, 1)) * 12,
+             rng.uniform(80, 100), hue=0, apart=10)
     for px, py in ((26560, 4640), (26180, 4330), (26640, 5240), (26560, 5640), (25960, 4060)):
         put("birds", px, py, rng.uniform(95, 120), hue=0, apart=0, free=False, gate=0)
     print("black coast: %d points of black sand, %d of hot water, %d props removed, %d laid; its "

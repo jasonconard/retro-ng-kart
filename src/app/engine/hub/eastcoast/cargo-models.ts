@@ -898,18 +898,18 @@ function pillow(b: LowPolyBuilder, u: number, v: number, z: number, n: number) {
 
 export function campModel(): BufferGeometry {
   return plane((b) => {
-    // « ÇA VA », en oreillers, pour qui passe en planeur (lu depuis le camp)
-    let left = -66;
+    // « ÇA VA », en oreillers, pour qui passe en planeur (lu depuis le camp : l'ouest, `u`, à gauche)
+    let left = 60;
     for (const letter of "ÇA VA") {
       const rows = LETTERS[letter];
       for (const [j, row] of (rows ?? []).entries()) {
         for (let i = 0; i < 3; i++) {
           if (row[i] === "#") {
-            pillow(b, left + i * 6.6, -196 - (4 - j) * 6.6, L, i + j * 3);
+            pillow(b, left - i * 6.6, -196 - (4 - j) * 6.6, L, i + j * 3);
           }
         }
       }
-      left += rows ? 26 : 12;
+      left -= rows ? 26 : 12;
     }
     // Des oreillers semés, plus nombreux derrière la soute
     for (let k = 0; k < 34; k++) {

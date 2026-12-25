@@ -270,7 +270,7 @@ describe("la côte est", () => {
       return;
     }
     const way = uv([
-      [-560, WING.v],
+      [-425, WING.v],
       [WING.from, WING.v],
       [WING.to, WING.v],
       [WING.to + 260, WING.v],
