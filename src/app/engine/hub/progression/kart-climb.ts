@@ -7,6 +7,7 @@ import { toriiCrags } from "../torii/torii-layout";
 import { fairCrags } from "../fair/fair-layout";
 import { blackCrags } from "../eastcoast/black-layout";
 import { cargoCrags } from "../eastcoast/cargo-layout";
+import { canopyCrags } from "../canopy/canopy-layout";
 import { golfCrags } from "../golf/golf-layout";
 import { ixcaluneCrags, ixcaluneRail } from "../ixcalune/ixcalune-layout";
 import { CLIMB_WALLS } from "./climb-places";
@@ -48,6 +49,7 @@ const GOLF = "golf";
 const IXCALUNE = "ixcalune";
 const CARGO = "cargo";
 const BLACK = "cote-noire";
+const CANOPY = "hautebranche";
 
 /** Celles que leur lieu dessine : le vieil arbre, le sanctuaire */
 const BARE_WALLS = [...TREE_WALLS, ...SANCTUARY_WALLS];
@@ -92,6 +94,7 @@ export class KartClimb {
     this.crags.set(IXCALUNE, ixcaluneCrags());
     this.crags.set(CARGO, cargoCrags());
     this.crags.set(BLACK, blackCrags());
+    this.crags.set(CANOPY, canopyCrags());
   }
 
   get on(): boolean {

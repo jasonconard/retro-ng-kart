@@ -128,6 +128,14 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
   "avion-cargo": { radius: 230, lift: 80, side: "w", rise: 0.35 },
   // (le phare et la première arche, depuis le sentier du sud)
   "cote-noire": { radius: 230, lift: 70, side: "s", rise: 0.3 },
+  // (la spirale, les anneaux et le Grand Hibou, depuis le sud)
+  "village-perche": {
+    radius: 330,
+    lift: 110,
+    side: "s",
+    rise: 0.3,
+    points: { 0: { x: 13_500, y: 9300, z: 74 } },
+  },
   // (le grand virage : le refuge et ses cordes, du fond du canyon)
   "canyon-vents": {
     radius: 150,
