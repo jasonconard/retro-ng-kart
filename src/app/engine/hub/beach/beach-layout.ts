@@ -1,5 +1,6 @@
 import type { Racer } from "../../models/racer";
 import { beside, nearest, smooth } from "../canopy/canopy-layout";
+import { joined, onOtherOf } from "../hub-deck-joins";
 import type { IslandDeck } from "../hub-platforms";
 import ground from "./beach-ground.json";
 
@@ -140,26 +141,21 @@ export const TRAILS = ground.trails.map((line) =>
 const grounded = ({ line }: BeachWay, k: number) =>
   Math.max(line[k][2], line[k + 1][2]) < LEVEL + 2.6;
 
+const onOther = onOtherOf(BEACH_WAYS);
 /** Le côté `s` du pas `k` est-il ouvert (une autre voie s'y branche) ? */
-export function opens({ id, half, line }: BeachWay, k: number, s: number) {
-  // (le manche part du chemin de ronde, dont le muret le borde)
-  if (id === HANDLE.id && line[k][0] < CX + (s > 0 ? 14 : 34)) {
-    return true;
+export const opens = (way: BeachWay, k: number, s: number) =>
+  joined(way, k, s, BEACH_RIM, onOther);
+/** L'épaisseur du muret dessiné au point `k` (px) : il s'arrête au bord de l'autre voie */
+export function wallWidth({ id, half, line }: BeachWay, k: number, s: number) {
+  let wide = 0;
+  while (wide < BEACH_RIM) {
+    const [x, y] = beside(line, k, s, half + wide + 0.5);
+    if (onOther(id, x, y, line[k][2])) {
+      break;
+    }
+    wide += 0.5;
   }
-  const [p, q] = [k, k + 1].map((n) => beside(line, n, s, half + BEACH_RIM));
-  return [0, 0.5, 1].some((t) => {
-    const x = p[0] + (q[0] - p[0]) * t;
-    const y = p[1] + (q[1] - p[1]) * t;
-    return BEACH_WAYS.some((other) => {
-      const at = other.id === id ? null : nearest(other.line, x, y);
-      return (
-        !!at &&
-        // (l'épaisseur du muret comprise)
-        at.away < other.half + (other === HANDLE && x < CX + 50 ? 4.5 : 1.5) &&
-        Math.abs(at.z - line[k][2]) < 5
-      );
-    });
-  });
+  return wide;
 }
 
 function railsOf(way: BeachWay): [number, number, number][] {
