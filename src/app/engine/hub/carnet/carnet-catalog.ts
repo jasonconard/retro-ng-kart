@@ -1470,6 +1470,30 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: 190,
     apart: true,
   },
+  // L'avion-cargo (eastcoast/) : trouvé devant l'entrée de sa soute
+  {
+    id: "avion-cargo",
+    name: "Le Pélican posé",
+    region: "volcan",
+    biome: "jungle",
+    description:
+      "Quarante tonnes d'oreillers à bord : l'atterrissage le plus moelleux de l'histoire de l'aviation. L'équipage va très bien, merci, et n'est pas pressé qu'on vienne le chercher.",
+    points: [p(25_690, 10_690)],
+    radius: 170,
+    apart: true,
+  },
+  // La Côte noire (eastcoast/) : trouvée au pied du Phare de Suie
+  {
+    id: "cote-noire",
+    name: "La Côte noire",
+    region: "volcan",
+    biome: "blacksand",
+    description:
+      "Le volcan est allé jusqu'à la mer, et la mer a répondu en vapeur. Le sable tient chaud aux pieds, les geysers sont ponctuels, et le phare brûle sans que personne ait jamais acheté d'huile.",
+    points: [p(26_372, 4800)],
+    radius: 190,
+    apart: true,
+  },
 ];
 
 // ---- The wildlife ----

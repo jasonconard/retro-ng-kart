@@ -1059,6 +1059,17 @@ export const BIOME_WEATHERS: Record<
     ["fog", "R"],
     ["storm", "R"],
   ],
+  // (la Côte noire : comme sa voisine, les embruns et la brume de mer ; plus de soleil)
+  blacksand: [
+    ["sea-spray", "C"],
+    ["sunny", "C"],
+    ["sea-mist", "C"],
+    ["cloudy", "U"],
+    ["neutral", "U"],
+    ["starry-night", "U"],
+    ["rainy", "U"],
+    ["storm", "R"],
+  ],
   // (les piliers de grès : la brume des gorges, le beau temps doré, la brume du
   // matin ; les nuages bas et la pluie ; l'orage rare)
   sandstone: [

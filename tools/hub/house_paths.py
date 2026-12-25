@@ -53,6 +53,7 @@ HOMES = {
 DOOR_SIDE = {"watermill": (-1, 0)}
 #: Les maisons laissées sans chemin, justifiées (check) : [(x, y, rayon px, pourquoi)]
 EXCEPTIONS = [
+    (26618, 5210, 150, "les cabanes de pêche de la Côte noire, sur le sable au bord du sentier"),
     (20560, 10630, 110, "les tentes des archéologues d'Ixcalune, sur l'herbe de leur camp"),
     (24521, 8850, 320, "les huttes du circuit de la jungle, au bord de sa piste"),
     (16500, 6150, 900, "les chalets du circuit Frost Peak, au bord de sa piste"),

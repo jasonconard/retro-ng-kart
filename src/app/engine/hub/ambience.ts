@@ -75,6 +75,7 @@ export const BIOME_AMBIENCE: Record<
   tundra: { day: "wind", night: false },
   basalt: { day: "waves", night: false },
   sandstone: { day: "forest", night: true },
+  blacksand: { day: "waves", night: false },
   taiga: { day: "forest", night: false },
   mushroom: { day: "mushroom", night: false },
   swamp: { day: "jungle", night: "marsh" },

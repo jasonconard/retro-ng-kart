@@ -469,6 +469,10 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.golf.eyebrow": "Giants' Golf",
   "hud.golf.cup": "Hole {n} in the bag ({done} of {all})",
   "hud.place.ixcalune": "Ixcalune, the Lost City",
+  "hud.place.cargo": "The Settled Pelican",
+  "hud.place.black": "The Black Coast",
+  "hud.cargo.eyebrow": "The Pelican's parcels",
+  "hud.cargo.parcel": "Parcel found ({done} of {all})",
   "hud.place.grotto": "The Sunken Grotto",
   "hud.place.fair": "The Thousand Bulbs Fair",
   "hud.fair.aboard":

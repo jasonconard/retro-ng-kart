@@ -42,6 +42,7 @@ export const ISLAND_BIOMES: readonly (readonly [
   ["tundra", "Toundra", [167, 156, 116]],
   ["basalt", "Côte de basalte", [105, 118, 97]],
   ["sandstone", "Piliers de grès", [126, 169, 84]],
+  ["blacksand", "Sable noir", [62, 58, 60]],
 ];
 
 export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {

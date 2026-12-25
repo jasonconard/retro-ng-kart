@@ -1,4 +1,5 @@
 import type { Racer } from "../../models/racer";
+import { BLACK_BOX } from "../eastcoast/cargo-layout";
 import { HOWLER } from "../ixcalune/ixcalune-layout";
 import { SHRINK_FITS, TINY_WORLD as S } from "./shrink";
 
@@ -250,6 +251,27 @@ export const NOOKS: readonly Nook[] = [
     biome: "jungle",
     tilt: [0, 0],
     treasure: { u: 0, v: 44, coins: 80, name: "Le secret du Dieu Hurleur" },
+  },
+  // (devant le bec de l'avion-cargo, eastcoast/cargo-layout.ts)
+  {
+    ...BURROW,
+    id: "terrier-cargo",
+    name: "Le trou du crabe",
+    nameEn: "The Crab's Hole",
+    look: "sable",
+    biome: "jungle",
+    x: BLACK_BOX[0],
+    y: BLACK_BOX[1],
+    way: 296,
+    base: 52,
+    tilt: [0, 0],
+    path: burrow(6),
+    treasure: {
+      u: 0,
+      v: 51,
+      coins: 80,
+      name: "La boîte noire (elle est orange)",
+    },
   },
 ];
 
