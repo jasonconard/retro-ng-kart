@@ -80,6 +80,9 @@ const LANDING_HALF = 50;
 /** Le doigt attrape un petit décor d'aussi loin (px) */
 const PICK = 10;
 const PICK_STEP = 10;
+/** L'anneau autour d'un décor : ses points, à cette distance (px) */
+const OUTLINE_POINTS = 48;
+const OUTLINE_AWAY = 5;
 
 const within = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
@@ -178,6 +181,21 @@ function coverOf(decor: Decor, { foot, reach }: DecorInfo): Base {
     hy: hy * decor.scale,
     r: Math.max(0, reach - Math.hypot(wide, hy)) * decor.scale,
   };
+}
+
+/** Le tour de ce qu'il couvre, un peu au large (px depuis le milieu de l'île) */
+export function decorOutline(decor: Decor): { x: number; y: number }[] {
+  const { hx, hy, r } = coverOf(decor, decorInfo(decor.kind));
+  const round = r + OUTLINE_AWAY;
+  return Array.from({ length: OUTLINE_POINTS }, (_, k) => {
+    const angle = (k / OUTLINE_POINTS) * 2 * Math.PI;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    return pointOf(
+      decor,
+      (cos < 0 ? -hx : hx) + cos * round,
+      (sin < 0 ? -hy : hy) + sin * round
+    );
+  });
 }
 
 /** D'un point au bord de ce que couvre un décor (px, négatif dessous) */
@@ -361,6 +379,22 @@ export function decorFault(
   return isSteep(decor, info, ground.land) ? "steep" : null;
 }
 
+/** Les décors qui tiennent encore quand le sol ou la piste a changé sous eux */
+export function standing(
+  decor: readonly Decor[],
+  ground: DecorGround
+): readonly Decor[] {
+  const kept = decor.filter((one) => {
+    const info = decorInfo(one.kind);
+    return !(
+      liquidFault(one, info, ground.land) ||
+      onTrack(one, info, ground) ||
+      isSteep(one, info, ground.land)
+    );
+  });
+  return kept.length === decor.length ? decor : kept;
+}
+
 /** Le décor sous le pointeur (le plus près de l'œil), null : aucun */
 export function decorAt(
   decor: readonly Decor[],
@@ -417,6 +451,20 @@ const VARY = 0.18;
 const SPACING = 0.85;
 /** Entre deux petits décors, au moins (px) */
 const SPACED = 11;
+
+/** De la place entre les décors semés, en plus du plus serré */
+const AIRY = 1.9;
+const SOW_RADIUS = [36, 420] as const;
+
+/** Autour du pointeur, de quoi en semer autant sans les tasser (px) */
+export function sowingRadius(
+  kind: string,
+  scale: number,
+  count: number
+): number {
+  const apart = Math.max(SPACED, decorInfo(kind).reach * SPACING * 2 * scale);
+  return within((apart / 2) * AIRY * Math.sqrt(count), ...SOW_RADIUS);
+}
 
 /** Un hasard reproductible (mulberry32) : de 0 à 1 */
 function chance(seed: number): () => number {

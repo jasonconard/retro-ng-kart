@@ -2271,6 +2271,23 @@ export interface LocalRegion {
   props: number[][];
 }
 
+/** Un décor lu dans sa ligne (`.props.json`) */
+export const islandProp = ([
+  type,
+  x,
+  y,
+  scale,
+  rot,
+  hue,
+]: readonly number[]): IslandProp => ({
+  hue,
+  type,
+  x,
+  y,
+  scale: (scale / 100) * HUB_PROP_SCALE,
+  rotation: (rot * Math.PI) / 180,
+});
+
 export class IslandRegion {
   /**
    * Solid props by bucket (every bucket each one covers, the island's bucket keys:
@@ -2472,14 +2489,7 @@ export class Island implements TerrainProvider {
     const kept = props.filter(
       ([, x, y]) => !cleared.some((c) => Math.hypot(x - c.x, y - c.y) < c.r)
     );
-    region.props = kept.map(([type, x, y, scale, rot, hue]) => ({
-      hue,
-      type,
-      x,
-      y,
-      scale: (scale / 100) * HUB_PROP_SCALE,
-      rotation: (rot * Math.PI) / 180,
-    }));
+    region.props = kept.map(islandProp);
     for (const prop of region.props) {
       this.addSolid(region, prop);
       this.addFloor(region, prop);

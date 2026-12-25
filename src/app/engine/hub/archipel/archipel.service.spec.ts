@@ -27,6 +27,8 @@ describe("la construction d'une île", () => {
     chooseShape: ReturnType<typeof vi.fn>;
     brushAt: ReturnType<typeof vi.fn>;
     showLevels: ReturnType<typeof vi.fn>;
+    holdDecor: ReturnType<typeof vi.fn>;
+    chooseDecor: ReturnType<typeof vi.fn>;
   };
   let hub: {
     archipel: typeof archipel;
@@ -35,6 +37,7 @@ describe("la construction d'une île", () => {
     stopBuilding: ReturnType<typeof vi.fn>;
     tryTrack: ReturnType<typeof vi.fn>;
     setPlotLand: ReturnType<typeof vi.fn>;
+    setPlotDecor: ReturnType<typeof vi.fn>;
   };
 
   const make = (): ArchipelService => {
@@ -51,6 +54,8 @@ describe("la construction d'une île", () => {
       chooseShape: vi.fn(),
       brushAt: vi.fn(),
       showLevels: vi.fn(),
+      holdDecor: vi.fn(),
+      chooseDecor: vi.fn(),
     };
     hub = {
       archipel,
@@ -59,6 +64,7 @@ describe("la construction d'une île", () => {
       stopBuilding: vi.fn(),
       tryTrack: vi.fn(),
       setPlotLand: vi.fn(),
+      setPlotDecor: vi.fn(),
     };
     TestBed.configureTestingModule({
       providers: [{ provide: HubService, useValue: hub }],
@@ -229,5 +235,41 @@ describe("la construction d'une île", () => {
       expect.objectContaining({ x: first.x, y: first.y - 64, dir: 180 })
     );
     expect(service.prepareRace()).toBeNull();
+  });
+
+  it("sème des arbres, relus ; la piste les écarte, annuler les ramène", async () => {
+    const service = make();
+    await service.open();
+    service.setTab("decor");
+    service.decor.setTool("sow");
+    service.use(over(0, 0));
+    service.decor.setTool("place");
+    service.use(over(400, 400));
+    const planted = service.decor.decor();
+    expect(planted.length).toBeGreaterThan(4);
+    expect(hub.setPlotDecor).toHaveBeenLastCalledWith(planted, null);
+    expect(make().decor.decor()).toHaveLength(planted.length);
+
+    const again = make();
+    await again.open();
+    again.setTab("track");
+    again.use(over(0, 0));
+    expect(again.pieces()).toHaveLength(1);
+    const left = again.decor.decor();
+    expect(left.length).toBeLessThan(planted.length);
+    expect(left.some(({ x, y }) => x === 400 && y === 400)).toBe(true);
+    again.undo();
+    expect(again.pieces()).toHaveLength(0);
+    expect(again.decor.decor()).toHaveLength(planted.length);
+  });
+
+  it("un décor posé ne refait pas le terrain", async () => {
+    const service = make();
+    await service.open();
+    service.setTab("decor");
+    const [before] = hub.setPlotLand.mock.lastCall;
+    service.use(over(0, 0));
+    expect(service.decor.decor()).toHaveLength(1);
+    expect(hub.setPlotLand.mock.lastCall[0]).toBe(before);
   });
 });

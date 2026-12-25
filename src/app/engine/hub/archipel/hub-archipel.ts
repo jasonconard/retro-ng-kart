@@ -9,6 +9,7 @@ import { PlatformSet } from "../hub-platforms";
 import type { TunnelTerrain } from "../hub-tunnels";
 import type { HubRaceCourse } from "../race/hub-race-data";
 import { BuildCamera, Eye, onPlane } from "./build-camera";
+import type { DecorView } from "./decor-tools";
 import { FerryView } from "./ferry-view";
 import { BARE, GRASS, LIQUID, Land, heightOf, landOf } from "./land";
 import { LandGhost } from "./land-ghost";
@@ -32,7 +33,7 @@ const FOV = 45;
 /** Ce que l'île dépasse du point regardé : jamais au-delà de ce que voit la caméra */
 const ISLAND_BEHIND = 950;
 
-export class HubArchipel implements LandView {
+export class HubArchipel implements LandView, DecorView {
   readonly view = new BuildCamera();
   /** La construction ouverte : sa caméra remplace celle du kart */
   building = false;
@@ -149,6 +150,18 @@ export class HubArchipel implements LandView {
 
   brushAt(place: Place | null, radius: number) {
     this.landGhost.brush(this.building ? place : null, radius, this.land);
+  }
+
+  holdDecor(outline: readonly Place[] | null, bad = false) {
+    this.landGhost.outline(
+      this.building ? outline : null,
+      bad ? "bad" : "ok",
+      this.land
+    );
+  }
+
+  chooseDecor(outline: readonly Place[] | null) {
+    this.landGhost.outline(this.building ? outline : null, "chosen", this.land);
   }
 
   /** Une pose de la piste, sur la carte : où poser le kart, son cap */

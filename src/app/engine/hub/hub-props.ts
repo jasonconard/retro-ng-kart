@@ -25468,6 +25468,7 @@ export class HubProps {
   private far: HubLandmarks | null = null;
   /** The props out of the camera's sight, not placed (hideWhere) */
   private hider: PropHider | null = null;
+  private extra: IslandProp | null = null;
 
   constructor(
     private readonly island: Island,
@@ -25715,6 +25716,11 @@ export class HubProps {
     );
   }
 
+  /** Un décor de plus, d'aucune région : celui qu'on tient en construisant une île */
+  hold(prop: IslandProp | null) {
+    this.extra = prop;
+  }
+
   /** Places the props around the kart again when it has moved far enough */
   update(x: number, y: number, force = false) {
     const inside = this.closed.findIndex(
@@ -25741,6 +25747,52 @@ export class HubProps {
     const names = island.info.propTypes;
     const types = names.length;
     const range = this.range;
+    const put = (prop: IslandProp) => {
+      const dx = prop.x - x;
+      const dy = prop.y - y;
+      const d2 = dx * dx + dy * dy;
+      if (!this.meshes[prop.type] || d2 > this.ranges2[prop.type]) {
+        return;
+      }
+      // (afar: in its poorer model, if it has one; near, in its variant's own if
+      // it has one)
+      // (in the underground place the kart is in: in its full model)
+      const within =
+        close !== null &&
+        prop.x >= close[0] &&
+        prop.x <= close[2] &&
+        prop.y >= close[1] &&
+        prop.y <= close[3];
+      const slot = this.slotOf(
+        prop,
+        names[prop.type],
+        propSlot(prop.type, types, within ? 0 : d2, this.farFrom[prop.type])
+      );
+      if (
+        (!within && d2 > (this.variantRanges2[slot] ?? Infinity)) ||
+        this.hides(prop, slot)
+      ) {
+        return;
+      }
+      const mesh = this.meshes[slot]!;
+      const index = counts[slot];
+      if (index >= MAX_PER_TYPE) {
+        return;
+      }
+      counts[slot]++;
+      // (beyond its mesh's capacity: counted, the mesh grown below)
+      if (index >= mesh.instanceMatrix.count) {
+        return;
+      }
+      this.placer.set(
+        mesh,
+        index,
+        prop,
+        propGround(island, prop),
+        this.fauna[prop.type] ? NO_BIOME : island.biomeIndexAt(prop.x, prop.y),
+        this.tints[prop.type]
+      );
+    };
     for (
       let ry = Math.floor((y - range) / size);
       ry <= Math.floor((y + range) / size);
@@ -25757,54 +25809,12 @@ export class HubProps {
           continue;
         }
         for (const prop of region.props) {
-          const dx = prop.x - x;
-          const dy = prop.y - y;
-          const d2 = dx * dx + dy * dy;
-          if (!this.meshes[prop.type] || d2 > this.ranges2[prop.type]) {
-            continue;
-          }
-          // (afar: in its poorer model, if it has one; near, in its variant's own if
-          // it has one)
-          // (in the underground place the kart is in: in its full model)
-          const within =
-            close !== null &&
-            prop.x >= close[0] &&
-            prop.x <= close[2] &&
-            prop.y >= close[1] &&
-            prop.y <= close[3];
-          const slot = this.slotOf(
-            prop,
-            names[prop.type],
-            propSlot(prop.type, types, within ? 0 : d2, this.farFrom[prop.type])
-          );
-          if (
-            (!within && d2 > (this.variantRanges2[slot] ?? Infinity)) ||
-            this.hides(prop, slot)
-          ) {
-            continue;
-          }
-          const mesh = this.meshes[slot]!;
-          const index = counts[slot];
-          if (index >= MAX_PER_TYPE) {
-            continue;
-          }
-          counts[slot]++;
-          // (beyond its mesh's capacity: counted, the mesh grown below)
-          if (index >= mesh.instanceMatrix.count) {
-            continue;
-          }
-          this.placer.set(
-            mesh,
-            index,
-            prop,
-            propGround(island, prop),
-            this.fauna[prop.type]
-              ? NO_BIOME
-              : island.biomeIndexAt(prop.x, prop.y),
-            this.tints[prop.type]
-          );
+          put(prop);
         }
       }
+    }
+    if (this.extra) {
+      put(this.extra);
     }
     // The landmarks beyond the range (or in a region not loaded yet) up to the reach
     const reach2 = this.landmarkReach * this.landmarkReach;

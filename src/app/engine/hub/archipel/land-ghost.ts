@@ -18,6 +18,7 @@ const BANDS = 8;
 /** L'épaisseur d'un anneau, celle du pinceau (px) */
 const RING = 9;
 const BRUSH = 5;
+const DECOR_RING = 4;
 const BRUSH_POINTS = 64;
 /** Au-dessus du sol (px) */
 const LIFT = 3;
@@ -199,6 +200,17 @@ export class LandGhost {
       this.picked.ring(outlineOf(shape), RING, this.base, land);
     } else {
       this.picked.hide();
+    }
+  }
+
+  /** Le tour d'un décor tenu, d'un décor choisi */
+  outline(points: readonly Place[] | null, tone: GhostTone, land: Land) {
+    const one = tone === "chosen" ? this.picked : this.border;
+    if (points) {
+      one.tone(tone);
+      one.ring(points, DECOR_RING, this.base, land);
+    } else {
+      one.hide();
     }
   }
 

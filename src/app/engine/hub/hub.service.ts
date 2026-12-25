@@ -102,7 +102,9 @@ import {
   ATTR_LAVA,
   HUB_PROP_SCALE,
   Island,
+  IslandInfo,
   IslandSite,
+  islandProp,
   nearestFree,
   nearestShore,
 } from "./island";
@@ -190,6 +192,7 @@ import {
   BUILD_WEATHER,
   HubArchipel,
 } from "./archipel/hub-archipel";
+import { type Decor, decorProps, standing } from "./archipel/decor";
 import { BARE, LandPlan, landFor, sameLand } from "./archipel/land";
 import type { Piece, Pose } from "./archipel/pieces";
 import {
@@ -1699,7 +1702,7 @@ export class HubService implements HubDebugHost {
         // (les îles construites de l'archipel, dans leurs cases de mer)
         for (const plot of PLOTS) {
           island.setLocalRegion(plot.rx, plot.ry, () =>
-            plotRegion(island.info, plot, landFor(this.plotPlan))
+            this.plotRegion(island.info, plot)
           );
         }
       }
@@ -2468,6 +2471,7 @@ export class HubService implements HubDebugHost {
    */
   private readonly plotWork = {
     land: false,
+    decor: false,
     props: false,
     rest: false,
     /** Le sol a bougé depuis la dernière herbe */
@@ -2482,6 +2486,40 @@ export class HubService implements HubDebugHost {
     this.plotPlan = plan;
     this.plotWork.land = true;
     this.plotWork.rest ||= !live;
+  }
+
+  /** Les décors de l'île construite ; celui qu'on tient, montré même mal placé */
+  private plotDecor: readonly Decor[] = [];
+  private plotHeld: Decor | null = null;
+
+  /** Ses décors, dessinés à l'image suivante (archipel/decor-tools.ts) */
+  setPlotDecor(decor: readonly Decor[], held: Decor | null = null) {
+    const { plotWork: work, plotDecor: was } = this;
+    if (decor.length !== was.length || decor.some((one, k) => one !== was[k])) {
+      this.plotDecor = decor;
+      work.decor = true;
+      work.moved = true;
+    }
+    work.rest ||= !held;
+    if (held !== this.plotHeld) {
+      this.plotHeld = held;
+      work.props = true;
+    }
+  }
+
+  /** La région de l'île construite : son terrain, les décors qui y tiennent */
+  private plotRegion(info: IslandInfo, plot: { rx: number; ry: number }) {
+    const { plotPlan: plan, plotDecor } = this;
+    const land = landFor(plan);
+    const decor = standing(plotDecor, { land, pieces: plan.pieces });
+    return plotRegion(info, plot, land, decor);
+  }
+
+  /** Le décor tenu, dessiné avec les autres */
+  private holdPlotDecor() {
+    const { archipel, island, plotHeld: held } = this;
+    const [row] = held ? decorProps(island.info, archipel.base, [held]) : [];
+    this.props.hold(row ? islandProp(row) : null);
   }
 
   /** L'île construite refaite, un pas par image (rien à faire : rien) */
@@ -2508,13 +2546,21 @@ export class HubService implements HubDebugHost {
         if (land.shore.some((d, k) => d < 0 !== was.shore[k] < 0)) {
           this.water.reshore([patch]);
         }
+        work.decor = false;
         work.props = true;
         work.moved = true;
         return;
       }
     }
+    if (work.decor) {
+      work.decor = false;
+      const [plot] = PLOTS;
+      island.refreshLocalRegion(plot.rx, plot.ry);
+      work.props = true;
+    }
     if (work.props) {
       work.props = false;
+      this.holdPlotDecor();
       this.props.update(x, y, true);
     } else if (work.rest) {
       work.rest = false;
@@ -6958,7 +7004,10 @@ export class HubService implements HubDebugHost {
     // (each stage timed: the slow frames' detail, under the FPS)
     const stages = this.compileWatch;
 
-    this.workOnPlot(x, y);
+    // (en construisant : les décors autour du milieu de l'île, pas du kart au ponton)
+    const middle = this.archipel?.building ? this.archipel.base : null;
+    const [px, py] = [middle?.x ?? x, middle?.y ?? y];
+    this.workOnPlot(px, py);
     this.chunks.update(x, y);
     this.streets?.update(x, y);
     stages.lap("terrain");
@@ -6971,8 +7020,11 @@ export class HubService implements HubDebugHost {
     cull?.update(eye.x, -eye.y, eye.z);
     this.hallCull?.update(eye.x, -eye.y, eye.z);
     this.props.hideWhere(this.hallCull?.hider ?? cull?.hider ?? null);
-    this.props.update(x, y);
-    this.tickShadows(x, y);
+    this.props.update(px, py);
+    this.tickShadows(
+      px + (middle ? this.archipel.view.x : 0),
+      py + (middle ? this.archipel.view.y : 0)
+    );
     stages.lap("décors");
     // (the grass mostly ahead: rotation 0 faces +y, 90 +x)
     const facing = degToRad(player.rotation);

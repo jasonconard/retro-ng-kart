@@ -89,6 +89,7 @@ class FakeHub {
   plot = false;
   onPlot = () => this.plot;
   setPlotLand = () => undefined;
+  setPlotDecor = () => undefined;
   dock = (): "home" | "plot" | null => null;
   deepVeil = signal(false);
   deepRound = signal(null);

@@ -33,6 +33,8 @@ function setup(pieces: Piece[]) {
     chooseShape: vi.fn(),
     brushAt: vi.fn(),
     showLevels: vi.fn(),
+    holdDecor: vi.fn(),
+    chooseDecor: vi.fn(),
     prepareRace: vi.fn(() => true),
     ends: vi.fn(),
     drag: vi.fn(),
@@ -46,6 +48,7 @@ function setup(pieces: Piece[]) {
     stopBuilding: vi.fn(),
     tryTrack: vi.fn(),
     setPlotLand: vi.fn(),
+    setPlotDecor: vi.fn(),
   };
   TestBed.configureTestingModule({
     providers: [

@@ -12,6 +12,8 @@ import {
   readArchipel,
   writeArchipel,
 } from "./archipel-save";
+import { Decor, standing } from "./decor";
+import { DecorTools } from "./decor-tools";
 import { History } from "./history";
 import { Land, LandPlan, landFor } from "./land";
 import { LandSave, LandTools } from "./land-tools";
@@ -69,7 +71,15 @@ const over = (link: Piece, aim: Aim) =>
 interface Build extends LandSave {
   pieces: readonly Piece[];
   style: TrackStyle;
+  decor: readonly Decor[];
 }
+
+const planOf = ({ shapes, soft, paint, pieces }: LandPlan): LandPlan => ({
+  shapes,
+  soft,
+  paint,
+  pieces,
+});
 
 /** Ces biomes-là se peignent dès l'arrivée ; les autres, une fois découverts */
 const FIRST_PAINTS: readonly Paint[] = ["meadow", "beach"];
@@ -92,12 +102,13 @@ export class ArchipelService {
     shapes: this.loaded.plot.shapes,
     soft: this.loaded.plot.soft,
     paint: this.loaded.plot.paint,
+    decor: this.loaded.plot.decor,
   });
   /** Un enregistrement mal compris : copié à part avant d'être remplacé */
   private unread = !this.loaded.known;
 
   /** Le terrain gardé : celui d'avant un geste en cours (les cartes) */
-  private readonly kept = signal<LandPlan>(this.landPlan());
+  private readonly kept = signal<LandPlan>(planOf(this.plot()));
 
   readonly pieces = computed<readonly Piece[]>(() => this.plot().pieces);
   readonly style = computed(() => this.plot().style);
@@ -158,6 +169,16 @@ export class ArchipelService {
   readonly ready = signal(false);
   readonly limit = MAX_PIECES;
 
+  /** Les biomes découverts : ils se peignent, leurs décors se posent */
+  private readonly known = computed<ReadonlySet<Paint>>(() => {
+    const found = this.carnet.places();
+    const biomes = new Set<string>([
+      ...FIRST_PAINTS,
+      ...CARNET_PLACES.filter(({ id }) => found[id]).map(({ biome }) => biome),
+    ]);
+    return new Set(PAINTS.filter((paint) => biomes.has(paint)));
+  });
+
   /** Les outils du relief et des biomes */
   readonly land = new LandTools({
     save: this.plot,
@@ -165,19 +186,20 @@ export class ArchipelService {
     view: () => this.hub.archipel ?? null,
     preview: (change) => {
       this.plot.update((plot) => ({ ...plot, ...change }) as PlotSave);
-      this.hub.setPlotLand(this.landPlan(), true);
+      this.hub.setPlotLand(planOf(this.plot()), true);
     },
     apply: (change) => this.apply(change),
-    known: computed(() => {
-      const found = this.carnet.places();
-      const biomes = new Set<string>([
-        ...FIRST_PAINTS,
-        ...CARNET_PLACES.filter(({ id }) => found[id]).map(
-          ({ biome }) => biome
-        ),
-      ]);
-      return new Set(PAINTS.filter((paint) => biomes.has(paint)));
-    }),
+    known: this.known,
+  });
+
+  /** Les outils du décor */
+  readonly decor = new DecorTools({
+    save: this.plot,
+    ground: () => ({ land: this.shownLand(), pieces: this.pieces() }),
+    view: () => this.hub.archipel ?? null,
+    show: (decor, held) => this.hub.setPlotDecor(decor, held),
+    apply: (decor) => this.apply({ decor }),
+    known: this.known,
   });
 
   private aim: Aim | null = null;
@@ -188,6 +210,7 @@ export class ArchipelService {
   attach() {
     const lay = () => {
       this.hub.setPlotLand(this.kept(), false);
+      this.hub.setPlotDecor(this.plot().decor);
       this.lay();
     };
     this.hub.onArchipel = lay;
@@ -231,6 +254,7 @@ export class ArchipelService {
     const building = this.screen() === "build";
     const tab = building ? this.tab() : null;
     this.land.show(tab === "relief" || tab === "biomes" ? tab : null);
+    this.decor.show(tab === "decor");
     // (les bouts libres, le raccord : l'onglet Piste seulement)
     this.hub.archipel?.ends(tab === "track" ? this.pieces() : []);
     this.refresh();
@@ -262,8 +286,9 @@ export class ArchipelService {
 
   /** Le pointeur bouge (null : hors de l'île, un bouton) */
   point(aim: Aim | null) {
-    if (this.onLand()) {
-      this.land.point(aim);
+    const tools = this.tools();
+    if (tools) {
+      tools.point(aim);
       return;
     }
     this.aim = aim;
@@ -272,22 +297,25 @@ export class ArchipelService {
 
   /** Un doigt qui glisse depuis là : à l'outil (true), sinon à la vue */
   grab(aim: Aim): boolean {
-    return this.onLand() && this.land.grab(aim);
+    return this.tools()?.grab(aim) ?? false;
   }
 
   /** Le doigt tenu par l'outil glisse jusque-là */
   pull(aim: Aim) {
-    this.land.pull(aim);
+    this.tools()?.pull(aim);
   }
 
   /** Ce doigt levé, un curseur lâché : le geste gardé, en une étape */
   release() {
-    this.land.release();
+    this.tools()?.release();
   }
 
-  private onLand(): boolean {
-    const tab = this.tab();
-    return this.screen() === "build" && (tab === "relief" || tab === "biomes");
+  /** Les outils de l'onglet ouvert ; null : la piste, ici même */
+  private tools(): LandTools | DecorTools | null {
+    if (this.screen() !== "build" || this.tab() === "track") {
+      return null;
+    }
+    return this.tab() === "decor" ? this.decor : this.land;
   }
 
   /**
@@ -295,8 +323,9 @@ export class ArchipelService {
    * déjà là (loin d'un bout libre) la choisit ; au doigt, le vide rend l'outil Poser
    */
   use(aim: Aim, touch = false) {
-    if (this.onLand()) {
-      this.land.use(aim);
+    const tools = this.tools();
+    if (tools) {
+      tools.use(aim);
       return;
     }
     this.point(aim);
@@ -593,6 +622,7 @@ export class ArchipelService {
 
   private drop() {
     this.land.show(null);
+    this.decor.show(false);
     this.aim = null;
     this.pickUp(null);
     this.refresh();
@@ -600,8 +630,17 @@ export class ArchipelService {
 
   private apply(change: Partial<Build>) {
     const build = { ...this.history.state, ...change };
+    const plan = this.planFor(build);
+    if (plan !== this.kept()) {
+      // (un décor que la piste traverse, que l'eau recouvre s'en va avec ce geste :
+      // annuler les ramène tous)
+      build.decor = standing(build.decor, {
+        land: landFor(plan),
+        pieces: build.pieces,
+      });
+    }
     this.history.push(build);
-    this.restore(build);
+    this.restore(build, plan);
   }
 
   private lay() {
@@ -610,7 +649,7 @@ export class ArchipelService {
     this.hub.archipel?.setTrack(this.pieces(), this.style());
   }
 
-  private restore(build: Build) {
+  private restore(build: Build, plan = this.planFor(build)) {
     this.canUndo.set(this.history.canUndo);
     this.canRedo.set(this.history.canRedo);
     const { pieces, style } = build;
@@ -624,16 +663,24 @@ export class ArchipelService {
     if (track) {
       this.lay();
     }
-    this.kept.set(this.landPlan());
-    this.hub.setPlotLand(this.kept(), false);
+    this.kept.set(plan);
+    this.hub.setPlotLand(plan, false);
+    this.hub.setPlotDecor(build.decor);
     this.land.restored();
+    this.decor.restored();
     this.pickUp(null);
     this.refresh();
   }
 
-  private landPlan(): LandPlan {
-    const { shapes, soft, paint, pieces } = this.plot();
-    return { shapes, soft, paint, pieces };
+  /** Le terrain de cette construction : le même qu'avant s'il n'a pas changé */
+  private planFor(build: Build): LandPlan {
+    const kept = this.kept();
+    const plan = planOf(build);
+    return (["shapes", "soft", "paint", "pieces"] as const).every(
+      (key) => kept[key] === plan[key]
+    )
+      ? kept
+      : plan;
   }
 
   private shownLand(): Land {
