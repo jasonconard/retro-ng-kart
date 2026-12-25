@@ -185,7 +185,7 @@ import {
   ferryDecks,
   landing,
 } from "./archipel/ferry";
-import { HubArchipel } from "./archipel/hub-archipel";
+import { BUILD_HOUR, HubArchipel } from "./archipel/hub-archipel";
 import type { Piece, Pose } from "./archipel/pieces";
 import { PLOTS, plotBase, plotRegion, plotShore } from "./archipel/plot";
 import { shoreDistance } from "./archipel/plot-shape";
@@ -5890,7 +5890,7 @@ export class HubService implements HubDebugHost {
     const dt = Math.min(0.1, live / 1000);
     this.frameDt = dt;
     this.clock.advance(this.multi.active() ? delta : live);
-    const hour = this.clock.hour();
+    const hour = this.skyHour();
     const sky = skyAt(hour, this.skyState);
     updateHubStyle(hour, this.settings.value.drawStyle);
     advanceHubTime(dt, hour);
@@ -8565,6 +8565,11 @@ export class HubService implements HubDebugHost {
     }
   }
 
+  /** L'heure de l'image : celle de l'île ; en construisant, toujours le plein jour */
+  private skyHour(): number {
+    return this.archipel?.building ? BUILD_HOUR : this.clock.hour();
+  }
+
   private updateSky(
     delta: number,
     camera: Vector3,
@@ -8574,7 +8579,7 @@ export class HubService implements HubDebugHost {
   ) {
     const dt = Math.min(0.1, delta / 1000);
     this.clock.advance(clockDelta);
-    const hour = this.clock.hour();
+    const hour = this.skyHour();
     const sky = skyAt(hour, this.skyState);
     const day = daylightAt(hour);
     const weather = this.weather;

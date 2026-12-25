@@ -18,6 +18,8 @@ import { GhostTone, TrackGhost } from "./track-ghost";
 import { PlotBase, levelHeight } from "./track-line";
 import { finishOf, trackRace } from "./track-race";
 
+/** L'heure du ciel pendant la construction, quelle que soit celle de l'île */
+export const BUILD_HOUR = 11;
 /** La brume repoussée d'autant pendant la construction : l'île entière se voit */
 const FOG_AWAY = 4;
 /** Le champ de sa caméra (degrés), en largeur quand l'image est plus haute que large */
