@@ -135,7 +135,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   deadtree: {
-    count: 375,
+    count: 369,
     biomes: ["swamp", "redcanyon", "desert"],
     hues: [0, 1],
     tools: [
@@ -146,7 +146,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   bush: {
-    count: 4077,
+    count: 4080,
     biomes: ["jungle", "forest", "meadow"],
     hues: [0, 1],
     tools: [
@@ -179,7 +179,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   reed: {
-    count: 507,
+    count: 495,
     biomes: ["swamp"],
     hues: [0],
     tools: [
@@ -456,7 +456,7 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     landmarks: 1,
   },
   fern: {
-    count: 6656,
+    count: 6685,
     biomes: ["jungle", "forest", "bamboo"],
     hues: [0],
     tools: [
@@ -601,29 +601,29 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   glowshroom: {
-    count: 1085,
+    count: 1091,
     biomes: ["mushroom", "swamp", "forest"],
     hues: [0, 1, 2, 3, 4, 5, 6],
     tools: [
+      "tools/hub/frog_orchestra.py",
       "tools/hub/island1_map.py",
       "tools/hub/mushroom_forest.py",
       "tools/hub/road_lights.py",
-      "tools/hub/tundra_biome.py",
     ],
   },
   glowcluster: {
-    count: 1309,
+    count: 1306,
     biomes: ["mushroom", "swamp", "forest"],
     hues: [0, 1, 2, 3, 4, 5, 6],
     tools: [
+      "tools/hub/frog_orchestra.py",
       "tools/hub/island1_map.py",
       "tools/hub/mushroom_forest.py",
       "tools/hub/tundra_biome.py",
-      "tools/hub/wind_relay.py",
     ],
   },
   pebbles: {
-    count: 3873,
+    count: 3877,
     biomes: ["rock", "desert", "swamp"],
     hues: [0, 1, 2, 3, 4, 5],
     tools: [
@@ -634,25 +634,25 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   deadwood: {
-    count: 1532,
+    count: 1546,
     biomes: ["forest", "taiga", "swamp"],
     hues: [0, 1, 2, 3],
     tools: [
       "tools/hub/ground_details.py",
       "tools/hub/east_coast.py",
+      "tools/hub/frog_orchestra.py",
       "tools/hub/alpine_north.py",
-      "tools/hub/basalt_biome.py",
     ],
   },
   log: {
-    count: 346,
-    biomes: ["forest", "jungle", "taiga"],
+    count: 356,
+    biomes: ["forest", "jungle", "swamp"],
     hues: [0, 1],
     tools: [
       "tools/hub/alpine_north.py",
       "tools/hub/ground_details.py",
       "tools/hub/canopy_village.py",
-      "tools/hub/highlands_west.py",
+      "tools/hub/frog_orchestra.py",
     ],
   },
   bones: {
@@ -1184,58 +1184,58 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   reeds: {
-    count: 1350,
-    biomes: ["meadow", "jungle", "sakura"],
+    count: 1650,
+    biomes: ["meadow", "swamp", "jungle"],
     hues: [0, 1, 2],
     tools: [
+      "tools/hub/frog_orchestra.py",
       "tools/hub/carp_falls.py",
       "tools/hub/basalt_biome.py",
       "tools/hub/beaver_dam.py",
-      "tools/hub/brumevase.py",
     ],
   },
   lilypads: {
-    count: 304,
+    count: 312,
     biomes: ["meadow", "jungle", "forest"],
     hues: [0, 1, 2],
     tools: [
       "tools/hub/bamboo_biome.py",
       "tools/hub/banks.py",
+      "tools/hub/frog_orchestra.py",
       "tools/hub/highlands_west.py",
-      "tools/hub/island1_map.py",
     ],
   },
   swamptree: {
-    count: 443,
-    biomes: ["swamp", "wasteland"],
+    count: 450,
+    biomes: ["swamp", "wasteland", "meadow"],
     hues: [0, 1, 2],
     tools: [
+      "tools/hub/frog_orchestra.py",
       "tools/hub/brumevase.py",
       "tools/hub/bourbeux_glade.py",
       "tools/hub/frost_run.py",
-      "tools/hub/island1_map.py",
     ],
   },
   glowreed: {
-    count: 1002,
-    biomes: ["swamp", "mushroom"],
+    count: 1132,
+    biomes: ["swamp", "meadow", "mushroom"],
     hues: [0, 1, 2],
     tools: [
+      "tools/hub/frog_orchestra.py",
       "tools/hub/island1_map.py",
       "tools/hub/mars_base.py",
       "tools/hub/biome_fauna.py",
-      "tools/hub/bourbeux_glade.py",
     ],
   },
   wisps: {
-    count: 103,
+    count: 108,
     biomes: ["swamp"],
     hues: [0, 1, 2],
     tools: [
+      "tools/hub/frog_orchestra.py",
       "tools/hub/biome_fauna.py",
       "tools/hub/brumevase.py",
       "tools/hub/check_island.py",
-      "tools/hub/decks.py",
     ],
   },
   forge: {
@@ -1924,30 +1924,30 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     ],
   },
   frog: {
-    count: 96,
-    biomes: ["jungle", "meadow", "forest"],
+    count: 136,
+    biomes: ["swamp", "jungle", "meadow"],
     hues: [0, 1, 2],
     tools: [
+      "tools/hub/frog_orchestra.py",
       "tools/hub/basalt_biome.py",
       "tools/hub/highlands_west.py",
       "tools/hub/open_lands.py",
-      "tools/hub/bamboo_biome.py",
     ],
   },
   flamingo: {
-    count: 40,
+    count: 42,
     biomes: ["swamp", "meadow", "jungle"],
     hues: [0, 1],
     tools: [
       "tools/hub/sandworm.py",
+      "tools/hub/frog_orchestra.py",
       "tools/hub/open_lands.py",
       "tools/hub/wildlife.py",
-      "tools/hub/bamboo_biome.py",
     ],
   },
   turtle: {
-    count: 27,
-    biomes: ["beach", "blacksand", "meadow"],
+    count: 30,
+    biomes: ["beach", "blacksand", "swamp"],
     hues: [0, 1],
     tools: [
       "tools/hub/sand_castle.py",
@@ -2241,14 +2241,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     tools: ["tools/hub/island1_map.py", "tools/hub/open_lands.py"],
   },
   duck: {
-    count: 8,
-    biomes: ["meadow"],
+    count: 11,
+    biomes: ["meadow", "swamp"],
     hues: [0, 1],
     tools: [
       "tools/hub/open_lands.py",
+      "tools/hub/frog_orchestra.py",
       "tools/hub/bamboo_biome.py",
       "tools/hub/bamboo_grove.py",
-      "tools/hub/basalt_biome.py",
     ],
   },
   potager: {
@@ -2627,14 +2627,14 @@ export const ISLAND_PROP_INDEX: Record<string, IslandPropIndex> = {
     tools: ["tools/hub/city_life.py", "tools/hub/island1_map.py"],
   },
   roadlight: {
-    count: 1352,
+    count: 1355,
     biomes: ["desert", "meadow", "jungle"],
     hues: [1, 2, 4, 8, 16],
     tools: [
+      "tools/hub/frog_orchestra.py",
       "tools/hub/sand_castle.py",
       "tools/hub/beaver_dam.py",
       "tools/hub/check_island.py",
-      "tools/hub/giants_golf.py",
     ],
   },
   raceedge: {
