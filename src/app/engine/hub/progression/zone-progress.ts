@@ -76,6 +76,26 @@ export function percentOf(tallies: readonly Tally[]): number {
   return total > 0 ? Math.floor((found / total) * 100 + 1e-9) : 0;
 }
 
+/**
+ * L'île entière, l'école comprise, sans le prélude : LE pourcentage de l'île, le même au
+ * menu Progression, à côté de la carte et en jeu
+ */
+export function islandState(states: readonly ZoneState[]) {
+  const sum = (key: "challenges" | "places" | "fauna" | "boss") =>
+    states.reduce<Tally>(
+      (all, state) => ({
+        found: all.found + state[key].found,
+        total: all.total + state[key].total,
+      }),
+      { found: 0, total: 0 }
+    );
+  const challenges = sum("challenges");
+  return {
+    challenges,
+    percent: percentOf([challenges, sum("places"), sum("fauna"), sum("boss")]),
+  };
+}
+
 export function zoneState(zone: ZoneId, save: ProgressSave): ZoneState {
   const ids = zoneChallenges(zone).map((challenge) => challenge.id);
   const region = zone === "prelude" || zone === "ecole" ? null : zone;

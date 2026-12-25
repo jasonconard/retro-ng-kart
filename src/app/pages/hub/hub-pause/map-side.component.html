@@ -19,14 +19,12 @@
 <section [appStagger]="1" class="card progress">
   <div class="row">
     <span class="eyebrow">{{ "pause.progress" | t }}</span>
-    <b class="percent">{{ challenges.islandPercent() }} %</b>
+    <b class="percent">{{ islandPercent() }} %</b>
   </div>
-  <span class="bar"><i [style.width.%]="challenges.islandPercent()"></i></span>
+  <span class="bar"><i [style.width.%]="islandPercent()"></i></span>
   <div class="counts">
     <span class="pct"
-      ><b
-        ><app-icon name="compass" />{{ challenges.islandPercent() }} %</b
-      ></span
+      ><b><app-icon name="compass" />{{ islandPercent() }} %</b></span
     >
     <span
       ><b
@@ -56,8 +54,7 @@
   </div>
   <!-- (a phone on its side: one line) -->
   <span class="short">{{
-    "island.side.short"
-      | t: { pct: challenges.islandPercent(), coins: challenges.coins() }
+    "island.side.short" | t: { pct: islandPercent(), coins: challenges.coins() }
   }}</span>
 </section>
 

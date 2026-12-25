@@ -349,8 +349,8 @@ export class HubPageComponent implements OnDestroy {
   readonly bossReward = signal<BossReward | null>(null);
   private readonly notices = inject(NoticeService);
   private readonly resultView = viewChild(ChallengeResultComponent);
-  /** The island's progress: the notebook and the challenges' medals, in % */
-  readonly explored = this.challenges.islandPercent;
+  /** The island's progress: the menu Progression's percentage */
+  readonly explored = this.bosses.islandPercent;
   /** A race on the island or a challenge run: the reduced pause */
   readonly shortPause = computed(
     () => !!this.hub.raceHud() || !!this.challenges.run()

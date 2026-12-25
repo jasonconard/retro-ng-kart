@@ -9,6 +9,7 @@ import {
 import { HubService } from "../../../engine/hub/hub.service";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { CARNET_REGIONS } from "../../../engine/hub/carnet/carnet-catalog";
+import { BossService } from "../../../engine/hub/boss/boss.service";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import {
   CHALLENGES,
@@ -61,6 +62,7 @@ export class MapSideComponent {
   readonly hub = inject(HubService);
   readonly carnet = inject(CarnetService);
   readonly challenges = inject(ChallengeService);
+  readonly islandPercent = inject(BossService).islandPercent;
   readonly multi = inject(MultiService);
   private readonly i18n = inject(I18nService);
 

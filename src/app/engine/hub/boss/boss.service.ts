@@ -7,6 +7,8 @@ import {
   untracked,
 } from "@angular/core";
 import { CarnetService, legacyZoneProgress } from "../carnet/carnet.service";
+import { CARNET_REGIONS } from "../carnet/carnet-catalog";
+import { islandState, zoneState } from "../progression/zone-progress";
 import { ChallengeService } from "../challenges/challenge.service";
 import { NoticeService } from "../notices/notice.service";
 import { I18nService } from "../../../shared/i18n/i18n.service";
@@ -108,6 +110,21 @@ export class BossService {
   readonly guide = computed<BossId | null>(
     () => this.unlocked().find((id) => !this.beaten().includes(id)) ?? null
   );
+
+  /** L'avancement de l'île (%) : ses zones et l'école, le même partout à l'écran */
+  readonly islandPercent = computed(() => {
+    const save = {
+      medals: this.challenges.medals(),
+      places: this.carnet.places(),
+      species: this.carnet.species(),
+      beaten: this.beaten(),
+    };
+    return islandState(
+      [...CARNET_REGIONS.map((region) => region.id), "ecole" as const].map(
+        (id) => zoneState(id, save)
+      )
+    ).percent;
+  });
 
   constructor() {
     this.keepFormerBosses();

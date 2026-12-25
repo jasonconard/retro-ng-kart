@@ -11,6 +11,7 @@ import {
   ProgressSave,
   ZONE_COVERS,
   ZoneId,
+  islandState,
   zoneChallenges,
   zoneState,
 } from "./zone-progress";
@@ -83,5 +84,26 @@ describe("zone progress", () => {
     const species = { ...full.species };
     delete species[one];
     expect(zoneState("nord", { ...full, species }).percent).toBeLessThan(100);
+  });
+
+  it("compte l'île entière : tout ce que ses zones ont", () => {
+    const states = CARNET_REGIONS.map((region) =>
+      zoneState(region.id, NOTHING)
+    );
+    const island = islandState(states);
+    expect(island.percent).toBe(0);
+    expect(island.challenges.total).toBe(
+      states.reduce((sum, state) => sum + state.challenges.total, 0)
+    );
+    const full = {
+      medals: Object.fromEntries(CHALLENGES.map((c) => [c.id, 1])),
+      places: Object.fromEntries(CARNET_PLACES.map((p) => [p.id, {}])),
+      species: Object.fromEntries(CARNET_SPECIES.map((s) => [s.id, {}])),
+      beaten: BOSSES.map((boss) => boss.id),
+    };
+    expect(
+      islandState(CARNET_REGIONS.map((region) => zoneState(region.id, full)))
+        .percent
+    ).toBe(100);
   });
 });

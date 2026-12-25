@@ -628,12 +628,10 @@ describe("ChallengeService", () => {
     expect(service.buy(COSMETICS[1].id)).toBe(false);
   });
 
-  it("follows a challenge, and the island's progress counts its medals", () => {
+  it("follows a challenge, and counts its medals", () => {
     service.track(trial);
     expect(service.tracked()?.id).toBe(trial.id);
-    const before = service.islandPercent();
     service.import({ best: { [trial.id]: 1 }, rule: 3 });
-    expect(service.islandPercent()).toBeGreaterThanOrEqual(before);
     expect(service.medalCounts().gold).toBe(1);
   });
 

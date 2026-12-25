@@ -12,7 +12,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { version } from "../../../../../package.json";
-import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
+import { BossService } from "../../../engine/hub/boss/boss.service";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { HelpPanelComponent } from "./help-panel.component";
@@ -158,7 +158,7 @@ export class OptionsPanelComponent {
   );
   /** The help (Aide) shown: its keys and hints */
   readonly help = viewChild(HelpPanelComponent);
-  readonly islandPercent = inject(ChallengeService).islandPercent;
+  readonly islandPercent = inject(BossService).islandPercent;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 

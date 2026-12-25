@@ -374,19 +374,6 @@ export class ChallengeService {
   readonly permits = computed(() =>
     permitLevels(this.medals(), this.school.grants())
   );
-  /**
-   * The island's progress (%): the notebook's places and animals found and the
-   * challenges' medals (three each)
-   */
-  readonly islandPercent = computed(() => {
-    const won = this.medals();
-    const medals = CHALLENGES.reduce((sum, c) => sum + (won[c.id] ?? 0), 0);
-    const found = this.carnet.placesFound() + this.carnet.speciesFound();
-    const all =
-      this.carnet.placesTotal + this.carnet.speciesTotal + 3 * this.total;
-    return Math.min(100, Math.round((100 * (found + medals)) / all));
-  });
-
   /** The starts where the kart really goes (moved off the entrances, taken there) */
   private readonly starts = new Map<string, { x: number; y: number }>();
   private startsReady = false;

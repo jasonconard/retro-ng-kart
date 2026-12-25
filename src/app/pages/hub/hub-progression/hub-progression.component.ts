@@ -41,11 +41,10 @@ import { HubService } from "../../../engine/hub/hub.service";
 import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { ProgressionService } from "../../../engine/hub/progression/progression.service";
 import {
-  Tally,
   ZONE_COVERS,
   ZoneId,
   ZoneState,
-  percentOf,
+  islandState,
   zoneChallenges,
   zoneState,
 } from "../../../engine/hub/progression/zone-progress";
@@ -252,27 +251,13 @@ export class HubProgressionComponent {
   );
 
   /** The whole island: its zones and the school, medals won */
-  readonly total = computed(() => {
-    const states = [...this.states()].filter(([id]) => id !== "prelude");
-    const sum = (key: "challenges" | "places" | "fauna" | "boss") =>
-      states.reduce<Tally>(
-        (all, [, state]) => ({
-          found: all.found + state[key].found,
-          total: all.total + state[key].total,
-        }),
-        { found: 0, total: 0 }
-      );
-    const challenges = sum("challenges");
-    return {
-      challenges,
-      percent: percentOf([
-        challenges,
-        sum("places"),
-        sum("fauna"),
-        sum("boss"),
-      ]),
-    };
-  });
+  readonly total = computed(() =>
+    islandState(
+      [...this.states()]
+        .filter(([id]) => id !== "prelude")
+        .map(([, state]) => state)
+    )
+  );
 
   /** The next tier of seals, the balance to exchange (the seals' tooltip) */
   readonly sealsLine = computed(() => {
