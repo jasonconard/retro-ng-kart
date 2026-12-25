@@ -84,6 +84,8 @@ import kraken_cove
 import titan_crater
 import wind_canyon
 import brumevase
+import ixcalune
+import jungle_floor
 import bamboo_biome
 import tundra_biome
 import basalt_biome
@@ -1655,7 +1657,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               # faisceaux des phares : night_marks.py)
               "raceedge", "lightbeam",
               # (les balustrades de la Patinoire Glacier, circuits.py)
-              "rinkboard"]
+              "rinkboard",
+              # (le sous-bois de la jungle : grandes feuilles, héliconias, fourrés, rochers
+              # moussus : variantes, jungle_floor.py)
+              "undergrowth"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["lightbeam", "colossus", "colossushead", "lighthouse", "alienship",
@@ -4653,6 +4658,20 @@ def export(data, out_dir, holes=()):
         road_styles.append(style)
         house_ways.append(pts)
     fin["glow_layers"].append(brumevase.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Ixcalune, la cité perdue (ixcalune.py : le sol, le puits, l'allée pavée et les sentiers de
+    # la cité de la jungle du centre-est ; après tout le reste, son propre aléatoire : la
+    # pyramide et les ruines sont posées par le jeu)
+    lost = ixcalune.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                          HEIGHT_UNIT, SEED + 34000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (lost[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                         "props"))
+    for pts, half, look in lost["ways"]:
+        own_surfaces[len(all_roads)] = look
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append("trail")
+        house_ways.append(pts)
+    fin["glow_layers"].append(ixcalune.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,
@@ -4712,6 +4731,14 @@ def export(data, out_dir, holes=()):
                                               GLOW_EXPOSURE))
     print("luminaires des routes : %d (%s)" % (len(lights["spots"]), ", ".join(
         "%s %d" % c for c in sorted(lights["counts"].items(), key=lambda c: -c[1]))))
+    # Le sous-bois de toute la jungle (jungle_floor.py : des bouquets et des clairières, le
+    # dernier des décors, son propre aléatoire : rien d'autre ne bouge)
+    props = jungle_floor.sow(
+        props, PROP_TYPES, hq * HEIGHT_UNIT, attrs, biomes, names, fin["circuit"], all_roads,
+        road_halves, [d["line"] for d in decks if "line" in d],
+        [door for *_, door, _ in house_paths.homes(props, PROP_TYPES)],
+        [spot[:2] for one in more_rares for spot in one["spots"]],
+        [(a["x"], a["y"], a["radius"]) for a in boss_arenas], CELL, SEED + 34500)
     # La mise à l'échelle (world_scale.py, sa table world_scale.json : les personnages,
     # les bêtes et le mobilier trop grands ramenés à leur taille ; rien ne bouge)
     props = world_scale.apply(props, PROP_TYPES)

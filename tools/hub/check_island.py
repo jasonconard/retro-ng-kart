@@ -66,6 +66,8 @@ from ghost_beach import check as check_ghost_beach
 from harvest_field import check as check_harvest_field
 from carp_falls import check as check_carp_falls
 from brumevase import check as check_brumevase
+from ixcalune import check as check_ixcalune
+from jungle_floor import check as check_jungle_floor
 from bamboo_biome import check as check_bamboo_biome
 from tundra_biome import check as check_tundra_biome
 from basalt_biome import check as check_basalt_biome
@@ -302,7 +304,7 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: de la ville (city_life.py light), les luminaires des routes (road_lights.py)...); its
 #: index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 38
+GLOW_LIGHTS = 39
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1343,6 +1345,14 @@ def main():
     # The village on stilts (brumevase.py): its lagoon, its fords, its islet, its trails
     more, fishers_report = check_brumevase(info, h, a, props)
     report.update(fishers_report)
+    problems += more
+    # The lost city (ixcalune.py): its level ground, its well, its ways; the whole jungle's
+    # undergrowth (jungle_floor.py)
+    more, lost_report = check_ixcalune(info, h, a, props)
+    report.update(lost_report)
+    problems += more
+    more, floor_report = check_jungle_floor(info, h, a, biomes, props)
+    report.update(floor_report)
     problems += more
     # The bamboo grove's biome round it (bamboo_biome.py): one piece round the
     # clearing, its discoveries, its red pandas and cranes, no cherry tree in its core
