@@ -472,6 +472,9 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.golf.eyebrow": "Giants' Golf",
   "hud.golf.cup": "Hole {n} in the bag ({done} of {all})",
   "hud.place.ixcalune": "Ixcalune, the Lost City",
+  "hud.place.toriis": "The Path of a Thousand Torii",
+  "hud.toriis.bell": "Bell {count} of 7",
+  "hud.toriis.all": "The chime! All seven bells have rung",
   "hud.place.grotto": "The Sunken Grotto",
   "hud.place.fair": "The Thousand Bulbs Fair",
   "hud.fair.aboard":

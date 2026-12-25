@@ -38,6 +38,7 @@ import numpy as np
 from scipy import ndimage
 
 from local_random import local_uniform
+from torii_coast import LAND as TORII_LAND
 
 #: La zone : son rayon autour de la clairière (px), ses bosses lentes (part du rayon,
 #: harmoniques 2 à 6), son bruit fin (px), sa distance aux lieux et aux circuits (px),
@@ -763,7 +764,10 @@ def check(info, h, attrs, biomes, props):
     counts = {}
     for kind, least in FAUNA_MIN.items():
         t = types.index(kind)
-        mine = [p for p in props if p[0] == t]
+        # (les grues de l'Allée des Mille Toriis, sur sa côte : les siennes)
+        x0, y0, x1, y1 = TORII_LAND
+        mine = [p for p in props if p[0] == t and
+                not (kind == "crane" and x0 < p[1] < x1 and y0 < p[2] < y1)]
         counts[kind] = len(mine)
         if len(mine) < least:
             problems.append("bamboo biome: %d %s" % (len(mine), kind))

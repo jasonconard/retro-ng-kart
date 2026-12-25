@@ -3641,6 +3641,19 @@ trees, logs and flowers. Kept off the roads, the challenges' courses, the circui
 the decks, the doors, the steles, the rare animals' spots, the water, the steep slopes and
 PLACES. At most 11 000 of a type on the island. check_island.py `check`.
 
+### The Alley of a Thousand Torii (`torii_coast.py`)
+
+The north-west's coast (x 6 700-10 250, y 1 100-2 700), empty until then (« L'Allée des Mille
+Toriis », the notebook's `mille-toriis`). `build` (SEED + 35000), after the fair: `WAY`, a
+terrace of its own at the heights written there, from the fox shrine's path (7085, 2668) round the
+bay to the fishermen's trail (10196, 2041); `SPUR`, off it to the pagoda's court then along the
+brink to the leaps' run-up; `ROUNDS`, the level places; `FORD`, a wadeable loop in the sea under
+the great torii; cherry trees, pines, bamboo, stones, flowers and animals in uneven groups.
+`light` adds its layer to the glow map (one box more). The torii, the sea stacks, the bridges, the
+bells and the lanterns are the game's own (src/app/engine/hub/torii/torii-layout.ts: the same
+numbers, compared by torii.spec.ts): move one, move the other. Its cranes are not counted by
+bamboo_biome.py (`TORII_LAND`). check_island.py `check`.
+
 ### The Azure Dragon's terrace (`dragon_terrace.py`)
 
 The sandstone pillars' boss arena (« Dragon azur », the notebook's « gres » zone): a flat

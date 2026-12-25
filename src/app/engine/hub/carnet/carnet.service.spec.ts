@@ -50,11 +50,11 @@ describe("Carnet de l'île", () => {
     vi.useRealTimers();
   });
 
-  it("has 113 places in 13 regions and 48 species (and two curiosities)", () => {
-    expect(carnet.placesTotal).toBe(113);
+  it("has 114 places in 13 regions and 48 species (and two curiosities)", () => {
+    expect(carnet.placesTotal).toBe(114);
     expect(Object.keys(carnet.regionCounts()).length).toBe(13);
     expect(carnet.speciesTotal).toBe(48);
-    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(113);
+    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(114);
   });
 
   describe("places", () => {
@@ -70,7 +70,7 @@ describe("Carnet de l'île", () => {
       expect(record.clock).toBe("09:00");
       expect(record.weather).toBe("Beau temps");
       expect(carnet.placesFound()).toBe(1);
-      expect(carnet.regionCounts().sakura).toEqual({ found: 1, total: 6 });
+      expect(carnet.regionCounts().sakura).toEqual({ found: 1, total: 7 });
     });
 
     it("tells it once in the pile, the newest above, 4 s each", () => {
@@ -85,7 +85,7 @@ describe("Carnet de l'île", () => {
         "Village du hub",
       ]);
       expect(carnet.toast()?.name).toBe("Circuit Tina");
-      expect(carnet.toast()?.count).toBe("2 / 113");
+      expect(carnet.toast()?.count).toBe("2 / 114");
       expect(PLACE_TOAST_TIME).toBe(NOTICE_TIME);
       vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()).toBeNull();
@@ -132,7 +132,7 @@ describe("Carnet de l'île", () => {
       carnet.observe(temple.x, temple.y, MOMENT);
       const zone = carnet.toast()?.zone;
       expect(zone?.name).toBe("Collines sakura");
-      expect(zone?.places).toEqual({ found: 1, total: 6 });
+      expect(zone?.places).toEqual({ found: 1, total: 7 });
       expect(zone?.animals.found).toBe(0);
       expect(zone?.fresh).toBe("places");
       expect(zone?.complete).toBe(false);
