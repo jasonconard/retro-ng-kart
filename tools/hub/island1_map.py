@@ -79,6 +79,7 @@ from boss_arenas import place_boss_arenas, place_dragon_terrace
 import frost_arena
 import carp_falls
 import ghost_beach
+import prairie_fair
 import harvest_field
 import kraken_cove
 import titan_crater
@@ -4658,6 +4659,18 @@ def export(data, out_dir, holes=()):
         road_styles.append(style)
         house_ways.append(pts)
     fin["glow_layers"].append(brumevase.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # La Foire aux Mille Ampoules (prairie_fair.py : la grande prairie du centre-sud, son sol
+    # aplani, ses champs, ses fermes, ses chemins vers le village et vers la route du désert ;
+    # après tout le reste, son propre aléatoire)
+    fair = prairie_fair.build(fin, hq, attrs, biomes, props, PROP_TYPES, names, CELL,
+                              HEIGHT_UNIT, SEED + 31000)
+    hq, props = fair["hq"], fair["props"]
+    for pts, half, style in fair["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(prairie_fair.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # Ixcalune, la cité perdue (ixcalune.py : le sol, le puits, l'allée pavée et les sentiers de
     # la cité de la jungle du centre-est ; après tout le reste, son propre aléatoire : la
     # pyramide et les ruines sont posées par le jeu)
@@ -4708,7 +4721,7 @@ def export(data, out_dir, holes=()):
         # (ni dans les bâtiments et les fosses des circuits, ni au prélude)
         [robot_factory.HALL, *gala["halls"], *champi["halls"], toxic_lab.pit(),
          *mine["halls"], *quarters[1]["halls"], toxic_lab.entrance_box()[:4],
-         crystal_mine.entrance_box()[:4], pre["prelude"]["box"]],
+         crystal_mine.entrance_box()[:4], pre["prelude"]["box"], *prairie_fair.UNLIT],
         lit, CELL, SEED + 2263, street_kit.Streets(street_plan).edge)
     props = lights["props"]
     # Les bords de piste illisibles de nuit, les faisceaux des phares (night_marks.py)

@@ -63,6 +63,7 @@ from frost_arena import check as check_frost_arena
 from titan_crater import check as check_titan_crater
 from wind_canyon import check as check_wind_canyon
 from ghost_beach import check as check_ghost_beach
+from prairie_fair import check as check_prairie_fair
 from harvest_field import check as check_harvest_field
 from carp_falls import check as check_carp_falls
 from brumevase import check as check_brumevase
@@ -304,7 +305,7 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: de la ville (city_life.py light), les luminaires des routes (road_lights.py)...); its
 #: index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 39
+GLOW_LIGHTS = 40
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1333,6 +1334,10 @@ def main():
     # The Phantom Captain's beach (ghost_beach.py): its sand flat, dry, clear, its trail
     more, ghost_report = check_ghost_beach(info, h, a, biomes, props)
     report.update(ghost_report)
+    problems += more
+    # The Thousand Bulbs Fair (prairie_fair.py): its ground, its fields, its ways
+    more, fair_report = check_prairie_fair(info, h, a, biomes, props)
+    report.update(fair_report)
     problems += more
     # The Harvester's close (harvest_field.py): its floor flat, dry, clear, its trail
     more, harvest_report = check_harvest_field(info, h, a, biomes, props)

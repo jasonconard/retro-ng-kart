@@ -3574,6 +3574,18 @@ hamlet. The water's flags, shallows and shore are redone in its own window only.
 the same numbers (engine/hub/boss/carpe-falls.ts; carpe-falls.spec.ts compares them).
 check_island.py `check`.
 
+### The Thousand Bulbs Fair (`prairie_fair.py`)
+
+The great meadow of the island's centre-south, its fairground (« La Foire aux Mille Ampoules »,
+the notebook's `foire`) round (12330, 13500). `build` (SEED + 31000), after every other place:
+the fairground levelled at 69 px, the beds of the five tulip fields, the ramp's landing disc in
+the hollow (12560, 14330); the way from the village (11247, 11964) through the alley to the
+desert's road (15812, 13716), fording the brook; three farms with a path to every door
+(house_paths.py's check); groves, hay, stones and flowering patches in uneven groups. Roads'
+lights are kept off the fairground (UNLIT); `light` adds its layer to the glow map (one box
+more: 38). The wheel, the rides and the stalls are the game's own (engine/hub/fair/
+fair-layout.ts: the same numbers, compared by fair.spec.ts). check_island.py `check`.
+
 ### The Azure Dragon's terrace (`dragon_terrace.py`)
 
 The sandstone pillars' boss arena (« Dragon azur », the notebook's « gres » zone): a flat

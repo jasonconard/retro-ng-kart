@@ -110,6 +110,8 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
     rise: 0.3,
     points: { 0: { x: 8330, y: 18_700, z: 60 } },
   },
+  // (la grande roue et l'allée, depuis les tulipes)
+  foire: { radius: 230, lift: 95, side: "n", rise: 0.2 },
   // (le grand virage : le refuge et ses cordes, du fond du canyon)
   "canyon-vents": {
     radius: 150,
