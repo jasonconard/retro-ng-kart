@@ -203,6 +203,7 @@ import {
   plotShore,
 } from "./archipel/plot";
 import { shoreDistance } from "./archipel/plot-shape";
+import { MAX_PIECES } from "./archipel/track";
 import { treantStride } from "./hub-wildlife";
 import {
   AmbienceMix,
@@ -1388,6 +1389,8 @@ export class HubService implements HubDebugHost {
   private shipPads: HubBoostPads | null = null;
   /** Celles de la Station orbitale (dessinées avec elle) */
   private stationPads: HubBoostPads | null = null;
+  /** Celles de la piste construite (archipel/) */
+  private builtPads: HubBoostPads | null = null;
   /** A jump's glowing rings (Lava Works' over its ravine): a boost through each */
   private rings: HubRings | null = null;
   /**
@@ -1973,7 +1976,16 @@ export class HubService implements HubDebugHost {
           this.scene,
           this.decks,
           this.terrain,
-          plotBase(island.info, PLOTS[0])
+          plotBase(island.info, PLOTS[0]),
+          {
+            pads: (this.builtPads = new HubBoostPads(
+              this.scene,
+              [],
+              true,
+              MAX_PIECES
+            )),
+            features,
+          }
         );
         this.onArchipel?.();
       }
@@ -2911,6 +2923,8 @@ export class HubService implements HubDebugHost {
     this.stationSafe = null;
     this.archipel?.dispose();
     this.archipel = null;
+    this.builtPads?.dispose();
+    this.builtPads = null;
     this.decks?.dispose();
     this.streets?.dispose();
     this.streets = null;
@@ -6723,7 +6737,11 @@ export class HubService implements HubDebugHost {
     this.isletBounce(racer);
     this.capBounce(racer, fell);
     this.throughRings(racer, now);
-    if (this.shipPads?.tick(racer) || this.stationPads?.tick(racer)) {
+    if (
+      this.shipPads?.tick(racer) ||
+      this.stationPads?.tick(racer) ||
+      this.builtPads?.tick(racer)
+    ) {
       this.padBoost(racer);
     }
   }
@@ -7111,6 +7129,7 @@ export class HubService implements HubDebugHost {
     this.boostPads?.render(now, beltLight);
     this.shipPads?.render(now);
     this.stationPads?.render(now);
+    this.builtPads?.render(now, beltLight);
     this.lanes?.render(
       this.lanesClock(now),
       beltLight,

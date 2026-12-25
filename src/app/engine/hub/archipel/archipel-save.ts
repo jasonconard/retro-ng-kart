@@ -4,7 +4,7 @@
  */
 import { Decor, MAX_DECOR, clampDecor, decorRoom } from "./decor";
 import { decorInfo } from "./decor-catalog";
-import { CATALOG, LEVEL_TOP, Piece, PieceKind } from "./pieces";
+import { CATALOG, LEVEL_TOP, Piece, PieceKind, variantsOf } from "./pieces";
 import { LandGrid, PAINTS, isEmpty, packGrid, unpackGrid } from "./paint";
 import { PLOT_SIZE } from "./plot-shape";
 import { MAX_SHAPES, SHAPES, Shape, ShapeKind, clampShape } from "./shapes";
@@ -89,6 +89,14 @@ const placed = (value: Loose) =>
   within(value["level"], 0, LEVEL_TOP) &&
   Number.isInteger(value["level"]);
 
+/** Un côté que la pièce connaît (au milieu : une plaque, un piège) */
+const sideOf = (kind: PieceKind, value: unknown): Piece["side"] =>
+  oneOf(
+    value,
+    variantsOf(kind).map(({ side }) => side),
+    1
+  );
+
 function readPiece(value: unknown, id: number): Piece | null {
   const one = record(value);
   if (!one || !KINDS.has(one["kind"]) || !placed(one)) {
@@ -102,7 +110,7 @@ function readPiece(value: unknown, id: number): Piece | null {
     y: one["y"] as number,
     dir: one["dir"] as number,
     level: one["level"] as number,
-    side: one["side"] === -1 ? -1 : 1,
+    side: sideOf(kind, one["side"]),
     rise: one["rise"] === -1 ? -1 : 1,
     ...(one["half"] === true ? { half: true } : {}),
   };

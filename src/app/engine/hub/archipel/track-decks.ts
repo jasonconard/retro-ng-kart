@@ -96,6 +96,7 @@ function piersOf(
   for (const [k, point] of line.entries()) {
     const height = levelHeight(base, point.level);
     if (
+      point.bent ||
       k - last < PIER_EVERY ||
       height - floor(point.x, point.y) < PIER_FROM ||
       !clear(point)
@@ -137,9 +138,11 @@ function deckOf(
       base.y + point.y,
       levelHeight(base, point.level),
     ]),
+    // (sur ce qui s'enroule, des deux côtés partout : on n'en tombe jamais)
     rails: railsOf(
       line,
       (point) =>
+        !!point.bent ||
         levelHeight(base, point.level) - floor(point.x, point.y) > RAIL_FROM
     ),
     piers: piersOf(line, others, base, floor),

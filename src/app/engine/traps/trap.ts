@@ -41,6 +41,12 @@ export interface CrusherTrap {
   depth: number;
   /** Height of its bottom at rest above the floor, default 28 */
   top?: number;
+  /** Its footprint turned on the map (degrees, from +x to +y), default 0 */
+  angle?: number;
+  /** The height (px) of the roadway it stands on (ArcTrap `level`); none: the ground's */
+  level?: number;
+  /** The side of its width (its own x) a rail runs along: nobody is pushed out there */
+  rail?: 1 | -1;
   period: number;
   /** The slam is at the start of the loop */
   phase?: number;
@@ -84,6 +90,28 @@ export interface ArcTrap {
 export const ARC_LEVEL = 14;
 
 /**
+ * Spikes under a plate of the road (the archipelago's tracks): out for `on` ms every
+ * `period`, they spin out the karts on them; a hop clears them (spikes.ts)
+ */
+export interface SpikesTrap {
+  type: "spikes";
+  /** Middle and footprint (map pixels), turned by `angle` (degrees, from +x to +y) */
+  x: number;
+  y: number;
+  width: number;
+  depth: number;
+  angle?: number;
+  /** The height (px) of the roadway they are on; none: the ground's there */
+  level?: number;
+  period: number;
+  on: number;
+  phase?: number;
+}
+/** They show their tips this long before coming out (ms); a kart this high clears them */
+export const SPIKES_WARN = 700;
+export const SPIKES_CLEAR = 4.5;
+
+/**
  * A figure walking to and fro on a fixed line (the gala's waiters crossing the banquet
  * hall): from `a` to `b` and back in `period` ms, `pause` ms at each end; a soft
  * obstacle: a kart bumping into it is slowed down a little (WALKER_SLOW, once per
@@ -111,7 +139,8 @@ export type CircuitTrap =
   | SnowballTrap
   | CastleTrap
   | LavaTrap
-  | WalkerTrap;
+  | WalkerTrap
+  | SpikesTrap;
 
 /** The emitters / the plate warn this long before firing (ms) */
 export const LASER_WARN = 600;
@@ -339,6 +368,30 @@ export interface Rect {
   y: number;
   width: number;
   depth: number;
+}
+
+/** A rectangle turned on the map (degrees, from +x to +y) */
+type Turned = Rect & { angle?: number };
+
+/** A way (dx, dy) as the turned rectangle sees it, its sides along the axes */
+export function wayInto(d: Point2, { angle = 0 }: Turned): Point2 {
+  if (!angle) {
+    return d;
+  }
+  const a = (angle * Math.PI) / 180;
+  const [sin, cos] = [Math.sin(a), Math.cos(a)];
+  return [d[0] * cos + d[1] * sin, d[1] * cos - d[0] * sin];
+}
+
+/** A point as the turned rectangle sees it (its middle where it is) */
+export function turnedInto(p: Point2, rect: Turned): Point2 {
+  const [dx, dy] = wayInto([p[0] - rect.x, p[1] - rect.y], rect);
+  return [rect.x + dx, rect.y + dy];
+}
+
+/** ...and back on the map */
+export function turnedBack(p: Point2, rect: Turned): Point2 {
+  return turnedInto(p, { ...rect, angle: -(rect.angle ?? 0) });
 }
 
 /** p is in the rectangle (middle x, y), grown by margin */

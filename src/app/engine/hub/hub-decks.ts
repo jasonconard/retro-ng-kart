@@ -613,21 +613,33 @@ function finishLine(deck: IslandDeck, b: DeckBuilder, k: number) {
 }
 
 /** A wooden deck on trestle bents */
-function trestle(deck: IslandDeck, b: DeckBuilder, look: Look, roadway = 0) {
+function trestle(
+  deck: IslandDeck,
+  b: DeckBuilder,
+  look: Look,
+  roadway = 0,
+  ribbons: readonly RibbonTrack[] = []
+) {
   const wide = deck.half + deck.rim;
   const thick = THICK.trestle;
   const segments = deck.line.length - 1;
   const rails = b.railed();
   for (let k = 0; k < segments; k++) {
     // (two pieces a segment, across the deck: a shade in turn, or a look of its own)
+    const strips = bentStrips(b, k, wide, ribbons);
     for (let half = 0; half < 2; half++) {
-      b.roadway(
-        k,
-        [half / 2, (half + 1) / 2],
-        [wide, -wide],
-        look.planks[(k * 7 + half * 3 + (k >> 2)) % look.planks.length],
-        roadway
-      );
+      for (let n = 0; n < strips; n++) {
+        b.roadway(
+          k,
+          [half / 2, (half + 1) / 2],
+          [
+            wide - (2 * wide * n) / strips,
+            wide - (2 * wide * (n + 1)) / strips,
+          ],
+          look.planks[(k * 7 + half * 3 + (k >> 2)) % look.planks.length],
+          strips > 1 ? DECK_LOOK.bent : roadway
+        );
+      }
     }
     b.quad(
       b.at(k, wide, -thick),
@@ -1668,7 +1680,7 @@ export function deckMesh(
     }
     default: {
       const { look, roadway } = trestleLook(deck);
-      trestle(deck, builder, look, roadway);
+      trestle(deck, builder, look, roadway, ribbons);
       builtLines(deck, builder, look);
       if (deck.finish !== undefined) {
         finishLine(deck, builder, deck.finish);
@@ -1884,13 +1896,21 @@ export class HubDecks {
    * La piste d'une île construite (archipel/) à la place de la précédente : les mêmes
    * matériaux, rien à compiler ; pendant la construction seulement
    */
-  setBuilt(decks: readonly IslandDeck[]) {
+  setBuilt(
+    decks: readonly IslandDeck[],
+    /** Ce qui l'enroule : ses loopings, ses parois */
+    ribbons: readonly RibbonTrack[] = []
+  ) {
     for (const { near, far } of this.built) {
       near.removeFromParent();
       far.removeFromParent();
       near.geometry.dispose();
     }
-    this.built.splice(0, Infinity, ...decks.map((deck) => this.draw(deck)));
+    this.built.splice(
+      0,
+      Infinity,
+      ...decks.map((deck) => this.draw(deck, ribbons))
+    );
   }
 
   /**

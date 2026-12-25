@@ -21,7 +21,13 @@ export function lineOf(parts: readonly LoopPart[]): PathPoint[] {
   for (const { piece, back } of parts) {
     const path = back
       ? trackPath(piece)
-          .map((point) => ({ ...point, dir: degrees(point.dir + 180) }))
+          .map((point) => ({
+            ...point,
+            dir: degrees(point.dir + 180),
+            ...(point.lane
+              ? { lane: [-point.lane[1], -point.lane[0]] as const }
+              : {}),
+          }))
           .reverse()
       : trackPath(piece);
     line.push(...(line.length > 0 ? path.slice(1) : path));
@@ -34,7 +40,7 @@ export function lineOf(parts: readonly LoopPart[]): PathPoint[] {
  * couture (d'un tablier, d'un tour) n'y tombe pas dans un virage
  */
 export function fromStraight(parts: readonly LoopPart[]): LoopPart[] {
-  const plain = ["straight", "bridge", "short"];
+  const plain = ["straight", "bridge", "short", "boost"];
   let best = -1;
   for (const kind of plain) {
     best = parts.findIndex((part) => part.piece.kind === kind);

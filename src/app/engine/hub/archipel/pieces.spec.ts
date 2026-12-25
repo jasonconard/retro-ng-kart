@@ -121,7 +121,8 @@ describe("les pièces de piste", () => {
           const [a, b] = [path[k - 1], path[k]];
           const step = Math.hypot(b.x - a.x, b.y - a.y);
           expect(step).toBeLessThanOrEqual(16.001);
-          expect(step).toBeGreaterThan(4);
+          // (deux points serrés gardent vive l'arête d'un tremplin)
+          expect(step).toBeGreaterThan(kind === "ramp" ? 1.9 : 4);
           // (le cap est bien celui du tracé)
           const way = (Math.atan2(b.x - a.x, b.y - a.y) * 180) / Math.PI;
           const turn = ((way - (a.dir + b.dir) / 2 + 540) % 360) - 180;

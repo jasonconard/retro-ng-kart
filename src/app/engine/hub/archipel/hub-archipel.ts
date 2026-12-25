@@ -4,7 +4,10 @@
  * Ce qui se construit, se choisit et s'enregistre : archipel.service.ts.
  */
 import { Fog, PerspectiveCamera, Scene, Vector3 } from "three";
+import { prepareRibbon } from "../../world/antigravity";
+import type { HubBoostPads } from "../hub-boost";
 import type { HubDecks } from "../hub-decks";
+import type { HubFeatures } from "../hub-features";
 import { PlatformSet } from "../hub-platforms";
 import type { TunnelTerrain } from "../hub-tunnels";
 import type { HubRaceCourse } from "../race/hub-race-data";
@@ -19,6 +22,7 @@ import type { Shape } from "./shapes";
 import { Aim, Loop, freeEnds } from "./track";
 import { gridAt } from "./paint";
 import { PIER_DIP, TrackStyle, trackDecks } from "./track-decks";
+import { trackExtras, trackFeatures } from "./track-extras";
 import { GhostTone, TrackGhost } from "./track-ghost";
 import { PlotBase, levelHeight } from "./track-line";
 import { finishOf, trackRace } from "./track-race";
@@ -32,6 +36,12 @@ const FOG_AWAY = 4;
 const FOV = 45;
 /** Ce que l'île dépasse du point regardé : jamais au-delà de ce que voit la caméra */
 const ISLAND_BEHIND = 950;
+
+/** Ce qui fait vivre les pièces spéciales, les mêmes que sur l'île */
+export interface TrackLife {
+  pads: Pick<HubBoostPads, "lay">;
+  features: Pick<HubFeatures, "setBuilt">;
+}
 
 export class HubArchipel implements LandView, DecorView {
   readonly view = new BuildCamera();
@@ -48,6 +58,7 @@ export class HubArchipel implements LandView, DecorView {
   /** La piste posée : son style, ses pièces ; ses tabliers tels que dessinés */
   private track: { pieces: readonly Piece[]; style: TrackStyle } | null = null;
   private drawn = "";
+  private lively = "";
   /** Les bateaux de la navette */
   readonly ferry: FerryView;
   private readonly eye: Eye = { x: 0, y: 0, z: 0 };
@@ -59,7 +70,8 @@ export class HubArchipel implements LandView, DecorView {
     scene: Scene,
     private readonly decks: HubDecks,
     private readonly terrain: TunnelTerrain,
-    readonly base: PlotBase
+    readonly base: PlotBase,
+    private readonly life: TrackLife
   ) {
     this.ghost = new TrackGhost(scene, base);
     this.landGhost = new LandGhost(scene, base);
@@ -93,8 +105,25 @@ export class HubArchipel implements LandView, DecorView {
     const drawn = JSON.stringify(decks);
     if (drawn !== this.drawn) {
       this.drawn = drawn;
-      this.decks.setBuilt(decks);
+      const { ribbons } = trackExtras(pieces, base);
+      this.decks.setBuilt(
+        decks,
+        ribbons.map((ribbon) => prepareRibbon(ribbon))
+      );
       this.terrain.built = decks.length > 0 ? new PlatformSet([], decks) : null;
+    }
+    this.enliven(pieces);
+  }
+
+  /** Les plaques, les pièges, les rubans de la piste, refaits s'ils ont changé */
+  private enliven(pieces: readonly Piece[]) {
+    const { base, life, building } = this;
+    const extras = trackExtras(pieces, base);
+    const lively = JSON.stringify(extras);
+    if (lively !== this.lively) {
+      this.lively = lively;
+      life.pads.lay(extras.pads);
+      life.features.setBuilt(trackFeatures(extras, base), building);
     }
   }
 
@@ -262,6 +291,8 @@ export class HubArchipel implements LandView, DecorView {
     this.close();
     this.decks.setBuilt([]);
     this.terrain.built = null;
+    this.life.pads.lay([]);
+    this.life.features.setBuilt(null);
     this.ghost.dispose();
     this.landGhost.dispose();
     this.ferry.dispose();

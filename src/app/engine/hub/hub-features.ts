@@ -219,6 +219,8 @@ interface Group {
 
 export class HubFeatures {
   private readonly groups: Group[];
+  /** The built track's (`setBuilt`) */
+  private made: Group | null = null;
 
   constructor(
     private readonly scene: Scene,
@@ -227,8 +229,12 @@ export class HubFeatures {
     /** The profile's featureRange (px) */
     private readonly range: number
   ) {
-    this.groups = features.map((f) => ({
-      features: f,
+    this.groups = features.map((f) => this.groupOf(f));
+  }
+
+  private groupOf(features: HubCircuitFeatures): Group {
+    return {
+      features,
       traps: null,
       belts: null,
       walls: null,
@@ -237,7 +243,7 @@ export class HubFeatures {
       bounces: null,
       live: false,
       ticks: 0,
-    }));
+    };
   }
 
   /**
@@ -246,6 +252,26 @@ export class HubFeatures {
    */
   pitAt(x: number, y: number): boolean {
     return this.groups.some((g) => g.pit !== null && wallAt(g.pit, x, y));
+  }
+
+  /**
+   * The archipelago's built track's (archipel/track-extras.ts) in the place of its
+   * last ones, built at once (`now`: the game paused under the building's camera) or
+   * as the kart comes near, as any circuit's; null: none
+   */
+  setBuilt(features: HubCircuitFeatures | null, now = false) {
+    const at = this.groups.indexOf(this.made);
+    if (at >= 0) {
+      this.release(this.groups[at]);
+      this.groups.splice(at, 1);
+    }
+    this.made = features && this.groupOf(features);
+    if (this.made) {
+      this.groups.push(this.made);
+      if (now && this.host.ready(this.made.features.box)) {
+        this.build(this.made);
+      }
+    }
   }
 
   /** The circuits whose features are live now (tests, the console) */

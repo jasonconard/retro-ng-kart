@@ -46,12 +46,14 @@ export const DRAWER: readonly DrawerPiece[] = [
   piece("climb", "height", "montee"),
   piece("climbTurn", "height", "montvir"),
   piece("bridge", "height", "pont"),
-  soon("boost", "speed", "planche"),
-  soon("ramp", "speed", "tremplin"),
-  soon("loop", "loop", "looping"),
-  soon("wall", "loop", "paroi"),
+  piece("boost", "speed", "planche"),
+  piece("ramp", "speed", "tremplin"),
+  piece("loop", "loop", "looping"),
+  piece("wall", "loop", "paroi"),
   soon("fork", "fork", "fourche"),
-  soon("traps", "trap", "piege"),
+  piece("spikes", "trap", "piege"),
+  piece("press", "trap", "presse"),
+  piece("shock", "trap", "electrique"),
 ];
 
 export const FAMILIES: readonly { id: Family; label: TextKey }[] = [

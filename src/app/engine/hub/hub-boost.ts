@@ -71,14 +71,17 @@ export class HubBoostPads {
   private readonly texture: CanvasTexture;
   private readonly material: MeshBasicMaterial;
   private readonly mesh: InstancedMesh | null = null;
+  private pads: readonly BoostPad[] = [];
   /** The pad each kart is on (boosted once as it drives onto it), -1: none */
   private readonly on = new WeakMap<BoostKart, number>();
 
   constructor(
     private readonly scene: Scene,
-    private readonly pads: BoostPad[],
+    pads: readonly BoostPad[],
     /** Pads on roadways in the air (le Vaisseau alien): only the karts at their height */
-    private readonly perched = false
+    private readonly perched = false,
+    /** The most pads it may ever hold (`lay`: the archipelago's track, built live) */
+    room = pads.length
   ) {
     this.texture = HubBoostPads.padTexture();
     this.material = new MeshBasicMaterial({
@@ -87,11 +90,25 @@ export class HubBoostPads {
       polygonOffsetFactor: -4,
       polygonOffsetUnits: -4,
     });
-    if (pads.length === 0) {
+    if (room === 0) {
       return;
     }
     const geometry = new PlaneGeometry(PAD_WIDTH, PAD_LENGTH);
-    const mesh = new InstancedMesh(geometry, this.material, pads.length);
+    const mesh = new InstancedMesh(geometry, this.material, room);
+    mesh.renderOrder = RENDER_ORDER;
+    this.mesh = mesh;
+    this.lay(pads);
+    scene.add(mesh);
+  }
+
+  /** Its pads laid anew (as many as it has room for) */
+  lay(pads: readonly BoostPad[]) {
+    const { mesh } = this;
+    if (!mesh) {
+      return;
+    }
+    this.pads = pads;
+    mesh.count = Math.min(pads.length, mesh.instanceMatrix.count);
     const matrix = new Matrix4();
     const turn = new Quaternion();
     const tilt = new Quaternion();
@@ -99,7 +116,7 @@ export class HubBoostPads {
     const xAxis = new Vector3(1, 0, 0);
     const one = new Vector3(1, 1, 1);
     const at = new Vector3();
-    pads.forEach(([x, y, deg, back, front], n) => {
+    pads.slice(0, mesh.count).forEach(([x, y, deg, back, front], n) => {
       const way = (deg * Math.PI) / 180;
       // (the plane's +y turned to the pad's way: (dx, -dy))
       turn.setFromAxisAngle(zAxis, Math.atan2(-Math.cos(way), -Math.sin(way)));
@@ -110,9 +127,6 @@ export class HubBoostPads {
     });
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();
-    mesh.renderOrder = RENDER_ORDER;
-    this.mesh = mesh;
-    scene.add(mesh);
   }
 
   /** Drawn or not (la Station orbitale's: only with the station) */

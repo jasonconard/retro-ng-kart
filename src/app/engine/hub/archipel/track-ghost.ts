@@ -16,8 +16,10 @@ import {
   Object3D,
   Scene,
 } from "three";
+import { bendOnRibbon, prepareRibbon } from "../../world/antigravity";
 import { Piece, TRACK_HALF, TRACK_RIM } from "./pieces";
 import { TrackEnd, trackPath } from "./track";
+import { ribbonOf } from "./track-extras";
 import { PlotBase, levelHeight } from "./track-line";
 
 export type GhostTone = "ok" | "bad" | "chosen" | "link";
@@ -28,8 +30,8 @@ export const TONES: Record<GhostTone, readonly [number, number, number]> = {
   chosen: [1, 0.66, 0.15],
   link: [0.45, 1, 0.55],
 };
-/** Les points d'un tracé, au plus (un raccord de 640 px : 41) */
-const POINTS = 64;
+/** Les points d'un tracé, au plus (un looping, par pas de 8 px : 70) */
+const POINTS = 80;
 const ENDS = 64;
 const WIDE = TRACK_HALF + TRACK_RIM;
 const EDGE = 7;
@@ -74,15 +76,24 @@ export class Triangles {
   ribbon(piece: Piece, base: PlotBase, bands: Bands) {
     const path = trackPath(piece);
     const out = this.positions;
+    const bent = ribbonOf(piece, base);
+    const ribbon = bent && prepareRibbon(bent);
+    const spot = [0, 0, 0];
     let n = 0;
     for (const [from, to] of bands) {
       for (let k = 1; k < Math.min(path.length, POINTS); k++) {
         const corner = (index: number, off: number) => {
           const point = path[index];
           const angle = (point.dir * Math.PI) / 180;
-          out[n++] = base.x + point.x + Math.cos(angle) * off;
-          out[n++] = -(base.y + point.y - Math.sin(angle) * off);
-          out[n++] = levelHeight(base, point.level) + LIFT;
+          spot[0] = base.x + point.x + Math.cos(angle) * off;
+          spot[1] = -(base.y + point.y - Math.sin(angle) * off);
+          spot[2] = levelHeight(base, point.level) + LIFT;
+          if (ribbon) {
+            bendOnRibbon(ribbon, spot);
+          }
+          out[n++] = spot[0];
+          out[n++] = spot[1];
+          out[n++] = spot[2];
         };
         corner(k - 1, from);
         corner(k, from);

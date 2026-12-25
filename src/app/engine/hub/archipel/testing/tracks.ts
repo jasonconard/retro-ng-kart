@@ -51,3 +51,85 @@ export const eight = () =>
 /** Quatre virages, sans une seule ligne droite */
 export const round = () =>
   lay(at(-256, 0), [["turn"], ["turn"], ["turn"], ["turn"]]);
+
+/** Une piste retorse : des virages serrés, une chicane, une montée, un pont */
+export const twisty = () =>
+  lay(at(-448, -320), [
+    ["straight"],
+    ["chicane", { side: -1 }],
+    ["tight"],
+    ["climb"],
+    ["bridge"],
+    ["climb", { rise: -1 }],
+    ["tight"],
+    ["chicane", { side: -1 }],
+    ["straight"],
+    ["tight"],
+    ["straight"],
+    ["straight"],
+    ["straight"],
+    ["straight"],
+    ["tight"],
+  ]);
+
+/** La même pièce, prise par son autre bout */
+export const reversed = (piece: Piece): Piece => {
+  const end = endOf(piece);
+  // (ce qui décale la piste sans la tourner la décale du même côté à l'envers)
+  const same = piece.kind === "chicane" || piece.kind === "loop";
+  return {
+    ...piece,
+    ...end,
+    dir: (end.dir + 180) % 360,
+    side: same || !piece.side ? piece.side : (-piece.side as 1 | -1),
+    rise: -piece.rise as 1 | -1,
+  };
+};
+/** La même boucle, toutes ses pièces à l'envers sauf la première (elle donne le sens) */
+export const backwards = ([first, ...rest]: Piece[]): Piece[] => [
+  first,
+  ...rest.map((piece) => reversed(piece)),
+];
+
+/** Deux loopings, un sur chaque longueur */
+export const loops = () =>
+  lay(at(-350, -256), [
+    ["loop"],
+    ["turn"],
+    ["turn"],
+    ["loop"],
+    ["turn"],
+    ["turn"],
+  ]);
+
+/** Quatre parois, entre elles des planches et des tremplins */
+export const walls = () =>
+  lay(at(-384, -128), [
+    ["boost", { side: 0 }],
+    ["wall"],
+    ["ramp"],
+    ["wall"],
+    ["boost", { side: 1 }],
+    ["wall"],
+    ["ramp"],
+    ["wall"],
+  ]);
+
+/** Les trois pièges, des deux côtés, l'un d'eux sur un pont */
+export const trapped = () =>
+  lay(at(-384, -512), [
+    ["spikes"],
+    ["press", { side: -1 }],
+    ["shock"],
+    ["straight"],
+    ["turn"],
+    ["climb"],
+    ["turn"],
+    ["straight"],
+    ["press"],
+    ["spikes", { side: -1 }],
+    ["shock", { side: -1 }],
+    ["turn"],
+    ["climb", { rise: -1 }],
+    ["turn"],
+  ]);

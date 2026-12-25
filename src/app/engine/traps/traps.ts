@@ -75,9 +75,13 @@ import {
   WALKER_RADIUS,
   WALKER_SLOW,
   WALKER_STAGGER,
+  turnedBack,
+  turnedInto,
+  wayInto,
 } from "./trap";
 import { TrapSound } from "./trap-sounds";
 import { castleRunner } from "./castle-traps";
+import { Spikes } from "./spikes";
 import { isLavaTrap } from "./lava-trap";
 import { lavaRunner } from "./lava-traps";
 
@@ -274,6 +278,10 @@ export class Traps implements TrapFx {
         }
         case "walker": {
           this.runners.push(new Walker(trap, this));
+          break;
+        }
+        case "spikes": {
+          this.runners.push(new Spikes(trap, this));
           break;
         }
         default: {
@@ -575,6 +583,28 @@ export function liftOf(racer: Racer, host: TrapHost, now: number): number {
   const ground = host.heightAt(racer.x, racer.y);
   const h = Number.isNaN(racer.h) ? ground : racer.h;
   return Math.max(0, h - ground) + host.hopHeight(racer, now);
+}
+
+/** Its height over a roadway at `level` (px; none: over the ground there) */
+export function liftOver(
+  level: number | undefined,
+  racer: Racer,
+  host: TrapHost,
+  now: number
+): number {
+  return level === undefined || Number.isNaN(racer.h)
+    ? liftOf(racer, host, now)
+    : Math.max(0, racer.h - level) + host.hopHeight(racer, now);
+}
+
+/** A kart at this height is on the roadway at `level` (either unknown: it is) */
+export function onRoadway(level?: number, h?: number): boolean {
+  return (
+    level === undefined ||
+    h === undefined ||
+    Number.isNaN(h) ||
+    Math.abs(h - level) <= ARC_LEVEL
+  );
 }
 
 /** A box geometry of one color (vertex colors), moved by (x, y, z) */
@@ -917,7 +947,8 @@ class Crusher implements Runner {
     private readonly fx: TrapFx
   ) {
     const { x, y, width, depth } = trap;
-    this.floor = fx.host.heightAt(x, y);
+    this.floor = trap.level ?? fx.host.heightAt(x, y);
+    const turn = (-(trap.angle ?? 0) * Math.PI) / 180;
     const metal = trap.color ?? "#4a525c";
 
     // The head: a heavy plate, hazard stripes round its bottom and under it, its shaft
@@ -982,6 +1013,7 @@ class Crusher implements Runner {
     this.lightMaterial.userData["glow"] = true;
     this.head.add(new Mesh(merge(lights), this.lightMaterial));
     this.head.position.set(x, -y, this.floor + (trap.top ?? CRUSHER_TOP));
+    this.head.rotation.z = turn;
     this.root.add(this.head);
 
     // On the floor: its marking, the shadow growing as it comes down
@@ -996,6 +1028,7 @@ class Crusher implements Runner {
       this.markingMaterial
     );
     this.marking.position.set(x, -y, this.floor + 0.25);
+    this.marking.rotation.z = turn;
     // A robot arm's column beside the road (standing: its arm slides down it)
     if (trap.arm) {
       const column = new LowPolyBuilder(() => 0, 29);
@@ -1017,6 +1050,7 @@ class Crusher implements Runner {
       this.shadowMaterial
     );
     this.shadow.position.set(x, -y, this.floor + 0.35);
+    this.shadow.rotation.z = turn;
     this.root.add(this.marking, this.shadow);
     fx.scene.add(this.root);
   }
@@ -1035,10 +1069,13 @@ class Crusher implements Runner {
       return;
     }
     const host = this.fx.host;
+    const { trap } = this;
     for (const racer of racers) {
+      const at = turnedInto([racer.x, racer.y], trap);
       if (
-        !inRect([racer.x, racer.y], this.trap, KART_MARGIN - 1) ||
-        liftOf(racer, host, now) > state.height
+        !onRoadway(trap.level, racer.h) ||
+        !inRect(at, trap, KART_MARGIN - 1) ||
+        liftOver(trap.level, racer, host, now) > state.height
       ) {
         continue;
       }
@@ -1046,11 +1083,12 @@ class Crusher implements Runner {
         this.fx.squash(racer, now);
       }
       // (pushed out, not stuck in it)
-      const out = exitPoints(
-        [racer.x, racer.y],
-        this.trap,
-        KART_MARGIN + 1
-      ).find(([ex, ey]) => !host.isWall(ex, ey));
+      const out = exitPoints(at, trap, KART_MARGIN + 1)
+        .filter(
+          ([ex]) => !trap.rail || (ex - trap.x) * trap.rail < trap.width / 2
+        )
+        .map((point) => turnedBack(point, trap))
+        .find(([ex, ey]) => !host.isWall(ex, ey));
       if (out) {
         racer.x = out[0];
         racer.y = out[1];
@@ -1090,15 +1128,26 @@ class Crusher implements Runner {
   }
 
   blocks(racer: Racer, x: number, y: number, t: number): boolean {
+    const { trap } = this;
     return (
-      crusherState(this.trap, t).height < BLOCK_HEIGHT &&
-      inRect([x, y], this.trap, KART_MARGIN) &&
-      !inRect([racer.x, racer.y], this.trap, KART_MARGIN)
+      crusherState(trap, t).height < BLOCK_HEIGHT &&
+      onRoadway(trap.level, racer.h) &&
+      inRect(turnedInto([x, y], trap), trap, KART_MARGIN) &&
+      !inRect(turnedInto([racer.x, racer.y], trap), trap, KART_MARGIN)
     );
   }
 
-  threat(o: Point2, d: Point2, eta: Eta, t: number): TrapCrossing | null {
-    const span = rayRect(o, d, this.trap, KART_MARGIN + 2);
+  threat(
+    o: Point2,
+    d: Point2,
+    eta: Eta,
+    t: number,
+    h?: number
+  ): TrapCrossing | null {
+    const { trap } = this;
+    const span = onRoadway(trap.level, h)
+      ? rayRect(turnedInto(o, trap), wayInto(d, trap), trap, KART_MARGIN + 2)
+      : null;
     return span
       ? crossing(
           span[0],
@@ -1298,23 +1347,6 @@ class Arc implements Runner {
     fx.scene.add(this.root);
   }
 
-  /** The kart's height over it: over its own roadway's level, else the ground's there */
-  private lift(racer: Racer, now: number): number {
-    const { level } = this.trap;
-    const { host } = this.fx;
-    return level === undefined || Number.isNaN(racer.h)
-      ? liftOf(racer, host, now)
-      : Math.max(0, racer.h - level) + host.hopHeight(racer, now);
-  }
-
-  /** A kart at this height is on its roadway (any, without a level of its own) */
-  private levelWith(h?: number): boolean {
-    const { level } = this.trap;
-    return (
-      level === undefined || h === undefined || Math.abs(h - level) <= ARC_LEVEL
-    );
-  }
-
   tick(now: number, t: number, racers: Racer[], player: Racer) {
     // (a kart out of the sparks: slowed afresh next time)
     for (const racer of this.slowedFrom.keys()) {
@@ -1334,8 +1366,8 @@ class Arc implements Runner {
       if (
         Math.hypot(racer.x - this.trap.x, racer.y - this.trap.y) >=
           this.trap.radius - 1 ||
-        !this.levelWith(racer.h) ||
-        this.lift(racer, now) >= ARC_CLEAR
+        !onRoadway(this.trap.level, racer.h) ||
+        liftOver(this.trap.level, racer, host, now) >= ARC_CLEAR
       ) {
         continue;
       }
@@ -1385,7 +1417,7 @@ class Arc implements Runner {
     t: number,
     h?: number
   ): TrapCrossing | null {
-    if (!this.levelWith(h)) {
+    if (!onRoadway(this.trap.level, h)) {
       return null;
     }
     const span = rayCircle(

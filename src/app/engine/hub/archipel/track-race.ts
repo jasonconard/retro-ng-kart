@@ -14,6 +14,7 @@ import { PlotBase, levelHeight, lineOf } from "./track-line";
 const LINE_STEP = 6;
 /** Ils s'écartent de l'axe d'autant au plus (px) */
 const LINE_SHIFT = 24;
+const FREE_LANE = [-LINE_SHIFT, LINE_SHIFT] as const;
 /** D'un point de passage à l'autre, à peu près (px) */
 const GATE_EVERY = 400;
 /** Un point de passage dépasse la piste d'autant ; franchi jusque plus loin (px) */
@@ -57,6 +58,8 @@ function resample(line: readonly PathPoint[]): {
       y: a.y + (b.y - a.y) * t,
       dir: degrees(a.dir + turn * t),
       level: a.level + (b.level - a.level) * t,
+      ...(a.busy || b.busy ? { busy: true } : {}),
+      ...(a.lane || b.lane ? { lane: a.lane ?? b.lane } : {}),
     });
   }
   return { points, step: length / count };
@@ -73,6 +76,9 @@ function beside(point: PathPoint, off: number): { x: number; y: number } {
   return { x: point.x + side.x * off, y: point.y + side.y * off };
 }
 
+/** Le départ ou l'arrivée sur une pièce spéciale : seulement faute de mieux */
+const BUSY_COST = 1000;
+
 /** Le point où passe l'arrivée : au bout d'une ligne droite à plat, la plus longue */
 function finishIndex(points: readonly PathPoint[], step: number): number {
   const count = points.length;
@@ -88,7 +94,8 @@ function finishIndex(points: readonly PathPoint[], step: number): number {
       const [a, b] = [at(k), at(k + 1)];
       bend +=
         Math.abs(((b.dir - a.dir + 540) % 360) - 180) +
-        Math.abs(b.level - a.level) * 400;
+        Math.abs(b.level - a.level) * 400 +
+        (b.busy ? BUSY_COST : 0);
     }
     // (à égalité : le plus de ligne droite derrière la grille, au sol d'abord)
     let run = 0;
@@ -134,7 +141,8 @@ function racingOffsets(points: readonly PathPoint[]): number[] {
         const want =
           (x - points[i].x) * sides[i].x + (y - points[i].y) * sides[i].y;
         const next = offs[i] + (want - offs[i]) * 0.5;
-        offs[i] = Math.max(-LINE_SHIFT, Math.min(LINE_SHIFT, next));
+        const [low, high] = points[i].lane ?? FREE_LANE;
+        offs[i] = Math.max(low, Math.min(high, next));
       }
     }
   }
@@ -252,13 +260,14 @@ export function trackRace(
   return decodeRace(entry);
 }
 
-/** L'index à plat le plus proche (une boîte ne se pose pas dans une montée) */
+/** L'index à plat le plus proche, hors des pièces spéciales, pour un rang de boîtes */
 function flatNear(points: readonly PathPoint[], index: number): number {
   const count = points.length;
   const wrap = (i: number) => ((Math.round(i) % count) + count) % count;
   for (let away = 0; away < count / 8; away++) {
     for (const i of [wrap(index + away), wrap(index - away)]) {
-      if (Math.abs(points[i].level - Math.round(points[i].level)) < 0.02) {
+      const { level, busy } = points[i];
+      if (!busy && Math.abs(level - Math.round(level)) < 0.02) {
         return i;
       }
     }

@@ -18,6 +18,17 @@ export type PieceKind =
   | "climb"
   | "climbTurn"
   | "bridge"
+  /** Une droite, une plaque de vitesse à gauche, au milieu ou à droite */
+  | "boost"
+  /** Une bosse : on en décolle en vitesse, on la franchit au ralenti */
+  | "ramp"
+  | "loop"
+  /** Un virage relevé, presque un mur */
+  | "wall"
+  /** Un piège sur une moitié de la piste : des piques, une presse, une plaque électrique */
+  | "spikes"
+  | "press"
+  | "shock"
   /** Le raccord proposé pour fermer la boucle (track.ts) : une courbe libre */
   | "link";
 
@@ -30,8 +41,8 @@ export interface Pose {
 
 /** Ce qui change d'une variante à l'autre d'une même pièce */
 export interface Variant {
-  /** À gauche (1) ou à droite (-1) */
-  side: 1 | -1;
+  /** À gauche (1), à droite (-1) ; au milieu (0) : ce qui se pose sur la piste */
+  side: 1 | 0 | -1;
   /** Elle monte (1) ou descend (-1) */
   rise: 1 | -1;
   /** Un virage de 45° au lieu de 90° */
@@ -45,7 +56,16 @@ export interface Piece extends Pose, Variant {
   link?: Pose & { pull: number };
 }
 
-export type PathPoint = Pose;
+export interface PathPoint extends Pose {
+  /** Sur une pièce spéciale : ni départ, ni boîtes d'objets là */
+  busy?: boolean;
+  /** La piste s'enroule là : des rambardes des deux côtés, aucun pilier dessous */
+  bent?: boolean;
+  /** Où passent les adversaires : de cet écart à celui-là, à gauche de l'axe (px) */
+  lane?: readonly [number, number];
+  /** Ce que la pièce occupe au-dessus de sa piste, jusqu'à ce niveau (un looping) */
+  top?: number;
+}
 
 /** Un niveau (px) : un kart et sa caméra passent dessous */
 export const LEVEL_HEIGHT = 48;
@@ -62,10 +82,36 @@ const TURN_RADIUS = 256;
 const TIGHT_RADIUS = 144;
 const CLIMB = 384;
 const CHICANE = { length: 384, shift: 128 };
+/** Un tremplin, grand ou petit : son sommet (px), le creux de sa montée (1 : droite) */
+const RAMP = { high: 36, low: 20, hollow: 1.5 };
+/** Une plaque ou un piège : son milieu à cette distance de l'axe (px) */
+export const ASIDE = 26;
+/** Les adversaires : au milieu de la plaque à ça près, du côté libre d'un piège (px) */
+const PAD_LANE = 5;
+const TRAP_LANE = [16, 30];
+/** De part et d'autre du milieu de la pièce, leur couloir (px) */
+const LANE_LONG = 48;
+/**
+ * Un looping : sa piste avance de `length` et se décale de `shift`, assez pour que ses
+ * deux bouts se croisent côte à côte ; son rayon (px)
+ */
+export const LOOP = { length: 512, shift: 192, radius: 116 };
+/** Une paroi : son inclinaison au plus fort (degrés), la part du virage pour y venir */
+export const WALL = { angle: 68, ease: 0.3 };
+/** Le tracé d'une piste qui s'enroule : un pas plus fin (px) */
+const FINE_STEP = 8;
 /** Les morceaux d'une courbe libre mesurés pour l'avancer d'un pas régulier */
 const CURVE_PARTS = 96;
 
-export type PieceFamily = "straight" | "turn" | "height";
+export type PieceFamily =
+  "straight" | "turn" | "height" | "speed" | "loop" | "fork" | "trap";
+
+/** Les pièces simples : celles qu'on propose pour fermer la boucle */
+export const PLAIN_FAMILIES: readonly PieceFamily[] = [
+  "straight",
+  "turn",
+  "height",
+];
 
 /** Les pièces du tiroir, dans l'ordre */
 export const CATALOG: readonly { kind: PieceKind; family: PieceFamily }[] = [
@@ -77,7 +123,26 @@ export const CATALOG: readonly { kind: PieceKind; family: PieceFamily }[] = [
   { kind: "climb", family: "height" },
   { kind: "climbTurn", family: "height" },
   { kind: "bridge", family: "height" },
+  { kind: "boost", family: "speed" },
+  { kind: "ramp", family: "speed" },
+  { kind: "loop", family: "loop" },
+  { kind: "wall", family: "loop" },
+  { kind: "spikes", family: "trap" },
+  { kind: "press", family: "trap" },
+  { kind: "shock", family: "trap" },
 ];
+const TRAPS = new Set<PieceKind>(
+  CATALOG.filter(({ family }) => family === "trap").map(({ kind }) => kind)
+);
+export const isTrap = (kind: PieceKind) => TRAPS.has(kind);
+const SPECIAL = new Set<PieceKind>(
+  CATALOG.filter(({ family }) => !PLAIN_FAMILIES.includes(family)).map(
+    ({ kind }) => kind
+  )
+);
+export const isSpecial = (kind: PieceKind) => SPECIAL.has(kind);
+/** Une pièce dont la piste s'enroule (track-extras.ts en fait un ruban) */
+export const isBent = (kind: PieceKind) => kind === "loop" || kind === "wall";
 
 const LEFT: Variant = { side: 1, rise: 1 };
 const RIGHT: Variant = { side: -1, rise: 1 };
@@ -89,6 +154,10 @@ const TURNS: readonly Variant[] = [
   { ...LEFT, half: true },
   { ...RIGHT, half: true },
 ];
+/** Ce qui se pose sur la piste : au milieu, à gauche, à droite */
+const PLACES: readonly Variant[] = [{ side: 0, rise: 1 }, LEFT, RIGHT];
+/** Un grand tremplin, un petit */
+const RAMPS: readonly Variant[] = [LEFT, { ...LEFT, half: true }];
 const RISES: readonly Variant[] = [LEFT, { side: 1, rise: -1 }];
 const RISING_TURNS: readonly Variant[] = [
   LEFT,
@@ -101,11 +170,22 @@ const RISING_TURNS: readonly Variant[] = [
 export function variantsOf(kind: PieceKind): readonly Variant[] {
   switch (kind) {
     case "turn":
-    case "tight": {
+    case "tight":
+    case "wall": {
       return TURNS;
     }
-    case "chicane": {
+    case "chicane":
+    case "loop":
+    case "spikes":
+    case "press":
+    case "shock": {
       return SIDES;
+    }
+    case "ramp": {
+      return RAMPS;
+    }
+    case "boost": {
+      return PLACES;
     }
     case "climb": {
       return RISES;
@@ -137,7 +217,8 @@ function climbOf(piece: Piece): number {
 function arcOf(piece: Piece): { radius: number; angle: number } | null {
   const angle = piece.side * (piece.half ? 45 : 90);
   switch (piece.kind) {
-    case "turn": {
+    case "turn":
+    case "wall": {
       return { radius: TURN_RADIUS, angle };
     }
     case "tight": {
@@ -163,24 +244,25 @@ function way(dir: number): { sin: number; cos: number } {
   return { sin: Math.sin(angle), cos: Math.cos(angle) };
 }
 
-/** Une pièce libre : la chicane et le raccord, en courbe de Bézier */
+/** Une pièce libre : la chicane, le looping, le raccord, en courbe de Bézier */
 function curveOf(piece: Piece): { to: Pose; pull: number } | null {
   if (piece.kind === "link") {
     return { to: piece.link, pull: piece.link.pull };
   }
-  if (piece.kind !== "chicane") {
+  if (piece.kind !== "chicane" && piece.kind !== "loop") {
     return null;
   }
   const { sin, cos } = way(piece.dir);
-  const shift = CHICANE.shift * piece.side;
+  const { length, shift: aside } = piece.kind === "loop" ? LOOP : CHICANE;
+  const shift = aside * piece.side;
   return {
     to: {
-      x: piece.x + sin * CHICANE.length + cos * shift,
-      y: piece.y + cos * CHICANE.length - sin * shift,
+      x: piece.x + sin * length + cos * shift,
+      y: piece.y + cos * length - sin * shift,
       dir: piece.dir,
       level: piece.level,
     },
-    pull: CHICANE.length / 2,
+    pull: length / 2,
   };
 }
 
@@ -302,8 +384,60 @@ export function lengthOf(piece: Piece): number {
   }
 }
 
+/** Les parts du tracé : régulières ; un tremplin, son arête entre deux points serrés */
+function sharesOf(piece: Piece, count: number, length: number): number[] {
+  const shares = Array.from({ length: count + 1 }, (_, k) => k / count);
+  if (piece.kind === "ramp") {
+    const crest = shares.indexOf(0.5);
+    shares.splice(crest, 0, 0.5 - RAMP_CREST / length);
+    shares.splice(crest + 2, 0, 0.5 + RAMP_CREST / length);
+  }
+  return shares;
+}
+/** De l'arête d'un tremplin aux points qui la gardent vive (px) */
+const RAMP_CREST = 2;
+
+/** Le dessus d'un tremplin (en niveaux) : creux, de plus en plus raide vers l'arête */
+const rampAt = ({ half }: Piece, t: number) =>
+  ((half ? RAMP.low : RAMP.high) / LEVEL_HEIGHT) *
+  (1 - Math.abs(2 * t - 1)) ** RAMP.hollow;
+
+/** Le couloir des adversaires au milieu d'une pièce spéciale ; undefined : libre */
+function laneOf(piece: Piece): PathPoint["lane"] {
+  const { kind, side } = piece;
+  if (kind === "boost") {
+    return [side * ASIDE - PAD_LANE, side * ASIDE + PAD_LANE];
+  }
+  if (!isTrap(kind)) {
+    return undefined;
+  }
+  const [near, far] = TRAP_LANE;
+  return side > 0 ? [-far, -near] : [near, far];
+}
+
+/** Jusqu'où monte ce que la pièce porte (en niveaux) ; undefined : rien à compter */
+function topOf({ kind, level }: Piece): number | undefined {
+  switch (kind) {
+    case "loop": {
+      return level + (2 * LOOP.radius) / LEVEL_HEIGHT;
+    }
+    case "wall": {
+      return level + (2 * TRACK_HALF) / LEVEL_HEIGHT;
+    }
+    case "press": {
+      return level + 1;
+    }
+    default: {
+      return undefined;
+    }
+  }
+}
+
 /** Le tracé de la pièce, de son départ à son arrivée, par pas réguliers */
-export function pathOf(piece: Piece, step = PATH_STEP): PathPoint[] {
+export function pathOf(
+  piece: Piece,
+  step = isBent(piece.kind) ? FINE_STEP : PATH_STEP
+): PathPoint[] {
   const curve = curveOf(piece);
   const line = curve ? bezier(piece, curve.to, curve.pull) : null;
   const walked = line ? walk(line) : null;
@@ -313,18 +447,32 @@ export function pathOf(piece: Piece, step = PATH_STEP): PathPoint[] {
   const { sin, cos } = way(piece.dir);
   const count = Math.max(1, Math.ceil(length / step - 1e-9));
   const points: PathPoint[] = [];
-  for (let k = 0; k <= count; k++) {
-    const t = k / count;
-    const level = piece.level + climb * smooth(t);
-    if (k === count) {
+  const more: Partial<PathPoint> = {
+    ...(isSpecial(piece.kind) ? { busy: true } : {}),
+    ...(isBent(piece.kind) ? { bent: true } : {}),
+  };
+  const top = topOf(piece);
+  if (top !== undefined) {
+    more.top = top;
+  }
+  const lane = laneOf(piece);
+  for (const t of sharesOf(piece, count, length)) {
+    if (lane) {
+      const inside = Math.abs(t - 0.5) * length <= LANE_LONG;
+      more.lane = inside ? lane : undefined;
+    }
+    const bump = piece.kind === "ramp" ? rampAt(piece, t) : 0;
+    const level = piece.level + climb * smooth(t) + bump;
+    if (t === 1) {
       // (le bout exact : la pièce suivante y commence)
-      points.push(endOf(piece));
+      points.push({ ...more, ...endOf(piece) });
     } else if (line) {
-      points.push({ ...line.at(walked.share(t)), level });
+      points.push({ ...more, ...line.at(walked.share(t)), level });
     } else if (arc) {
-      points.push({ ...onArc(piece, arc, t), level });
+      points.push({ ...more, ...onArc(piece, arc, t), level });
     } else {
       points.push({
+        ...more,
         x: piece.x + sin * length * t,
         y: piece.y + cos * length * t,
         dir: degrees(piece.dir),

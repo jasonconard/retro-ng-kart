@@ -6,6 +6,7 @@
 import {
   LEVEL_HEIGHT,
   LEVEL_TOP,
+  PLAIN_FAMILIES,
   PathPoint,
   Piece,
   PieceKind,
@@ -309,6 +310,10 @@ function neighbours(
   return found;
 }
 
+/** Les niveaux entre deux points de la piste, l'un au-dessus de l'autre (0 : mêlés) */
+const levelsApart = (a: PathPoint, b: PathPoint) =>
+  Math.max(0, a.level - (b.top ?? b.level), b.level - (a.top ?? a.level));
+
 /** Pourquoi la pièce ne se pose pas là, null : elle s'y pose */
 export function placeFault(
   pieces: readonly Piece[],
@@ -339,7 +344,7 @@ export function placeFault(
     const links = near.get(other.id) ?? [];
     for (const [i, a] of path.entries()) {
       for (const [j, b] of theirs.entries()) {
-        const rise = Math.abs(a.level - b.level);
+        const rise = levelsApart(a, b);
         if (rise >= CLEAR_LEVELS || Math.hypot(a.x - b.x, a.y - b.y) >= APART) {
           continue;
         }
@@ -409,7 +414,10 @@ export function linkFor(
   if (distance > LINK.max) {
     return null;
   }
-  for (const { kind } of CATALOG) {
+  for (const { kind, family } of CATALOG) {
+    if (!PLAIN_FAMILIES.includes(family)) {
+      continue;
+    }
     for (const variant of variantsOf(kind)) {
       const piece: Piece = { id, kind, ...variant, ...from };
       if (touch(endOf(piece), around(to)) && !placeFault(pieces, piece)) {
