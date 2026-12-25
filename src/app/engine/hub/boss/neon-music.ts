@@ -9,11 +9,10 @@ import { NEON_TUNES, NeonNote, neonNotes, NeonTuneId } from "./neon-score";
  */
 
 /**
- * Le morceau joué ; null, le joueur n'a pas encore choisi (tools/sfx/out/dj-neon.html) :
- * une musique déjà validée tourne à sa place (hub-boss.ts). La console :
+ * Le morceau joué : l'entraînant, choisi par le joueur. Pour réécouter les autres :
  * `hubDebug.neonMusique("a")` à `("c")`, puis entrer dans le combat
  */
-export const NEON_TUNE: { chosen: NeonTuneId | null } = { chosen: null };
+export const NEON_TUNE: { chosen: NeonTuneId } = { chosen: "a" };
 
 /** Les notes sont posées si longtemps d'avance (ms) */
 const AHEAD = 140;
@@ -90,7 +89,7 @@ export class NeonMusic {
         this.step,
         foe.phaseShown,
         state,
-        NEON_TUNES[NEON_TUNE.chosen ?? "a"]
+        NEON_TUNES[NEON_TUNE.chosen]
       )) {
         this.play(note, start, (note.length * beat.beat) / 4000);
       }

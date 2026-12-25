@@ -25,6 +25,7 @@ describe("engine loops", () => {
   it("a vehicle's loop, a kart when unknown", () => {
     expect(engineLoopOf("carotte")).toBe("carotte");
     expect(engineLoopOf("drakkar")).toBe("drakkar");
+    expect(engineLoopOf("moto-neon")).toBe("moto");
     expect(engineLoopOf(undefined)).toBe("kart");
     expect(engineLoopOf("soucoupe")).toBe("kart");
   });

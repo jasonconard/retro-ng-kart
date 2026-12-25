@@ -3,8 +3,9 @@ import type { GameShot } from "../sounds/game-sounds";
 import type { TitanEvents, TitanLave } from "./titan-lave";
 
 /**
- * Les bruits du Titan de lave : de vraies prises (Freesound, CC0 :
- * tools/sfx/game-sounds-6.json), chargées pour son combat, encore à valider à l'oreille.
+ * Les bruits du Titan de lave : de vraies prises (Freesound, CC0,
+ * choisies par le joueur :
+ * tools/sfx/game-sounds-6.json), chargées pour son combat.
  */
 export interface TitanShot extends GameShot {
   /** Joué si longtemps après (s) */

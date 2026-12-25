@@ -13,7 +13,8 @@ import { Carpe, CARPE_HP, CARPE_NOTCHES } from "./carpe";
 import { CarpeSpine, CarpeTrail } from "./carpe-body";
 import { CARPE_ARENA, CARPE_LONG } from "./carpe-falls";
 import { sequence } from "./carpe-sim";
-import { carpeSounds, carpeShots } from "./carpe-sounds";
+import { readySounds } from "../sounds/game-sounds";
+import { carpeShots } from "./carpe-sounds";
 import { CarpeView, carpeWaiting } from "./carpe-view";
 
 async function model(name: string): Promise<GLTF> {
@@ -225,8 +226,8 @@ describe("son corps suit sa tête (carpe-body.ts)", () => {
 });
 
 describe("ses bruits (carpe-sounds.ts)", () => {
-  it("des bruits déjà validés en attendant les siens, jamais en rafale", () => {
-    expect(carpeSounds().length).toBeGreaterThan(8);
+  it("ses quinze prises, jamais en rafale", () => {
+    expect(readySounds("carpe")).toHaveLength(15);
     const foe = new Carpe(CARPE_ARENA, 0, sequence(9));
     let now = 0;
     let shots = 0;

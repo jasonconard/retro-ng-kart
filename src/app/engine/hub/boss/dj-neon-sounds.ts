@@ -1,56 +1,11 @@
 import type { Point } from "../../models/point";
-import {
-  GameShot,
-  gameSound,
-  GameSoundId,
-  readySounds,
-} from "../sounds/game-sounds";
+import type { GameShot } from "../sounds/game-sounds";
 import type { DjNeon, NeonEvents } from "./dj-neon";
 
 /**
- * Les bruits de DJ Néon, chargés pour son combat. Les siens attendent l'oreille du joueur
- * (tools/sfx/game-sounds-8.json, page tools/sfx/out/dj-neon.html) : tant que leur volume
- * est null dans game-sounds.ts, un bruit déjà validé joue à leur place. Sa musique :
- * neon-music.ts.
+ * Les bruits de DJ Néon : de vraies prises (Freesound, CC0) choisies par le joueur
+ * (tools/sfx/game-sounds-8.json), chargées pour son combat. Sa musique : neon-music.ts.
  */
-const STAND_INS: Readonly<
-  Partial<Record<GameSoundId, readonly [GameSoundId, number]>>
-> = {
-  // (le bruit qui le remplace, sa part de volume)
-  "neon-dalles": ["dragon-charge", 0.5],
-  "neon-claque": ["dragon-eclat", 0.8],
-  "neon-dore": ["course-porte", 1],
-  "neon-rate": ["kart-voile-replie", 0.8],
-  "neon-prises": ["roi-chapeaux", 1],
-  "neon-arrache": ["dragon-ecaille", 1],
-  "neon-rebranche": ["lieu-robot", 1],
-  "neon-brouille": ["kart-bouee-degonfle", 1],
-  "neon-touche": ["roi-touche", 1],
-  "neon-saute": ["roi-disparait", 1],
-  "neon-scratch": ["kart-voile", 1],
-  "neon-vinyle": ["aigle-pique", 0.7],
-  "neon-vise": ["aigle-ombre", 0.7],
-  "neon-laser": ["dragon-perle", 0.7],
-  "neon-meurt": ["lieu-teleporteur", 1],
-};
-
-/** Ce qui joue vraiment : le sien s'il est choisi, sinon celui qui le remplace */
-function chosen(shot: NeonShot): NeonShot {
-  const other = gameSound(shot.id) ? undefined : STAND_INS[shot.id];
-  return other
-    ? { ...shot, id: other[0], volume: (shot.volume ?? 1) * other[1] }
-    : shot;
-}
-
-/** Leurs fichiers, à charger au début du combat */
-export function neonSounds(): string[] {
-  const own = readySounds("neon");
-  const others = Object.entries(STAND_INS).flatMap(([id, [other]]) =>
-    gameSound(id as GameSoundId) ? [] : [gameSound(other)!.url]
-  );
-  return [...own, ...others];
-}
-
 export interface NeonShot extends GameShot {
   /** Joué si longtemps après (s) */
   delay?: number;
@@ -91,5 +46,5 @@ export function neonShots(
   add(events.laserWarned, "neon-vise");
   add(events.laserOn, "neon-laser");
   add(events.died, "neon-meurt", him);
-  return shots.map(chosen);
+  return shots;
 }

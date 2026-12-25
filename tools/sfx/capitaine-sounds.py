@@ -4,6 +4,9 @@ vraies prises de Freesound (CC0 seulement), une version chacun, posées dans le 
 (src/assets/sfx/jeu/) et au registre (sfx-catalog.json) « à valider à l'oreille ». Mêmes
 outils que colosse-sounds.py ; pour en changer un : sa ligne ici, puis relancer.
 
+ATTENTION : le joueur a depuis choisi ses versions (page 7, game-sounds-keep.json) ; relancer
+ce script remettrait les anciennes. Ensuite : game-sounds-keep.py.
+
     .venv/bin/python tools/sfx/capitaine-sounds.py [id…]
 
 (SFX_ENV : le dossier qui contient .env.freesound, si ce n'est pas celui-ci)

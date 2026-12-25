@@ -3,8 +3,9 @@ import type { GameShot } from "../sounds/game-sounds";
 import type { Capitaine, CapitaineEvents } from "./capitaine";
 
 /**
- * Les bruits du Capitaine fantôme : de vraies prises (Freesound, CC0 :
- * tools/sfx/capitaine-sounds.py), chargées pour son combat, encore à valider à l'oreille.
+ * Les bruits du Capitaine fantôme : de vraies prises (Freesound, CC0,
+ * choisies par le joueur :
+ * tools/sfx/game-sounds-7.json), chargées pour son combat.
  */
 export interface CapitaineShot extends GameShot {
   /** Joué si longtemps après (s) */

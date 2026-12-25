@@ -2,8 +2,8 @@ import { gameSound, GameShot } from "../sounds/game-sounds";
 import type { Colosse, ColosseEvents } from "./colosse";
 
 /**
- * Les bruits du Colosse de givre : de vraies prises (Freesound, CC0 :
- * tools/sfx/colosse-sounds.py), chargées pour son combat.
+ * Les bruits du Colosse de givre : de vraies prises (Freesound, CC0,
+ * choisies par le joueur : tools/sfx/game-sounds-7.json), chargées pour son combat.
  */
 export interface ColosseShot extends GameShot {
   /** Joué si longtemps après (s) */

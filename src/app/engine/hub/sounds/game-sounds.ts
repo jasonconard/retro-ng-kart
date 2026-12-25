@@ -156,7 +156,7 @@ export const GAME_SOUNDS = {
   "colosse-rocher": 0.22,
   // Les pneus à crampons (progression/studs.ts)
   "kart-crampons": 0.22,
-  // Le Titan de lave (boss/titan-sounds.ts, chargés pour son combat) : à valider à l'oreille
+  // Le Titan de lave (boss/titan-sounds.ts, chargés pour son combat)
   "titan-rugit": 0.5,
   "titan-leve": 0.26,
   "titan-poing": 0.5,
@@ -169,10 +169,10 @@ export const GAME_SOUNDS = {
   "titan-brule": 0.36,
   "titan-corniche": 0.44,
   "titan-meurt": 0.5,
-  // Les roues d'obsidienne (progression/obsidian.ts) : à valider à l'oreille
+  // Les roues d'obsidienne (progression/obsidian.ts)
   "kart-lave": 0.3,
   "kart-lave-fin": 0.26,
-  // Le Capitaine fantôme (boss/capitaine-sounds.ts, chargés pour son combat) : à valider à l'oreille
+  // Le Capitaine fantôme (boss/capitaine-sounds.ts, chargés pour son combat)
   "capitaine-ordre": 0.34,
   "capitaine-canon": 0.4,
   "capitaine-boulet": 0.24,
@@ -200,25 +200,60 @@ export const GAME_SOUNDS = {
   "capitaine-roule": 0.26,
   "capitaine-touche": 0.42,
   "capitaine-meurt": 0.44,
-  // La lanterne spectrale (progression/lantern.ts) : à valider à l'oreille
+  // La lanterne spectrale (progression/lantern.ts)
   "kart-lanterne": 0.24,
-  // DJ Néon : trois versions chacun, le joueur choisit (tools/sfx/out/dj-neon.html) ; en
-  // attendant, des bruits déjà validés (boss/dj-neon-sounds.ts). À côté : le volume prévu
-  "neon-dalles": null, // 0.16
-  "neon-claque": null, // 0.3
-  "neon-dore": null, // 0.36
-  "neon-rate": null, // 0.2
-  "neon-prises": null, // 0.36
-  "neon-arrache": null, // 0.44
-  "neon-rebranche": null, // 0.34
-  "neon-brouille": null, // 0.4
-  "neon-touche": null, // 0.42
-  "neon-saute": null, // 0.28
-  "neon-scratch": null, // 0.36
-  "neon-vinyle": null, // 0.28
-  "neon-vise": null, // 0.24
-  "neon-laser": null, // 0.26
-  "neon-meurt": null, // 0.44
+  // DJ Néon (boss/dj-neon-sounds.ts, chargés pour son combat ; sa musique : neon-music.ts)
+  "neon-dalles": 0.16,
+  "neon-claque": 0.3,
+  "neon-dore": 0.36,
+  "neon-rate": 0.2,
+  "neon-prises": 0.36,
+  "neon-arrache": 0.44,
+  "neon-rebranche": 0.34,
+  "neon-brouille": 0.4,
+  "neon-touche": 0.42,
+  "neon-saute": 0.28,
+  "neon-scratch": 0.36,
+  "neon-vinyle": 0.28,
+  "neon-vise": 0.24,
+  "neon-laser": 0.26,
+  "neon-meurt": 0.44,
+  // La Moissonneuse (boss/moissonneuse-sounds.ts, chargés pour son combat)
+  "moissonneuse-beugle": 0.42,
+  "moissonneuse-moteur": 0.26,
+  "moissonneuse-vise": 0.36,
+  "moissonneuse-charge": 0.4,
+  "moissonneuse-freine": 0.3,
+  "moissonneuse-ecorne": 0.3,
+  "moissonneuse-choc": 0.48,
+  "moissonneuse-lame": 0.34,
+  "moissonneuse-cale": 0.4,
+  "moissonneuse-capot": 0.3,
+  "moissonneuse-touche": 0.42,
+  "moissonneuse-redemarre": 0.34,
+  "moissonneuse-hisse": 0.28,
+  "moissonneuse-lance": 0.3,
+  "moissonneuse-botte": 0.26,
+  "moissonneuse-roule": 0.3,
+  "moissonneuse-flamme": 0.3,
+  "moissonneuse-roc": 0.24,
+  "moissonneuse-meurt": 0.46,
+  // La Carpe céleste (boss/carpe-sounds.ts, chargés pour son combat)
+  "carpe-ombre": 0.3,
+  "carpe-plonge": 0.4,
+  "carpe-surgit": 0.4,
+  "carpe-chant": 0.34,
+  "carpe-boit": 0.24,
+  "carpe-ecaille": 0.36,
+  "carpe-souffle": 0.32,
+  "carpe-prison": 0.36,
+  "carpe-creve": 0.3,
+  "carpe-queue": 0.4,
+  "carpe-cascade": 0.44,
+  "carpe-vague": 0.24,
+  "carpe-descend": 0.34,
+  "carpe-sommet": 0.4,
+  "carpe-meurt": 0.44,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;
