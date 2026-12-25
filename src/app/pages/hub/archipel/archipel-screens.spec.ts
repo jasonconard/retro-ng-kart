@@ -29,6 +29,9 @@ function setup(pieces: Piece[]) {
     setTrack: vi.fn(),
     hold: vi.fn(),
     choose: vi.fn(),
+    holdShape: vi.fn(),
+    chooseShape: vi.fn(),
+    brushAt: vi.fn(),
     prepareRace: vi.fn(() => true),
     ends: vi.fn(),
     drag: vi.fn(),
@@ -41,6 +44,7 @@ function setup(pieces: Piece[]) {
     startBuilding: vi.fn(async () => true),
     stopBuilding: vi.fn(),
     tryTrack: vi.fn(),
+    setPlotLand: vi.fn(),
   };
   TestBed.configureTestingModule({
     providers: [
@@ -89,7 +93,6 @@ describe("les écrans de l'archipel", () => {
     await service.open();
     const fixture = TestBed.createComponent(ArchipelBuildComponent);
     await fixture.whenStable();
-    const page = fixture.componentInstance;
     const pieces = (
       fixture.nativeElement as HTMLElement
     ).querySelectorAll<HTMLButtonElement>(".piece");
@@ -97,11 +100,11 @@ describe("les écrans de l'archipel", () => {
     for (const [k, { kind }] of DRAWER.entries()) {
       expect(pieces[k].disabled).toBe(!kind);
     }
-    const turn = DRAWER.find(({ kind }) => kind === "turn");
-    page.take(turn);
+    const turn = pieces[DRAWER.findIndex(({ kind }) => kind === "turn")];
+    turn.click();
     expect(service.kind()).toBe("turn");
     const { side } = service.shape();
-    page.take(turn);
+    turn.click();
     expect(service.shape().side).toBe(-side);
   });
 

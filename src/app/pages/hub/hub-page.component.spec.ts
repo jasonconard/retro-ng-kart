@@ -88,6 +88,7 @@ class FakeHub {
   /** Sur l'île construite de l'archipel */
   plot = false;
   onPlot = () => this.plot;
+  setPlotLand = () => undefined;
   dock = (): "home" | "plot" | null => null;
   deepVeil = signal(false);
   deepRound = signal(null);

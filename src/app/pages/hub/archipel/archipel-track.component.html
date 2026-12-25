@@ -1,0 +1,186 @@
+<!-- (un téléphone couché : le nom, où en est la boucle) -->
+<div class="chip">
+  <b>{{ archipel.circuit() }}</b>
+  <span>{{ state().short | t: { length: built() } }}</span>
+</div>
+
+<app-archipel-tools
+  [tools]="tools"
+  [current]="archipel.tool()"
+  (picked)="archipel.setTool($event)"
+/>
+
+@if (archipel.chosen(); as piece) {
+  <div class="chosen" #chosenBar>
+    <button
+      type="button"
+      data-sfx="none"
+      [attr.aria-label]="'arch.turn' | t"
+      (click)="turn()"
+    >
+      <app-icon name="rotate-cw" />
+    </button>
+    <button
+      type="button"
+      data-sfx="none"
+      [attr.aria-label]="'arch.up' | t"
+      (click)="raise(1)"
+    >
+      <app-icon name="arrow-up" />
+    </button>
+    <button
+      type="button"
+      data-sfx="none"
+      [attr.aria-label]="'arch.down' | t"
+      (click)="raise(-1)"
+    >
+      <app-icon name="arrow-down" />
+    </button>
+    <button
+      class="remove"
+      type="button"
+      data-sfx="none"
+      [attr.aria-label]="'arch.remove' | t"
+      (click)="remove()"
+    >
+      <app-icon name="trash-2" />
+    </button>
+    <span class="level">{{
+      piece.level === 0
+        ? ("arch.ground" | t)
+        : ("arch.level" | t: { n: piece.level })
+    }}</span>
+  </div>
+} @else if (bubbleText(); as text) {
+  <button class="bubble" type="button" data-sfx="none" #bubble (click)="link()">
+    <b>{{ text | t }}</b>
+    <span
+      ><i class="pad-key round-key" aria-hidden="true">A</i
+      >{{ "arch.link.put" | t }}</span
+    >
+  </button>
+}
+
+<aside class="side">
+  <section class="panel circuit">
+    <span class="eyebrow">{{ "arch.circuit" | t }}</span>
+    <input
+      class="name"
+      maxlength="24"
+      spellcheck="false"
+      autocomplete="off"
+      [attr.aria-label]="'arch.circuitName' | t"
+      [value]="archipel.circuit()"
+      (change)="archipel.renameCircuit(circuitName.value)"
+      #circuitName
+    />
+    <div class="figures">
+      <span
+        ><b>{{ built() }}</b
+        ><small>{{ "arch.length" | t }}</small></span
+      >
+      <span
+        ><b>{{ lap() }}</b
+        ><small>{{ "arch.lap" | t }}</small></span
+      >
+      <span
+        ><b>{{ archipel.levels() }}</b
+        ><small>{{ "arch.levels" | t }}</small></span
+      >
+    </div>
+    <p class="state" role="status" [class.ready]="archipel.ready()">
+      <app-icon [name]="state().icon" />
+      <span>{{ state().text | t }}</span>
+    </p>
+  </section>
+
+  <section class="panel styles" [class.open]="open()">
+    <span class="eyebrow">{{ "arch.style" | t }}</span>
+    <div>
+      @for (style of styles; track style) {
+        <button
+          type="button"
+          data-sfx="move"
+          [class.on]="archipel.style() === style"
+          [attr.aria-pressed]="archipel.style() === style"
+          (click)="archipel.setStyle(style); open.set(false)"
+        >
+          <i [class]="style" aria-hidden="true"></i>
+          <span>{{ styleKey(style) | t }}</span>
+        </button>
+      }
+    </div>
+  </section>
+
+  <section class="panel room">
+    <span class="eyebrow">{{ "arch.room" | t }}</span>
+    <div class="line">
+      <span>{{ "arch.pieces" | t }}</span>
+      <b>{{ archipel.pieces().length }} / {{ archipel.limit }}</b>
+    </div>
+    <span class="gauge"
+      ><i
+        [style.width.%]="(archipel.pieces().length / archipel.limit) * 100"
+      ></i
+    ></span>
+  </section>
+</aside>
+
+<section class="drawer">
+  <app-archipel-families
+    [families]="families"
+    [current]="family()"
+    (picked)="family.set($event)"
+  />
+  <div class="pieces">
+    @for (piece of drawer(); track piece.id) {
+      @let held = piece.kind !== null && piece.kind === archipel.kind();
+      <button
+        type="button"
+        class="piece"
+        data-sfx="none"
+        [class.on]="held && archipel.tool() === 'place'"
+        [class.soon]="!piece.kind"
+        [disabled]="!piece.kind"
+        [attr.aria-pressed]="held && archipel.tool() === 'place'"
+        (click)="take(piece)"
+      >
+        <img
+          [src]="piece.image"
+          alt=""
+          draggable="false"
+          [class.mirrored]="held && archipel.shape().side < 0"
+        />
+        <span>{{ piece.label | t }}</span>
+        @if (held && archipel.shape().rise < 0) {
+          <app-icon class="falls" name="arrow-down" />
+        }
+        @if (!piece.kind) {
+          <small>{{ "arch.soon" | t }}</small>
+        }
+      </button>
+    }
+  </div>
+</section>
+
+<div class="keys" aria-hidden="true">
+  @if (pad.active()) {
+    <span><i>A</i>{{ "arch.tool.place" | t }}</span>
+    <span><i>X</i>{{ "arch.turn" | t }}</span>
+    <span><i>↕</i>{{ "arch.height" | t }}</span>
+    <span><i>Y</i>{{ "arch.undo" | t }}</span>
+    <span><i>RS</i>{{ "arch.view" | t }}</span>
+  } @else {
+    <span
+      ><i>{{ "arch.key.click" | t }}</i
+      >{{ "arch.tool.place" | t }}</span
+    >
+    <span><i>R</i>{{ "arch.turn" | t }}</span>
+    <span><i>H</i><i>B</i>{{ "arch.height" | t }}</span>
+    <span><i>Ctrl Z</i>{{ "arch.undo" | t }}</span>
+    <span
+      ><i>{{ "arch.key.drag" | t }}</i
+      >{{ "arch.view" | t }}</span
+    >
+  }
+</div>

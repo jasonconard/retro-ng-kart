@@ -145,6 +145,10 @@ import {
   LucideArrowDown,
   LucideUnlink,
   LucideLayoutGrid,
+  LucidePaintBucket,
+  LucidePipette,
+  LucideSlidersHorizontal,
+  LucideSpline,
   LucideShip,
 } from "@lucide/angular";
 
@@ -289,6 +293,10 @@ const ICONS: Record<string, LucideIcon> = {
   "arrow-down": LucideArrowDown,
   unlink: LucideUnlink,
   "layout-grid": LucideLayoutGrid,
+  "paint-bucket": LucidePaintBucket,
+  pipette: LucidePipette,
+  "sliders-horizontal": LucideSlidersHorizontal,
+  spline: LucideSpline,
   ship: LucideShip,
 };
 
