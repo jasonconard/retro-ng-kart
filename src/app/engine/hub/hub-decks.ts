@@ -1682,6 +1682,9 @@ export class HubDecks {
     hubNodes()?.deck()
   );
   private readonly drawn: Drawn[] = [];
+  /** La piste construite (`setBuilt`) : refaite à chaque pièce posée */
+  private readonly built: Drawn[] = [];
+  private readonly lists = [this.drawn, this.built];
   /**
    * The decks in a volume apart drawn (the camera in it: la Station orbitale's,
    * hub.service.ts), else hidden in both passes
@@ -1702,58 +1705,74 @@ export class HubDecks {
     private readonly farScene: Scene,
     decks: readonly IslandDeck[],
     /** A deck's biome (its weather's ground), from a point of its line (map px) */
-    biomeAt: (x: number, y: number) => number,
+    private readonly biomeAt: (x: number, y: number) => number,
     /** A deck's mesh's level in Lava Works' bowl (hub-crater-cull.ts), 0: none */
-    inBowl: (mesh: Mesh) => BowlLevel = () => 0,
+    private readonly inBowl: (mesh: Mesh) => BowlLevel = () => 0,
     /** The ribbons bending the decks over their strips (loops, twisted roads) */
     ribbons: readonly RibbonTrack[] = []
   ) {
-    let triangles = 0;
     for (const deck of decks) {
-      const { position, color, look } = deckMesh(deck, ribbons);
-      warpDeckMesh(position, ribbons);
-      bendDeckLooks(look, ribbons);
-      const geometry = new BufferGeometry();
-      geometry.setAttribute(
-        "position",
-        new Float32BufferAttribute(position, 3)
-      );
-      geometry.setAttribute("color", new Float32BufferAttribute(color, 3));
-      geometry.setAttribute("hubDeck", new Float32BufferAttribute(look, 4));
-      const middle = deck.line[deck.line.length >> 1];
-      geometry.setAttribute(
-        "hubBiome",
-        new Float32BufferAttribute(
-          new Float32Array(position.length / 3).fill(
-            // (in the air, in the ship: no weather on it)
-            deck.style === "alien" || deck.style === "orbital"
-              ? NO_BIOME
-              : biomeAt(middle[0], middle[1])
-          ),
-          1
-        )
-      );
-      geometry.computeBoundingSphere();
-      const near = new Mesh(geometry, this.deckMaterial);
-      const far = new Mesh(geometry, this.deckMaterial);
-      far.visible = false;
-      scene.add(near);
-      farScene.add(far);
-      const sphere = geometry.boundingSphere;
-      this.drawn.push({
-        near,
-        far,
-        x: sphere.center.x,
-        y: sphere.center.y,
-        radius: sphere.radius,
-        sway: deck.style === "suspended" ? swayOf(deck, position) : null,
-        bowl: inBowl(near),
-        enclosed: deck.style === "alien",
-        apart: deck.apart === true,
-      });
-      triangles += position.length / 9;
+      this.drawn.push(this.draw(deck, ribbons));
     }
-    this.triangles = triangles;
+    this.triangles = this.drawn.reduce(
+      (sum, { near }) => sum + near.geometry.attributes.position.count / 3,
+      0
+    );
+  }
+
+  /** Un tablier dessiné, dans les deux passes, avec les matériaux de tous */
+  private draw(deck: IslandDeck, ribbons: readonly RibbonTrack[] = []): Drawn {
+    const { position, color, look } = deckMesh(deck, ribbons);
+    warpDeckMesh(position, ribbons);
+    bendDeckLooks(look, ribbons);
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new Float32BufferAttribute(position, 3));
+    geometry.setAttribute("color", new Float32BufferAttribute(color, 3));
+    geometry.setAttribute("hubDeck", new Float32BufferAttribute(look, 4));
+    const middle = deck.line[deck.line.length >> 1];
+    geometry.setAttribute(
+      "hubBiome",
+      new Float32BufferAttribute(
+        new Float32Array(position.length / 3).fill(
+          // (in the air, in the ship: no weather on it)
+          deck.style === "alien" || deck.style === "orbital"
+            ? NO_BIOME
+            : this.biomeAt(middle[0], middle[1])
+        ),
+        1
+      )
+    );
+    geometry.computeBoundingSphere();
+    const near = new Mesh(geometry, this.deckMaterial);
+    const far = new Mesh(geometry, this.deckMaterial);
+    far.visible = false;
+    this.scene.add(near);
+    this.farScene.add(far);
+    const sphere = geometry.boundingSphere;
+    return {
+      near,
+      far,
+      x: sphere.center.x,
+      y: sphere.center.y,
+      radius: sphere.radius,
+      sway: deck.style === "suspended" ? swayOf(deck, position) : null,
+      bowl: this.inBowl(near),
+      enclosed: deck.style === "alien",
+      apart: deck.apart === true,
+    };
+  }
+
+  /**
+   * La piste d'une île construite (archipel/) à la place de la précédente : les mêmes
+   * matériaux, rien à compiler ; pendant la construction seulement
+   */
+  setBuilt(decks: readonly IslandDeck[]) {
+    for (const { near, far } of this.built) {
+      near.removeFromParent();
+      far.removeFromParent();
+      near.geometry.dispose();
+    }
+    this.built.splice(0, Infinity, ...decks.map((deck) => this.draw(deck)));
   }
 
   /**
@@ -1771,19 +1790,21 @@ export class HubDecks {
     farRange = Infinity,
     hides: (level: BowlLevel) => boolean = () => false
   ) {
-    for (const deck of this.drawn) {
-      const distance = Math.hypot(deck.x - cameraX, deck.y - cameraY);
-      const shown =
-        (deck.bowl === 0 || !hides(deck.bowl)) &&
-        (!deck.apart || this.apartShown);
-      deck.near.visible = shown && distance - deck.radius < nearRange;
-      deck.far.visible =
-        shown &&
-        !deck.enclosed &&
-        distance + deck.radius > nearRange &&
-        distance - deck.radius < farRange;
-      if (deck.sway && deck.near.visible) {
-        this.swing(deck.near, deck.sway, time);
+    for (const list of this.lists) {
+      for (const deck of list) {
+        const distance = Math.hypot(deck.x - cameraX, deck.y - cameraY);
+        const shown =
+          (deck.bowl === 0 || !hides(deck.bowl)) &&
+          (!deck.apart || this.apartShown);
+        deck.near.visible = shown && distance - deck.radius < nearRange;
+        deck.far.visible =
+          shown &&
+          !deck.enclosed &&
+          distance + deck.radius > nearRange &&
+          distance - deck.radius < farRange;
+        if (deck.sway && deck.near.visible) {
+          this.swing(deck.near, deck.sway, time);
+        }
       }
     }
   }
@@ -1805,6 +1826,7 @@ export class HubDecks {
   }
 
   dispose() {
+    this.setBuilt([]);
     for (const deck of this.drawn) {
       this.scene.remove(deck.near);
       this.farScene.remove(deck.far);

@@ -155,25 +155,32 @@ function attached(want: Want, pose: Pose, id: number): Piece {
   return { id, kind, side, rise, ...(half ? { half } : {}), ...pose };
 }
 
+/** Ce que vise le pointeur à un niveau (px depuis le milieu de l'île), null : le ciel */
+export type Aim = (level: number) => { x: number; y: number } | null;
+
+const away = (pose: Pose, aim: Aim): number => {
+  const at = aim(pose.level);
+  return at ? Math.hypot(pose.x - at.x, pose.y - at.y) : Infinity;
+};
+
 /**
- * La pièce voulue sous le pointeur (px depuis le milieu de l'île) : aimantée au bout
- * libre le plus proche, dont elle prend le cap et le niveau, sinon posée à l'écart
+ * La pièce voulue sous le pointeur : aimantée au bout libre le plus proche, dont elle
+ * prend le cap et le niveau, sinon posée à l'écart ; null : le ciel
  */
 export function snap(
   pieces: readonly Piece[],
   want: Want,
-  at: { x: number; y: number },
+  aim: Aim,
   id: number
-): { piece: Piece; to: TrackEnd | null } {
+): { piece: Piece; to: TrackEnd | null } | null {
   let best = SNAP_REACH;
   let found: { piece: Piece; to: TrackEnd } | null = null;
   for (const to of freeEnds(pieces)) {
     const piece = attached(want, to.pose, id);
     const path = trackPath(piece);
-    const middle = path[path.length >> 1];
     const distance = Math.min(
-      Math.hypot(to.pose.x - at.x, to.pose.y - at.y),
-      Math.hypot(middle.x - at.x, middle.y - at.y)
+      away(to.pose, aim),
+      away(path[path.length >> 1], aim)
     );
     if (distance <= best) {
       best = distance;
@@ -182,6 +189,10 @@ export function snap(
   }
   if (found) {
     return found;
+  }
+  const at = aim(want.level);
+  if (!at) {
+    return null;
   }
   // (son milieu sous le pointeur, son départ sur la grille)
   const loose = attached(
@@ -204,6 +215,21 @@ export function snap(
     },
     to: null,
   };
+}
+
+/** La pièce sous le pointeur (celle du dessus d'un croisement), null : aucune */
+export function pieceAt(pieces: readonly Piece[], aim: Aim): Piece | null {
+  let found: Piece | null = null;
+  let top = -1;
+  for (const piece of pieces) {
+    for (const point of trackPath(piece)) {
+      if (point.level > top && away(point, aim) < TRACK_HALF) {
+        found = piece;
+        top = point.level;
+      }
+    }
+  }
+  return found;
 }
 
 /** Une suite de pièces attachées, d'un bout libre à l'autre, ou une boucle */

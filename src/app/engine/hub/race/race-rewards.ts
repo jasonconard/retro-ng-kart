@@ -99,3 +99,16 @@ export function recordRace(
   }
   return records;
 }
+
+/** A circuit's records forgotten (une piste construite, refaite autrement) */
+export function forgetRecord(id: string) {
+  const all = loadRecords();
+  if (all[id]) {
+    delete all[id];
+    try {
+      localStorage.setItem(KEY, JSON.stringify(all));
+    } catch {
+      // (private browsing: nothing kept)
+    }
+  }
+}

@@ -178,6 +178,10 @@ import {
   propsAround,
   waterfallNear,
 } from "./animal-sounds";
+import { HubArchipel } from "./archipel/hub-archipel";
+import type { Piece, Pose } from "./archipel/pieces";
+import { PLOTS, plotBase, plotRegion, plotShore } from "./archipel/plot";
+import { shoreDistance } from "./archipel/plot-shape";
 import { treantStride } from "./hub-wildlife";
 import {
   AmbienceMix,
@@ -1673,6 +1677,14 @@ export class HubService implements HubDebugHost {
       }
       this.loadStep(0.15, "Lecture de l'île");
       const island = await Island.load(ISLAND);
+      if (island.info.id === "island1") {
+        // (les îles construites de l'archipel, dans leurs cases de mer)
+        for (const plot of PLOTS) {
+          island.setLocalRegion(plot.rx, plot.ry, () =>
+            plotRegion(island.info, plot)
+          );
+        }
+      }
       if (!this.running) {
         return;
       }
@@ -1934,6 +1946,15 @@ export class HubService implements HubDebugHost {
         (mesh) => cull?.levelOfMesh(mesh) ?? 0,
         ribbons
       );
+      if (island.info.id === "island1") {
+        this.archipel = new HubArchipel(
+          this.scene,
+          this.decks,
+          this.terrain,
+          plotBase(island.info, PLOTS[0])
+        );
+        this.onArchipel?.(this.archipel);
+      }
       this.station = island.info.station
         ? new HubStation(
             this.scene,
@@ -2416,6 +2437,75 @@ export class HubService implements HubDebugHost {
     return spot;
   }
 
+  /** L'archipel (archipel/) : la piste construite, sa construction ; null : pas prêt */
+  archipel: HubArchipel | null = null;
+  /** L'archipel prêt : sa piste enregistrée à poser (archipel.service.ts) */
+  onArchipel: ((archipel: HubArchipel) => void) | null = null;
+
+  /** Le kart est sur l'île construite (ou au-dessus de sa plage) */
+  onPlot(): boolean {
+    const { archipel, player } = this;
+    return (
+      !!archipel &&
+      !!player &&
+      shoreDistance(player.x - archipel.base.x, player.y - archipel.base.y) > 0
+    );
+  }
+
+  /**
+   * La construction ouverte : le kart sur la plage de l'île construite (transporté s'il
+   * est ailleurs), le jeu en pause sous la caméra du ciel. False : pas maintenant
+   */
+  async startBuilding(pieces: readonly Piece[]): Promise<boolean> {
+    const { archipel } = this;
+    if (!archipel || !this.player || this.race || this.online) {
+      return false;
+    }
+    const { quay } = archipel;
+    if (!(await this.teleport(quay.x, quay.y, 180)) || !this.archipel) {
+      return false;
+    }
+    archipel.open(pieces);
+    this.setPaused(true, true);
+    return true;
+  }
+
+  /** La construction fermée : la caméra du kart revient, le jeu repart */
+  stopBuilding() {
+    if (!this.archipel?.building) {
+      return;
+    }
+    this.archipel.close();
+    this.cinema.reset();
+    this.setPaused(false);
+  }
+
+  /** Le kart posé sur la piste construite, à cette pose, prêt à l'essayer */
+  tryTrack(pose: Pose) {
+    const { archipel, player, terrain } = this;
+    if (!archipel || !player || !terrain || this.race) {
+      return;
+    }
+    const at = archipel.place(pose);
+    player.x = player.prevX = at.x;
+    player.y = player.prevY = at.y;
+    player.rotation = player.prevRotation = player.heading = at.rotation;
+    player.angle = MathUtils.degToRad(at.rotation);
+    player.speed = 0;
+    player.accelerationLevel = 0;
+    player.fallStart = -1;
+    player.airborne = false;
+    player.vz = 0;
+    this.letGo(player);
+    this.shoreCarry = null;
+    terrain.inside = -1;
+    terrain.attend(at.h);
+    this.racerService.resetHeight(player);
+    this.cameraGround = player.h;
+    this.safe = { x: at.x, y: at.y, rotation: at.rotation };
+    this.stopBuilding();
+  }
+
   /** Des pièces gagnées sur l'île (hub-page.component.ts) */
   playCoins() {
     this.playGame("course-piece");
@@ -2680,6 +2770,8 @@ export class HubService implements HubDebugHost {
     this.stationRings?.dispose();
     this.stationRings = null;
     this.stationSafe = null;
+    this.archipel?.dispose();
+    this.archipel = null;
     this.decks?.dispose();
     this.streets?.dispose();
     this.streets = null;
@@ -3171,7 +3263,10 @@ export class HubService implements HubDebugHost {
       farScene,
       SEA_LEVEL,
       FAR_VIEW * 2.2,
-      { half: profile.waveHalf, cell: profile.waveCell }
+      { half: profile.waveHalf, cell: profile.waveCell },
+      island.info.id === "island1"
+        ? PLOTS.map((plot) => plotShore(island.info, plot))
+        : []
     );
     this.chunks.waterMaterial = this.water.material;
     if (island.info.id === "island1") {
@@ -7850,6 +7945,16 @@ export class HubService implements HubDebugHost {
     if (this.panoramaCamera(now)) {
       return;
     }
+    // (l'archipel : la construction, vue du ciel)
+    if (this.archipel?.film(this.camera, this.lookTarget)) {
+      obj.quaternion.identity();
+      this.kart3d.hidden = false;
+      this.blurAmount = 0;
+      this.speedLines?.draw(0, this.speedFx.tint, 0);
+      this.cameraYaw = Number.NaN;
+      this.cameraPull = 0;
+      return;
+    }
     // (le combat sur rails du Dragon azur : sa caméra, dans le ciel)
     if (this.dragonView) {
       obj.quaternion.identity();
@@ -8661,6 +8766,7 @@ export class HubService implements HubDebugHost {
       fog.near = near;
       fog.far = far;
       this.colosseView?.haze(fog);
+      this.archipel?.clear(fog);
     }
     (this.farScene.background as Color).copy(sky.skyHorizon);
     // (the mist: none under the rock, the mine's shade on)
@@ -10551,7 +10657,10 @@ export class HubService implements HubDebugHost {
 
   /** The race of a circuit run on the island itself, null when it has its map apart */
   raceCourse(id: string): HubRaceCourse | null {
-    return this.races.find((race) => race.id === id) ?? null;
+    const built = this.archipel?.course ?? null;
+    return built?.id === id
+      ? built
+      : (this.races.find((race) => race.id === id) ?? null);
   }
 
   /** A race is run on the island now */

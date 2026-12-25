@@ -7,6 +7,7 @@ import {
   freeEnds,
   linkFor,
   loopOf,
+  pieceAt,
   placeFault,
   runsOf,
   snap,
@@ -20,6 +21,8 @@ const want = (kind: PieceKind, more: Partial<Want> = {}): Want => ({
   level: 0,
   ...more,
 });
+
+const over = (x: number, y: number) => () => ({ x, y });
 
 describe("la piste en pièces", () => {
   it("reconnaît une boucle fermée, et ouverte dès qu'il manque une pièce", () => {
@@ -57,20 +60,20 @@ describe("la piste en pièces", () => {
 
   it("aimante une pièce au bout libre, par l'un ou l'autre bout", () => {
     const line = lay(at(0, 0), [["straight"]]);
-    const after = snap(line, want("turn"), { x: 20, y: 330 }, 9);
+    const after = snap(line, want("turn"), over(20, 330), 9);
     expect(after.to?.at).toBe("end");
     expect(after.piece).toMatchObject({ x: 0, y: 256, dir: 0, level: 0 });
-    const before = snap(line, want("short"), { x: 10, y: -60 }, 9);
+    const before = snap(line, want("short"), over(10, -60), 9);
     expect(before.to?.at).toBe("start");
     expect(before.piece).toMatchObject({ x: 0, y: 0, dir: 180 });
   });
 
   it("prend le niveau du bout, et redescend au dernier niveau", () => {
     const up = lay(at(0, 0, 0, 3), [["climb"]]);
-    const { piece } = snap(up, want("climb"), { x: 0, y: 400 }, 9);
+    const { piece } = snap(up, want("climb"), over(0, 400), 9);
     expect(piece.level).toBe(4);
     expect(piece.rise).toBe(-1);
-    const down = snap([], want("climb", { rise: -1 }), { x: 0, y: 0 }, 9);
+    const down = snap([], want("climb", { rise: -1 }), over(0, 0), 9);
     expect(down.piece.rise).toBe(1);
   });
 
@@ -79,7 +82,7 @@ describe("la piste en pièces", () => {
     const { piece, to } = snap(
       line,
       want("straight", { dir: 50, level: 2 }),
-      { x: 500, y: 100 },
+      over(500, 100),
       9
     );
     expect(to).toBeNull();
@@ -163,6 +166,16 @@ describe("la piste en pièces", () => {
       linkFor(lay(at(0, -700), [["straight"], ["straight"], ["straight"]]), 50)
     ).toBeNull();
     expect(linkFor([], 50)).toBeNull();
+  });
+
+  it("trouve la pièce sous le pointeur, celle du dessus d'abord", () => {
+    const pieces = eight();
+    expect(pieceAt(pieces, over(0, 0))?.kind).toBe("bridge");
+    expect(pieceAt(pieces, over(0, -200))?.id).toBe(1);
+    expect(pieceAt(pieces, over(700, 700))).toBeNull();
+    expect(pieceAt(pieces, () => null)).toBeNull();
+    // (le ciel : rien à poser)
+    expect(snap([], want("straight"), () => null, 9)).toBeNull();
   });
 
   it("garde la mer au bord de la case", () => {
