@@ -83,7 +83,7 @@ export class HubToriis {
       sauts: { x: 7108, y: 1894, h: 56, way: 97 },
       baie: on(775),
       pont: { x: 8468, y: 1470, h: 17, way: 210 },
-      gue: { x: 8690, y: 1403, h: 10, way: 140 },
+      gue: { x: 8640, y: 1436, h: 14, way: 110 },
       rocher: { x: SACRED_ROCK.x, y: SACRED_ROCK.y - 60, h: 6, way: 0 },
       est: on(4141),
     };
