@@ -45,7 +45,7 @@ import {
   wheelStand,
 } from "./fair-models";
 import { type Cabin, type FairRides, barsOpen, cabinAt } from "./fair-rides";
-import { FALL, type Quilles } from "./quilles";
+import type { Quilles } from "./quilles";
 
 /**
  * La Foire aux Mille Ampoules, dessinée : chaque pièce de près, ou sa silhouette dans la
@@ -57,6 +57,9 @@ import { FALL, type Quilles } from "./quilles";
 const FOLK_SEEN = 620;
 const HEADS_SEEN = 430;
 const BARS_SEEN = 380;
+/** Le milieu d'une quille au-dessus de son pied, son rayon à cet endroit (px) */
+const PIN_MIDDLE = 4;
+const PIN_BELLY = 2;
 /** Les barres baissées disparaissent dans le plancher (px) */
 const BARS_DOWN = 5;
 /** Les halos de la roue s'allument à partir de là (la nuit, 0..1) */
@@ -291,14 +294,19 @@ export class FairView {
     quilles.pins.forEach((pin, k) => {
       const mesh = this.pins[k];
       mesh.visible = folk;
-      const t =
-        pin.since < 0 ? 0 : Math.min(1, (quilles.now - pin.since) / FALL);
-      // (elle bascule vers son sens de chute, et glisse un peu)
-      mesh.rotation.set(0, t * t * 1.42, Math.atan2(-pin.dy, pin.dx));
+      // (elle tourne autour de son milieu, pas de son pied ; couchée, elle repose sur
+      // son ventre)
+      const [lean, high] = [Math.sin(pin.tilt), Math.cos(pin.tilt)];
+      const lead =
+        PIN_MIDDLE * (Math.sin(Math.min(pin.tilt, Math.PI / 2)) - lean);
+      mesh.rotation.set(0, pin.tilt, Math.atan2(-pin.dy, pin.dx));
       mesh.position.set(
-        pin.x - TENT.x + pin.dx * 4 * t,
-        TENT.y - pin.y - pin.dy * 4 * t,
-        0.5 + 1.6 * t * t
+        pin.x - TENT.x + pin.ox + pin.dx * lead,
+        TENT.y - pin.y - pin.oy - pin.dy * lead,
+        0.5 +
+          pin.up +
+          Math.max(PIN_MIDDLE * Math.abs(high), PIN_BELLY * Math.abs(lean)) -
+          PIN_MIDDLE * high
       );
     });
   }

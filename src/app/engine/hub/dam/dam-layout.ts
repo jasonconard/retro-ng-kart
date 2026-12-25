@@ -248,7 +248,34 @@ const inHut = (u: number, v: number, r: number, top: number): Round => ({
 });
 export const BED = inHut(4, 43, 12, 8);
 export const TABLE = inHut(-6, -43, 9, 9);
-const ROUNDS = [SLEEPER, SLAPPER, GNAWER, TREE, BED, TABLE];
+/** L'atelier du chef de chantier : son plan bleu sur un billot, son chevalet et sa bille */
+const { chief } = ground.beavers;
+export const PLAN = round(
+  { x: chief.x + 24, y: chief.y + 12, r: 4.4 },
+  LOW + 5
+);
+export const TRESTLE = [-9, 0, 9].map((d) =>
+  round({ x: chief.x - 34 + d, y: chief.y + 20, r: 4.5 }, LOW + 10)
+);
+/** La tête de celui de l'eau dépasse de son rond : il regarde la hutte (dam-models.ts SLAP) */
+const nose = Math.atan2(HUT.y - SLAPPER.y, HUT.x + 200 - SLAPPER.x);
+const SLAPPER_HEAD: Round = {
+  x: SLAPPER.x + Math.cos(nose) * 28,
+  y: SLAPPER.y + Math.sin(nose) * 28,
+  r: 9,
+  top: HIGH + 24,
+};
+const ROUNDS = [
+  SLAPPER_HEAD,
+  SLEEPER,
+  SLAPPER,
+  GNAWER,
+  TREE,
+  BED,
+  TABLE,
+  PLAN,
+  ...TRESTLE,
+];
 
 /** Quelque chose de plein, à cette hauteur ? */
 export function damSolid(x: number, y: number, h: number): boolean {

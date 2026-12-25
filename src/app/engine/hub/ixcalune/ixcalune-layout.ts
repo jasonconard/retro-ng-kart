@@ -489,6 +489,13 @@ export function ixcaluneCrags(): Crag[] {
       top: G + one.z + 13 * one.size,
     })),
     { kind: "round", x: DISC.x, y: DISC.y, r: DISC.r, top: DISC.z },
+    // (la tête du dieu des pluies, au bord du puits)
+    turned(
+      { x: WELL.x, y: WELL.y + 99, turn: 0 },
+      around(17),
+      around(8),
+      G + 22
+    ),
     ...HEADS.flatMap(headCrags),
     ...COLUMNS.map(({ x, y, z, tall, fallen }): Crag =>
       fallen === undefined

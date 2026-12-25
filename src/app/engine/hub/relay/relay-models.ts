@@ -1195,13 +1195,14 @@ export function kiteModel(look: number, long: number): BufferGeometry {
 }
 
 /** La boîte aux lettres, plantée au-dessus du terrier du facteur */
-function letterbox(b: LowPolyBuilder) {
+export function letterbox(b: LowPolyBuilder) {
+  // (fermée de partout : rapetissé, on passe dessous)
   b.prism([-4.5, 9, -2], [-4.5, 9, 10], 0.7, 0.7, 5, WOOD[1]);
-  b.box([-4.5, 9, 10], 5, 8, 4, 0, RED);
-  b.prism([-4.5, 5, 14], [-4.5, 13, 14], 2.5, 2.5, 9, RED);
-  b.box([-4.5, 4.9, 11.6], 3, 0.3, 0.7, 0, RUBBER);
-  b.box([-1.7, 11, 12.5], 0.4, 0.8, 5, 0, GOLD);
-  b.box([-1.7, 10, 16], 0.4, 2.8, 1.8, 0, GOLD);
+  b.box([-4.5, 9, 10], 5, 8, 4, 0, RED, true);
+  b.prism([-4.5, 5, 14], [-4.5, 13, 14], 2.5, 2.5, 9, RED, RED, true);
+  b.box([-4.5, 4.9, 11.6], 3, 0.3, 0.7, 0, RUBBER, true);
+  b.box([-1.7, 11, 12.5], 0.4, 0.8, 5, 0, GOLD, true);
+  b.box([-1.7, 10, 16], 0.4, 2.8, 1.8, 0, GOLD, true);
 }
 // ---- Tout ensemble ----
 

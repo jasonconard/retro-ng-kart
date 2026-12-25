@@ -685,7 +685,8 @@ export function tentModel(far = false): BufferGeometry {
 /** Une quille. Origine : son pied */
 export function pinModel(): BufferGeometry {
   return lowPoly((b) => {
-    b.prism([0, 0, 0], [0, 0, 3], 1.3, 2, 8, CREAM);
+    // (fermée dessous : elle se renverse)
+    b.prism([0, 0, 0], [0, 0, 3], 1.3, 2, 8, CREAM, CREAM, true);
     b.prism([0, 0, 3], [0, 0, 6], 2, 1, 8, CREAM);
     b.prism([0, 0, 6], [0, 0, 6.9], 1.05, 1.05, 8, RED);
     b.prism([0, 0, 6.9], [0, 0, 8.4], 1, 1.35, 8, CREAM);

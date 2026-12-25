@@ -33,6 +33,7 @@ import {
   propVariant,
   SLOPED_PROPS,
 } from "./island";
+import { LID, lidFaces } from "./chest-lid";
 import type { HubLandmarks, Landmark, PropHider } from "./hub-landmarks";
 import { withoutSmallPieces } from "./hub-far-pieces";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
@@ -33988,34 +33989,25 @@ function pirateChest(b: LowPolyBuilder) {
   for (const x of [-3, 3]) {
     b.box([x, 0, -0.05], 0.8, 5.3, 4.4, 0, PIR_GOLD);
   }
-  // (the lid thrown back)
+  // (the lid thrown back, the one of every chest: chest-lid.ts; its front +y)
   const c = Math.cos(1.9);
   const s = Math.sin(1.9);
-  const lid = (x: number, y: number, z: number): Vec => [
-    x,
-    -2.5 + y * c - z * s,
-    4.2 + y * s + z * c,
-  ];
-  quad(
-    b,
-    lid(-4, 0, 0),
-    lid(4, 0, 0),
-    lid(4, 5, 0),
-    lid(-4, 5, 0),
-    PIR_WOOD,
-    false,
-    true
-  );
-  quad(
-    b,
-    lid(-4, 0, 1.4),
-    lid(4, 0, 1.4),
-    lid(4, 5, 1.4),
-    lid(-4, 5, 1.4),
-    PIR_WOOD,
-    false,
-    true
-  );
+  const tints = {
+    wood: PIR_WOOD,
+    pale: PIR_WOOD,
+    inside: PIR_HULL_DARK,
+    rim: PIR_WOOD,
+    gold: PIR_GOLD,
+  };
+  const deep = 5 / LID.deep;
+  const wide = 8.4 / LID.wide;
+  for (const { part, p } of lidFaces()) {
+    const [p0, p1, p2, p3] = p.map(([x, y, z]): Vec => {
+      const [out, up] = [-x * deep, z * deep];
+      return [y * wide, -2.5 + out * c - up * s, 4.2 + out * s + up * c];
+    });
+    quad(b, p0, p1, p2, p3, tints[part], false, true);
+  }
   // (the gold heaped in it, its gems: glowing)
   b.blob([0, 0, 4.2], 3.6, 1.6, PIR_GOLD, 0.15, true);
   b.blob([-1.6, 0.6, 5.4], 0.6, 0.6, "#ff4a5a", 0.05, true);

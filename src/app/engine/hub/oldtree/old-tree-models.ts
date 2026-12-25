@@ -69,8 +69,8 @@ const barkSpot = (a: number, z: number): Vec => {
 /** Où la branche sort du tronc */
 const EXIT = barkTurn(-92, 128);
 const HOLES = [
-  { a: CRACK, wide: 0.13, low: -20, high: 40 },
-  { a: EXIT, wide: 0.3, low: 340, high: 560 },
+  { a: CRACK, wide: 0.13, low: -20, high: 40, floor: F0 },
+  { a: EXIT, wide: 0.3, low: 340, high: 560, floor: F2 },
 ];
 const across = (a: number) => a - TURN * Math.round(a / TURN);
 
@@ -161,8 +161,17 @@ function trunk(b: LowPolyBuilder, near: boolean) {
         barkColor(middle, (z0 + z1) / 2, k * 7 + j * 13 + i);
       const tint = [color(0), color(1)];
       const cells = 14;
-      const spot = (i: number, h: number) =>
-        barkSpot(a0 + ((a1 - a0) * i) / cells, z0 + ((z1 - z0) * h) / cells);
+      // (une coupe juste au sol d'une ouverture : sinon l'écorce y laisse un muret)
+      const sill = HOLES.map((one) => one.floor).find((z) => z > z0 && z < z1);
+      const cut =
+        sill === undefined ? -1 : Math.round(((sill - z0) / (z1 - z0)) * cells);
+      const level = (h: number) =>
+        hole && h === cut ? sill! : z0 + ((z1 - z0) * h) / cells;
+      const spot = (i: number, h: number) => {
+        const low = Math.floor(h);
+        const z = level(low) + (level(low + 1) - level(low)) * (h - low);
+        return barkSpot(a0 + ((a1 - a0) * i) / cells, z);
+      };
       const face = (p0: number, p1: number, q0: number, q1: number) =>
         quad(
           b,
@@ -427,7 +436,13 @@ function branch(b: LowPolyBuilder, near: boolean) {
     const [u, v] = points[k];
     const slim = z < 0 ? 1.15 - (0.75 * k) / n : 1;
     const bumpy = near && z > 0 ? jitter(k, i, 6) * 0.9 : 0;
-    return at(u + su * w * half, v + sv * w * half, F2 + z * slim + bumpy);
+    // (dans le tronc, elle passe sous le plancher de la galerie)
+    const under = near && k === 0 ? 1.4 : 0;
+    return at(
+      u + su * w * half,
+      v + sv * w * half,
+      F2 + z * slim + bumpy - under
+    );
   };
   for (let k = 0; k + 1 < n; k++) {
     for (let i = 0; i < profile.length; i++) {

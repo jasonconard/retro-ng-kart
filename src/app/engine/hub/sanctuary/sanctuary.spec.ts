@@ -48,6 +48,7 @@ import {
   sanctuaryMedal,
 } from "./sanctuary-run";
 import { HEART_COINS, HubSanctuary, type SanctuaryHost } from "./hub-sanctuary";
+import { lookAround } from "../testing/hollow-rays";
 import { heartInside, sanctuaryFar, sanctuaryShell } from "./sanctuary-models";
 import { SanctuaryService } from "./sanctuary.service";
 
@@ -652,6 +653,54 @@ describe("Le sanctuaire : ses médailles, son hôte, son dessin", () => {
     hub.tick(kart);
     expect(hub.round()).toBeNull();
     expect(log).toEqual(["hud.seals.start", "hud.seals.lost"]);
+  });
+
+  it("le petit temple n'a pas de trou : ni son couloir, ni l'entour de sa porte", () => {
+    const inside = heartInside();
+    const look = (
+      eyes: [number, number, number][],
+      within: (u: number, v: number, z: number) => boolean,
+      deep = 2.5
+    ) =>
+      lookAround([inside], HEART_HOLLOW, eyes, {
+        place: (u, v, z) => [u, -v, z],
+        far: 70,
+        rays: 900,
+        within,
+        deep,
+      }).holes.length;
+    // (à la jonction des deux grilles, un rayon sur dix mille passe entre deux facettes)
+    expect(
+      look(
+        [
+          [0, -116, 4],
+          [0, -110, 4],
+          [0, -104, 4],
+          [0, -98, 4],
+          [5, -92, 4],
+          [25, -84, 4],
+          [50, -70, 6],
+          [80, -25, 6],
+          [75, 30, 6],
+          [36, 70, 6],
+          [-20, 40, 8],
+        ],
+        (_u, v) => v > -118.3
+      )
+    ).toBeLessThan(3);
+    // (du dehors, par la porte carrée : le pan de pierre autour de la voûte)
+    expect(
+      look(
+        [
+          [0, -124, 4],
+          [-3, -127, 7],
+          [3, -127, 2],
+        ],
+        (u, v, z) =>
+          v > -118.2 && v < -117 && Math.abs(u) < 6.6 && z > 0.2 && z < 9.9,
+        0.6
+      )
+    ).toBe(0);
   });
 
   it("de près, de loin, dedans : ses triangles comptés, tout rendu en partant", () => {

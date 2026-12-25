@@ -16,7 +16,13 @@ import {
 import { type Spot, alongLine } from "../tiny/hollow";
 import { RoamBench } from "../tiny/testing/roam-bench";
 import { HubOldTree } from "./hub-oldtree";
-import { insectModel, treeInside, treeShell } from "./old-tree-models";
+import { inTheWay } from "../testing/hollow-rays";
+import {
+  at as drawnAt,
+  insectModel,
+  treeInside,
+  treeShell,
+} from "./old-tree-models";
 import { ANT_TRAIL, ROOT_FOLK } from "./tree-folk";
 import {
   AMBER,
@@ -252,6 +258,24 @@ describe("Les racines du vieil arbre, leurs murs", () => {
 describe("Le vieil arbre dessiné, son peuple", () => {
   const triangles = (geometry: BufferGeometry) =>
     geometry.getAttribute("position").count / 3;
+
+  it("de la dernière galerie à la branche : aucun muret à la sortie de l'écorce", () => {
+    const drawn = [treeInside(), treeShell(true)];
+    const spots = BRANCH.points
+      .slice(0, 3)
+      .map(([u, v]) => [u, v, FLOORS[2]] as const);
+    for (const [k, from] of spots.slice(0, -1).entries()) {
+      expect(
+        inTheWay(
+          drawn,
+          from,
+          spots[k + 1],
+          { half: 5, low: 1, high: 9 },
+          drawnAt
+        )
+      ).toEqual([]);
+    }
+  });
 
   it("le budget : de près, dedans, de loin", () => {
     expect(triangles(treeShell(true))).toBeLessThan(7500);

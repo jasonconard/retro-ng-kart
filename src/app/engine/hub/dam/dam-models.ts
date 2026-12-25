@@ -19,11 +19,13 @@ import {
   LAMPS,
   LAMP_UP,
   LOW,
+  PLAN,
   POND_TOP,
   SLAPPER,
   TABLE,
   TARGET,
   TREE,
+  TRESTLE,
   bodyHalf,
   domeAt,
   roomAt,
@@ -942,7 +944,7 @@ function smallModel(): BufferGeometry {
       b.prism([px, py, z + 4.6], [px, py, z + 7], 3.2, 0.3, 6, BARK[2]);
     }
     // L'atelier du chef : un chevalet, une bille à moitié sciée, son plan sur un billot
-    const [ax, ay] = [CHIEF.x - 34, CHIEF.y + 20];
+    const [ax, ay] = [TRESTLE[1].x, TRESTLE[1].y];
     for (const d of [-7, 7]) {
       for (const s of [1, -1]) {
         log(
@@ -963,7 +965,7 @@ function smallModel(): BufferGeometry {
       3,
       8
     );
-    const [bx, by] = [CHIEF.x + 24, CHIEF.y + 12];
+    const [bx, by] = [PLAN.x, PLAN.y];
     b.prism(
       here(bx, by, LOW - 1),
       here(bx, by, LOW + 5),

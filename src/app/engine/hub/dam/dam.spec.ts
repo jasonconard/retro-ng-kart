@@ -32,9 +32,11 @@ import {
   LARDER,
   LIP,
   LOW,
+  PLAN,
   TARGET,
   TOP,
   TRAILS,
+  TRESTLE,
   damBlocks,
   damClear,
   damDecks,
@@ -428,6 +430,14 @@ describe("Le Grand Barrage des castors", () => {
       expect(damSolid(mid[0], mid[1] + 40, LOW)).toBe(true);
       expect(damSolid(mid[0], mid[1] - 34, HIGH)).toBe(true);
       expect(damSolid(mid[0], mid[1] + 70, LOW)).toBe(false);
+    }
+    // (l'atelier : le billot et son plan bleu, la bille sur son chevalet)
+    for (const one of [PLAN, ...TRESTLE]) {
+      expect(damSolid(one.x, one.y, LOW)).toBe(true);
+      expect(damSolid(one.x, one.y, one.top + 1)).toBe(false);
+      for (const trail of TRAILS) {
+        expect(nearest(trail, one.x, one.y).away).toBeGreaterThan(26);
+      }
     }
   });
 

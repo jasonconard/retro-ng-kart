@@ -1,3 +1,4 @@
+import { joined, onOtherOf } from "../hub-deck-joins";
 import type { IslandDeck } from "../hub-platforms";
 import type { ClimbWall, Crag } from "../progression/climber";
 
@@ -215,15 +216,7 @@ function beside(line: Laid["line"], k: number, s: number, off: number) {
   };
 }
 
-/** Un point est-il sur la voie d'une autre passerelle ? */
-const onOther = (own: string, x: number, y: number, more: number) =>
-  LAID.some(
-    ({ id, half, line }) => id !== own && awayFrom(line, x, y) < half + more
-  );
-
-/** Un garde-corps entre d'autant sur l'autre voie avant de s'arrêter (px) */
-const JOIN = 1;
-const SAMPLES = [0, 0.33, 0.67, 1];
+const onOther = onOtherOf(LAID);
 
 /**
  * Les garde-corps d'une passerelle : partout, sauf où une autre s'y branche. Chaque
@@ -233,17 +226,7 @@ function railsOf(walk: Laid): [number, number, number][] {
   const out: [number, number, number][] = [];
   const last = walk.line.length - 1;
   const clear = (k: number, s: number) =>
-    // (un bout qui dépasse un peu sur l'autre voie plutôt qu'un trou dans l'angle)
-    SAMPLES.some((t) => {
-      const p = beside(walk.line, k, s, walk.half + WALK_RIM);
-      const q = beside(walk.line, k + 1, s, walk.half + WALK_RIM);
-      return !onOther(
-        walk.id,
-        p.x + (q.x - p.x) * t,
-        p.y + (q.y - p.y) * t,
-        -JOIN
-      );
-    });
+    !joined(walk, k, s, WALK_RIM, onOther);
   for (let k = 0; k < last; k++) {
     const sides = (clear(k, 1) ? 1 : 0) + (clear(k, -1) ? 2 : 0);
     const run = out.at(-1);
@@ -673,7 +656,9 @@ export const POSTS: readonly Lantern[] = LAID.flatMap(
       for (const s of [side, -side]) {
         const { x, y } = beside(line, k, s, half + WALK_RIM + POST_OUT);
         if (
-          !onOther(id, x, y, 10) &&
+          LAID.every(
+            (one) => one.id === id || awayFrom(one.line, x, y) > one.half + 10
+          ) &&
           !inHouse(x, y) &&
           Math.hypot(x - TOWER.x, y - TOWER.y) > TOWER.r + 6
         ) {

@@ -37,7 +37,9 @@ import {
 import { FairRides, WHEEL_STEP, barsOpen, cabinAt, ringAt } from "./fair-rides";
 import { FairView } from "./fair-view";
 import { type FairNews, HubFair } from "./hub-fair";
-import { Quilles } from "./quilles";
+import { openLoops } from "../testing/open-bottoms";
+import { pinModel } from "./fair-models";
+import { LYING, Quilles } from "./quilles";
 
 const TAU = Math.PI * 2;
 /** Un kart posé, pour les règles seules */
@@ -150,6 +152,53 @@ describe("les quilles du chapiteau", () => {
     expect(wide).toBeGreaterThan(0);
     expect(wide).toBeLessThan(10);
     expect(roll(40).told).toEqual([]);
+  });
+
+  it("frappées, elles volent devant le kart : un petit arc, d'autant plus loin qu'il va vite", () => {
+    const flight = (speed: number) => {
+      const quilles = new Quilles();
+      const [first] = quilles.pins;
+      const kart = { x: first.x, y: first.y - 30, vx: 0, vy: speed, over: 0.5 };
+      let high = 0;
+      let ahead = 0;
+      let hit = -1;
+      for (let k = 0; k < 240; k++) {
+        kart.y += speed;
+        quilles.tick(1000 / 60, kart);
+        if (first.since >= 0 && hit < 0) {
+          hit = k;
+        }
+        high = Math.max(high, first.up);
+        if (hit >= 0 && k <= hit + 12) {
+          ahead += first.y + first.oy > kart.y ? 1 : 0;
+        }
+      }
+      return { first, high, ahead, quilles };
+    };
+    const [slow, mid, fast] = [0.4, 1.7, 2.6].map(flight);
+    for (const { first, high, ahead } of [mid, fast]) {
+      expect(high).toBeGreaterThan(3);
+      expect(high).toBeLessThan(14);
+      expect(ahead).toBe(13);
+      // (dans le sens du kart, un tour entier, puis couchée, arrêtée au sol)
+      expect(first.oy).toBeGreaterThan(Math.abs(first.ox) * 4);
+      expect(first.tilt).toBeCloseTo(LYING + Math.PI * 2, 5);
+      expect(first.up).toBe(0);
+      expect(Math.hypot(first.vx, first.vy)).toBeLessThan(0.01);
+    }
+    expect(fast.first.oy).toBeGreaterThan(mid.first.oy * 1.4);
+    expect(fast.first.oy).toBeLessThan(TENT.r * 0.8);
+    // (au pas : elle bascule, presque sur place)
+    expect(slow.high).toBeLessThan(2.5);
+    expect(slow.first.oy).toBeLessThan(9);
+    expect(slow.first.tilt).toBeCloseTo(LYING, 5);
+    // (et tout se remet en place)
+    fast.quilles.reset();
+    for (const pin of fast.quilles.pins) {
+      expect([pin.ox, pin.oy, pin.up, pin.tilt]).toEqual([0, 0, 0, 0]);
+    }
+    // (fermée au pied ; plus haut, chaque pièce est posée sur le dessus d'une autre)
+    expect(openLoops(pinModel()).filter((one) => one.z < 1)).toEqual([]);
   });
 
   it("un kart qui vole au-dessus ne touche à rien", () => {

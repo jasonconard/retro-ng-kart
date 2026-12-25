@@ -29,6 +29,7 @@ import {
   WALL,
   beachDecks,
   onMap,
+  wallWidth,
 } from "./beach-layout";
 
 /**
@@ -251,12 +252,18 @@ function sandWay(b: LowPolyBuilder, way: BeachWay, far: boolean) {
         continue;
       }
       const high = k % 4 < 2 ? 7.4 : 4.4;
+      // (dans l'angle de deux voies, il s'amincit jusqu'au bord de l'autre)
+      const wide = [k, n].map((at) => wallWidth(way, at, s));
+      if (Math.max(...wide) <= 1) {
+        continue;
+      }
       const inner = -BEACH_RIM + 1;
+      const [from, to] = wide.map((w) => Math.max(1, w) - BEACH_RIM);
       const [a, c, d, e] = [
         edge(k, s, 0, inner),
         edge(n, s, 0, inner),
-        edge(n, s, 0),
-        edge(k, s, 0),
+        edge(n, s, 0, to),
+        edge(k, s, 0, from),
       ];
       const up = (p: Vec): Vec => [p[0], p[1], p[2] + high];
       const faces: [Vec, Vec, Vec, Vec][] = [
@@ -393,17 +400,22 @@ function plastic(
     );
     // Ses bords relevés
     for (const s of [1, -1]) {
-      const railed = rails.some(
-        ([a, c, sides]) => k >= a && k < c && sides & (s > 0 ? 1 : 2)
-      );
+      // (dans l'angle avec le chemin de ronde, il s'arrête au bord de l'autre voie)
+      const wide = [k, k + 1].map((at) => wallWidth(way, at, s));
+      const railed =
+        Math.min(...wide) > 3 &&
+        rails.some(
+          ([a, c, sides]) => k >= a && k < c && sides & (s > 0 ? 1 : 2)
+        );
+      const [from, to] = wide.map((w) => (railed ? w - BEACH_RIM : 0));
       // (ses bords montent avec elle)
       const rise = (n: number) =>
         railed ? Math.min(5, Math.max(0.4, line[n][2] - LEVEL - 1.4)) : 0.4;
       const p: [Vec, Vec, Vec, Vec] = [
-        spot(k, s, -thick),
-        spot(k + 1, s, -thick),
-        spot(k + 1, s, rise(k + 1)),
-        spot(k, s, rise(k)),
+        spot(k, s, -thick, from),
+        spot(k + 1, s, -thick, to),
+        spot(k + 1, s, rise(k + 1), to),
+        spot(k, s, rise(k), from),
       ];
       const q: [Vec, Vec, Vec, Vec] = [
         spot(k + 1, s, 0, -3),
