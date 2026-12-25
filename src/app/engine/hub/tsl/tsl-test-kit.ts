@@ -36,13 +36,14 @@ export interface CompiledTsl {
 }
 
 /** What the tests use of three's node builders (not in three's types) */
-interface BuilderLike {
+export interface BuilderLike {
   scene: Scene;
   camera: PerspectiveCamera;
   material: Material;
   vertexShader: string;
   fragmentShader: string;
   build(): void;
+  buildAsync(pause: () => Promise<void>): Promise<unknown>;
   getBindings(): Parameters<typeof shaderBudget>[0];
 }
 
@@ -112,6 +113,19 @@ export function compileMaterial(
   return compileObject(new Mesh(geometry, material), backend);
 }
 
+/** Three's own builder of a mesh's shaders, not run yet */
+export function shaderBuilder(mesh: Mesh, backend: TslBackend): BuilderLike {
+  const Builder = backend === "glsl" ? GLSLNodeBuilder : WGSLNodeBuilder;
+  const builder = new Builder(
+    mesh,
+    fakeRenderer(backend)
+  ) as unknown as BuilderLike;
+  builder.scene = new Scene();
+  builder.camera = new PerspectiveCamera();
+  builder.material = mesh.material as Material;
+  return builder;
+}
+
 /**
  * A mesh's material's shaders (an InstancedMesh: its instancing too), written for a
  * backend
@@ -120,13 +134,7 @@ export function compileObject(
   mesh: Mesh,
   backend: TslBackend = "glsl"
 ): CompiledTsl {
-  const material = mesh.material as Material;
-  const Builder = backend === "glsl" ? GLSLNodeBuilder : WGSLNodeBuilder;
-  const renderer = fakeRenderer(backend);
-  const builder = new Builder(mesh, renderer) as unknown as BuilderLike;
-  builder.scene = new Scene();
-  builder.camera = new PerspectiveCamera();
-  builder.material = material;
+  const builder = shaderBuilder(mesh, backend);
   builder.build();
   const bindings = builder.getBindings();
   return {

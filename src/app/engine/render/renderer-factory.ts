@@ -9,6 +9,7 @@ import {
 // (types only: three/webgpu is loaded on demand, out of the initial bundle)
 import type * as ThreeWebGPU from "three/webgpu";
 import { RendererChoice, RendererUsed, rendererUsed } from "./renderer-choice";
+import { keepTexturesSteady } from "./steady-textures";
 
 /*
  * The renderers' factory: always three's WebGPURenderer (node materials, TSL), on
@@ -105,6 +106,7 @@ export async function createRenderer(
       ...(force ? { forceWebGL: true } : {}),
       ...(trackTimestamp ? { trackTimestamp } : {}),
     });
+    keepTexturesSteady(renderer);
     renderer.onDeviceLost = (info) => {
       console.warn(`Rendu ${info.api} perdu : ${info.message}`);
       onDeviceLost?.(info.message);
