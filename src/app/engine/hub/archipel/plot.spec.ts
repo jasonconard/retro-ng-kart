@@ -1,6 +1,15 @@
 import { ATTR_WATER, IslandInfo, WADE_SHIFT } from "../island";
-import { GRASS, PLOTS, plotBase, plotRegion, plotShore } from "./plot";
+import { BARE, landOf } from "./land";
+import {
+  GRASS,
+  PLOTS,
+  changedBox,
+  plotBase,
+  plotRegion,
+  plotShore,
+} from "./plot";
 import { PLOT_SIZE, offShore, shoreDistance } from "./plot-shape";
+import { newShape } from "./shapes";
 
 const INFO = {
   region: 128,
@@ -58,6 +67,20 @@ describe("une île de l'archipel", () => {
     const shore = offShore(0.7, 0);
     // (lue entre les points de la grille : au demi-pixel)
     expect(distance(15_360 + shore.x, 21_504 + shore.y)).toBeCloseTo(0, 0);
+  });
+
+  it("sait où deux terrains diffèrent : là, et un peu autour", () => {
+    expect(changedBox(INFO, PLOT, region, plotRegion(INFO, PLOT))).toBeNull();
+    // (une colline de 360 px, au nord-ouest du milieu)
+    const land = landOf({ ...BARE, shapes: [newShape("hill", -400, -300, 1)] });
+    const hill = plotRegion(INFO, PLOT, land);
+    const [x0, y0, x1, y1] = changedBox(INFO, PLOT, region, hill);
+    const { x, y } = plotBase(INFO, PLOT);
+    expect(x0).toBeLessThan(x - 400 - 170);
+    expect(x0).toBeGreaterThan(x - 400 - 300);
+    expect(x1).toBeLessThan(x);
+    expect(y0).toBeLessThan(y - 300 - 170);
+    expect(y1).toBeLessThan(y);
   });
 
   it("plante ses palmiers sur le sable, hors de la piste", () => {

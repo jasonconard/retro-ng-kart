@@ -95,6 +95,45 @@ export function plotRegion(
   return { heights, attrs, shore, props: palms(info, plot, land) };
 }
 
+/** Un morceau du sol lit ses voisins jusqu'à cette distance (cases) */
+const READ_AROUND = 6;
+
+type Points = Pick<LocalRegion, "heights" | "attrs" | "shore">;
+
+/** Où deux terrains d'une île diffèrent (px de la carte, un peu au large) ; null : nulle part */
+export function changedBox(
+  info: Pick<IslandInfo, "region" | "cell">,
+  plot: { rx: number; ry: number },
+  was: Points,
+  now: Points
+): [number, number, number, number] | null {
+  const side = info.region + 1;
+  let [i0, j0, i1, j1] = [side, side, -1, -1];
+  for (let k = 0; k < now.heights.length; k++) {
+    if (
+      was.heights[k] !== now.heights[k] ||
+      was.attrs[k] !== now.attrs[k] ||
+      was.shore?.[k] !== now.shore?.[k]
+    ) {
+      const [i, j] = [k % side, Math.floor(k / side)];
+      i0 = Math.min(i0, i);
+      i1 = Math.max(i1, i);
+      j0 = Math.min(j0, j);
+      j1 = Math.max(j1, j);
+    }
+  }
+  const at = (region: number, point: number) =>
+    (region * info.region + point) * info.cell;
+  return i1 < 0
+    ? null
+    : [
+        at(plot.rx, i0 - READ_AROUND),
+        at(plot.ry, j0 - READ_AROUND),
+        at(plot.rx, i1 + READ_AROUND),
+        at(plot.ry, j1 + READ_AROUND),
+      ];
+}
+
 /** Les palmiers, là où la plage est encore une plage */
 function palms(
   info: Pick<IslandInfo, "region" | "cell" | "propTypes">,

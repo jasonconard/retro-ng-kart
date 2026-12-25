@@ -188,7 +188,13 @@ import {
 import { BUILD_HOUR, HubArchipel } from "./archipel/hub-archipel";
 import { BARE, LandPlan, landFor, sameLand } from "./archipel/land";
 import type { Piece, Pose } from "./archipel/pieces";
-import { PLOTS, plotBase, plotRegion, plotShore } from "./archipel/plot";
+import {
+  PLOTS,
+  changedBox,
+  plotBase,
+  plotRegion,
+  plotShore,
+} from "./archipel/plot";
 import { shoreDistance } from "./archipel/plot-shape";
 import { treantStride } from "./hub-wildlife";
 import {
@@ -2487,8 +2493,13 @@ export class HubService implements HubDebugHost {
       if (!sameLand(was, land)) {
         archipel.land = land;
         const patch = plotShore(island.info, plot, landFor(this.plotPlan));
-        if (island.refreshLocalRegion(plot.rx, plot.ry)) {
-          this.chunks.redo(patch.box);
+        const before = island.region(plot.rx, plot.ry);
+        if (before && island.refreshLocalRegion(plot.rx, plot.ry)) {
+          const after = island.region(plot.rx, plot.ry);
+          const box = changedBox(island.info, plot, before, after);
+          if (box) {
+            this.chunks.redo(box);
+          }
         }
         if (land.shore.some((d, k) => d < 0 !== was.shore[k] < 0)) {
           this.water.reshore([patch]);
