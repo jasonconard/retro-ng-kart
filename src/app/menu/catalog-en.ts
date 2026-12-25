@@ -24,6 +24,10 @@ export const PARTS_EN: Record<string, { name: string; description: string }> = {
     name: "Kaminari",
     description: "Angular coupé, big wing and four round tail lights",
   },
+  tsubame: {
+    name: "Tsubame",
+    description: "A small roofless sports car, light and quick as a swallow",
+  },
   monoplace: {
     name: "Single-seater",
     description: "Thin nose, fat tyres: built for speed",
@@ -39,6 +43,14 @@ export const PARTS_EN: Record<string, { name: string; description: string }> = {
   carpe: {
     name: "Flying carp",
     description: "A lucky cloth carp, its scales in the wind",
+  },
+  rover: {
+    name: "Mars rover",
+    description: "Six wheels, a camera on its mast and two solar panels",
+  },
+  traineau: {
+    name: "Santa's sleigh",
+    description: "Two golden runners, jingle bells and a sack full of presents",
   },
   none: { name: "None", description: "The kart as it leaves the factory" },
   wing: { name: "Spoiler", description: "Holds better when drifting" },

@@ -17,6 +17,7 @@ export const EN_GARAGE: Record<keyof typeof FR_GARAGE, string> = {
   "garage2.shop.missing": "{n} coins to go",
   "garage2.shop.boss": "Beat {name}",
   "garage2.shop.bossSoon": "Beat {name} · this boss comes later",
+  "garage2.won.eyebrow": "Vehicle won",
   "garage2.shop.ask":
     "Buy {name} for {price} coins? You will have {left} left.",
   "garage2.shop.cancel": "Cancel",

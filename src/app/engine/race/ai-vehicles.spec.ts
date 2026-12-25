@@ -1,4 +1,5 @@
 import { VEHICLES } from "../../menu/catalog";
+import { VEHICLES_STORAGE_KEY } from "../../menu/vehicle-store.service";
 import { BOSSES_STORAGE_KEY } from "../hub/boss/boss-catalog";
 import { AI_VEHICLES, aiVehicle } from "./ai-vehicles";
 
@@ -11,7 +12,27 @@ const seen = () => {
 };
 
 describe("les véhicules des adversaires", () => {
-  afterEach(() => localStorage.removeItem(BOSSES_STORAGE_KEY));
+  afterEach(() => {
+    localStorage.removeItem(BOSSES_STORAGE_KEY);
+    localStorage.removeItem(VEHICLES_STORAGE_KEY);
+  });
+
+  it("le rover, le traîneau et la Tsubame une fois à soi, autant de karts qu'avant", () => {
+    const all = () =>
+      Array.from({ length: 400 }, (_, k) => aiVehicle("loki", k));
+    const before = all();
+    localStorage.setItem(
+      VEHICLES_STORAGE_KEY,
+      JSON.stringify(["rover", "traineau", "tsubame"])
+    );
+    const after = all();
+    for (const id of ["rover", "traineau", "tsubame"]) {
+      expect(before).not.toContain(id);
+      expect(after.filter((one) => one === id)).toHaveLength(40);
+    }
+    const karts = (list: string[]) => list.filter((one) => one === "kart");
+    expect(karts(after)).toHaveLength(karts(before).length);
+  });
 
   it("la moto néon une fois DJ Néon battu, jamais avant ; les autres gardent le leur", () => {
     expect([...seen()].sort()).toEqual([...AI_VEHICLES].sort());

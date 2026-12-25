@@ -14,6 +14,7 @@ import { GaragePart, STATS } from "../../menu/catalog";
 import { PARTS_EN } from "../../menu/catalog-en";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { IconComponent } from "../../menu/ui/icon.component";
+import { OfferState } from "../../menu/vehicle-shop";
 import { VehicleShopService } from "../../menu/vehicle-shop.service";
 import {
   I18nService,
@@ -34,11 +35,14 @@ interface ShopLine extends PartText {
   id: string;
   icon: string;
   color: string | null;
-  state: "owned" | "buy" | "short" | "boss";
+  state: OfferState;
   missing: number;
   price: number;
   taken: boolean;
   boss: string;
+  /** Un exploit : ce qu'il faut (court), où aller */
+  goal: string;
+  way: string;
 }
 
 /** Le texte d'une pièce du garage dans la langue du jeu, ses écarts nommés */
@@ -108,6 +112,12 @@ export class VehicleShopComponent {
       price: offer.part.price ?? 0,
       taken: offer.part.id === this.state.vehicle().id,
       boss: this.bossName(offer.part),
+      goal: this.english
+        ? (offer.part.feat?.goalEn ?? "")
+        : (offer.part.feat?.goal ?? ""),
+      way: this.english
+        ? (offer.part.feat?.wayEn ?? "")
+        : (offer.part.feat?.way ?? ""),
     })),
     ...this.shop.colors().map(({ color, state, missing }) => ({
       id: color.id,
@@ -121,6 +131,8 @@ export class VehicleShopComponent {
       price: color.price,
       taken: false,
       boss: "",
+      goal: "",
+      way: "",
     })),
   ]);
   /** La première couleur : son titre au-dessus */
@@ -204,7 +216,10 @@ export class VehicleShopComponent {
   }
 
   private bossName(part: GaragePart): string {
-    const english = this.i18n.language() === "en";
-    return (english ? part.boss?.nameEn : part.boss?.name) ?? "";
+    return (this.english ? part.boss?.nameEn : part.boss?.name) ?? "";
+  }
+
+  private get english(): boolean {
+    return this.i18n.language() === "en";
   }
 }

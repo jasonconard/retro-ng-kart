@@ -36,6 +36,9 @@ describe("engine loops", () => {
     expect(engineLoopOf("tracteur")).toBe("drakkar");
     expect(tone("monoplace")).toBeGreaterThan(tone("carotte"));
     expect(tone("tracteur")).toBeLessThan(tone("drakkar"));
+    expect(tone("rover")).toBeLessThan(tone("carpe"));
+    expect(tone("traineau")).toBeGreaterThan(tone("drakkar"));
+    expect(tone("tsubame")).toBeGreaterThan(tone("kart"));
     expect(engineTuneOf("constructor")).toEqual(engineTuneOf("kart"));
   });
 

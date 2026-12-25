@@ -15,6 +15,7 @@ export const FR_GARAGE = {
   "garage2.shop.missing": "Encore {n} pièces",
   "garage2.shop.boss": "Bats {name}",
   "garage2.shop.bossSoon": "Bats {name} · ce boss arrivera plus tard",
+  "garage2.won.eyebrow": "Véhicule gagné",
   "garage2.shop.ask":
     "Acheter {name} pour {price} pièces ? Il t'en restera {left}.",
   "garage2.shop.cancel": "Annuler",
