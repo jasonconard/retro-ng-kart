@@ -4,6 +4,8 @@ import {
   readArchipel,
   writeArchipel,
 } from "./archipel-save";
+import { MAX_DECOR, newDecor } from "./decor";
+import { DECORS } from "./decor-catalog";
 import { at, eight, lay, ring } from "./testing/tracks";
 import { PAINTS, emptyGrid, paintStroke, softStroke } from "./paint";
 import { Piece } from "./pieces";
@@ -56,12 +58,73 @@ describe("l'enregistrement d'une île", () => {
     });
   });
 
+  it("garde les décors, toutes leurs variantes", () => {
+    const decor = DECORS.flatMap(({ id, variants }) =>
+      variants.map((_, variant) => ({ id, variant }))
+    )
+      .slice(0, 150)
+      .map(({ id, variant }, k) =>
+        newDecor(id, k * 5 - 300, 40 - k, k + 1, { variant, dir: k })
+      );
+    const saved: PlotSave = { ...plot(ring()), decor };
+    expect(readArchipel(writeArchipel(saved), "Mon île")).toEqual({
+      plot: saved,
+      known: true,
+    });
+  });
+
   it("relit une île d'avant le relief sans rien en perdre", () => {
-    const { shapes, soft, paint, ...before } = plot(eight());
-    void [shapes, soft, paint];
+    const { shapes, decor, soft, paint, ...before } = plot(eight());
+    void [shapes, decor, soft, paint];
     const { plot: back, known } = read({ format: 1, plots: [before] });
     expect(back).toEqual(plot(eight()));
     expect(known).toBe(true);
+  });
+
+  it("relit une île d'avant les décors sans rien en perdre", () => {
+    const saved = { ...plot(eight()), shapes: [newShape("lake", 10, 20, 1)] };
+    const { decor, ...before } = saved;
+    void decor;
+    const { plot: back, known } = read({ format: 2, plots: [before] });
+    expect(back).toEqual(saved);
+    expect(known).toBe(true);
+  });
+
+  it("écarte un décor inconnu ou impossible, et le signale", () => {
+    const good = newDecor("crystals", 10, 20, 1, { variant: 3 });
+    const bad = [
+      { ...good, kind: "statue" },
+      { ...good, kind: "toString" },
+      { ...good, kind: null },
+      { ...good, variant: 60 },
+      { ...good, variant: 0.5 },
+      { ...good, x: 1e9 },
+      { ...good, y: "ici" },
+      { ...good, dir: -4 },
+      { ...good, scale: null },
+      null,
+    ];
+    for (const one of bad) {
+      const { plot: back, known } = read({
+        format: 2,
+        plots: [{ decor: [one, good] }],
+      });
+      expect(back.decor).toEqual([{ ...good, id: 2 }]);
+      expect(known).toBe(false);
+    }
+  });
+
+  it("ne relit pas plus de décors qu'une île n'en porte", () => {
+    const heavy = Array.from({ length: MAX_DECOR }, (_, k) =>
+      newDecor("grandstand", k, 0, k + 1)
+    );
+    const { plot: back, known } = read({
+      format: 2,
+      plots: [{ decor: heavy }],
+    });
+    expect(back.decor.length).toBeGreaterThan(10);
+    expect(back.decor.length).toBeLessThanOrEqual(MAX_DECOR / 2);
+    expect(known).toBe(false);
   });
 
   it("écarte un relief impossible, et le signale", () => {

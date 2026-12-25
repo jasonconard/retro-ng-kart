@@ -2,6 +2,8 @@
  * Ce que garde une île construite, sur l'appareil. Relu comme s'il venait d'ailleurs :
  * tout ce qui n'est pas reconnu est laissé de côté, jamais d'erreur.
  */
+import { Decor, MAX_DECOR, clampDecor, decorRoom } from "./decor";
+import { decorInfo } from "./decor-catalog";
 import { CATALOG, LEVEL_TOP, Piece, PieceKind } from "./pieces";
 import { LandGrid, PAINTS, isEmpty, packGrid, unpackGrid } from "./paint";
 import { PLOT_SIZE } from "./plot-shape";
@@ -12,7 +14,7 @@ import { TRACK_STYLES, TrackStyle } from "./track-decks";
 export const ARCHIPEL_STORAGE_KEY = "retro-ng-kart.archipel";
 /** Une copie de ce qu'on n'a pas su lire, avant la première modification */
 export const ARCHIPEL_BACKUP_KEY = `${ARCHIPEL_STORAGE_KEY}.old`;
-/** 2 : le relief et les biomes ; 1 : la piste seule (relue telle quelle) */
+/** 2 : le relief, les biomes, les décors ; 1 : la piste seule (relue telle quelle) */
 export const ARCHIPEL_FORMAT = 2;
 const OLDEST = 1;
 const NAME_LENGTH = 24;
@@ -26,6 +28,8 @@ export interface PlotSave {
   style: TrackStyle;
   pieces: Piece[];
   shapes: Shape[];
+  /** Les décors posés (decor.ts) */
+  decor: Decor[];
   /** Le relief adouci, les biomes peints (paint.ts) ; null : rien */
   soft: LandGrid | null;
   paint: LandGrid | null;
@@ -54,6 +58,7 @@ export function newPlot(name: string): PlotSave {
     style: "wood",
     pieces: [],
     shapes: [],
+    decor: [],
     soft: null,
     paint: null,
     laps: 3,
@@ -147,6 +152,47 @@ function readShape(value: unknown, id: number): Shape | null {
   });
 }
 
+function readDecor(value: unknown, id: number): Decor | null {
+  const one = record(value);
+  const kind = one?.["kind"];
+  const info = typeof kind === "string" ? decorInfo(kind) : undefined;
+  if (
+    !info ||
+    !within(one["variant"], 0, info.variants.length - 1) ||
+    !Number.isInteger(one["variant"]) ||
+    !within(one["x"], -REACH, REACH) ||
+    !within(one["y"], -REACH, REACH) ||
+    !within(one["dir"], 0, 360) ||
+    !within(one["scale"], 0, PLOT_SIZE)
+  ) {
+    return null;
+  }
+  return clampDecor({
+    id,
+    kind: info.id,
+    variant: one["variant"],
+    x: one["x"],
+    y: one["y"],
+    dir: one["dir"],
+    scale: one["scale"],
+  });
+}
+
+/** Les décors compris, tant qu'il reste de la place sur l'île */
+function readDecors(values: unknown[]): Decor[] {
+  const kept: Decor[] = [];
+  let room = 0;
+  for (const [k, value] of values.slice(0, MAX_DECOR).entries()) {
+    const one = readDecor(value, k + 1);
+    const takes = one ? decorRoom([one]) : 0;
+    if (one && room + takes <= MAX_DECOR) {
+      kept.push(one);
+      room += takes;
+    }
+  }
+  return kept;
+}
+
 export const cleanPlotName = (name: string) =>
   name.replaceAll(/\s+/g, " ").trim().slice(0, NAME_LENGTH);
 
@@ -174,6 +220,7 @@ function readPlot(value: unknown, name: string): PlotSave {
       .slice(0, MAX_SHAPES)
       .map((shape, k) => readShape(shape, k + 1))
       .filter((shape) => shape !== null),
+    decor: readDecors(list("decor")),
     soft: unpackGrid(one["soft"], 255),
     paint: unpackGrid(one["paint"], PAINTS.length),
     laps: oneOf<number>(one["laps"], LAPS, plot.laps),
@@ -209,7 +256,7 @@ export function readArchipel(
   const plot = readPlot(first, name);
   const saved = record(first) ?? {};
   // (tout ce qui était écrit a été compris)
-  const whole = (key: "pieces" | "shapes") => {
+  const whole = (key: "pieces" | "shapes" | "decor") => {
     const list = saved[key];
     return !Array.isArray(list) || list.length === plot[key].length;
   };
@@ -217,7 +264,12 @@ export function readArchipel(
     typeof saved[key] !== "string" || plot[key] !== null;
   return {
     plot,
-    known: whole("pieces") && whole("shapes") && grid("soft") && grid("paint"),
+    known:
+      whole("pieces") &&
+      whole("shapes") &&
+      whole("decor") &&
+      grid("soft") &&
+      grid("paint"),
   };
 }
 
