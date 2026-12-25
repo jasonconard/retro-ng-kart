@@ -3,6 +3,7 @@ import {
   LASER_GAPS,
   LASER_TIME,
   NEON_HP,
+  NEON_NOTCHES,
   NEON_PHASES,
   NeonEvents,
   NeonPhase,
@@ -129,7 +130,7 @@ describe("DJ Néon", () => {
     expect(foe.speakers.filter((one) => one.plug)).toHaveLength(1);
   });
 
-  it("brouillé : deux coups au plus, il saute ailleurs entre les deux, puis revient", () => {
+  it("brouillé : deux coups, il saute ailleurs entre les deux, puis change de morceau", () => {
     blur();
     const first = { x: foe.x, y: foe.y };
     expect(Math.hypot(first.x, first.y)).toBeGreaterThan(100);
@@ -138,13 +139,27 @@ describe("DJ Néon", () => {
     expect(foe.state).toBe("blur");
     expect(Math.hypot(foe.x - first.x, foe.y - first.y)).toBeGreaterThan(80);
     until(() => foe.hp === NEON_HP - 2, chase);
-    expect(foe.state).toBe("show");
+    // (la phase est finie : il change de morceau)
+    expect(foe.state).toBe("switch");
     expect([foe.x, foe.y]).toEqual([0, 0]);
     expect(foe.speakers.every((one) => !one.mute && !one.plug)).toBe(true);
     for (let k = 0; k < 60; k++) {
       tick(chase());
     }
     expect(foe.hp).toBe(NEON_HP - 2);
+  });
+
+  it("deux coups par phase, pas un de plus : quatre phases, huit coups", () => {
+    expect(NEON_HP).toBe(8);
+    const chase = () => at(foe.x, foe.y, { vx: 2 });
+    for (const phase of [0, 1, 2, 3]) {
+      expect(foe.phaseShown).toBe(phase);
+      blur();
+      seen.length = 0;
+      until(() => foe.state !== "blur", chase);
+      expect(seen.filter((one) => one.hurt)).toHaveLength(2);
+    }
+    expect(foe.hp).toBe(0);
   });
 
   it("un missile arrache une prise, et le touche quand il est brouillé", () => {
@@ -182,7 +197,7 @@ describe("DJ Néon", () => {
   });
 
   it("le vinyle : sa ligne annoncée une mesure, il ne prend qu'elle", () => {
-    foe.hp = 9;
+    foe.hp = NEON_NOTCHES[0] * NEON_HP;
     foe.restart(now);
     const calm = () => {
       // (sans ça, des dorées manquées appellent d'autres vinyles)
@@ -223,7 +238,7 @@ describe("DJ Néon", () => {
 
   describe("les lasers", () => {
     beforeEach(() => {
-      foe.hp = 6;
+      foe.hp = NEON_NOTCHES[1] * NEON_HP;
       foe.restart(now);
     });
     const watch = (r: number, hop = false) => {

@@ -106,7 +106,7 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     boxes: "shields, boosts, a few missiles",
     weakness: "when his image scrambles",
     noticeTitle: "Music on the rooftops…",
-    tip: "On the strong beat, be on a golden tile, never on a red one. Steal enough rhythm and his plugs drop onto the floor: drive into them, one after the other. His image scrambles: ram him, twice if you can. Jump the lasers, or let them pass inside the green ring.",
+    tip: "On the strong beat, be on a golden tile, never on a red one. Steal enough rhythm and his plugs drop onto the floor: drive into them, one after the other. His image scrambles: ram him twice, and he switches tracks. Jump the lasers, or let them pass inside the green ring.",
   },
   moissonneuse: {
     defeat: "THE HARVESTER MOWED YOU DOWN",

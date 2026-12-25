@@ -204,8 +204,8 @@ describe("le combat de DJ Néon (hub-boss.ts), le vrai kart, en 200cc", () => {
       lost.push(game.hearts);
     }
     times.sort((a, b) => a - b);
-    expect(times[3]).toBeGreaterThan(170);
-    expect(times[3]).toBeLessThan(310);
+    expect(times[3]).toBeGreaterThan(90);
+    expect(times[3]).toBeLessThan(220);
     expect(
       lost.filter((hearts) => hearts < info.playerHp!).length,
       `cœurs perdus ${lost}, ${times.map(Math.round)} s`

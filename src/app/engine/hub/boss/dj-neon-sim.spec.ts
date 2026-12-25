@@ -33,7 +33,7 @@ describe("un combat entier contre DJ Néon", () => {
         expect(one.won).toBe(true);
         expect(one.events["hurt"]).toBe(NEON_HP);
         // (chaque fois : assez de dorées, puis ses prises, puis lui)
-        expect(one.events["blurred"]).toBeGreaterThanOrEqual(6);
+        expect(one.events["blurred"]).toBeGreaterThanOrEqual(4);
         expect(one.times.every((time) => time > 15)).toBe(true);
         for (const state of ["show", "cut", "blur", "switch"] as const) {
           expect(one.states).toContain(state);
@@ -42,13 +42,13 @@ describe("un combat entier contre DJ Néon", () => {
     }
   );
 
-  it("un pilote correct, sans objet, le bat le plus souvent, en trois à cinq minutes", () => {
+  it("un pilote correct, sans objet, le bat le plus souvent, en deux minutes environ", () => {
     const all = played("correct", FAIR, 0, 60);
     const time = mean(all.map((one) => one.seconds));
-    expect(time).toBeGreaterThan(180);
-    expect(time).toBeLessThan(300);
+    expect(time).toBeGreaterThan(90);
+    expect(time).toBeLessThan(180);
     expect(wins(all)).toBeGreaterThan(0.85);
-    expect(mean(all.map((one) => one.hearts))).toBeGreaterThan(1);
+    expect(mean(all.map((one) => one.hearts))).toBeGreaterThan(0.3);
   });
 
   it("un joueur lent : une fois sur trois au moins", () => {
@@ -85,8 +85,10 @@ describe("un combat entier contre DJ Néon", () => {
   );
 
   it("n'éviter rien coûte cher", () => {
-    expect(wins(played("sourd", DEAF, 0, 40))).toBeLessThan(
-      wins(played("correct", FAIR, 0, 40)) - 0.3
+    // (deux coups par phase : le combat est court, on y perd des cœurs plus que la partie)
+    const lost = (all: Fight[]) => mean(all.map((one) => one.hearts));
+    expect(lost(played("sourd", DEAF, 0, 40))).toBeGreaterThan(
+      3 * lost(played("correct", FAIR, 0, 40))
     );
   });
 });
