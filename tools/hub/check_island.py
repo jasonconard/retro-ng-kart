@@ -73,6 +73,7 @@ from canopy_village import check as check_canopy_village
 from north_orrery import check as check_north_orrery
 from beaver_dam import check as check_beaver_dam
 from sand_castle import check as check_sand_castle
+from frog_orchestra import check as check_frog_orchestra
 from ixcalune import check as check_ixcalune
 from sandworm import check as check_sandworm
 from wind_relay import check as check_wind_relay
@@ -314,7 +315,7 @@ VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock
 #: de la ville (city_life.py light), les luminaires des routes (road_lights.py)...); its
 #: index's slots: a
 #: texel's 2 bytes (hub-light.ts)
-GLOW_LIGHTS = 50
+GLOW_LIGHTS = 51
 GLOW_SLOTS = 256
 #: A point's biome byte: no biome (format 2)
 NO_BIOME = 255
@@ -1405,6 +1406,10 @@ def main():
     # The giant sandcastle's beach (sand_castle.py): level, its pools, the jump's way clear
     more, sand_report = check_sand_castle(info, h, a, props)
     report.update(sand_report)
+    problems += more
+    # The frogs' great orchestra (frog_orchestra.py): level, its shallow pools, the drums' way clear
+    more, frog_report = check_frog_orchestra(info, h, a, props)
+    report.update(frog_report)
     problems += more
     # The bamboo grove's biome round it (bamboo_biome.py): one piece round the
     # clearing, its discoveries, its red pandas and cranes, no cherry tree in its core

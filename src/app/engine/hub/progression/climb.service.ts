@@ -9,6 +9,7 @@ import { CHIME_PRIZE } from "../canopy/canopy-round";
 import { STAR_PRIZE } from "../orrery/orrery-round";
 import { SLIDE_PRIZE } from "../dam/dam-run";
 import { TOWEL_PRIZE } from "../beach/beach-run";
+import { DRUM_PRIZE } from "../frogs/frogs-round";
 import { GOLF_PRIZE } from "../golf/golf-round";
 import { CARAVAN_PRIZE } from "../sandworm/sandworm-run";
 import { WINDS_PRIZE } from "../relay/relay-winds";
@@ -35,6 +36,7 @@ const TREASURES = [
   STAR_PRIZE.id,
   SLIDE_PRIZE.id,
   TOWEL_PRIZE.id,
+  DRUM_PRIZE.id,
 ];
 
 const clean = (saved: unknown): string[] =>

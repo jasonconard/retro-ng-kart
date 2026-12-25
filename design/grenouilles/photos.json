@@ -1,0 +1,17 @@
+[
+{"place": "gren", "eye": [12750, 15270, 560], "look": [12740, 14640, 10], "out": "haut.png", "fov": 62, "res": [1400, 900]},
+{"place": "gren", "eye": [12500, 14330, 38], "look": [12730, 14620, 60], "out": "arrivee.png", "fov": 80},
+{"place": "gren", "eye": [12755, 14440, 46], "look": [12750, 14640, 72], "out": "chef.png", "fov": 80},
+{"place": "gren", "eye": [12550, 14590, 40], "look": [12490, 14480, 50], "out": "tuba.png", "fov": 75},
+{"place": "gren", "eye": [12650, 14500, 40], "look": [12635, 14385, 60], "out": "basse.png", "fov": 80},
+{"place": "gren", "eye": [12850, 14500, 40], "look": [12870, 14400, 50], "out": "tambour.png", "fov": 80},
+{"place": "gren", "eye": [12930, 14570, 36], "look": [13012, 14498, 46], "out": "flute.png", "fov": 75},
+{"place": "gren", "eye": [12350, 14330, 60], "look": [12350, 14640, 25], "out": "xylophone.png", "fov": 80},
+{"place": "gren", "eye": [12460, 14760, 46], "look": [12610, 14620, 24], "out": "tambours.png", "fov": 80},
+{"place": "gren", "eye": [13010, 14650, 36], "look": [13112, 14580, 46], "out": "kiosque.png", "fov": 80},
+{"place": "gren", "eye": [12705, 15040, 38], "look": [12712, 14850, 20], "out": "passerelle.png", "fov": 80},
+{"place": "gren", "eye": [12708, 14300, 40], "look": [12694, 14365, 22], "out": "etui.png", "fov": 65},
+{"place": "gren", "eye": [12540, 14390, 28], "look": [12570, 14408, 27], "out": "rosalie.png", "fov": 60},
+{"place": "gren", "eye": [12900, 14400, 150], "look": [12740, 14645, 50], "out": "carnet.png", "fov": 74, "res": [1280, 720]},
+{"place": "grenloin", "eye": [12850, 13300, 160], "look": [12750, 14640, 70], "out": "loin.png", "fov": 50}
+]

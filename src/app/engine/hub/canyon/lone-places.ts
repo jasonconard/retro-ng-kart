@@ -95,4 +95,10 @@ export const LONE_PLACES: Readonly<Record<string, LonePlace | undefined>> = {
     at: [17_080, 18_640, 10, 37],
     lent: "hubDebug.rapetisser() pour le grand coquillage",
   },
+  // (au bout du sentier du nord, le chef en face)
+  grenouilles: {
+    name: "Le Grand Orchestre des Grenouilles",
+    at: [12_640, 14_322, 20, 38],
+    lent: "hubDebug.rapetisser() pour l'étui de la contrebasse",
+  },
 };

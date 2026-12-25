@@ -164,6 +164,14 @@ export const PLACE_VIEWS: Record<string, PlaceViewTune> = {
     rise: 0.4,
     points: { 0: { x: 17_230, y: 18_830, z: 50 } },
   },
+  // (le chef de face, la fosse et ses tambours, le kiosque)
+  "orchestre-grenouilles": {
+    radius: 270,
+    lift: 90,
+    side: "n",
+    rise: 0.4,
+    points: { 0: { x: 12_750, y: 14_630, z: 60 } },
+  },
   // (le grand virage : le refuge et ses cordes, du fond du canyon)
   "canyon-vents": {
     radius: 150,

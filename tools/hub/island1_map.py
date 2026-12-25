@@ -91,6 +91,7 @@ import canopy_village
 import north_orrery
 import beaver_dam
 import sand_castle
+import frog_orchestra
 import ixcalune
 import sandworm
 import wind_relay
@@ -4822,6 +4823,19 @@ def export(data, out_dir, holes=()):
         road_styles.append(style)
         house_ways.append(pts)
     fin["glow_layers"].append(sand_castle.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Le Grand Orchestre des Grenouilles (frog_orchestra.py : la vase aplanie, la fosse et la mare
+    # où l'on patauge, les sentiers, le marais semé autour ; après tout le reste, son propre
+    # aléatoire : le chef, les musiciens, les tambours et le xylophone sont posés par le jeu)
+    frogs = frog_orchestra.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                                 HEIGHT_UNIT, SEED + 43000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (frogs[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                          "props"))
+    for pts, half, style in frogs["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(frog_orchestra.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,
@@ -4859,7 +4873,8 @@ def export(data, out_dir, holes=()):
         [robot_factory.HALL, *gala["halls"], *champi["halls"], toxic_lab.pit(),
          *mine["halls"], *quarters[1]["halls"], toxic_lab.entrance_box()[:4],
          crystal_mine.entrance_box()[:4], pre["prelude"]["box"], *prairie_fair.UNLIT, *wind_relay.UNLIT,
-         *north_orrery.UNLIT, *beaver_dam.UNLIT, *sand_castle.UNLIT],
+         *north_orrery.UNLIT, *beaver_dam.UNLIT, *sand_castle.UNLIT,
+         *frog_orchestra.UNLIT],
         lit, CELL, SEED + 2263, street_kit.Streets(street_plan).edge)
     props = lights["props"]
     # Les bords de piste illisibles de nuit, les faisceaux des phares (night_marks.py)

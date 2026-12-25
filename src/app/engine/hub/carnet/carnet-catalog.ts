@@ -1578,6 +1578,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: 190,
     apart: true,
   },
+  // Le Grand Orchestre des Grenouilles (frogs/) : trouvé sur la promenade, devant la fosse
+  {
+    id: "orchestre-grenouilles",
+    name: "Le Grand Orchestre des Grenouilles",
+    region: "sud",
+    biome: "swamp",
+    description:
+      "Un chef haut comme un immeuble, quatre musiciens, un seul morceau, commencé il y a onze ans. Les tambours sont ouverts au public.",
+    points: [p(12_750, 14_480)],
+    radius: 190,
+    apart: true,
+  },
 ];
 
 // ---- The wildlife ----
