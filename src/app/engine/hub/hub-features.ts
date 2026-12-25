@@ -221,6 +221,7 @@ export class HubFeatures {
   private readonly groups: Group[];
   /** The built track's (`setBuilt`) */
   private made: Group | null = null;
+  private shown = false;
 
   constructor(
     private readonly scene: Scene,
@@ -256,10 +257,10 @@ export class HubFeatures {
 
   /**
    * The archipelago's built track's (archipel/track-extras.ts) in the place of its
-   * last ones, built at once (`now`: the game paused under the building's camera) or
-   * as the kart comes near, as any circuit's; null: none
+   * last ones, built as the kart comes near, as any circuit's (at once while its
+   * building is open: `building`); null: none
    */
-  setBuilt(features: HubCircuitFeatures | null, now = false) {
+  setBuilt(features: HubCircuitFeatures | null) {
     const at = this.groups.indexOf(this.made);
     if (at >= 0) {
       this.release(this.groups[at]);
@@ -268,9 +269,23 @@ export class HubFeatures {
     this.made = features && this.groupOf(features);
     if (this.made) {
       this.groups.push(this.made);
-      if (now && this.host.ready(this.made.features.box)) {
-        this.build(this.made);
-      }
+      this.buildMade();
+    }
+  }
+
+  /**
+   * The archipelago's building open: the game is paused under its camera, the built
+   * track's traps are there at once and go on moving (seen, they hit nobody)
+   */
+  set building(open: boolean) {
+    this.shown = open;
+    this.buildMade();
+  }
+
+  private buildMade() {
+    const { made, shown } = this;
+    if (made && shown && !made.live && this.host.ready(made.features.box)) {
+      this.build(made);
     }
   }
 
@@ -408,7 +423,9 @@ export class HubFeatures {
       if (!group.live) {
         continue;
       }
-      group.traps?.render(now, group.ticks * PHYSICS_STEP, racers as Racer[]);
+      const time =
+        this.shown && group === this.made ? now : group.ticks * PHYSICS_STEP;
+      group.traps?.render(now, time, racers as Racer[]);
       if (tint) {
         group.traps?.setLight(tint);
       }

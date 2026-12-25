@@ -40,7 +40,7 @@ const ISLAND_BEHIND = 950;
 /** Ce qui fait vivre les pièces spéciales, les mêmes que sur l'île */
 export interface TrackLife {
   pads: Pick<HubBoostPads, "lay">;
-  features: Pick<HubFeatures, "setBuilt">;
+  features: Pick<HubFeatures, "setBuilt" | "building">;
 }
 
 export class HubArchipel implements LandView, DecorView {
@@ -117,13 +117,13 @@ export class HubArchipel implements LandView, DecorView {
 
   /** Les plaques, les pièges, les rubans de la piste, refaits s'ils ont changé */
   private enliven(pieces: readonly Piece[]) {
-    const { base, life, building } = this;
+    const { base, life } = this;
     const extras = trackExtras(pieces, base);
     const lively = JSON.stringify(extras);
     if (lively !== this.lively) {
       this.lively = lively;
       life.pads.lay(extras.pads);
-      life.features.setBuilt(trackFeatures(extras, base), building);
+      life.features.setBuilt(trackFeatures(extras, base));
     }
   }
 
@@ -135,6 +135,7 @@ export class HubArchipel implements LandView, DecorView {
 
   open(pieces: readonly Piece[]) {
     this.building = true;
+    this.life.features.building = true;
     this.view.home();
     this.ends(pieces);
   }
@@ -146,6 +147,7 @@ export class HubArchipel implements LandView, DecorView {
 
   close() {
     this.building = false;
+    this.life.features.building = false;
     this.ghost.hide();
     this.landGhost.hide();
   }
