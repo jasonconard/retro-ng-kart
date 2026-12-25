@@ -10,6 +10,7 @@ import {
   DecorFault,
   DecorGround,
   MAX_DECOR,
+  MAX_DECOR_KINDS,
   clampDecor,
   decorAt,
   decorFault,
@@ -64,6 +65,11 @@ export class DecorTools {
   /** Les places prises, sur `limit` */
   readonly room = computed(() => decorRoom(this.decor()));
   readonly limit = MAX_DECOR;
+  /** Les sortes différentes, sur `kindsLimit` */
+  readonly kinds = computed(
+    () => new Set(this.decor().map(({ kind }) => kind)).size
+  );
+  readonly kindsLimit = MAX_DECOR_KINDS;
 
   readonly tool = signal<DecorTool>("place");
   /** Le prochain décor posé, ses réglages */

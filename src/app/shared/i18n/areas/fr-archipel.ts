@@ -23,6 +23,8 @@ export const FR_ARCHIPEL = {
   "arch.home.price": "Prix",
   "arch.home.missing":
     "Il te manque {n} pièces. Tu en gagnes en course et dans les défis de l'île.",
+  "arch.home.unkept":
+    "La mémoire de l'appareil est pleine : l'île n'a pas été achetée.",
   "arch.home.buy": "Acheter",
   "arch.home.sure": "Confirmer l'achat",
   "arch.home.isles": "Tes îles · {n} / {total}",
@@ -40,6 +42,7 @@ export const FR_ARCHIPEL = {
   "arch.tab.track": "Piste",
   "arch.tab.decor": "Décor",
   "arch.undo": "Annuler",
+  "arch.undoHold": "Annuler (tenu : refaire)",
   "arch.redo": "Refaire",
   "arch.try": "Essayer",
   "arch.tool.place": "Poser",
@@ -252,6 +255,8 @@ export const FR_ARCHIPEL = {
   "arch.decorChosen": "Décor choisi",
   "arch.decorNext": "Prochain décor",
   "arch.variant": "Variante",
+  "arch.shapes": "Formes de relief",
+  "arch.decorKinds": "Sortes différentes",
   "arch.times": "× {n}",
   "arch.sow.around": "Semer autour",
   "arch.sow.trees": "{n} arbres",

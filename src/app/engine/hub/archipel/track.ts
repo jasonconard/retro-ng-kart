@@ -42,7 +42,8 @@ const FOLLOW = 240;
 const CLEAR_LEVELS = 0.9;
 /** De la rambarde à la côte, au moins (px) */
 const SHORE_MARGIN = 20;
-const LINK = { min: 64, max: 640, radius: 120, slope: 0.2 };
+/** Un raccord : sa longueur (px), son virage le plus serré, sa pente */
+export const LINK = { min: 64, max: 640, radius: 120, slope: 0.2 };
 
 /** Le cap et la place d'un bout, tourné vers l'extérieur de sa pièce */
 export interface TrackEnd {
@@ -751,4 +752,29 @@ export function linkFor(
   return placeFault(pieces, best, coast)
     ? { fault: "blocked" }
     : { piece: best };
+}
+
+/**
+ * L'empreinte d'un tracé : la même pour les mêmes pièces aux mêmes places, quels que
+ * soient leur numéro et leur ordre (posée puis annulée : rien n'a changé)
+ */
+export function trackKey(pieces: readonly Piece[]): string {
+  const near = (n: number) => Math.round(n * 10) / 10;
+  const words = pieces.map(
+    ({ kind, x, y, dir, level, side, rise, half, link }) =>
+      [
+        kind,
+        ...[x, y, dir, level, side, rise, half ? 1 : 0].map((n) => near(n)),
+        ...(link
+          ? [link.x, link.y, link.dir, link.level, link.pull].map((n) =>
+              near(n)
+            )
+          : []),
+      ].join(",")
+  );
+  let hash = 0x81_1c_9d_c5;
+  for (const char of words.sort().join(";")) {
+    hash = Math.imul(hash ^ char.codePointAt(0), 0x01_00_01_93);
+  }
+  return `${pieces.length}-${(hash >>> 0).toString(36)}`;
 }

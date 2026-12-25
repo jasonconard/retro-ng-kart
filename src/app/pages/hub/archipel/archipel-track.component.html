@@ -62,7 +62,7 @@
 }
 
 <aside class="side">
-  <section class="panel circuit">
+  <section class="panel circuit" [class.open]="open()">
     <span class="eyebrow">{{ "arch.circuit" | t }}</span>
     <input
       class="name"
@@ -112,7 +112,7 @@
     </div>
   </section>
 
-  <section class="panel room">
+  <section class="panel room" [class.open]="open()">
     <span class="eyebrow">{{ "arch.room" | t }}</span>
     <div class="line">
       <span>{{ "arch.pieces" | t }}</span>
@@ -168,7 +168,7 @@
       >{{ (archipel.chosen() ? "arch.remove" : "arch.style") | t }}</span
     >
     <span><i>L3</i>{{ "arch.tools" | t }}</span>
-    <span><i>Y</i>{{ "arch.undo" | t }}</span>
+    <span><i>Y</i>{{ "arch.undoHold" | t }}</span>
     <span><i>RS</i>{{ "arch.view" | t }}</span>
   } @else {
     <span

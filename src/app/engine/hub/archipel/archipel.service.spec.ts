@@ -287,9 +287,59 @@ describe("la construction d'une île", () => {
     recordRace("tina", 50_000, 15_000);
     service.rename("Autre nom");
     expect(loadRecords()["archipel-1"]).toBeDefined();
+    expect(service.recordOf(0)?.lap).toBe(20_000);
     service.undo();
-    expect(loadRecords()["archipel-1"]).toBeUndefined();
+    expect(service.recordOf(0)).toBeUndefined();
     expect(loadRecords()["tina"]).toBeDefined();
+    // (la même piste de nouveau : ses temps aussi)
+    service.redo();
+    expect(service.recordOf(0)?.lap).toBe(20_000);
+  });
+
+  it("garde un meilleur temps par nombre de tours, et repart à zéro sur une autre piste", async () => {
+    const service = make();
+    await service.open();
+    service.use(over(0, 0));
+    const run = (time: number, lap: number, laps: number) =>
+      recordRace("archipel-1", time, lap, {
+        of: service.trackOf("archipel-1"),
+        laps,
+      });
+    expect(run(90_000, 30_000, 3)).toMatchObject({ newRace: true });
+    // (un tour : plus court, sans battre les trois tours)
+    expect(run(31_000, 31_000, 1)).toMatchObject({
+      newRace: true,
+      racePrevious: undefined,
+      newLap: false,
+    });
+    expect(run(95_000, 32_000, 3)).toMatchObject({
+      newRace: false,
+      race: 90_000,
+    });
+    service.undo();
+    expect(run(99_000, 40_000, 3)).toMatchObject({
+      newRace: true,
+      newLap: true,
+      lap: 40_000,
+    });
+  });
+
+  it("la mémoire de l'appareil pleine : l'île n'est ni payée ni prise", () => {
+    const service = make();
+    const count = service.count();
+    wallet.coins.set(500_000);
+    const full = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new DOMException("plein", "QuotaExceededError");
+      });
+    expect(service.buy()).toBe(false);
+    full.mockRestore();
+    expect([service.count(), wallet.coins()]).toEqual([count, 500_000]);
+    // (de la place de nouveau)
+    expect(service.buy()).toBe(true);
+    expect(service.count()).toBe(count + 1);
+    expect(wallet.coins()).toBeLessThan(500_000);
   });
 
   it("essaie la piste même ouverte, jamais une île sans piste", async () => {
@@ -432,8 +482,8 @@ describe("la construction d'une île", () => {
     const [gone] = service.pieces();
     service.use(over(gone.x, gone.y - 1));
     expect(service.pieces()).toHaveLength(eight().length - 1);
-    expect(loadRecords()[PLOTS[1].id]).toBeUndefined();
-    expect(loadRecords()[PLOTS[0].id]).toBeDefined();
+    expect(service.recordOf(1)).toBeUndefined();
+    expect(service.recordOf(0)).toBeDefined();
 
     service.select(0);
     expect([service.name(), service.style()]).toEqual(["Une", "neon"]);

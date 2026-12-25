@@ -54,6 +54,16 @@
       />
     </section>
   }
+  <section class="panel room" [class.open]="open()">
+    <span class="eyebrow">{{ "arch.room" | t }}</span>
+    <div class="line">
+      <span>{{ "arch.shapes" | t }}</span>
+      <b>{{ land.shapes().length }} / {{ land.limit }}</b>
+    </div>
+    <span class="gauge"
+      ><i [style.width.%]="(land.shapes().length / land.limit) * 100"></i
+    ></span>
+  </section>
   <section class="panel hint">
     <span class="eyebrow">{{ "arch.tip" | t }}</span>
     <p>{{ "arch.tip.track" | t }}</p>
@@ -104,7 +114,7 @@
       <span><i>R3</i>{{ "arch.remove" | t }}</span>
     }
     <span><i>L3</i>{{ "arch.tools" | t }}</span>
-    <span><i>Y</i>{{ "arch.undo" | t }}</span>
+    <span><i>Y</i>{{ "arch.undoHold" | t }}</span>
     <span><i>RS</i>{{ "arch.view" | t }}</span>
   } @else {
     <span

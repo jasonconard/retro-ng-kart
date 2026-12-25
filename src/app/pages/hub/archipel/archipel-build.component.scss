@@ -217,9 +217,10 @@
 
   .fault {
     top: auto;
+    width: max-content;
     max-width: calc(100% - 32px);
-    white-space: nowrap;
     font-size: 13px;
+    text-align: center;
   }
 
   .tab {

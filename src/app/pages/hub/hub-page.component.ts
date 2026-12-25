@@ -357,6 +357,8 @@ export class HubPageComponent implements OnDestroy {
   readonly windBars = [1, 2, 3, 4, 5];
   readonly challenges = inject(ChallengeService);
   readonly archipel = inject(ArchipelService);
+  /** En ligne : les îles de l'hôte pour tout le monde */
+  private readonly party = inject(ArchipelPartyService);
   private readonly buildView = viewChild(ArchipelBuildComponent);
   private readonly archipelHomeView = viewChild(ArchipelHomeComponent);
   private readonly archipelRaceView = viewChild(ArchipelRaceComponent);
@@ -691,6 +693,17 @@ export class HubPageComponent implements OnDestroy {
   /** The keys: to the pause menu while it is open, else the island's ones */
   onKey(event: KeyboardEvent) {
     if (this.archipel.building()) {
+      // (un ami propose une course : Entrée, sauf sur un bouton)
+      if (
+        event.key === "Enter" &&
+        event.isTrusted &&
+        this.calling() &&
+        !(event.target as Element | null)?.closest?.("button, input")
+      ) {
+        event.preventDefault();
+        this.callView()?.yes();
+        return;
+      }
       (
         this.buildView() ??
         this.archipelRaceView() ??
@@ -781,8 +794,6 @@ export class HubPageComponent implements OnDestroy {
   constructor() {
     this.deepNews.listen();
     this.archipel.attach();
-    // (en ligne : les îles de l'hôte pour tout le monde)
-    inject(ArchipelPartyService);
     // Le kart arrive sur une de ses îles : c'est d'elle qu'on parle
     effect(() => {
       this.hub.hud();
@@ -828,7 +839,10 @@ export class HubPageComponent implements OnDestroy {
               ? recordRace(
                   hud.id,
                   result.raceTime,
-                  times.length > 0 ? Math.min(...times) : null
+                  times.length > 0 ? Math.min(...times) : null,
+                  own
+                    ? { of: this.archipel.trackOf(hud.id), laps: hud.laps }
+                    : undefined
                 )
               : null,
           next: own ? null : nextTier(result.position),
@@ -1090,12 +1104,17 @@ export class HubPageComponent implements OnDestroy {
   }
 
   /**
-   * A pad's button: Start pauses (or resumes), Select opens (or closes) the map, A at
-   * a race's entrance launches it (as Enter); the menus get their keys from the pad
+   * A pad's button: Start pauses (or resumes), Select opens (or closes) the map (on the
+   * archipelago: its ferry, its island's construction), A at a race's entrance launches
+   * it (as Enter); the menus get their keys from the pad
    */
   private padPress(button: number, driving: boolean) {
     if (this.archipel.building()) {
-      // (ses écrans prennent leurs boutons eux-mêmes)
+      // (ses écrans prennent leurs boutons eux-mêmes ; un ami propose une course :
+      // Select, A y pose une pièce)
+      if (button === PAD.SELECT && this.calling()) {
+        this.callView()?.yes();
+      }
       return;
     }
     if (this.hub.raceResult()) {
@@ -1119,6 +1138,11 @@ export class HubPageComponent implements OnDestroy {
       } else {
         this.openPause();
       }
+    } else if (button === PAD.SELECT && driving && this.dock()) {
+      // (l'archipel, sur Select : A accélère, et l'on y roule partout)
+      void this.board();
+    } else if (button === PAD.SELECT && driving && this.onArchipel()) {
+      this.actOnPlot();
     } else if (button === PAD.SELECT) {
       // (Select: the pause on its Carte tab; again on that tab: back to the game)
       if (!this.pauseOpen()) {
@@ -1139,10 +1163,6 @@ export class HubPageComponent implements OnDestroy {
       this.emotesView()?.toggle();
     } else if (button === PAD.A && this.calling() && !this.pauseOpen()) {
       this.callView()?.yes();
-    } else if (button === PAD.A && driving && this.dock()) {
-      void this.board();
-    } else if (button === PAD.A && driving && this.onArchipel()) {
-      this.actOnPlot();
     } else if (
       button === PAD.A &&
       driving &&
@@ -1190,7 +1210,10 @@ export class HubPageComponent implements OnDestroy {
       return;
     }
     if (dock !== HOME) {
-      await this.sail(HOME);
+      if (await this.sail(HOME)) {
+        // (revenu par la mer : « Rentrer » n'a plus d'ancien endroit où ramener)
+        this.archipelFrom = null;
+      }
     } else if (this.archipel.count() > 1) {
       await this.openArchipelHome();
     } else {
@@ -1655,7 +1678,16 @@ export class HubPageComponent implements OnDestroy {
    */
   takeProposal() {
     const proposal = this.multi.takeProposal();
-    if (!proposal || this.hub.racing()) {
+    if (!proposal) {
+      return;
+    }
+    // (rien ne s'ouvre : son ami le sait)
+    const refuse = () => {
+      this.sfx.play("back");
+      this.multi.declineProposal(proposal);
+    };
+    if (this.hub.racing()) {
+      refuse();
       return;
     }
     if (proposal.game) {
@@ -1663,15 +1695,17 @@ export class HubPageComponent implements OnDestroy {
         .islandInfo()
         ?.sites.find((s) => s.id === proposal.course && s.kind === "arena");
       if (site && this.playable(site) && !this.arenaChoice()) {
+        // (prise en pleine construction : ses réglages par-dessus le jeu)
+        this.archipel.close();
         this.state.arenaGame.set(proposal.game);
         this.openArena(site);
       } else {
-        this.sfx.play("back");
+        refuse();
       }
       return;
     }
     if (!this.openLobby(proposal.course)) {
-      this.sfx.play("back");
+      refuse();
     }
   }
 
@@ -1695,6 +1729,8 @@ export class HubPageComponent implements OnDestroy {
     if (this.hub.racing()) {
       this.hub.endRace();
     }
+    // (l'île de l'hôte telle qu'elle est maintenant)
+    this.party.settle();
     this.hub.setPaused(false);
     const together = {
       setup,

@@ -25,6 +25,8 @@ export const EN_ARCHIPEL: Record<keyof typeof FR_ARCHIPEL, string> = {
   "arch.home.price": "Price",
   "arch.home.missing":
     "You need {n} more coins. Win them in races and in the island's challenges.",
+  "arch.home.unkept":
+    "This device's storage is full: the island was not bought.",
   "arch.home.buy": "Buy",
   "arch.home.sure": "Confirm",
   "arch.home.isles": "Your islands · {n} / {total}",
@@ -42,6 +44,7 @@ export const EN_ARCHIPEL: Record<keyof typeof FR_ARCHIPEL, string> = {
   "arch.tab.track": "Track",
   "arch.tab.decor": "Scenery",
   "arch.undo": "Undo",
+  "arch.undoHold": "Undo (hold: redo)",
   "arch.redo": "Redo",
   "arch.try": "Try it",
   "arch.tool.place": "Place",
@@ -253,6 +256,8 @@ export const EN_ARCHIPEL: Record<keyof typeof FR_ARCHIPEL, string> = {
   "arch.decorChosen": "Chosen scenery",
   "arch.decorNext": "Next scenery",
   "arch.variant": "Variant",
+  "arch.shapes": "Terrain shapes",
+  "arch.decorKinds": "Different kinds",
   "arch.times": "× {n}",
   "arch.sow.around": "Sow around",
   "arch.sow.trees": "{n} trees",

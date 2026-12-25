@@ -4,12 +4,19 @@
  */
 import { Decor, MAX_DECOR, clampDecor, decorRoom } from "./decor";
 import { decorInfo } from "./decor-catalog";
-import { CATALOG, LEVEL_TOP, Piece, PieceKind, variantsOf } from "./pieces";
+import {
+  CATALOG,
+  LEVEL_TOP,
+  Piece,
+  PieceKind,
+  lengthOf,
+  variantsOf,
+} from "./pieces";
 import { LandGrid, PAINTS, isEmpty, packGrid, unpackGrid } from "./paint";
 import { PLOTS } from "./plot";
 import { PLOT_SIZE } from "./plot-shape";
 import { MAX_SHAPES, SHAPES, Shape, ShapeKind, clampShape } from "./shapes";
-import { MAX_PIECES } from "./track";
+import { LINK, MAX_PIECES } from "./track";
 import { TRACK_STYLES, TrackStyle } from "./track-decks";
 
 export const ARCHIPEL_STORAGE_KEY = "retro-ng-kart.archipel";
@@ -123,18 +130,21 @@ function readPiece(value: unknown, id: number): Piece | null {
     return piece;
   }
   const link = record(one["link"]);
-  return link && placed(link) && within(link["pull"], 1, REACH)
-    ? {
-        ...piece,
-        link: {
-          x: link["x"] as number,
-          y: link["y"] as number,
-          dir: link["dir"] as number,
-          level: link["level"] as number,
-          pull: link["pull"],
-        },
-      }
-    : null;
+  if (!link || !placed(link) || !within(link["pull"], 1, REACH)) {
+    return null;
+  }
+  const joined: Piece = {
+    ...piece,
+    link: {
+      x: link["x"] as number,
+      y: link["y"] as number,
+      dir: link["dir"] as number,
+      level: link["level"] as number,
+      pull: link["pull"],
+    },
+  };
+  // (jamais plus long que ceux du jeu : la piste d'un ami se calcule en roulant)
+  return lengthOf(joined) <= LINK.max + 1 ? joined : null;
 }
 
 const SHAPE_KINDS = new Set<unknown>(SHAPES.map(({ kind }) => kind));

@@ -331,6 +331,57 @@ describe("le relief et les biomes de l'île construite", () => {
     expect(land.shapes()).toHaveLength(0);
   });
 
+  it("à la manette, Y annule, Y tenu refait ; B quitte par son Échap, une seule fois", async () => {
+    const { fixture, pad, service } = await open("relief", [hill()]);
+    const page = fixture.componentInstance;
+    const closed = vi.fn();
+    page.closed.subscribe(closed);
+    pad.service.active.set(true);
+    service.land.reliefTool.set("pick");
+    service.land.use(() => ({ x: 0, y: 0 }));
+    service.land.removeChosen();
+    expect(service.land.shapes()).toHaveLength(0);
+    const frame = () => new Promise(requestAnimationFrame);
+    pad.press(PAD.Y);
+    pad.buttons[PAD.Y] = true;
+    await frame();
+    expect(service.land.shapes()).toHaveLength(0);
+    pad.buttons[PAD.Y] = false;
+    await vi.waitFor(() => expect(service.land.shapes()).toHaveLength(1));
+    pad.buttons[PAD.Y] = true;
+    pad.press(PAD.Y);
+    await vi.waitFor(() => expect(service.land.shapes()).toHaveLength(0), 2000);
+    // (relâché après : rien de plus)
+    pad.buttons[PAD.Y] = false;
+    await frame();
+    await frame();
+    expect(service.land.shapes()).toHaveLength(0);
+
+    pad.press(PAD.B);
+    expect(closed).not.toHaveBeenCalled();
+    page.onKey({
+      key: "Escape",
+      code: "Escape",
+      isTrusted: false,
+      preventDefault: () => undefined,
+    } as KeyboardEvent);
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it("à la manette, Select court, sauf si un ami attend sa réponse", async () => {
+    const { fixture, pad, service } = await open("decor");
+    service.setTab("track");
+    await fixture.whenStable();
+    Object.assign(service, { ready: () => true });
+    const show = vi.spyOn(service, "show").mockImplementation(() => undefined);
+    fixture.componentRef.setInput("called", true);
+    pad.press(PAD.SELECT);
+    expect(show).not.toHaveBeenCalled();
+    fixture.componentRef.setInput("called", false);
+    pad.press(PAD.SELECT);
+    expect(show).toHaveBeenCalledExactlyOnceWith("race");
+  });
+
   it("à la manette, R3 passe au style de piste suivant, à la variante suivante", async () => {
     const { fixture, pad, service } = await open("decor");
     const next = vi.spyOn(service.decor, "nextVariant");
@@ -351,7 +402,7 @@ describe("le relief et les biomes de l'île construite", () => {
     const press = (key: string) =>
       page.onKey({
         key,
-        code: key,
+        code: /^\d$/.test(key) ? `Digit${key}` : key,
         isTrusted: true,
         preventDefault: () => undefined,
       } as KeyboardEvent);
@@ -465,7 +516,7 @@ describe("le relief et les biomes de l'île construite", () => {
     };
     await tap(0, 0);
     expect(play).toHaveBeenLastCalledWith("confirm");
-    expect(texts(element, ".room b")).toEqual(["1 / 300"]);
+    expect(texts(element, ".room b")).toEqual(["1 / 300", "1 / 40"]);
     // (sur la piste : non, et pourquoi)
     await tap(-256, -128);
     expect(texts(element, ".fault")).toEqual(["Trop près de la piste."]);
@@ -483,7 +534,7 @@ describe("le relief et les biomes de l'île construite", () => {
     expect(texts(element, ".settings label")[0]).toBe("Taille× 1,3");
     element.querySelector<HTMLButtonElement>(".chosen .remove").click();
     await fixture.whenStable();
-    expect(texts(element, ".room b")).toEqual(["0 / 300"]);
+    expect(texts(element, ".room b")).toEqual(["0 / 300", "0 / 40"]);
     expect(steps(service)).toBe(3);
   });
 

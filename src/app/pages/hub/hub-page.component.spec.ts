@@ -13,6 +13,7 @@ import { MenuStateService } from "../../menu/menu-state.service";
 import { SettingsService } from "../../shared/services/settings.service";
 import { DriverStats } from "../../engine/models/driverStats";
 import { landing } from "../../engine/hub/archipel/ferry";
+import { MultiService } from "../../engine/multi/multi.service";
 import { AudioService } from "../../engine/services/audio.service";
 import { CircuitService } from "../../engine/services/circuit.service";
 import { Difficulty, GameMode, Rules } from "../../engine/models/rules";
@@ -90,11 +91,14 @@ class FakeHub {
   plotHere = () => this.plot;
   ownPlots = vi.fn();
   openPlots = vi.fn(async () => true);
+  stopBuilding = vi.fn();
+  distanceToSite = (): number | null => null;
   setPlotLand = () => undefined;
   setPlotDecor = () => undefined;
   dock = (): string | null => null;
   deepVeil = signal(false);
   deepRound = signal(null);
+  raceComing = signal(false);
   shrinkHud = signal<ShrinkHud | null>(null);
   focusHud = signal<string | null>(null);
   diveHud = signal<DiveHud | null>(null);
@@ -1157,6 +1161,72 @@ describe("HubPageComponent: a game pad", () => {
     );
     await tap(PAD.SELECT);
     expect(fixture.componentInstance.pauseOpen()).toBe(false);
+  });
+
+  it("l'archipel est sur Select : A accélère, et n'ouvre rien", async () => {
+    const page = fixture.componentInstance;
+    Object.assign(page.prelude, { active: () => false });
+    const open = vi.spyOn(page.archipel, "open").mockResolvedValue(true);
+    const board = vi.spyOn(page, "board").mockResolvedValue(undefined);
+    hub.plot = 0;
+    hub.hud.update((hud) => ({ ...hud }));
+    await fixture.whenStable();
+    await tap(PAD.A);
+    expect(open).not.toHaveBeenCalled();
+    await tap(PAD.SELECT);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(page.pauseOpen()).toBe(false);
+    // (au bout du ponton : la navette)
+    hub.dock = () => "archipel-1";
+    hub.hud.update((hud) => ({ ...hud }));
+    await fixture.whenStable();
+    await tap(PAD.A);
+    expect(board).not.toHaveBeenCalled();
+    await tap(PAD.SELECT);
+    expect(board).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("un ami propose une course pendant qu'on construit : Select ou Entrée, jamais A", async () => {
+    const page = fixture.componentInstance;
+    const multi = TestBed.inject(MultiService);
+    const proposal = {
+      from: "lou",
+      name: "Lou",
+      driver: "tooney",
+      course: "archipel-1",
+      until: performance.now() + 60_000,
+    };
+    const take = vi.spyOn(multi, "takeProposal").mockReturnValue(proposal);
+    const decline = vi.spyOn(multi, "declineProposal");
+    Object.assign(page.archipel, { building: () => true });
+    multi.role.set("guest");
+    multi.proposal.set(proposal);
+    await fixture.whenStable();
+    await tap(PAD.A);
+    expect(take).not.toHaveBeenCalled();
+    await tap(PAD.SELECT);
+    expect(take).toHaveBeenCalledTimes(1);
+    // (pas l'hôte ici : aucun salon ne s'ouvre, et l'ami le sait)
+    expect(decline).toHaveBeenLastCalledWith(proposal);
+    const enter = {
+      key: "Enter",
+      isTrusted: true,
+      target: document.body,
+      preventDefault: vi.fn(),
+    };
+    multi.proposal.set(proposal);
+    await fixture.whenStable();
+    page.onKey(enter as unknown as KeyboardEvent);
+    expect(take).toHaveBeenCalledTimes(2);
+    multi.proposal.set(proposal);
+    await fixture.whenStable();
+    // (sur un bouton, Entrée est à lui)
+    page.onKey({
+      ...enter,
+      target: document.createElement("button"),
+    } as unknown as KeyboardEvent);
+    expect(take).toHaveBeenCalledTimes(2);
   });
 
   it("launches the race at its entrance with A, shown instead of Jouer", async () => {

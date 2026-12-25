@@ -66,6 +66,13 @@
     <span class="gauge"
       ><i [style.width.%]="(decor.room() / decor.limit) * 100"></i
     ></span>
+    <div class="line">
+      <span>{{ "arch.decorKinds" | t }}</span>
+      <b>{{ decor.kinds() }} / {{ decor.kindsLimit }}</b>
+    </div>
+    <span class="gauge"
+      ><i [style.width.%]="(decor.kinds() / decor.kindsLimit) * 100"></i
+    ></span>
     <p>{{ "arch.tip.decor" | t }}</p>
   </section>
 </aside>
@@ -119,7 +126,7 @@
       >{{ (decor.chosen() ? "arch.remove" : "arch.variant") | t }}</span
     >
     <span><i>L3</i>{{ "arch.tools" | t }}</span>
-    <span><i>Y</i>{{ "arch.undo" | t }}</span>
+    <span><i>Y</i>{{ "arch.undoHold" | t }}</span>
     <span><i>RS</i>{{ "arch.view" | t }}</span>
   } @else {
     <span

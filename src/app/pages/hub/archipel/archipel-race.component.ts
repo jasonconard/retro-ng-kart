@@ -10,7 +10,6 @@ import {
 } from "@angular/core";
 import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
 import { LAPS, OPPONENTS } from "../../../engine/hub/archipel/archipel-save";
-import { loadRecords } from "../../../engine/hub/race/race-rewards";
 import { DIFFICULTIES } from "../../../menu/catalog";
 import { MenuStateService } from "../../../menu/menu-state.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
@@ -96,7 +95,7 @@ export class ArchipelRaceComponent implements OnDestroy {
   });
 
   readonly best = (() => {
-    const lap = loadRecords()[this.archipel.id()]?.lap;
+    const lap = this.archipel.recordOf(this.archipel.at())?.lap;
     return lap === undefined ? null : lapText(lap);
   })();
 

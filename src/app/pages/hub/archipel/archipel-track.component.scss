@@ -167,6 +167,23 @@
 
 @include build-gauge;
 
+// (un téléphone : les styles d'abord ; la longueur et l'état sont dans la barre)
+@media #{$phone} {
+  .styles {
+    order: -1;
+  }
+  .figures,
+  .state,
+  .room .eyebrow {
+    display: none;
+  }
+}
+@media #{$landscape} {
+  .circuit .eyebrow {
+    display: none;
+  }
+}
+
 // ---- Le tiroir ----
 
 .piece {

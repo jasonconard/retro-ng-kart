@@ -657,8 +657,7 @@ export class MultiService {
   }
 
   /** « Pas maintenant »: a guest's proposal declined */
-  declineProposal() {
-    const proposal = this.proposal();
+  declineProposal(proposal = this.proposal()) {
     if (proposal) {
       this.proposal.set(null);
       this.host?.sendRace({ t: "declined" }, [proposal.from]);

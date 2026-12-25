@@ -362,7 +362,8 @@
         [class.over]="archipel.building()"
         [courseName]="proposalName()"
         [distanceOf]="distanceToSite"
-        [keys]="!isTouchScreen && !padActive() && !archipel.building()"
+        [keys]="!isTouchScreen && !padActive()"
+        [select]="padActive() && archipel.building()"
         (take)="takeProposal()"
       />
     }
@@ -390,7 +391,7 @@
       (closed)="archipel.close()"
     />
   } @else if (archipel.screen() === "build") {
-    <app-archipel-build (closed)="archipel.back()" />
+    <app-archipel-build [called]="calling()" (closed)="archipel.back()" />
   } @else if (archipel.screen() === "race") {
     <app-archipel-race
       (launched)="launchArchipel($event)"
@@ -399,7 +400,7 @@
   }
   @if (dock(); as from) {
     <!-- Au bout d'un ponton : la navette, vers l'île construite ou vers la grande -->
-    <div class="site">
+    <div class="site ferry">
       <span class="label">
         <span class="eyebrow">{{ "arch.ferry" | t }}</span>
         <b>{{
@@ -412,7 +413,7 @@
       </span>
       <button class="go" type="button" data-sfx="confirm" (click)="board()">
         @if (padActive()) {
-          <app-pad-button glyph="A" />
+          <app-pad-button glyph="Select" />
         }
         {{
           (showTouch() || padActive() ? "arch.ferry.go" : "arch.ferry.enter")
@@ -435,7 +436,7 @@
           (click)="openArchipel()"
         >
           @if (padActive()) {
-            <app-pad-button glyph="A" />
+            <app-pad-button glyph="Select" />
           }
           {{
             (showTouch() || padActive()
@@ -453,7 +454,7 @@
           (click)="proposePlot()"
         >
           @if (padActive()) {
-            <app-pad-button glyph="A" />
+            <app-pad-button glyph="Select" />
           }
           {{
             (showTouch() || padActive()

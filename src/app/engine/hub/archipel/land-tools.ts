@@ -23,6 +23,7 @@ import {
 import { LEVEL_HEIGHT } from "./pieces";
 import { type Coast, offShore, shoreDistance } from "./plot-shape";
 import {
+  MAX_SHAPES,
   Shape,
   ShapeFault,
   ShapeKind,
@@ -129,6 +130,7 @@ export function groundPoint(
 
 export class LandTools {
   readonly shapes = computed(() => this.host.save().shapes);
+  readonly limit = MAX_SHAPES;
   readonly known: Signal<ReadonlySet<Paint>>;
 
   // ---- Le relief ----

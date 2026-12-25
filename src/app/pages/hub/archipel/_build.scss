@@ -286,9 +286,13 @@ $gold-tint: rgba(255, 200, 61, 0.13);
     // (ses panneaux : ouverts par le bouton à côté d'annuler et refaire)
     .side {
       width: auto;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
     }
     .side .panel {
       display: none;
+      flex: none;
     }
     .side .panel.open {
       display: flex;
@@ -335,6 +339,8 @@ $gold-tint: rgba(255, 200, 61, 0.13);
     .side {
       top: 64px;
       right: calc(max(8px, var(--safe-right)) + 56px);
+      // (jamais sous le tiroir : le reste en glissant)
+      max-height: calc(100dvh - 180px - var(--safe-bottom));
     }
     .chosen {
       top: 68px;
@@ -372,6 +378,7 @@ $gold-tint: rgba(255, 200, 61, 0.13);
       top: calc(128px + var(--safe-top));
       right: auto;
       left: 12px;
+      max-height: calc(100dvh - 388px - var(--safe-top) - var(--safe-bottom));
     }
     .chosen {
       top: auto;

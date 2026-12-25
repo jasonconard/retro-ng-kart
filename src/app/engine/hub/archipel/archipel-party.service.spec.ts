@@ -60,6 +60,7 @@ function open() {
       chooseDecor: nothing(),
     },
     raceHud: signal<object | null>(null),
+    raceComing: signal(false),
     onArchipel: null,
     startBuilding: vi.fn(async () => true),
     stopBuilding: nothing(),
@@ -82,7 +83,7 @@ function open() {
   });
   const archipel = TestBed.inject(ArchipelService);
   archipel.attach();
-  TestBed.inject(ArchipelPartyService);
+  const party = TestBed.inject(ArchipelPartyService);
   TestBed.tick();
   const names = () => archipel.plots().map(({ name }) => name);
   /** Ces îles arrivent de l'hôte, une à une */
@@ -99,12 +100,18 @@ function open() {
     multi.role.set("none");
     TestBed.tick();
   };
-  return { multi, hub, wallet, archipel, names, receive, join, quit };
+  return { multi, hub, wallet, archipel, party, names, receive, join, quit };
 }
 
 describe("les îles d'une partie en ligne", () => {
-  beforeEach(() => localStorage.clear());
-  afterEach(() => localStorage.clear());
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    localStorage.clear();
+  });
 
   it("l'hôte envoie les siennes, puis celle qu'il change", async () => {
     const { multi, archipel } = open();
@@ -164,13 +171,89 @@ describe("les îles d'une partie en ligne", () => {
     receive([volcano, beach]);
     hub.setPlotLand.mockClear();
     receive([volcano, { ...beach, name: "Plage 2", pieces: eight() }]);
+    vi.advanceTimersByTime(1500);
     expect(names()).toEqual(["Volcan", "Plage 2"]);
     expect(hub.setPlotLand.mock.calls.map(([k]) => k)).toEqual([1]);
     expect(archipel.plots()[1].pieces).toHaveLength(eight().length);
     // (revenu après une coupure : les mêmes, rien à refaire)
     hub.setPlotLand.mockClear();
     receive([volcano, { ...beach, name: "Plage 2", pieces: eight() }]);
+    vi.advanceTimersByTime(1500);
     expect(hub.setPlotLand).not.toHaveBeenCalled();
+  });
+
+  it("l'hôte construit sans s'arrêter : montré quand il souffle, sans trop tarder", () => {
+    const { hub, names, party, receive, join } = open();
+    join("Max");
+    receive([theirs("Volcan")]);
+    hub.setPlotLand.mockClear();
+    for (const n of [1, 2, 3]) {
+      receive([theirs(`Volcan ${n}`)]);
+      vi.advanceTimersByTime(400);
+    }
+    expect(names()).toEqual(["Volcan"]);
+    vi.advanceTimersByTime(1200);
+    expect(names()).toEqual(["Volcan 3"]);
+    expect(hub.setPlotLand).toHaveBeenCalledTimes(1);
+    // (toujours en train : au plus tard au bout de quatre secondes)
+    for (let n = 0; n < 11; n++) {
+      receive([theirs(`Geyser ${n}`)]);
+      vi.advanceTimersByTime(400);
+    }
+    expect(names()[0]).toContain("Geyser");
+    // (une course part : tout de suite)
+    receive([theirs("Départ")]);
+    party.settle();
+    expect(names()).toEqual(["Départ"]);
+  });
+
+  it("l'hôte change son île pendant une course : elle attend l'arrivée", () => {
+    const { hub, names, receive, join } = open();
+    join("Max");
+    receive([theirs("Volcan")]);
+    hub.raceHud.set({});
+    TestBed.tick();
+    receive([theirs("Volcan 2")]);
+    vi.advanceTimersByTime(10_000);
+    expect(names()).toEqual(["Volcan"]);
+    hub.raceHud.set(null);
+    TestBed.tick();
+    expect(names()).toEqual(["Volcan 2"]);
+  });
+
+  it("l'hôte change son île puis part, pendant une course : ses îles à soi, d'un coup", () => {
+    const { archipel, hub, names, receive, join, quit } = open();
+    const visit = vi.spyOn(archipel, "visit");
+    join("Max");
+    receive([theirs("Volcan")]);
+    hub.raceHud.set({});
+    TestBed.tick();
+    receive([theirs("Volcan 2")]);
+    quit();
+    expect(names()).toEqual(["Volcan"]);
+    hub.raceHud.set(null);
+    TestBed.tick();
+    expect(names()).toEqual(["Chez moi", "Mon deux", "Mon trois"]);
+    expect(visit).toHaveBeenCalledTimes(1);
+  });
+
+  it("l'hôte parti, « Rejouer » : l'île reste le temps que la course revienne", () => {
+    const { hub, names, receive, join, quit } = open();
+    join("Max");
+    receive([theirs("Volcan")]);
+    hub.raceHud.set({});
+    quit();
+    hub.raceComing.set(true);
+    hub.raceHud.set(null);
+    TestBed.tick();
+    expect(names()).toEqual(["Volcan"]);
+    hub.raceHud.set({});
+    hub.raceComing.set(false);
+    TestBed.tick();
+    expect(names()).toEqual(["Volcan"]);
+    hub.raceHud.set(null);
+    TestBed.tick();
+    expect(names()).toEqual(["Chez moi", "Mon deux", "Mon trois"]);
   });
 
   it("l'hôte parti en pleine course : son île reste jusqu'à l'arrivée", () => {

@@ -17,7 +17,6 @@ import { plotRing } from "../../../engine/hub/archipel/home-camera";
 import { PLOTS, plotMiddle } from "../../../engine/hub/archipel/plot";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import { HubService } from "../../../engine/hub/hub.service";
-import { loadRecords } from "../../../engine/hub/race/race-rewards";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
@@ -76,12 +75,13 @@ export class ArchipelHomeComponent implements OnDestroy {
   readonly closed = output<void>();
 
   readonly total = PLOTS.length;
-  private readonly records = loadRecords();
 
   /** L'emplacement montré : le prochain à acheter, sinon l'île de maintenant */
   readonly picked = signal(this.archipel.next()?.at ?? this.archipel.at());
   /** Acheter, pressé une première fois : à confirmer */
   readonly asking = signal(false);
+  /** L'achat n'a pas pu être gardé sur l'appareil : rien n'est payé */
+  readonly unkept = signal(false);
 
   readonly size = signal({ width: 0, height: 0 });
   /** L'image mesurée : les emplacements y sont à leur place */
@@ -203,6 +203,7 @@ export class ArchipelHomeComponent implements OnDestroy {
   pick(at: number) {
     this.picked.set(at);
     this.asking.set(false);
+    this.unkept.set(false);
     this.sfx.play("move");
   }
 
@@ -218,7 +219,9 @@ export class ArchipelHomeComponent implements OnDestroy {
       return;
     }
     this.asking.set(false);
-    if (this.archipel.buy()) {
+    const bought = this.archipel.buy();
+    this.unkept.set(!bought);
+    if (bought) {
       this.picked.set(at);
       this.hub.playCoins();
       afterNextRender(() => this.focus(".chosen .gold"), {
@@ -272,11 +275,7 @@ export class ArchipelHomeComponent implements OnDestroy {
     if (plot.pieces.length === 0) {
       return this.i18n.t("arch.home.bare");
     }
-    // (chez un ami : ses records à soi, sur ses îles à soi)
-    const lap =
-      this.archipel.host() === null
-        ? this.records[PLOTS[at].id]?.lap
-        : undefined;
+    const lap = this.archipel.recordOf(at)?.lap;
     return lap === undefined
       ? plot.circuit
       : `${plot.circuit} · ${lapText(lap)}`;

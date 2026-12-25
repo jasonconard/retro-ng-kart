@@ -165,6 +165,9 @@
             {{ "arch.home.missing" | t: { n: it.missing } }}
           </p>
         } @else if (it.open) {
+          @if (unkept()) {
+            <p class="missing" role="alert">{{ "arch.home.unkept" | t }}</p>
+          }
           <button
             class="gold"
             type="button"

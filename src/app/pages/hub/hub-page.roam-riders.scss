@@ -534,8 +534,32 @@ $top-radius: 12px;
     --power-name-shift: -50%;
   }
   // (no site's pill: its kind and its name are the bar's, top left)
-  .site {
+  .site:not(.plot, .ferry) {
     display: none;
+  }
+  // L'archipel : ses boutons seuls, sous la barre, loin de ceux de la conduite
+  .site.plot,
+  .site.ferry {
+    top: calc(#{$under-bar} + 8px);
+    // (debout, la mini-carte prend la place : dessous)
+    @media (orientation: portrait) {
+      top: calc(#{$under-bar} + var(--map) + 14px);
+    }
+    bottom: auto;
+    flex-wrap: nowrap;
+    max-width: calc(100% - 24px);
+    min-height: 0;
+    padding: 5px;
+
+    .label {
+      display: none;
+    }
+    .go {
+      height: 44px;
+      padding: 0 16px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
   }
   .play {
     border: 2px solid #8b5cf6;

@@ -48,6 +48,8 @@
           {{ "online.call.yes" | t }}
           @if (keys()) {
             <kbd>{{ "online.call.enter" | t }}</kbd>
+          } @else if (select()) {
+            <app-pad-button glyph="Select" />
           }
         </button>
         <button class="no" type="button" data-sfx="back" (click)="no()">
@@ -110,6 +112,8 @@
         {{ "online.proposal.yes" | t }}
         @if (keys()) {
           <kbd>{{ "online.call.enter" | t }}</kbd>
+        } @else if (select()) {
+          <app-pad-button glyph="Select" />
         }
       </button>
       <button class="no" type="button" data-sfx="back" (click)="no()">

@@ -3,6 +3,7 @@
 // L'onglet Relief : le panneau d'une forme ou du pinceau, les vignettes dessinées
 
 @include build-land;
+@include build-gauge;
 
 .vignette svg {
   width: u(120);
@@ -16,5 +17,12 @@
   .vignette svg {
     width: 72px;
     height: 100%;
+  }
+}
+
+// (couché, la jauge tient sous les réglages)
+@media #{$landscape} {
+  .room .eyebrow {
+    display: none;
   }
 }

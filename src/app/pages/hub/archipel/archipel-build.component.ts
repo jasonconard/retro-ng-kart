@@ -6,6 +6,7 @@ import {
   afterNextRender,
   computed,
   inject,
+  input,
   output,
   signal,
   viewChild,
@@ -36,6 +37,8 @@ const SLIDE = 8;
 const PAN_PACE = 620;
 const TURN_PACE = 95;
 const ZOOM_PACE = 1.6;
+/** Y tenu si longtemps (ms) à la manette : refaire, au lieu d'annuler */
+const REDO_HOLD = 450;
 
 /** Les touches d'un curseur : à lui tant qu'il a la main */
 const DIAL_KEYS = new Set([
@@ -89,6 +92,8 @@ export class ArchipelBuildComponent {
   private readonly sfx = inject(MenuSfxService);
 
   readonly closed = output<void>();
+  /** Un ami propose une course, sa carte par-dessus : Select lui répond (hub-page) */
+  readonly called = input(false);
 
   private readonly sky = viewChild.required<ElementRef<HTMLElement>>("sky");
   private readonly panel = viewChild.required<BuildPanel>(BuildPanel);
@@ -138,6 +143,8 @@ export class ArchipelBuildComponent {
   private hand: Finger | null = null;
   /** Le bouton A tenu par l'outil, sous le viseur */
   private padHeld = false;
+  /** Y pressé, depuis quand (0 : non) : lâché tôt, annuler ; tenu, refaire */
+  private padUndo = 0;
   private readonly keys = new Set<string>();
   private readonly at = { x: 0, y: 0 };
   private frame = 0;
@@ -248,6 +255,15 @@ export class ArchipelBuildComponent {
     if (this.padHeld && !pad?.buttons[PAD.A]) {
       this.padHeld = false;
       this.archipel.release();
+    }
+    if (this.padUndo) {
+      if (!pad?.buttons[PAD.Y]) {
+        this.padUndo = 0;
+        this.undo();
+      } else if (performance.now() - this.padUndo > REDO_HOLD) {
+        this.padUndo = 0;
+        this.redo();
+      }
     }
     const right =
       held("ArrowRight", "KeyD") - held("ArrowLeft", "KeyA") + (pad?.lx ?? 0);
@@ -537,9 +553,13 @@ export class ArchipelBuildComponent {
   }
 
   onKey(event: KeyboardEvent) {
-    // (la manette envoie aussi des touches : ici, ses boutons ont leur propre rôle)
+    // (la manette envoie aussi des touches : ici, ses boutons ont leur propre rôle, sauf
+    // B, son Échap ; quitter sur le bouton même laisserait cet Échap à la page dessous)
     if (!event.isTrusted) {
       event.preventDefault();
+      if (event.key === "Escape") {
+        this.leave();
+      }
       return;
     }
     if (event.target instanceof HTMLInputElement) {
@@ -563,6 +583,15 @@ export class ArchipelBuildComponent {
         } else {
           this.undo();
         }
+      }
+      return;
+    }
+    // (les chiffres par leur place : sur un clavier français, le haut écrit & é " ')
+    const digit = /^(?:Digit|Numpad)([1-4])$/.exec(event.code)?.[1];
+    if (digit) {
+      event.preventDefault();
+      if (!event.repeat) {
+        this.panel().setTool(Number(digit) - 1);
       }
       return;
     }
@@ -617,11 +646,6 @@ export class ArchipelBuildComponent {
       case "delete":
       case "backspace":
         return once(() => this.panel().remove());
-      case "1":
-      case "2":
-      case "3":
-      case "4":
-        return once(() => this.panel().setTool(Number(key) - 1));
       default:
         return false;
     }
@@ -649,14 +673,11 @@ export class ArchipelBuildComponent {
         }
         return;
       }
-      case PAD.B:
-        this.leave();
-        return;
       case PAD.X:
         this.adjust((panel) => panel.turn());
         return;
       case PAD.Y:
-        this.undo();
+        this.padUndo = performance.now();
         return;
       case PAD.UP:
         this.adjust((panel) => panel.raise(1));
@@ -697,7 +718,9 @@ export class ArchipelBuildComponent {
         this.try();
         return;
       case PAD.SELECT:
-        this.race();
+        if (!this.called()) {
+          this.race();
+        }
     }
   }
 }

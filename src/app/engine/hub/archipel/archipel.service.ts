@@ -5,7 +5,12 @@ import { CarnetService } from "../carnet/carnet.service";
 import { ChallengeService } from "../challenges/challenge.service";
 import { HubService } from "../hub.service";
 import { lineLevel } from "../race/hub-race-data";
-import { forgetRecord } from "../race/race-rewards";
+import {
+  RaceRecord,
+  loadRecords,
+  onTrack,
+  signRecord,
+} from "../race/race-rewards";
 import {
   ARCHIPEL_BACKUP_KEY,
   ARCHIPEL_STORAGE_KEY,
@@ -44,6 +49,7 @@ import {
   placeFault,
   runsOf,
   snap,
+  trackKey,
   trackPath,
   turnedAbout,
 } from "./track";
@@ -393,13 +399,19 @@ export class ArchipelService {
   /** Le prochain emplacement payé : une île neuve, à soi ; false : pas assez de pièces */
   buy(): boolean {
     const next = this.next();
-    if (!next || next.missing > 0 || !this.challenges.spend(next.price)) {
+    if (!next || next.missing > 0) {
       return false;
     }
     const plot = newPlot(this.nameAt(next.at));
+    const before = this.plots();
+    this.owned.set([...before, plot]);
+    // (l'île d'abord : jamais payée sans être gardée)
+    if (!this.save() || !this.challenges.spend(next.price)) {
+      this.owned.set(before);
+      this.save();
+      return false;
+    }
     this.plans.push(planOf(next.at, plot));
-    this.owned.set([...this.plots(), plot]);
-    this.save();
     this.hub.setPlotLand(next.at, this.plans[next.at], false);
     this.hub.setPlotDecor(next.at, plot.decor);
     this.hub.ownPlots(this.count());
@@ -425,6 +437,11 @@ export class ArchipelService {
       this.host() !== null ||
       !(await this.hub.startBuilding(this.pieces()))
     ) {
+      return false;
+    }
+    // (ses îles à lui, arrivées pendant l'attente)
+    if (this.host() !== null) {
+      this.hub.stopBuilding();
       return false;
     }
     this.fromHome = fromHome;
@@ -868,8 +885,8 @@ export class ArchipelService {
     const { pieces, style } = build;
     const moved = pieces !== this.pieces();
     if (moved) {
-      // (une autre piste : ses temps ne valent plus)
-      forgetRecord(this.id());
+      // (une autre piste : ses temps ne valent plus, sauf si elle redevient la même)
+      signRecord(this.id(), trackKey(this.pieces()));
     }
     const track = moved || style !== this.style();
     this.update(build as Partial<PlotSave>);
@@ -906,9 +923,10 @@ export class ArchipelService {
     this.save();
   }
 
-  private save() {
+  /** false : rien n'a pu être gardé sur l'appareil */
+  private save(): boolean {
     if (this.home) {
-      return;
+      return false;
     }
     this.saved.set(this.plots());
     try {
@@ -920,9 +938,25 @@ export class ArchipelService {
         this.unread = false;
       }
       localStorage.setItem(ARCHIPEL_STORAGE_KEY, writeArchipel(this.plots()));
+      return true;
     } catch {
       // (pas de stockage : gardé le temps de la page)
+      return false;
     }
+  }
+
+  /** Le tracé d'une de ses pistes (son `id`), pour ses temps */
+  trackOf(id: string): string {
+    const at = PLOTS.findIndex((plot) => plot.id === id);
+    return trackKey(this.plots()[at]?.pieces ?? []);
+  }
+
+  /** Ses temps sur sa piste telle qu'elle est ; chez un ami, aucun */
+  recordOf(at: number): RaceRecord | undefined {
+    const { id } = PLOTS[at];
+    return this.host() === null
+      ? onTrack(loadRecords()[id], this.trackOf(id))
+      : undefined;
   }
 
   /** « Île n° 2 » */

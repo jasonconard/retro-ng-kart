@@ -1646,6 +1646,8 @@ export class HubService implements HubDebugHost {
   /** The race's volcano erupting (Jungle Volcanique's: world/volcano.ts) */
   private volcano: Volcano | null = null;
   private raceStarting = false;
+  /** Une course se prépare (raceHud encore vide), « Rejouer » compris */
+  readonly raceComing = signal(false);
   /** Its dome (and the last one, sinking back), its magnet carrying the karts back */
   private dome: HubDome | null = null;
   private oldDome: HubDome | null = null;
@@ -11118,6 +11120,7 @@ export class HubService implements HubDebugHost {
     if (!deep) {
       this.leaveDeep();
     }
+    this.raceComing.set(true);
     try {
       const [x0, y0, x1, y1] = course.box;
       // (Wukong's models, loaded once: drawn as the fight is made)
@@ -11781,6 +11784,7 @@ export class HubService implements HubDebugHost {
       return false;
     } finally {
       this.raceStarting = false;
+      this.raceComing.set(false);
     }
   }
 
@@ -11848,23 +11852,29 @@ export class HubService implements HubDebugHost {
     const { course, rules } = race;
     const back = this.raceReturn;
     const dived = this.cityReturn;
+    // (levé avant de ranger la course : l'île d'un ami parti disparaîtrait entre les deux)
+    this.raceComing.set(true);
     this.clearRace();
     // (battu sous la mer : à la surface le temps que le combat se prépare)
     if (race instanceof HubBossFight) {
       this.racerService.resetHeight(this.player);
     }
-    let started: boolean;
-    if (race instanceof HubBossFight) {
-      // (the debug's arena made where the kart was: the same again)
-      started = await this.startBoss(
-        race.arena.id,
-        false,
-        this.bossArenas.includes(race.arena) ? null : race.arena
-      );
-    } else if (race instanceof HubBattle) {
-      started = await this.startBattle(race.arena.id, rules);
-    } else {
-      started = await this.startRace(course.id, rules);
+    let started = false;
+    try {
+      if (race instanceof HubBossFight) {
+        // (the debug's arena made where the kart was: the same again)
+        started = await this.startBoss(
+          race.arena.id,
+          false,
+          this.bossArenas.includes(race.arena) ? null : race.arena
+        );
+      } else if (race instanceof HubBattle) {
+        started = await this.startBattle(race.arena.id, rules);
+      } else {
+        started = await this.startRace(course.id, rules);
+      }
+    } finally {
+      this.raceComing.set(false);
     }
     // (still back where the first one was launched from)
     if (started && back) {

@@ -206,6 +206,12 @@ describe("l'enregistrement d'une île", () => {
       { ...good, level: 9 },
       { ...good, kind: "link" },
       { ...good, kind: "link", link: { x: 0, y: 0, dir: 0, level: 0 } },
+      // (un raccord plus long que tous ceux du jeu)
+      {
+        ...good,
+        kind: "link",
+        link: { x: good.x + 900, y: good.y, dir: 0, level: 0, pull: 600 },
+      },
       null,
       "droite",
     ];
