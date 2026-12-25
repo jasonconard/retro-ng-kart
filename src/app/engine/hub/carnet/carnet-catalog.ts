@@ -1554,6 +1554,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: 230,
     apart: true,
   },
+  // Le Grand Barrage des castors (dam/) : trouvé au pied de la rampe de l'ouest
+  {
+    id: "grand-barrage",
+    name: "Le Grand Barrage",
+    region: "nord",
+    biome: "forest",
+    description:
+      "Quatre mille rondins, aucun clou, et des castors grands comme des granges. L'un dort, l'autre fait des claques dans l'eau, le troisième taille des crayons ; le barrage, lui, tient par politesse.",
+    points: [p(6860, 7620)],
+    radius: 190,
+    apart: true,
+  },
 ];
 
 // ---- The wildlife ----

@@ -2,6 +2,7 @@ import type { Racer } from "../../models/racer";
 import { BLACK_BOX } from "../eastcoast/cargo-layout";
 import { HOARD } from "../canopy/canopy-layout";
 import { HARE } from "../orrery/orrery-layout";
+import { LARDER } from "../dam/dam-layout";
 import { HOWLER } from "../ixcalune/ixcalune-layout";
 import { LETTERBOX, onMap as onRelay, wayOf } from "../relay/relay-layout";
 import { SHRINK_FITS, TINY_WORLD as S } from "./shrink";
@@ -353,6 +354,27 @@ export const NOOKS: readonly Nook[] = [
       v: 51,
       coins: 80,
       name: "Un morceau de Lune (au lait cru)",
+    },
+  },
+  // (dans la berge de l'étang du Grand Barrage, dam/dam-layout.ts)
+  {
+    ...BURROW,
+    id: "terrier-barrage",
+    name: "Le garde-manger des castors",
+    nameEn: "The Beavers' Larder",
+    look: "terre",
+    biome: "forest",
+    x: LARDER.x,
+    y: LARDER.y,
+    way: LARDER.way,
+    base: LARDER.base,
+    tilt: [0, 0],
+    path: burrow(6),
+    treasure: {
+      u: 0,
+      v: 51,
+      coins: 80,
+      name: "Le tout premier crayon de Maître Quenotte",
     },
   },
 ];

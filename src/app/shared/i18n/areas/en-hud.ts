@@ -493,6 +493,12 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.orrery.star": "Star {done} of {all}, {left} s left",
   "hud.orrery.all": "The whole Big Saucepan is shining!",
   "hud.orrery.dark": "The stars have gone dark",
+  "hud.place.dam": "The Beavers' Great Dam",
+  "hud.dam.eyebrow": "The Great Slide",
+  "hud.dam.start": "Onto the target, in under {limit} s!",
+  "hud.dam.won": "Right in the sawdust: {time} s!",
+  "hud.dam.late": "Clean landing, but {time} s: make it {limit}",
+  "hud.dam.missed": "Off the target",
   "hud.place.grotto": "The Sunken Grotto",
   "hud.place.fair": "The Thousand Bulbs Fair",
   "hud.fair.aboard":

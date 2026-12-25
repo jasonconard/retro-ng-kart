@@ -600,6 +600,10 @@ import { orreryNpcs } from "./orrery/orrery-folk";
 import { ORRERY_GRASSLESS, STARS } from "./orrery/orrery-layout";
 import { STAR_PRIZE } from "./orrery/orrery-round";
 import { CHIME_PRIZE } from "./canopy/canopy-round";
+import { Dam } from "./dam/dam";
+import { damNpcs } from "./dam/dam-folk";
+import { damDecks, damGrassless } from "./dam/dam-layout";
+import { RUN_TIME, SLIDE_PRIZE, SLIDE_TOLD } from "./dam/dam-run";
 import {
   WORM_GRASSLESS,
   inSandworm,
@@ -1904,6 +1908,7 @@ export class HubService implements HubDebugHost {
                 ...brumevaseDecks(),
                 ...golfDecks(),
                 ...canopyDecks(),
+                ...damDecks(),
               ]
             : []),
         ],
@@ -2021,6 +2026,7 @@ export class HubService implements HubDebugHost {
         (this.sandwormView !== null && sandwormBlocks(racer, x, y)) ||
         this.canopy.blocks(racer, x, y) ||
         this.orrery.blocks(racer, x, y) ||
+        this.dam.blocks(racer, x, y) ||
         (this.grottoView !== null && grottoBlocks(racer, x, y)) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
         this.tiny.blocks(racer, x, y) ||
@@ -2724,6 +2730,7 @@ export class HubService implements HubDebugHost {
     this.eastCoast.dispose();
     this.canopy.dispose();
     this.orrery.dispose();
+    this.dam.dispose();
     this.grottoView?.dispose();
     this.grottoView = null;
     this.spectralView?.dispose();
@@ -3098,6 +3105,7 @@ export class HubService implements HubDebugHost {
               ...BLACK_GRASSLESS,
               ...canopyGrassless(),
               ...ORRERY_GRASSLESS,
+              ...damGrassless(),
             ]
           : [],
     });
@@ -3203,6 +3211,7 @@ export class HubService implements HubDebugHost {
       );
       this.canopy.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.orrery.build(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.dam.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.grottoView = new GrottoView(
         scene,
         farScene,
@@ -3469,6 +3478,7 @@ export class HubService implements HubDebugHost {
     this.sandwormTick(player);
     this.canopyTick(player);
     this.orreryTick(player);
+    this.damTick(player);
     this.nookTick(player);
     this.tinyTick(player);
     this.nudge(player, this.oldTree.tick(player));
@@ -4274,6 +4284,8 @@ export class HubService implements HubDebugHost {
   private readonly canopy = new Canopy();
   /** Le Grand Planétaire du Bout du Monde (orrery/) */
   private readonly orrery = new Orrery();
+  /** Le Grand Barrage des castors (dam/) */
+  private readonly dam = new Dam();
   /** La Grotte engloutie (grotto/) */
   private grottoView: GrottoView | null = null;
   private debugObsidian = false;
@@ -5161,6 +5173,35 @@ export class HubService implements HubDebugHost {
       this.onClimbTreasure?.(
         this.i18n.language() === "en" ? STAR_PRIZE.nameEn : STAR_PRIZE.name,
         STAR_PRIZE.coins
+      );
+    }
+  }
+
+  /** Le Grand Barrage : la gouttière qui entraîne, la Grande Glissade et sa prime */
+  private damTick(player: Racer) {
+    if (!this.dam.on || this.race || this.challengeMarks !== null) {
+      return;
+    }
+    const event = this.dam.tick(player, this.drivers.getCarMaxSpeed(player));
+    if (!event) {
+      return;
+    }
+    this.notices.push({
+      kind: "hint",
+      eyebrow: this.i18n.t("hud.dam.eyebrow"),
+      name: this.i18n.t(SLIDE_TOLD[event], {
+        time: this.dam.run.seconds,
+        limit: RUN_TIME / 60,
+      }),
+      waiting: this.i18n.t("hud.dam.eyebrow"),
+    });
+    if (event === "part" || event === "gagne") {
+      this.playGame(event === "gagne" ? "course-public" : "course-porte");
+    }
+    if (event === "gagne" && this.climbFinds.claim(SLIDE_PRIZE.id)) {
+      this.onClimbTreasure?.(
+        this.i18n.language() === "en" ? SLIDE_PRIZE.nameEn : SLIDE_PRIZE.name,
+        SLIDE_PRIZE.coins
       );
     }
   }
@@ -6674,6 +6715,9 @@ export class HubService implements HubDebugHost {
           (this.orrery.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.orrery")
             : null) ??
+          (this.dam.inside(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.dam")
+            : null) ??
           this.oldTree.zoneName(this.i18n.language() === "en") ??
           this.sanctuary.zoneName(this.i18n.language() === "en") ??
           (this.fair.inside ? this.i18n.t("hud.place.fair") : null) ??
@@ -7011,6 +7055,7 @@ export class HubService implements HubDebugHost {
                 ...cargoNpcs(),
                 ...blackNpcs(),
                 ...canopyNpcs(),
+                ...damNpcs(),
                 ...relayNpcs(),
                 ...orreryNpcs(),
               ]
@@ -7294,6 +7339,12 @@ export class HubService implements HubDebugHost {
         -this.camera.position.y,
         this.camera.quaternion
       );
+      this.dam.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
+      );
       this.canyonView?.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
@@ -7571,6 +7622,7 @@ export class HubService implements HubDebugHost {
       camera.position.y = obj.position.y + behind * size * sin * view;
       // (never inside a marked wall's rock, the kart with its back to it)
       this.kartClimb.keepCamera({ x, y, h: ground }, camera.position);
+      this.dam.keepCamera({ x, y, h: ground }, camera.position);
       camera.position.z =
         Math.max(
           // (player.z ne change jamais : c'est lui, à la taille du kart)

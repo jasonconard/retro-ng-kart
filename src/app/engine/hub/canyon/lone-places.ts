@@ -83,4 +83,10 @@ export const LONE_PLACES: Readonly<Record<string, LonePlace | undefined>> = {
     at: [20_440, 1716, 112, 287],
     lent: "hubDebug.rapetisser() pour le trou du lièvre de Lune",
   },
+  // (au bout du sentier du dojo, la rampe de l'ouest et le barrage devant)
+  barrage: {
+    name: "Le Grand Barrage des castors",
+    at: [6782, 7612, 74, 108],
+    lent: "hubDebug.rapetisser() pour le garde-manger de la berge",
+  },
 };
