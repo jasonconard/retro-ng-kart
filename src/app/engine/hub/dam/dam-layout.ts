@@ -257,7 +257,25 @@ export const PLAN = round(
 export const TRESTLE = [-9, 0, 9].map((d) =>
   round({ x: chief.x - 34 + d, y: chief.y + 20, r: 4.5 }, LOW + 10)
 );
-const ROUNDS = [SLEEPER, SLAPPER, GNAWER, TREE, BED, TABLE, PLAN, ...TRESTLE];
+/** La tête de celui de l'eau dépasse de son rond : il regarde la hutte (dam-models.ts SLAP) */
+const nose = Math.atan2(HUT.y - SLAPPER.y, HUT.x + 200 - SLAPPER.x);
+const SLAPPER_HEAD: Round = {
+  x: SLAPPER.x + Math.cos(nose) * 28,
+  y: SLAPPER.y + Math.sin(nose) * 28,
+  r: 9,
+  top: HIGH + 24,
+};
+const ROUNDS = [
+  SLAPPER_HEAD,
+  SLEEPER,
+  SLAPPER,
+  GNAWER,
+  TREE,
+  BED,
+  TABLE,
+  PLAN,
+  ...TRESTLE,
+];
 
 /** Quelque chose de plein, à cette hauteur ? */
 export function damSolid(x: number, y: number, h: number): boolean {

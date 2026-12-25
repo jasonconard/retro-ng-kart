@@ -272,6 +272,13 @@ const POSTS: Post[] = [
 const SOLIDS = new Solids(
   [
     ...WING_BARS,
+    // (le tas de sable que le nez a poussé devant lui)
+    bar(
+      [NOSE_TIP[0] + 6, NOSE_TIP[1] - 18],
+      [NOSE_TIP[0] + 6, NOSE_TIP[1] + 24],
+      7,
+      CARGO_LEVEL + 8
+    ),
     ...CAMP.logs.map(([u, v, turn]) =>
       bar(
         [u - Math.cos(turn) * 8, v - Math.sin(turn) * 8],

@@ -189,6 +189,8 @@ const POSTS: readonly (readonly [number, number, number, number])[] = [
   ...CANOPY_LEGS.map(([u, v]) => [u, v, 1.8, CANOPY.tall] as const),
   ...MILLS.map(([u, v]) => [u, v, 3.4, MILL_TALL] as const),
   ...TABLES.map(([u, v]) => [u, v, 2.4, 6] as const),
+  // (la pile de pneus, au bout de la station)
+  [-187, -190, 3, 7],
   ...WINDS.map((one) => [...sockAt(one), 1, SOCK.tall] as const),
 ];
 
