@@ -12,6 +12,7 @@ import { toriisDecks } from "./torii/torii-layout";
 import { cargoDecks } from "./eastcoast/cargo-layout";
 import { sandwormDecks } from "./sandworm/sandworm-layout";
 import { canopyDecks } from "./canopy/canopy-layout";
+import { orreryDecks } from "./orrery/orrery-layout";
 import { shipDeck } from "./boss/ghost-ship";
 import { lighthouseDecks } from "./islets/islets";
 import { LAVA_GROUND } from "./progression/obsidian";
@@ -307,6 +308,8 @@ export class TunnelTerrain implements TerrainProvider {
                     ...cargoDecks(),
                     ...sandwormDecks(),
                     ...canopyDecks(),
+                    // (dessinés par orrery/orrery-view.ts)
+                    ...orreryDecks(),
                   ]
                 : []),
             ]

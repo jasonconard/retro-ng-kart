@@ -1,6 +1,7 @@
 import { FAIR } from "../../fair/fair-layout";
 import { CARGO } from "../../eastcoast/cargo-layout";
 import { ORGAN } from "../../eastcoast/black-layout";
+import { SUN } from "../../orrery/orrery-layout";
 import { CANOPY } from "../../canopy/canopy-layout";
 import { DISC, IXCALUNE } from "../../ixcalune/ixcalune-layout";
 import { climbNpcs } from "../../progression/climb-folk";
@@ -89,6 +90,7 @@ export function takenSpots(arenas: {
     { x: CARGO.x, y: CARGO.y, r: 340, what: "Le Pélican posé" },
     { x: ORGAN.x, y: ORGAN.y, r: 80, what: "L'Orgue de la Côte noire" },
     { x: CANOPY.x + 60, y: CANOPY.y, r: 480, what: "Hautebranche" },
+    { x: SUN.x, y: SUN.y, r: 440, what: "Le Grand Planétaire" },
     {
       ...TREE_CLEARING,
       what: OLD_TREE.name,

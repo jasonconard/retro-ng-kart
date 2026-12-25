@@ -1,0 +1,13 @@
+[{"place": "planetaire", "eye": [20330, 2230, 420], "look": [20310, 1560, 110], "out": "haut.png", "fov": 60, "res": [1400, 900]},
+{"place": "planetaire", "eye": [20500, 1760, 124], "look": [20300, 1580, 138], "out": "arrivee.png", "fov": 80},
+{"place": "planetaire", "eye": [20380, 1536, 122], "look": [20440, 1420, 150], "out": "coupole.png", "fov": 85},
+{"place": "planetaire", "eye": [20440, 1450, 121], "look": [20440, 1380, 126], "out": "dedans.png", "fov": 95},
+{"place": "planetaire", "eye": [20340, 1700, 122], "look": [20200, 1650, 128], "out": "cadran.png", "fov": 90},
+{"place": "planetaire", "eye": [20110, 1500, 160], "look": [20260, 1660, 135], "out": "anneau.png", "fov": 80},
+{"place": "planetaire", "eye": [20090, 1580, 122], "look": [20030, 1480, 118], "out": "camp.png", "fov": 80},
+{"place": "planetaire", "eye": [20400, 1616, 124], "look": [20600, 1560, 124], "out": "piste.png", "fov": 80},
+{"place": "planetaire", "eye": [20830, 1420, 90], "look": [20590, 1560, 122], "out": "reception.png", "fov": 80},
+{"place": "planetaire", "eye": [20360, 1000, 60], "look": [20370, 1450, 130], "out": "mer.png", "fov": 70},
+{"place": "planetaire", "eye": [19870, 1610, 135], "look": [19780, 1550, 112], "out": "cratere.png", "fov": 80},
+{"place": "planetaire", "eye": [20380, 2060, 300], "look": [20330, 1540, 110], "out": "carnet.png", "fov": 60, "res": [1280, 720]},
+{"place": "planetaireloin", "eye": [21500, 2250, 420], "look": [20350, 1550, 150], "out": "loin.png", "fov": 50}]

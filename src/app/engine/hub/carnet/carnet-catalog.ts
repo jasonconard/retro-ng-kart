@@ -1530,6 +1530,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: 190,
     apart: true,
   },
+  // Le Grand Planétaire du Bout du Monde (orrery/) : trouvé au pied de son anneau
+  {
+    id: "grand-planetaire",
+    name: "Le Grand Planétaire",
+    region: "montagne",
+    biome: "rock",
+    description:
+      "Au bout du bout de la montagne, une lunette grande comme un clocher regarde le ciel pendant que les planètes tournent dehors. Les astronomes dorment le jour, comptent la nuit, et perdent toujours le compte vers quatre mille.",
+    points: [p(20_420, 1690)],
+    radius: 230,
+    apart: true,
+  },
 ];
 
 // ---- The wildlife ----

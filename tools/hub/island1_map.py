@@ -88,6 +88,7 @@ import brumevase
 import giants_golf
 import east_coast
 import canopy_village
+import north_orrery
 import ixcalune
 import sandworm
 import jungle_floor
@@ -4760,6 +4761,19 @@ def export(data, out_dir, holes=()):
         road_styles.append(style)
         house_ways.append(pts)
     fin["glow_layers"].append(canopy_village.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # Le Grand Planétaire du Bout du Monde (north_orrery.py : sa terrasse taillée dans le cap
+    # rocheux du nord, ses pistes, ses cratères de météorites et la lande autour ; après tout le
+    # reste, son propre aléatoire : la coupole, les planètes et l'anneau sont posés par le jeu)
+    orrery = north_orrery.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                                HEIGHT_UNIT, SEED + 40000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (orrery[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                           "props"))
+    for pts, half, style in orrery["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(north_orrery.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,

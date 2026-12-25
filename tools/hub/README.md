@@ -3666,6 +3666,21 @@ The plane, the arches, the lighthouse, the great organ and the geysers are the g
 
 `check_island.py` runs its `check`: the yard, the pools, the trails dry, clear, gentle.
 
+### The World's End Orrery (`north_orrery.py`)
+
+- SEED + 40000, after Highbough, on the bare headland of the north (20250, 1660; the notebook's
+  `grand-planetaire`): the terrace levelled at 112 px, the runway's landing below it at 76 px, five
+  craters, three earth trails (east to the pirates' cove, south over the pass to the watchtower's
+  road, the short way back up from the landing).
+- Round it, to 930 px: moor in patches after a noise, bouquets, twisted pines, cairns, dry-stone
+  walls, sheep, ibexes, hares and foxes. Nothing solid on the terrace, the trails or the flight.
+- `orrery-ground.json` (`src/app/engine/hub/orrery/`): every place, read by the game too (dome,
+  planets, ring and runway are the game's). Its trails, craters and parapet are worked out by
+  `design/planetaire/chemins.py` on an island WITHOUT the orrery (`ILE=<folder>`).
+- `light`: one more light of the glow map.
+
+`check_island.py` runs its `check`: the terrace level, the trails dry, clear, gentle and joined.
+
 ### The jungle's undergrowth (`jungle_floor.py`)
 
 `sow` (SEED + 34500), the last of the props: uneven bouquets over the whole jungle, a slow noise

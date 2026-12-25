@@ -484,6 +484,11 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.canopy.bell": "Bell {done} of {all}, {left} s left",
   "hud.canopy.all": "All seven bells ring together!",
   "hud.canopy.silent": "The bells have fallen silent",
+  "hud.place.orrery": "The Great Orrery at the World's End",
+  "hud.orrery.eyebrow": "The Big Saucepan",
+  "hud.orrery.star": "Star {done} of {all}, {left} s left",
+  "hud.orrery.all": "The whole Big Saucepan is shining!",
+  "hud.orrery.dark": "The stars have gone dark",
   "hud.place.grotto": "The Sunken Grotto",
   "hud.place.fair": "The Thousand Bulbs Fair",
   "hud.fair.aboard":
