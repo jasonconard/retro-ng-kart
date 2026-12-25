@@ -1554,6 +1554,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     radius: 190,
     apart: true,
   },
+  // La Plage du Château de sable (beach/) : trouvée devant la rampe du château
+  {
+    id: "chateau-de-sable",
+    name: "La Plage du Château de sable",
+    region: "desert",
+    biome: "beach",
+    description:
+      "Un château de sable qu'un enfant très, très grand a laissé là pour aller goûter. Le seau, le râteau et la pelle attendent toujours ; la marée aussi, par politesse.",
+    points: [p(17_108, 18_688)],
+    radius: 190,
+    apart: true,
+  },
 ];
 
 // ---- The wildlife ----

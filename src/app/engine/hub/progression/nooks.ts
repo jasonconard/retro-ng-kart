@@ -2,6 +2,7 @@ import type { Racer } from "../../models/racer";
 import { BLACK_BOX } from "../eastcoast/cargo-layout";
 import { HOARD } from "../canopy/canopy-layout";
 import { LARDER } from "../dam/dam-layout";
+import { SHELL } from "../beach/beach-layout";
 import { HOWLER } from "../ixcalune/ixcalune-layout";
 import { LETTERBOX, onMap as onRelay, wayOf } from "../relay/relay-layout";
 import { SHRINK_FITS, TINY_WORLD as S } from "./shrink";
@@ -353,6 +354,27 @@ export const NOOKS: readonly Nook[] = [
       v: 51,
       coins: 80,
       name: "Le tout premier crayon de Maître Quenotte",
+    },
+  },
+  // (dans le grand coquillage de la Plage du Château de sable, beach/beach-layout.ts)
+  {
+    ...BURROW,
+    id: "terrier-plage",
+    name: "La loge du bernard-l'ermite",
+    nameEn: "The Hermit Crab's Lodge",
+    look: "sable",
+    biome: "beach",
+    x: SHELL.x,
+    y: SHELL.y,
+    way: SHELL.way,
+    base: SHELL.base,
+    tilt: [0, 0],
+    path: burrow(-6),
+    treasure: {
+      u: 0,
+      v: 51,
+      coins: 80,
+      name: "Les trois cornets impayés du bernard-l'ermite",
     },
   },
 ];

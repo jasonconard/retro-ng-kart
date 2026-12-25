@@ -89,6 +89,7 @@ import giants_golf
 import east_coast
 import canopy_village
 import beaver_dam
+import sand_castle
 import ixcalune
 import sandworm
 import wind_relay
@@ -1675,7 +1676,10 @@ PROP_TYPES = ["pine", "snowpine", "oak", "birch", "palm", "jungletree", "sakura"
               "undergrowth",
               # (le bois rongé du Grand Barrage des castors : souches en crayon, tas de
               # rondins, branches, copeaux : variantes, beaver_dam.py)
-              "beaverwood"]
+              "beaverwood",
+              # (la Plage du Château de sable : parasols, planches de surf, coquillages, châteaux
+              # ratés, bois flotté, étoiles de mer : variantes, sand_castle.py)
+              "beachprop"]
 # The props standing out on the horizon, exported once for the whole island
 # (landmarks.json: the engine draws them beyond the props' range, hub-landmarks.ts)
 LANDMARK_TYPES = ["lightbeam", "colossus", "colossushead", "lighthouse", "alienship",
@@ -4791,6 +4795,19 @@ def export(data, out_dir, holes=()):
         road_styles.append(style)
         house_ways.append(pts)
     fin["glow_layers"].append(beaver_dam.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
+    # La Plage du Château de sable (sand_castle.py : le sable aplani, les sillons du râteau, les
+    # mares, les sentiers, la plage semée autour ; après tout le reste, son propre aléatoire : le
+    # château, la pelle, la serviette et les vacanciers sont posés par le jeu)
+    sand = sand_castle.build(fin, hq, attrs, biomes, shore, props, PROP_TYPES, names, CELL,
+                             HEIGHT_UNIT, SEED + 42000, shore_field, wade_bits)
+    hq, attrs, biomes, shore, props = (sand[k] for k in ("hq", "attrs", "biomes", "shore",
+                                                         "props"))
+    for pts, half, style in sand["ways"]:
+        all_roads.append(pts)
+        road_halves.append(half)
+        road_styles.append(style)
+        house_ways.append(pts)
+    fin["glow_layers"].append(sand_castle.light(CELL, GLOW_EXPOSURE, GLOW_MAX))
     # (les pierres et les névés des pentes nues, hors des chemins posés depuis)
     props = bare_slopes.off_roads(props, stones, all_roads, road_halves)
     # Le revêtement de chaque route selon le milieu (road_surfaces.py : terre, empierrée,
@@ -4828,7 +4845,7 @@ def export(data, out_dir, holes=()):
         [robot_factory.HALL, *gala["halls"], *champi["halls"], toxic_lab.pit(),
          *mine["halls"], *quarters[1]["halls"], toxic_lab.entrance_box()[:4],
          crystal_mine.entrance_box()[:4], pre["prelude"]["box"], *prairie_fair.UNLIT, *wind_relay.UNLIT,
-         *beaver_dam.UNLIT],
+         *beaver_dam.UNLIT, *sand_castle.UNLIT],
         lit, CELL, SEED + 2263, street_kit.Streets(street_plan).edge)
     props = lights["props"]
     # Les bords de piste illisibles de nuit, les faisceaux des phares (night_marks.py)

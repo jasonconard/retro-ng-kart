@@ -7,6 +7,7 @@ import { TrafficNet } from "./traffic/traffic-net";
 import type { IslandTunnel } from "./hub-tunnels";
 import { CITY_SOLIDS } from "./props/city-shops";
 import { ROAD_LIGHT_SOLIDS } from "./props/road-lights";
+import { BEACH_PROP_SOLIDS } from "./props/beachprop";
 import { BEAVER_WOOD_SOLIDS } from "./props/beaverwood";
 import { UNDERGROWTH_SOLIDS } from "./props/undergrowth";
 import { islandClearings } from "./boss/mushroom-glade";
@@ -1216,6 +1217,8 @@ export const SOLID_PROPS: Record<string, SolidShape> = {
   undergrowth: 3.6,
   // (le bois rongé du Grand Barrage : souches et tas de bois, par leur variante)
   beaverwood: 6.2,
+  // (la Plage du Château de sable : parasols, planches, châteaux ratés, par leur variante)
+  beachprop: 3.6,
   // (la côte de basalte, basalt_biome.py : ses orgues ; les autres pièces par leur
   // variante)
   basaltprop: 8,
@@ -2037,6 +2040,7 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
   tundraprop: { 1: 0, 2: 3.2, 4: 0, 8: 7.5, 16: 0 },
   undergrowth: UNDERGROWTH_SOLIDS,
   beaverwood: BEAVER_WOOD_SOLIDS,
+  beachprop: BEACH_PROP_SOLIDS,
   // (la côte de basalte : les orgues, les souches de colonnes et les blocs à lichens
   // arrêtent le kart, les filets par leurs perches ; on roule sur les pavés de la
   // chaussée et à travers l'armérie)

@@ -598,6 +598,10 @@ import { canopyDecks, canopyGrassless } from "./canopy/canopy-layout";
 import { CHIME_PRIZE } from "./canopy/canopy-round";
 import { Dam } from "./dam/dam";
 import { damNpcs } from "./dam/dam-folk";
+import { Beach } from "./beach/beach";
+import { beachNpcs } from "./beach/beach-folk";
+import { beachGrassless } from "./beach/beach-layout";
+import { LEAP_TOLD, TOWEL_PRIZE } from "./beach/beach-run";
 import { damDecks, damGrassless } from "./dam/dam-layout";
 import { RUN_TIME, SLIDE_PRIZE, SLIDE_TOLD } from "./dam/dam-run";
 import {
@@ -2022,6 +2026,7 @@ export class HubService implements HubDebugHost {
         (this.sandwormView !== null && sandwormBlocks(racer, x, y)) ||
         this.canopy.blocks(racer, x, y) ||
         this.dam.blocks(racer, x, y) ||
+        this.beach.blocks(racer, x, y) ||
         (this.grottoView !== null && grottoBlocks(racer, x, y)) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
         this.tiny.blocks(racer, x, y) ||
@@ -2725,6 +2730,7 @@ export class HubService implements HubDebugHost {
     this.eastCoast.dispose();
     this.canopy.dispose();
     this.dam.dispose();
+    this.beach.dispose();
     this.grottoView?.dispose();
     this.grottoView = null;
     this.spectralView?.dispose();
@@ -3099,6 +3105,7 @@ export class HubService implements HubDebugHost {
               ...BLACK_GRASSLESS,
               ...canopyGrassless(),
               ...damGrassless(),
+              ...beachGrassless(),
             ]
           : [],
     });
@@ -3204,6 +3211,7 @@ export class HubService implements HubDebugHost {
       );
       this.canopy.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.dam.build(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.beach.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.grottoView = new GrottoView(
         scene,
         farScene,
@@ -3470,6 +3478,7 @@ export class HubService implements HubDebugHost {
     this.sandwormTick(player);
     this.canopyTick(player);
     this.damTick(player);
+    this.beachTick(player);
     this.nookTick(player);
     this.tinyTick(player);
     this.nudge(player, this.oldTree.tick(player));
@@ -4275,6 +4284,8 @@ export class HubService implements HubDebugHost {
   private readonly canopy = new Canopy();
   /** Le Grand Barrage des castors (dam/) */
   private readonly dam = new Dam();
+  /** La Plage du Château de sable (beach/) */
+  private readonly beach = new Beach();
   /** La Grotte engloutie (grotto/) */
   private grottoView: GrottoView | null = null;
   private debugObsidian = false;
@@ -5123,6 +5134,32 @@ export class HubService implements HubDebugHost {
         this.i18n.language() === "en" ? CHIME_PRIZE.nameEn : CHIME_PRIZE.name,
         CHIME_PRIZE.coins
       );
+    }
+  }
+
+  /** La Plage du Château de sable : le saut de la pelle et sa prime */
+  private beachTick(player: Racer) {
+    if (!this.beach.on || this.race || this.challengeMarks !== null) {
+      return;
+    }
+    const event = this.beach.tick(player);
+    if (!event) {
+      return;
+    }
+    this.notices.push({
+      kind: "hint",
+      eyebrow: this.i18n.t("hud.beach.eyebrow"),
+      name: this.i18n.t(LEAP_TOLD[event]),
+      waiting: this.i18n.t("hud.beach.eyebrow"),
+    });
+    if (event === "gagne") {
+      this.playGame("course-public");
+      if (this.climbFinds.claim(TOWEL_PRIZE.id)) {
+        this.onClimbTreasure?.(
+          this.i18n.language() === "en" ? TOWEL_PRIZE.nameEn : TOWEL_PRIZE.name,
+          TOWEL_PRIZE.coins
+        );
+      }
     }
   }
 
@@ -6661,6 +6698,9 @@ export class HubService implements HubDebugHost {
           (this.canopy.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.canopy")
             : null) ??
+          (this.beach.inside(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.beach")
+            : null) ??
           (this.dam.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.dam")
             : null) ??
@@ -7002,6 +7042,7 @@ export class HubService implements HubDebugHost {
                 ...blackNpcs(),
                 ...canopyNpcs(),
                 ...damNpcs(),
+                ...beachNpcs(),
                 ...relayNpcs(),
               ]
             : []),
@@ -7273,6 +7314,12 @@ export class HubService implements HubDebugHost {
         this.camera.quaternion
       );
       this.canopy.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
+      );
+      this.beach.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y,
@@ -7562,6 +7609,7 @@ export class HubService implements HubDebugHost {
       // (never inside a marked wall's rock, the kart with its back to it)
       this.kartClimb.keepCamera({ x, y, h: ground }, camera.position);
       this.dam.keepCamera({ x, y, h: ground }, camera.position);
+      this.beach.keepCamera({ x, y, h: ground }, camera.position);
       camera.position.z =
         Math.max(
           // (player.z ne change jamais : c'est lui, à la taille du kart)
