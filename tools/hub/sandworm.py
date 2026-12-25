@@ -71,7 +71,10 @@ A_WATER, A_ROAD, A_BRIDGE, A_LAVA = 0x10, 0x20, 0x40, 0x80
 #: What a dune's flags, the worm's flanks keep clear of any plant (px)
 WORM_CLEAR, LINE_CLEAR = 78.0, 100.0
 SPINE = dense(GROUND["worm"]["path"], 12.0)
-RUNS = [dense([line["crests"][0], line["crests"][-1]]) for line in GROUND["lines"]]
+#: (with the caravans' line's run-up, west of its first dune: nothing solid on it)
+RUN_UP = 340
+RUNS = [dense([(line["crests"][0][0] - (RUN_UP if line["id"] == "caravane" else 0),
+                line["crests"][0][1]), line["crests"][-1]]) for line in GROUND["lines"]]
 
 
 def sand_ground(x, y):
@@ -414,6 +417,10 @@ def check(info, h, attrs, props):
                         for r in info["roads"])
         if others[1] > 45:
             problems.append("sandworm: its %s trail joins nothing (%d px)" % (name, others[1]))
+    for line in RUNS:
+        on = [types[q[0]] for q in near if _off(line, q[1], q[2]) < 40]
+        if on:
+            problems.append("sandworm: on a line of dunes: %s" % on)
     if steepest > 0.4:
         problems.append("sandworm: a trail %.0f %% steep" % (steepest * 100))
     return problems, {"sandworm": "its ground %.2f px off at most, trails %.0f %% at most" % (
