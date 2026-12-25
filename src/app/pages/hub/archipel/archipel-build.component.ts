@@ -22,6 +22,7 @@ import { IconComponent } from "../../../menu/ui/icon.component";
 import { TextKey, TranslatePipe } from "../../../shared/i18n/i18n.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 import { ArchipelBiomesComponent } from "./archipel-biomes.component";
+import { ArchipelDecorComponent } from "./archipel-decor.component";
 import { ArchipelReliefComponent } from "./archipel-relief.component";
 import { ArchipelTrackComponent } from "./archipel-track.component";
 import { TABS } from "./build-catalog";
@@ -71,6 +72,7 @@ interface Finger {
   },
   imports: [
     ArchipelBiomesComponent,
+    ArchipelDecorComponent,
     ArchipelReliefComponent,
     ArchipelTrackComponent,
     IconComponent,
@@ -97,17 +99,23 @@ export class ArchipelBuildComponent {
   readonly state = computed(() => trackState(this.archipel));
   readonly erasing = computed(() => {
     const { archipel } = this;
-    const tool =
-      archipel.tab() === "relief"
-        ? archipel.land.reliefTool()
-        : archipel.tab() === "track" && archipel.tool();
-    return tool === "erase";
+    const tools = {
+      relief: archipel.land.reliefTool,
+      biomes: null,
+      track: archipel.tool,
+      decor: archipel.decor.tool,
+    };
+    return tools[archipel.tab()]?.() === "erase";
   });
   readonly faultText = computed<TextKey | null>(() => {
     const { archipel } = this;
     if (archipel.tab() === "track") {
       const fault = archipel.fault();
       return fault ? `arch.fault.${fault}` : null;
+    }
+    if (archipel.tab() === "decor") {
+      const fault = archipel.decor.fault();
+      return fault ? `arch.decorFault.${fault}` : null;
     }
     const fault = archipel.land.fault();
     return fault ? `arch.landFault.${fault}` : null;
@@ -475,14 +483,16 @@ export class ArchipelBuildComponent {
     this.setTab(after(ids, this.archipel.tab(), way));
   }
 
-  /** Un réglage aux touches, à la manette : la forme qu'on déplace reste en main */
+  /** Un réglage aux touches, à la manette : ce qu'on déplace reste en main */
   private adjust(change: (panel: BuildPanel) => void) {
     change(this.panel());
-    const moving = this.holding() && this.archipel.land.chosen();
+    const { archipel } = this;
+    const tools = archipel.tab() === "decor" ? archipel.decor : archipel.land;
+    const moving = this.holding() && tools.chosen();
     const point = moving ? this.pointer() : null;
     const aim = point && this.aim(point);
     if (aim) {
-      this.archipel.grab(aim);
+      archipel.grab(aim);
     }
   }
 
@@ -600,6 +610,8 @@ export class ArchipelBuildComponent {
       case ",":
         this.adjust((panel) => panel.grow(-1, repeat));
         return true;
+      case "v":
+        return once(() => this.adjust((panel) => panel.vary()));
       case "delete":
       case "backspace":
         return once(() => this.panel().remove());

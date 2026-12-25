@@ -75,7 +75,7 @@ export const TABS: readonly {
   { id: "relief", icon: "mountain", label: "arch.tab.relief", ready: true },
   { id: "biomes", icon: "palette", label: "arch.tab.biomes", ready: true },
   { id: "track", icon: "route", label: "arch.tab.track", ready: true },
-  { id: "decor", icon: "trees", label: "arch.tab.decor", ready: false },
+  { id: "decor", icon: "trees", label: "arch.tab.decor", ready: true },
 ];
 
 /** Ce que dit la bulle du raccord, d'après la pièce qui manque */

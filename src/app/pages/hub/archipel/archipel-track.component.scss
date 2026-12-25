@@ -165,35 +165,7 @@
   }
 }
 
-.room {
-  .line {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: u(-6);
-    color: $rr-text-2;
-    font-size: text(15);
-    font-weight: 600;
-
-    b {
-      color: $rr-text;
-      font-weight: 800;
-    }
-  }
-}
-
-.gauge {
-  height: u(8);
-  overflow: hidden;
-  border-radius: u(4);
-  background: #24405c;
-
-  i {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: $rr-gold;
-  }
-}
+@include build-gauge;
 
 // ---- Le tiroir ----
 

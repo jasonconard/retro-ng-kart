@@ -18,7 +18,9 @@ import { Dial } from "./land-catalog";
     @for (dial of dials(); track dial.id) {
       <label>
         <span>{{ dial.label | t }}</span>
-        <b>{{ dial.word ? (dial.word | t) : metres(dial.value) }}</b>
+        <b>{{
+          dial.word ? (dial.word | t: { n: dial.n }) : metres(dial.value)
+        }}</b>
         <input
           #range
           type="range"
@@ -27,7 +29,7 @@ import { Dial } from "./land-catalog";
           [value]="dial.value"
           [style.--at]="(dial.value - dial.min) / (dial.max - dial.min)"
           [attr.aria-valuetext]="
-            dial.word ? (dial.word | t) : metres(dial.value)
+            dial.word ? (dial.word | t: { n: dial.n }) : metres(dial.value)
           "
           (pointerdown)="hold(range, dial.id)"
           (keydown)="hold(range, dial.id)"

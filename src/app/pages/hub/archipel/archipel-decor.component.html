@@ -1,0 +1,137 @@
+<app-archipel-tools
+  [small]="true"
+  [tools]="tools"
+  [current]="decor.tool()"
+  (picked)="decor.setTool($event)"
+/>
+
+@if (decor.chosen()) {
+  <div class="chosen" #chosenBar>
+    <button
+      type="button"
+      data-sfx="none"
+      [attr.aria-label]="'arch.turn' | t"
+      (click)="turn()"
+    >
+      <app-icon name="rotate-cw" />
+    </button>
+    <button
+      class="remove"
+      type="button"
+      data-sfx="none"
+      [attr.aria-label]="'arch.remove' | t"
+      (click)="remove()"
+    >
+      <app-icon name="trash-2" />
+    </button>
+  </div>
+}
+
+<aside class="side">
+  <section class="panel settings" [class.open]="open()">
+    <div class="head">
+      <span class="eyebrow">{{
+        (decor.chosen() ? "arch.decorChosen" : "arch.decorNext") | t
+      }}</span>
+      <b>{{ nameKey(decor.tuned().kind) | t }}</b>
+    </div>
+    @if (variants().length > 0) {
+      <div class="variants" role="group" [attr.aria-label]="'arch.variant' | t">
+        @for (one of variants(); track one.image) {
+          <button
+            type="button"
+            data-sfx="none"
+            [class.on]="one.n === decor.tuned().variant"
+            [attr.aria-pressed]="one.n === decor.tuned().variant"
+            [attr.aria-label]="('arch.variant' | t) + ' ' + (one.n + 1)"
+            (click)="setVariant(one.n)"
+          >
+            <img [src]="one.image" alt="" draggable="false" />
+          </button>
+        }
+      </div>
+    }
+    <app-archipel-dials
+      [dials]="dials()"
+      (moved)="tune($event)"
+      (released)="decor.release()"
+    />
+  </section>
+  <section class="panel room" [class.open]="open()">
+    <span class="eyebrow">{{ "arch.room" | t }}</span>
+    <div class="line">
+      <span>{{ "arch.decors" | t }}</span>
+      <b>{{ decor.room() }} / {{ decor.limit }}</b>
+    </div>
+    <span class="gauge"
+      ><i [style.width.%]="(decor.room() / decor.limit) * 100"></i
+    ></span>
+    <p>{{ "arch.tip.decor" | t }}</p>
+  </section>
+</aside>
+
+<section class="drawer">
+  <app-archipel-families
+    [families]="families"
+    [current]="family()"
+    (picked)="family.set($event)"
+  />
+  <div class="pieces" (wheel)="slide($event)">
+    @for (tile of drawer(); track tile.id) {
+      @let held = tile.id === decor.kind() && !decor.chosen();
+      <button
+        type="button"
+        class="piece scenic"
+        data-sfx="none"
+        [class.on]="held"
+        [class.locked]="!tile.open"
+        [disabled]="!tile.open"
+        [attr.aria-pressed]="held"
+        (click)="take(tile.id)"
+      >
+        <span class="vignette">
+          @if (tile.open) {
+            <img
+              [src]="image(tile.id)"
+              alt=""
+              loading="lazy"
+              decoding="async"
+              draggable="false"
+            />
+          } @else {
+            <app-icon name="lock" />
+            <small>{{ tile.biome | t }}</small>
+          }
+        </span>
+        <span>{{ tile.label | t }}</span>
+      </button>
+    }
+  </div>
+</section>
+
+<div class="keys" aria-hidden="true">
+  @if (pad.active()) {
+    <span><i>A</i>{{ toolKey() | t }}</span>
+    <span><i>X</i>{{ "arch.turn" | t }}</span>
+    <span><i>↕</i>{{ "arch.size" | t }}</span>
+    <span><i>Y</i>{{ "arch.undo" | t }}</span>
+    <span><i>RS</i>{{ "arch.view" | t }}</span>
+  } @else {
+    <span
+      ><i>{{
+        (decor.tool() === "sow" ? "arch.key.stroke" : "arch.key.click") | t
+      }}</i
+      >{{ toolKey() | t }}</span
+    >
+    <span><i>R</i>{{ "arch.turn" | t }}</span>
+    <span><i>,</i><i>.</i>{{ "arch.size" | t }}</span>
+    @if (variants().length > 0) {
+      <span><i>V</i>{{ "arch.variant" | t }}</span>
+    }
+    <span><i>Ctrl Z</i>{{ "arch.undo" | t }}</span>
+    <span
+      ><i>{{ "arch.key.drag" | t }}</i
+      >{{ "arch.view" | t }}</span
+    >
+  }
+</div>

@@ -8,6 +8,8 @@ import {
   writeArchipel,
 } from "../../../engine/hub/archipel/archipel-save";
 import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
+import { BARE, landOf } from "../../../engine/hub/archipel/land";
+import { DECORS } from "../../../engine/hub/archipel/decor-catalog";
 import { PAINTS, isEmpty } from "../../../engine/hub/archipel/paint";
 import { Shape, newShape } from "../../../engine/hub/archipel/shapes";
 import { ring } from "../../../engine/hub/archipel/testing/tracks";
@@ -50,7 +52,7 @@ function fakePad() {
  * L'écran ouvert sur une île sans three.js : l'image a 2 000 px de côté, un pixel pour
  * un px de l'île, son milieu au milieu
  */
-async function open(tab: "relief" | "biomes", shapes: Shape[] = []) {
+async function open(tab: "relief" | "biomes" | "decor", shapes: Shape[] = []) {
   localStorage.setItem(
     ARCHIPEL_STORAGE_KEY,
     writeArchipel({ ...newPlot("Mon île"), pieces: ring(), shapes })
@@ -59,6 +61,7 @@ async function open(tab: "relief" | "biomes", shapes: Shape[] = []) {
   const archipel = {
     base: { x: 0, y: 0, h: 12 },
     view: { ...view, turn: vi.fn(), zoom: vi.fn() },
+    land: landOf(BARE),
     course: null,
     setTrack: vi.fn(),
     hold: vi.fn(),
@@ -152,19 +155,21 @@ describe("le relief et les biomes de l'île construite", () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
 
-  it("passe d'un onglet à l'autre, au clic et à la manette ; le décor attend", async () => {
+  it("passe d'un onglet à l'autre, au clic et à la manette", async () => {
     const { element, fixture, pad, service } = await open("relief");
-    const [relief, biomes, track, decor] =
+    const [relief, biomes, track] =
       element.querySelectorAll<HTMLButtonElement>(".tab");
     expect(relief.getAttribute("aria-current")).toBe("page");
-    expect(decor.disabled).toBe(true);
     expect(element.querySelectorAll(".piece")).toHaveLength(10);
     track.click();
     await fixture.whenStable();
     expect(service.tab()).toBe("track");
     expect(element.querySelector(".circuit")).not.toBeNull();
     pad.press(PAD.RB);
+    expect(service.tab()).toBe("decor");
+    pad.press(PAD.RB);
     expect(service.tab()).toBe("relief");
+    pad.press(PAD.LB);
     pad.press(PAD.LB);
     expect(service.tab()).toBe("track");
     pad.press(PAD.LB);
@@ -379,5 +384,70 @@ describe("le relief et les biomes de l'île construite", () => {
       const place = CARNET_PLACES.find(({ id }) => id === BIOME_PLACE[paint]);
       expect(place?.biome, paint).toBe(paint);
     }
+  });
+
+  it("le décor : les découverts d'abord, les autres sous leur cadenas", async () => {
+    const { element } = await open("decor");
+    expect(texts(element, ".tools button")).toEqual([
+      "Poser",
+      "Semer",
+      "Choisir",
+      "Effacer",
+    ]);
+    const tiles = [...element.querySelectorAll<HTMLButtonElement>(".piece")];
+    expect(tiles).toHaveLength(DECORS.length);
+    const locked = tiles.map(({ disabled }) => disabled);
+    expect(locked.indexOf(true)).toBeGreaterThan(10);
+    expect(locked.lastIndexOf(false)).toBe(locked.indexOf(true) - 1);
+    expect(texts(element, ".piece.locked small")).toContain("Sakura");
+    expect(texts(element, ".settings label")).toEqual([
+      "Taille× 1",
+      "Semer autour8 arbres",
+    ]);
+  });
+
+  it("pose un décor sous la souris, le règle, le retire ; la jauge suit", async () => {
+    const { element, fixture, play, point, service } = await open("decor");
+    const tap = async (x: number, y: number) => {
+      point("down", x, y);
+      point("up", x, y);
+      await fixture.whenStable();
+    };
+    await tap(0, 0);
+    expect(play).toHaveBeenLastCalledWith("confirm");
+    expect(texts(element, ".room b")).toEqual(["1 / 300"]);
+    // (sur la piste : non, et pourquoi)
+    await tap(-256, -128);
+    expect(texts(element, ".fault")).toEqual(["Trop près de la piste."]);
+    // (sur l'arbre : il est choisi)
+    await tap(0, 0);
+    expect(texts(element, ".settings .eyebrow")).toEqual(["Décor choisi"]);
+    const [size] =
+      element.querySelectorAll<HTMLInputElement>("input[type=range]");
+    size.dispatchEvent(new Event("pointerdown"));
+    size.value = "130";
+    size.dispatchEvent(new Event("input"));
+    size.dispatchEvent(new Event("change"));
+    document.dispatchEvent(new Event("pointerup"));
+    await fixture.whenStable();
+    expect(texts(element, ".settings label")[0]).toBe("Taille× 1,3");
+    element.querySelector<HTMLButtonElement>(".chosen .remove").click();
+    await fixture.whenStable();
+    expect(texts(element, ".room b")).toEqual(["0 / 300"]);
+    expect(steps(service)).toBe(3);
+  });
+
+  it("sème en glissant, sans bouger la vue", async () => {
+    const { archipel, element, fixture, point, service } = await open("decor");
+    element.querySelectorAll<HTMLButtonElement>(".tools button")[1].click();
+    await fixture.whenStable();
+    point("down", 300, 400);
+    point("move", 330, 400);
+    point("move", 500, 400);
+    point("up", 500, 400);
+    await fixture.whenStable();
+    expect(service.decor.decor().length).toBeGreaterThan(8);
+    expect(archipel.drag).not.toHaveBeenCalled();
+    expect(steps(service)).toBe(1);
   });
 });

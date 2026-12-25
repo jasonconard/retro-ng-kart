@@ -24,6 +24,10 @@ export abstract class BuildPanel {
   /** Plus grand, plus petit ; `held` : la touche reste enfoncée */
   abstract grow(by: 1 | -1, held?: boolean): void;
   abstract remove(): void;
+  /** La variante suivante, si l'onglet en a */
+  vary(): void {
+    // (rien, sauf l'onglet Décor)
+  }
   abstract nextTile(way: 1 | -1): void;
   abstract nextFamily(way: 1 | -1): void;
   /** Ce qui est choisi, rangé ; false : rien ne l'était */

@@ -99,6 +99,8 @@ export interface Dial<T extends string> {
   value: number;
   /** Null : des mètres */
   word: TextKey | null;
+  /** Le nombre que dit ce mot */
+  n?: number | string;
 }
 
 const metres = <T extends string>(
