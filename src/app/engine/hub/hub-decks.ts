@@ -102,7 +102,15 @@ function rgb(hex: string): Rgb {
   };
 }
 
-const WOOD = {
+interface Look {
+  planks: Rgb[];
+  under: Rgb;
+  rail: Rgb;
+  post: Rgb;
+  beam: Rgb;
+  brace: Rgb;
+}
+const WOOD: Look = {
   planks: [rgb("#a27f58")],
   under: rgb("#6e4d2c"),
   rail: rgb("#8a6238"),
@@ -111,7 +119,7 @@ const WOOD = {
   brace: rgb("#8b673d"),
 };
 /** Riveted iron (a trestle's shapes): its roadway of steel plates */
-const IRON: typeof WOOD = {
+const IRON: Look = {
   planks: [rgb("#666c75")],
   under: rgb("#3b3a3c"),
   rail: rgb("#55514d"),
@@ -122,7 +130,7 @@ const IRON: typeof WOOD = {
 /** The iron decks' plates by circuit: warm in the gorge, burnt in the volcano */
 const IRON_PLATES = { gorge: rgb("#6e6157"), lava: rgb("#6d5f5c") };
 /** The volcano's planks: charred */
-const LAVA_WOOD: typeof WOOD = { ...WOOD, planks: [rgb("#86694f")] };
+const LAVA_WOOD: Look = { ...WOOD, planks: [rgb("#86694f")] };
 /**
  * The volcano's bends told by boards standing on their outer rail (`bendBoards`): one
  * every other segment where the way turns by this much over 2 × `reach` segments
@@ -142,6 +150,60 @@ function glowing(hex: string): Rgb {
   const color = rgb(hex);
   return { r: color.r + GLOW, g: color.g, b: color.b };
 }
+
+/**
+ * Les pistes construites (archipel/), par style : ce que porte leur identifiant, leur
+ * bande de bord et la ligne de leur milieu (sans elles : des planches)
+ */
+interface BuiltLook extends Look {
+  edge?: Rgb[];
+  middle?: Rgb;
+}
+const BUILT_LOOKS: Record<string, BuiltLook> = {
+  wood: {
+    planks: [rgb("#c08a52"), rgb("#b58049")],
+    under: rgb("#6e4d2c"),
+    rail: rgb("#9a6b3a"),
+    post: rgb("#7b5430"),
+    beam: rgb("#8f5a2c"),
+    brace: rgb("#8b673d"),
+  },
+  earth: {
+    ...WOOD,
+    planks: [rgb("#a8703f"), rgb("#a16a3a")],
+    beam: rgb("#7a4f2b"),
+    edge: [rgb("#d9c69c")],
+  },
+  road: {
+    ...IRON,
+    planks: [rgb("#565d68")],
+    under: rgb("#4a4f57"),
+    rail: rgb("#c9ced6"),
+    post: rgb("#7d848f"),
+    beam: rgb("#70767f"),
+    brace: rgb("#7d848f"),
+    edge: [rgb("#d8453a"), rgb("#ecebe6")],
+    middle: rgb("#e8e6dc"),
+  },
+  snow: {
+    ...WOOD,
+    planks: [rgb("#dbe7f2"), rgb("#d2e0ee")],
+    under: rgb("#8a99ab"),
+    beam: rgb("#9fb4c9"),
+    edge: [rgb("#5aa7e8")],
+  },
+  neon: {
+    ...IRON,
+    planks: [rgb("#2b2f55")],
+    under: rgb("#1c1f3a"),
+    beam: rgb("#23264a"),
+    rail: glowing("#35d6ff"),
+    post: rgb("#3a3f70"),
+    brace: rgb("#3a3f70"),
+    edge: [glowing("#35d6ff")],
+    middle: glowing("#ff4fa0"),
+  },
+};
 
 const STONE = {
   slabs: [rgb("#b3ada1"), rgb("#a59f93")],
@@ -236,7 +298,7 @@ const LAVA_STEEL: typeof STEEL_LOOK = {
  * `minehelix`: its spiral, a helix's shapes in wood, its walls' top strip a lantern's
  * amber): tools/hub/crystal_mine.py
  */
-const MINE_WOOD: typeof WOOD = {
+const MINE_WOOD: Look = {
   planks: [rgb("#8a6440"), rgb("#74522f"), rgb("#9a7048")],
   under: rgb("#3e2a18"),
   rail: rgb("#5e4026"),
@@ -497,13 +559,61 @@ class DeckBuilder {
   }
 }
 
+/** La bande de bord d'une piste construite, la ligne de son milieu (px, points) */
+const BUILT_LINES = { edge: 7, middle: 1.3, dash: 2, lift: 0.35 };
+/** Son arrivée : un damier sur un segment, ses cases en long et en travers */
+const FINISH = {
+  rows: 2,
+  columns: 12,
+  lift: 0.6,
+  colors: [rgb("#f4f2ea"), rgb("#1d1f24")],
+};
+
+/** Une piste construite : sa bande de bord, sa ligne pointillée, sur sa chaussée */
+function builtLines(deck: IslandDeck, b: DeckBuilder, look: BuiltLook) {
+  const wide = deck.half + deck.rim;
+  const { edge, middle, dash, lift } = BUILT_LINES;
+  const strip = (k: number, from: number, to: number, color: Rgb) =>
+    b.quad(
+      b.at(k, from, lift),
+      b.at(k + 1, from, lift),
+      b.at(k + 1, to, lift),
+      b.at(k, to, lift),
+      color
+    );
+  for (let k = 0; k < deck.line.length - 1; k++) {
+    if (look.edge) {
+      const color = look.edge[(k >> 1) % look.edge.length];
+      strip(k, wide, wide - edge, color);
+      strip(k, edge - wide, -wide, color);
+    }
+    if (look.middle && (k / dash) % 2 < 1) {
+      strip(k, middle, -middle, look.middle);
+    }
+  }
+}
+
+function finishLine(deck: IslandDeck, b: DeckBuilder, k: number) {
+  const { rows, columns, lift, colors } = FINISH;
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const [left, right] = [column, column + 1].map(
+        (c) => deck.half - (2 * deck.half * c) / columns
+      );
+      const [from, to] = [row / rows, (row + 1) / rows];
+      b.quad(
+        b.at(k, left, lift, from),
+        b.at(k, left, lift, to),
+        b.at(k, right, lift, to),
+        b.at(k, right, lift, from),
+        colors[(row + column) % 2]
+      );
+    }
+  }
+}
+
 /** A wooden deck on trestle bents */
-function trestle(
-  deck: IslandDeck,
-  b: DeckBuilder,
-  look: typeof WOOD,
-  roadway = 0
-) {
+function trestle(deck: IslandDeck, b: DeckBuilder, look: Look, roadway = 0) {
   const wide = deck.half + deck.rim;
   const thick = THICK.trestle;
   const segments = deck.line.length - 1;
@@ -701,9 +811,13 @@ function bendBoards(deck: IslandDeck, b: DeckBuilder) {
 
 /** A trestle's or an iron deck's colours and its roadway's look, by its circuit */
 function trestleLook(deck: IslandDeck): {
-  look: typeof WOOD;
+  look: BuiltLook;
   roadway: number;
 } {
+  if (deck.id.startsWith("archipel-")) {
+    const look = BUILT_LOOKS[deck.id.split("-")[1]] ?? BUILT_LOOKS["wood"];
+    return { look, roadway: look.edge ? 0 : DECK_LOOK.planks };
+  }
   const lava = deck.id.startsWith("lw-");
   if (deck.style !== "iron") {
     return lava
@@ -1555,6 +1669,10 @@ export function deckMesh(
     default: {
       const { look, roadway } = trestleLook(deck);
       trestle(deck, builder, look, roadway);
+      builtLines(deck, builder, look);
+      if (deck.finish !== undefined) {
+        finishLine(deck, builder, deck.finish);
+      }
       if (deck.id.startsWith("lw-")) {
         bendBoards(deck, builder);
       }

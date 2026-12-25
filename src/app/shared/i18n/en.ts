@@ -1,4 +1,5 @@
 import type { TextKey } from "./fr";
+import { EN_ARCHIPEL } from "./areas/en-archipel";
 import { EN_GARAGE } from "./areas/en-garage";
 import { EN_HELP } from "./areas/en-help";
 import { EN_HUD } from "./areas/en-hud";
@@ -12,6 +13,7 @@ export const EN: Record<TextKey, string> = {
   ...EN_ISLAND,
   ...EN_HUD,
   ...EN_GARAGE,
+  ...EN_ARCHIPEL,
   "game.name": "Roam Riders",
   "game.slogan": "Race Your Own Way",
 

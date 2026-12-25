@@ -1,0 +1,1099 @@
+@use "../../../../styles/rr" as *;
+
+// La construction d'une île (design/roam-riders.pen, « 16 · Archipel »). Bureau : les
+// mesures de la maquette (1920 × 1080) à l'échelle de la fenêtre (--u). Téléphone
+// couché : une colonne à gauche, le tiroir en bas ; debout : la barre, le tiroir, les
+// onglets en bas.
+
+$portrait: "(max-width: 760px) and (orientation: portrait)";
+$landscape: "(max-height: 520px) and (orientation: landscape)";
+$phone: "(max-width: 760px) and (orientation: portrait), (max-height: 520px) and (orientation: landscape)";
+$glass: rgba(8, 18, 29, 0.9);
+
+:host {
+  --u: clamp(0.64px, min(100vw / 1920, 100dvh / 1080), 1.2px);
+
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  color: $rr-text;
+  font-family: $rr-font;
+  text-shadow: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@function u($n) {
+  @return calc(#{$n} * var(--u));
+}
+
+// (les petits textes ne descendent pas sous 12 px)
+@function text($n) {
+  @return max(12px, calc(#{$n} * var(--u)));
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+
+  &:disabled {
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid $rr-cyan;
+    outline-offset: 2px;
+  }
+}
+
+.sky {
+  position: absolute;
+  inset: 0;
+  outline: none;
+  touch-action: none;
+  cursor: crosshair;
+
+  &.erase {
+    cursor: not-allowed;
+  }
+}
+
+.reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px rgba(8, 18, 29, 0.6),
+    inset 0 0 0 2px rgba(8, 18, 29, 0.6);
+  pointer-events: none;
+}
+
+.eyebrow {
+  @include rr-eyebrow;
+  font-size: text(13);
+  letter-spacing: u(2);
+}
+
+.pad-key {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  height: u(28);
+  padding: 0 u(10);
+  border-radius: u(6);
+  background: #f2f6fa;
+  color: #0b1622;
+  font-size: text(14);
+  font-weight: 900;
+  font-style: normal;
+
+  :host-context(.input-pad) & {
+    display: inline-flex;
+  }
+}
+
+.panel {
+  @include rr-panel;
+  background: linear-gradient(
+    180deg,
+    rgba(26, 55, 84, 0.95),
+    rgba(13, 29, 46, 0.95)
+  );
+  border-radius: u(4) u(14) u(4) u(14);
+}
+
+// ---- La barre ----
+
+.bar {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: u(14);
+  height: u(96);
+  padding: 0 max(#{u(56)}, var(--safe-right)) 0 max(#{u(56)}, var(--safe-left));
+  border-bottom: 2px solid $rr-gold;
+  background: $glass;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: u(46);
+  height: u(46);
+  border: 1.5px solid $rr-line;
+  border-radius: 50%;
+  background: #0b1826;
+  font-size: u(22);
+
+  &:disabled {
+    color: $rr-text-3;
+  }
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  .small {
+    display: none;
+  }
+}
+
+.name {
+  @include rr-display(#{u(30)});
+  width: u(290);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  outline: none;
+  background: none;
+  color: $rr-gold;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  user-select: text;
+  -webkit-user-select: text;
+
+  &:hover,
+  &:focus {
+    border-color: rgba(255, 255, 255, 0.35);
+  }
+}
+
+.tabs {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: u(8);
+  height: u(96);
+  transform: translateX(-50%);
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: u(10);
+  height: 100%;
+  padding: 0 u(22);
+  color: $rr-text-2;
+  font-size: text(20);
+  font-weight: 900;
+  font-style: italic;
+  text-transform: uppercase;
+
+  app-icon {
+    font-size: u(24);
+  }
+  &:disabled {
+    color: $rr-text-3;
+  }
+  &.on {
+    border-bottom: 4px solid $rr-gold;
+    background: linear-gradient(
+      to top,
+      rgba(255, 200, 61, 0.2),
+      rgba(255, 200, 61, 0)
+    );
+    color: $rr-gold;
+  }
+  small {
+    position: absolute;
+    right: u(22);
+    bottom: u(16);
+    color: $rr-cyan-dim;
+    font-size: max(10px, #{u(12)});
+    font-weight: 700;
+    font-style: normal;
+    text-transform: none;
+  }
+}
+
+.history {
+  position: absolute;
+  top: u(25);
+  right: calc(max(#{u(56)}, var(--safe-right)) + #{u(156)});
+  display: flex;
+  gap: u(12);
+
+  .paint {
+    display: none;
+    color: $rr-gold;
+  }
+}
+
+.try {
+  @include rr-button-gold;
+  position: absolute;
+  top: u(22);
+  right: max(#{u(56)}, var(--safe-right));
+  width: u(144);
+  height: u(52);
+  min-height: 0;
+  padding: 0;
+  border-radius: u(26);
+  font-size: text(18);
+
+  &:disabled {
+    filter: grayscale(0.8) brightness(0.7);
+  }
+}
+
+.chip {
+  display: none;
+}
+
+// ---- Les outils ----
+
+.tools {
+  position: absolute;
+  top: u(300);
+  left: max(#{u(32)}, var(--safe-left));
+  display: flex;
+  flex-direction: column;
+  gap: u(8);
+  padding: u(8);
+  border: 1.5px solid $rr-line;
+  border-radius: u(4) u(14) u(4) u(14);
+  background: $glass;
+
+  button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: u(6);
+    width: u(84);
+    height: u(76);
+    border: 1.5px solid transparent;
+    border-radius: u(10);
+    font-size: text(14);
+    font-weight: 700;
+
+    app-icon {
+      font-size: u(24);
+    }
+    span {
+      color: $rr-text-2;
+    }
+  }
+  .on {
+    border-color: $rr-gold;
+    background: rgba(255, 200, 61, 0.13);
+    color: $rr-gold;
+
+    span {
+      color: inherit;
+    }
+  }
+}
+
+// ---- La pièce choisie, le raccord ----
+
+.chosen,
+.bubble {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 1.5px solid $rr-gold;
+  border-radius: u(4) u(14) u(4) u(14);
+  background: rgba(8, 18, 29, 0.95);
+  // (jamais sous la barre, les panneaux, le tiroir)
+  translate: clamp(#{u(150)}, calc(var(--x, 50vw) - 50%), calc(100vw - 100% - #{u(424)}))
+    clamp(#{u(112)}, var(--y, 40vh), calc(100dvh - 100% - #{u(280)}));
+
+  &.away {
+    visibility: hidden;
+  }
+}
+
+.chosen {
+  display: flex;
+  align-items: center;
+  gap: u(6);
+  padding: u(6);
+
+  button {
+    display: grid;
+    place-items: center;
+    width: u(44);
+    height: u(44);
+    border-radius: u(10);
+    background: $rr-panel;
+    font-size: u(22);
+  }
+  .remove {
+    color: $rr-red;
+  }
+  .level {
+    padding: 0 u(12);
+    color: $rr-gold;
+    font-size: text(15);
+    font-weight: 800;
+    white-space: nowrap;
+  }
+}
+
+.bubble {
+  display: flex;
+  flex-direction: column;
+  gap: u(4);
+  padding: u(10) u(14);
+  border-color: $rr-cyan;
+  text-align: left;
+
+  b {
+    @include rr-display(#{text(18)});
+  }
+  span {
+    display: flex;
+    align-items: center;
+    gap: u(8);
+    color: $rr-cyan;
+    font-size: text(15);
+    font-weight: 700;
+  }
+  .round-key {
+    width: u(24);
+    height: u(24);
+    padding: 0;
+    border-radius: 50%;
+    font-size: text(13);
+  }
+}
+
+.fault {
+  position: absolute;
+  top: u(112);
+  left: 50%;
+  margin: 0;
+  padding: u(8) u(18);
+  border: 1.5px solid $rr-red;
+  border-radius: 999px;
+  background: rgba(8, 18, 29, 0.95);
+  font-size: text(15);
+  font-weight: 700;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+// ---- La colonne de droite ----
+
+.side {
+  position: absolute;
+  top: u(128);
+  right: max(#{u(32)}, var(--safe-right));
+  display: flex;
+  flex-direction: column;
+  gap: u(16);
+  width: u(380);
+}
+
+.side .panel {
+  display: flex;
+  flex-direction: column;
+  gap: u(12);
+  padding: u(18);
+}
+
+.circuit {
+  .name {
+    width: 100%;
+    color: $rr-text;
+    font-size: text(24);
+  }
+}
+
+.figures {
+  display: flex;
+  justify-content: space-between;
+
+  span {
+    display: flex;
+    flex-direction: column;
+  }
+  b {
+    @include rr-display(#{text(22)});
+  }
+  small {
+    color: $rr-text-3;
+    font-size: text(13);
+    font-weight: 600;
+  }
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: u(10);
+  margin: 0;
+  padding: u(10) u(12);
+  border: 1.5px solid $rr-cyan;
+  border-radius: u(10);
+  background: rgba(53, 214, 255, 0.1);
+  font-size: text(14);
+  font-weight: 600;
+  line-height: 1.2;
+
+  app-icon {
+    color: $rr-cyan;
+    font-size: u(22);
+  }
+  &.ready {
+    border-color: $rr-green;
+    background: rgba(75, 227, 139, 0.12);
+
+    app-icon {
+      color: $rr-green;
+    }
+  }
+}
+
+.styles {
+  > div {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: u(8);
+  }
+  button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: u(6);
+    padding: u(8) 0;
+    border: 1.5px solid $rr-line;
+    border-radius: u(10);
+    background: #0b1826;
+    color: $rr-text-2;
+    font-size: text(13);
+    font-weight: 700;
+  }
+  .on {
+    border-color: $rr-gold;
+    background: rgba(255, 200, 61, 0.13);
+    color: $rr-gold;
+  }
+  i {
+    width: u(40);
+    height: u(26);
+    border: 2px solid;
+    border-radius: u(5);
+  }
+  .wood {
+    border-color: #8f5a2c;
+    background: #d99a56;
+  }
+  .earth {
+    border-color: #e9d9b5;
+    background: #b57a45;
+  }
+  .road {
+    border-color: #f2f2f2;
+    background: #59616d;
+  }
+  .snow {
+    border-color: #5aa7e8;
+    background: #e4eef8;
+  }
+  .neon {
+    border-color: $rr-cyan;
+    background: #2b2f55;
+  }
+}
+
+.room {
+  .line {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: u(-6);
+    color: $rr-text-2;
+    font-size: text(15);
+    font-weight: 600;
+
+    b {
+      color: $rr-text;
+      font-weight: 800;
+    }
+  }
+}
+
+.gauge {
+  height: u(8);
+  overflow: hidden;
+  border-radius: u(4);
+  background: #24405c;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: $rr-gold;
+  }
+}
+
+.race {
+  @include rr-button-gold;
+  position: absolute;
+  right: max(#{u(32)}, var(--safe-right));
+  bottom: calc(#{u(280)});
+  width: u(380);
+  height: u(56);
+  min-height: 0;
+  border-radius: u(4) u(14) u(4) u(14);
+  font-size: text(20);
+}
+
+// ---- Le tiroir ----
+
+.drawer {
+  position: absolute;
+  right: max(#{u(32)}, var(--safe-right));
+  bottom: calc(#{u(50)} + var(--safe-bottom));
+  left: max(#{u(32)}, var(--safe-left));
+  display: flex;
+  flex-direction: column;
+  gap: u(14);
+  padding: u(14) u(18) u(18);
+  border: 1.5px solid $rr-line;
+  border-radius: u(4) u(18) u(4) u(18);
+  background: rgba(8, 18, 29, 0.94);
+}
+
+.families,
+.pieces {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.families {
+  align-items: center;
+  gap: u(8);
+
+  button {
+    flex: none;
+    height: u(34);
+    padding: 0 u(16);
+    border: 1.5px solid $rr-line;
+    border-radius: u(17);
+    background: $rr-panel;
+    color: $rr-text-2;
+    font-size: text(14);
+    font-weight: 800;
+  }
+  .on {
+    border-color: $rr-gold;
+    background: $rr-gold;
+    color: $rr-ink;
+  }
+}
+
+.next-family {
+  display: none;
+}
+
+.pieces {
+  gap: u(10);
+}
+
+.piece {
+  position: relative;
+  display: flex;
+  flex: 1 0 #{u(110)};
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: u(4);
+  max-width: u(121);
+  height: u(134);
+  padding: u(6) u(4) u(8);
+  border: 1.5px solid $rr-line-2;
+  border-radius: u(4) u(14) u(4) u(14);
+  background: linear-gradient(
+    180deg,
+    rgba(26, 55, 84, 0.95),
+    rgba(13, 29, 46, 0.95)
+  );
+  font-size: max(11px, #{u(14)});
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.05;
+
+  img {
+    width: 100%;
+    min-height: 0;
+    flex: 1;
+    object-fit: contain;
+  }
+  .mirrored {
+    transform: scaleX(-1);
+  }
+  &.on {
+    border-color: $rr-gold;
+    background: rgba(255, 200, 61, 0.13);
+    color: $rr-gold;
+  }
+  &.soon {
+    color: $rr-text-3;
+
+    img {
+      opacity: 0.35;
+      filter: grayscale(1);
+    }
+  }
+  small {
+    position: absolute;
+    top: u(8);
+    right: u(8);
+    padding: u(2) u(8);
+    border-radius: 999px;
+    background: #0b1826;
+    color: $rr-text-2;
+    font-size: max(10px, #{u(12)});
+    font-weight: 700;
+    font-style: normal;
+  }
+  .falls {
+    position: absolute;
+    top: u(8);
+    right: u(8);
+    font-size: u(20);
+  }
+}
+
+.keys {
+  position: absolute;
+  bottom: calc(#{u(14)} + var(--safe-bottom));
+  left: max(#{u(56)}, var(--safe-left));
+  display: flex;
+  gap: u(28);
+  font-size: text(15);
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(8, 18, 29, 0.9);
+  pointer-events: none;
+
+  span {
+    display: flex;
+    align-items: center;
+    gap: u(8);
+  }
+  i {
+    padding: u(4) u(8);
+    border-radius: u(12);
+    background: #f2f6fa;
+    color: #0b1622;
+    font-size: text(13);
+    font-weight: 900;
+    font-style: normal;
+    text-shadow: none;
+  }
+}
+
+// (un écran tactile : pas d'aide de clavier)
+:host-context(.touch) .keys {
+  display: none;
+}
+
+// ---- Un téléphone ----
+
+@media #{$phone} {
+  :host {
+    --u: 1px;
+  }
+
+  .tools,
+  .keys,
+  .pad-key,
+  .circuit,
+  .room {
+    display: none !important;
+  }
+
+  .history {
+    gap: 8px;
+
+    .round {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: $glass;
+      font-size: 20px;
+    }
+    .paint {
+      display: grid;
+    }
+  }
+
+  .side {
+    width: auto;
+  }
+  .styles {
+    display: none !important;
+
+    &.open {
+      display: flex !important;
+    }
+    button {
+      width: 58px;
+    }
+  }
+
+  .chosen {
+    display: flex;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    translate: none;
+
+    button {
+      border: 1.5px solid $rr-line;
+      background: $glass;
+      font-size: 20px;
+    }
+    .level {
+      display: none;
+    }
+    &.away {
+      visibility: visible;
+    }
+  }
+
+  .fault {
+    top: auto;
+    max-width: calc(100% - 32px);
+    white-space: nowrap;
+    font-size: 13px;
+  }
+
+  .tab {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 700;
+    font-style: normal;
+    text-transform: none;
+
+    app-icon {
+      font-size: 22px;
+    }
+    // (« Bientôt » : le gris suffit)
+    small {
+      display: none;
+    }
+  }
+
+  .piece {
+    max-width: none;
+    padding: 4px 2px 6px;
+    gap: 2px;
+    border-radius: 4px 12px 4px 12px;
+    font-size: 13px;
+  }
+}
+
+@media #{$landscape} {
+  :host {
+    --column: calc(76px + var(--safe-left));
+  }
+
+  .bar {
+    display: contents;
+  }
+  .title {
+    display: none;
+  }
+
+  // La colonne : Essayer, les onglets, Quitter
+  .try {
+    top: 0;
+    right: auto;
+    left: 0;
+    flex-direction: column;
+    gap: 4px;
+    width: var(--column);
+    height: 70px;
+    padding-left: var(--safe-left);
+    border: 0;
+    border-radius: 0;
+    font-size: 13px;
+    text-transform: none;
+
+    app-icon {
+      font-size: 22px;
+    }
+  }
+  .tabs {
+    top: 70px;
+    bottom: 64px;
+    left: 0;
+    flex-direction: column;
+    gap: 0;
+    width: var(--column);
+    height: auto;
+    padding-left: var(--safe-left);
+    border-right: 1.5px solid $rr-line;
+    background: $rr-bg;
+    transform: none;
+  }
+  .tab {
+    flex: 1;
+    width: 100%;
+
+    &.on {
+      border-bottom: 0;
+      border-left: 4px solid $rr-gold;
+      padding-right: 4px;
+      background: rgba(255, 200, 61, 0.13);
+    }
+  }
+  .back {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: var(--column);
+    height: 64px;
+    padding-left: var(--safe-left);
+    border: 0;
+    border-right: 1.5px solid $rr-line;
+    border-radius: 0;
+    background: $rr-bg;
+    color: $rr-text-2;
+  }
+
+  .chip {
+    position: absolute;
+    top: 12px;
+    left: calc(var(--column) + 12px);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    border: 1.5px solid $rr-cyan;
+    border-radius: 4px 14px 4px 14px;
+    background: $glass;
+    pointer-events: none;
+
+    b {
+      font-size: 15px;
+      font-weight: 900;
+      font-style: italic;
+    }
+    span {
+      color: $rr-cyan;
+      font-size: 13px;
+      font-weight: 700;
+    }
+  }
+
+  .history {
+    top: 12px;
+    right: max(8px, var(--safe-right));
+  }
+  .side {
+    top: 64px;
+    right: calc(max(8px, var(--safe-right)) + 56px);
+  }
+  .chosen {
+    top: 68px;
+    right: max(12px, var(--safe-right));
+    left: auto;
+    flex-direction: column;
+  }
+  .bubble {
+    translate: clamp(
+        calc(var(--column) + 8px),
+        calc(var(--x, 50vw) - 50%),
+        calc(100vw - 100% - 72px)
+      )
+      clamp(72px, var(--y, 40vh), calc(100dvh - 100% - 116px));
+  }
+  .fault {
+    bottom: calc(118px + var(--safe-bottom));
+  }
+  .race {
+    right: max(68px, calc(var(--safe-right) + 60px));
+    bottom: calc(118px + var(--safe-bottom));
+    width: 150px;
+    height: 46px;
+    font-size: 16px;
+  }
+
+  .drawer {
+    right: 0;
+    bottom: 0;
+    left: var(--column);
+    flex-direction: row;
+    gap: 8px;
+    padding: 10px max(12px, var(--safe-right)) calc(10px + var(--safe-bottom))
+      12px;
+    border-width: 1.5px 0 0;
+    border-radius: 0;
+  }
+  .families {
+    display: none;
+  }
+  .next-family {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 52px;
+    height: 88px;
+    border: 1.5px solid $rr-line;
+    border-radius: 10px;
+    background: $glass;
+    color: $rr-gold;
+    font-size: 20px;
+  }
+  .pieces {
+    gap: 8px;
+  }
+  .piece {
+    flex: 0 0 88px;
+    height: 88px;
+  }
+}
+
+@media #{$portrait} {
+  .bar {
+    gap: 10px;
+    height: calc(64px + var(--safe-top));
+    padding: var(--safe-top) 12px 0;
+  }
+  .round.back {
+    width: 44px;
+    height: 44px;
+    background: $glass;
+    font-size: 20px;
+  }
+  .title {
+    flex: 1;
+    margin-right: 127px;
+
+    .wide {
+      display: none;
+    }
+    .small {
+      display: block;
+      overflow: hidden;
+      letter-spacing: 0;
+      text-overflow: ellipsis;
+      text-transform: none;
+      white-space: nowrap;
+    }
+    .name {
+      width: 100%;
+      font-size: 20px;
+    }
+  }
+  .try {
+    top: calc(10px + var(--safe-top));
+    right: 12px;
+    width: 117px;
+    height: 44px;
+    border-radius: 22px;
+    font-size: 15px;
+  }
+  .history {
+    top: calc(76px + var(--safe-top));
+    right: auto;
+    left: 12px;
+  }
+  .side {
+    top: calc(128px + var(--safe-top));
+    right: auto;
+    left: 12px;
+  }
+
+  .drawer {
+    right: 0;
+    bottom: calc(64px + var(--safe-bottom));
+    left: 0;
+    gap: 12px;
+    padding: 12px 0;
+    border-width: 1.5px 0;
+    border-radius: 0;
+  }
+  .families,
+  .pieces {
+    padding: 0 12px;
+  }
+  .families button {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .pieces {
+    gap: 8px;
+  }
+  .piece {
+    flex: 0 0 104px;
+    height: 108px;
+  }
+  .chosen {
+    top: auto;
+    bottom: calc(260px + var(--safe-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .bubble {
+    translate: clamp(12px, calc(var(--x, 50vw) - 50%), calc(100vw - 100% - 12px))
+      clamp(132px, var(--y, 40vh), calc(100dvh - 100% - 330px));
+  }
+  .fault {
+    bottom: calc(320px + var(--safe-bottom));
+  }
+  .race {
+    top: calc(76px + var(--safe-top));
+    right: 12px;
+    bottom: auto;
+    width: 130px;
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .tabs {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    gap: 0;
+    height: calc(64px + var(--safe-bottom));
+    padding-bottom: var(--safe-bottom);
+    border-top: 1.5px solid $rr-line;
+    background: $rr-bg;
+    transform: none;
+  }
+  .tab {
+    flex: 1;
+
+    &.on {
+      border-top: 3px solid $rr-gold;
+      border-bottom: 0;
+      background: rgba(255, 200, 61, 0.13);
+    }
+  }
+}

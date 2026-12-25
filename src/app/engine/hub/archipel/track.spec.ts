@@ -185,4 +185,9 @@ describe("la piste en pièces", () => {
     }
     expect(shoreDistance(0, 0)).toBeGreaterThan(850);
   });
+
+  it("n'annonce rien d'impossible tant que les bouts se tournent le dos", () => {
+    const line = lay(at(0, 400), [["straight"], ["straight"]]);
+    expect(linkFor(line, 9)).toBeNull();
+  });
 });

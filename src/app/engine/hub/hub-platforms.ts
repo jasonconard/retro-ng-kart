@@ -113,6 +113,8 @@ export interface IslandDeck {
    * construite de l'archipel, posée sur l'herbe
    */
   flush?: boolean;
+  /** Une piste construite : sa ligne d'arrivée, à damier, sur ce segment */
+  finish?: number;
   /** Its centre line's points: x, y (map px), its height there (px) */
   line: [number, number, number][];
   /** Its cross slope at each point (tan: the left of its way raised when positive) */

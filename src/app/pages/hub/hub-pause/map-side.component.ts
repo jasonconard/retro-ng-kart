@@ -9,6 +9,8 @@ import {
 import { HubService } from "../../../engine/hub/hub.service";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { CARNET_REGIONS } from "../../../engine/hub/carnet/carnet-catalog";
+import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
+import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { BossService } from "../../../engine/hub/boss/boss.service";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import {
@@ -64,10 +66,14 @@ export class MapSideComponent {
   readonly challenges = inject(ChallengeService);
   readonly islandPercent = inject(BossService).islandPercent;
   readonly multi = inject(MultiService);
+  readonly plot = inject(ArchipelService);
+  readonly prelude = inject(PreludeService);
   private readonly i18n = inject(I18nService);
 
   /** « Voyage rapide » done: the pause to close */
   readonly travelled = output<void>();
+  /** Son île de l'archipel : y aller */
+  readonly archipel = output<void>();
   /** « Y aller » near a player (the map takes the kart there) */
   readonly goToPlayer = output<string>();
 

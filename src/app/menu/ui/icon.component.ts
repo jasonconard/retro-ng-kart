@@ -136,6 +136,16 @@ import {
   LucideSiren,
   LucideMountainSnow,
   LucideX,
+  LucideRoute,
+  LucideTrees,
+  LucideRedo2,
+  LucideMousePointer2,
+  LucideCopy,
+  LucideArrowUp,
+  LucideArrowDown,
+  LucideUnlink,
+  LucideLayoutGrid,
+  LucideShip,
 } from "@lucide/angular";
 
 /** The icons of the menus, by the names used in the catalog and templates */
@@ -270,6 +280,16 @@ const ICONS: Record<string, LucideIcon> = {
   shrink: LucideShrink,
   siren: LucideSiren,
   x: LucideX,
+  route: LucideRoute,
+  trees: LucideTrees,
+  "redo-2": LucideRedo2,
+  "mouse-pointer-2": LucideMousePointer2,
+  copy: LucideCopy,
+  "arrow-up": LucideArrowUp,
+  "arrow-down": LucideArrowDown,
+  unlink: LucideUnlink,
+  "layout-grid": LucideLayoutGrid,
+  ship: LucideShip,
 };
 
 /** A Lucide icon by name: `<app-icon name="flag" />`, sized by the font size. */

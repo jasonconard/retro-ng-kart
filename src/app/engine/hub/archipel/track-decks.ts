@@ -21,6 +21,13 @@ export const TRACK_DECK = "archipel-";
 export const TRACK_STYLES = ["wood", "earth", "road", "snow", "neon"] as const;
 export type TrackStyle = (typeof TRACK_STYLES)[number];
 
+/** La ligne d'arrivée : où elle passe (px de la carte, hauteur) */
+export interface Finish {
+  x: number;
+  y: number;
+  h: number;
+}
+
 /** Une rambarde dès que la piste est à cette hauteur au-dessus du sol (px) */
 const RAIL_FROM = 7;
 /** Un pilier dès cette hauteur (px), un tous les tant de points (16 px chacun) */
@@ -127,13 +134,36 @@ function deckOf(
   };
 }
 
+/** Le segment d'un tablier où passe l'arrivée ; rien : elle est ailleurs */
+function finishSegment(
+  line: IslandDeck["line"],
+  finish: Finish
+): number | undefined {
+  const k = line.findIndex(
+    ([x, y, h], i) =>
+      i < line.length - 1 &&
+      Math.abs(h - finish.h) < 1 &&
+      // (des points tous les 16 px : le plus proche est à 8 px au plus)
+      Math.hypot(x - finish.x, y - finish.y) < 9
+  );
+  return k < 0 ? undefined : k;
+}
+
+/** `finish` : l'arrivée de la boucle, dessinée sur son tablier */
 export function trackDecks(
   pieces: readonly Piece[],
   base: PlotBase,
-  style: TrackStyle
+  style: TrackStyle,
+  finish: Finish | null = null
 ): IslandDeck[] {
   const others = lowerPoints(pieces);
-  return runsOf(pieces).map((run, k) => deckOf(run, k, others, base, style));
+  return runsOf(pieces).map((run, k) => {
+    const deck = deckOf(run, k, others, base, style);
+    if (finish && run.closed) {
+      deck.finish = finishSegment(deck.line, finish);
+    }
+    return deck;
+  });
 }
 
 export { TRACK_LIFT };

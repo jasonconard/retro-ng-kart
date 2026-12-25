@@ -14,17 +14,18 @@ describe("la caméra de la construction", () => {
 
   it("se déplace dans le sens de l'image, quel que soit son cap", () => {
     const camera = new BuildCamera();
+    const { y } = camera;
     camera.pan(100, 0);
-    expect([camera.x, camera.y]).toEqual([100, expect.closeTo(40)]);
+    expect([camera.x, camera.y]).toEqual([100, expect.closeTo(y)]);
     camera.pan(0, 100);
-    expect(camera.y).toBeCloseTo(-60);
+    expect(camera.y).toBeCloseTo(y - 100);
     // (vers l'est : la droite de l'image est au sud)
     camera.home();
     camera.turn(-90);
     expect(camera.yaw).toBe(90);
     camera.pan(100, 0);
     expect(camera.x).toBeCloseTo(0);
-    expect(camera.y).toBeCloseTo(140);
+    expect(camera.y).toBeCloseTo(y + 100);
   });
 
   it("garde l'île sous elle, sans passer dessous ni s'en éloigner", () => {
@@ -41,7 +42,7 @@ describe("la caméra de la construction", () => {
     camera.zoom(1e6);
     expect(camera.distance).toBe(2300);
     camera.home();
-    expect(camera.distance).toBe(1750);
+    expect(camera.distance).toBe(new BuildCamera().distance);
   });
 
   it("vise le sol à la hauteur demandée", () => {

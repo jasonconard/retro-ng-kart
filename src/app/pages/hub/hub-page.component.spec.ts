@@ -84,6 +84,9 @@ class FakeHub {
   windArrow = signal(0);
   veil = signal(0);
   inDeep = signal(false);
+  /** Sur l'île construite de l'archipel */
+  plot = false;
+  onPlot = () => this.plot;
   deepVeil = signal(false);
   deepRound = signal(null);
   shrinkHud = signal<ShrinkHud | null>(null);
@@ -275,6 +278,23 @@ describe("HubPageComponent: the pause menu", () => {
     hub.hud.update((hud) => ({ ...hud, biome: "Coquilleville" }));
     expect(page.pauseWhere().name).toBe("Coquilleville");
     expect(page.pauseWhere().eyebrow).toContain("Le grand fond");
+  });
+
+  it("sur l'île construite : son nom, et sa carte pour construire ou courir", async () => {
+    const page = fixture.componentInstance;
+    expect(page.onArchipel()).toBe(false);
+    hub.plot = true;
+    hub.hud.update((hud) => ({ ...hud }));
+    await fixture.whenStable();
+    expect(page.spot().name).toBe(page.archipel.name());
+    expect(page.place()).toContain(page.archipel.name());
+    const card = element.querySelector(".site.plot");
+    expect(card?.textContent).toContain(page.archipel.name());
+    // (sans boucle fermée : construire ou rentrer, pas courir)
+    expect(card?.querySelectorAll("button")).toHaveLength(2);
+    hub.raceHud.set(raceHud());
+    await fixture.whenStable();
+    expect(element.querySelector(".site.plot")).toBeNull();
   });
 
   it("ouvre la boutique du garage près de chaque garagiste, pas des autres habitants", () => {

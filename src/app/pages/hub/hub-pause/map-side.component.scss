@@ -161,12 +161,10 @@ app-icon {
   font-size: 13px;
 }
 
-// ---- The challenge followed ----
+// ---- The challenge followed, l'archipel ----
 
+.archipel,
 .tracked {
-  display: none;
-  border-color: $rr-gold;
-
   .name {
     @include rr-display(22px);
   }
@@ -180,6 +178,12 @@ app-icon {
     gap: 8px;
     margin-top: 4px;
   }
+
+}
+
+.tracked {
+  display: none;
+  border-color: $rr-gold;
 
   @media #{$tablet} {
     display: flex;

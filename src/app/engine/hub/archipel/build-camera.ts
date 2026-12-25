@@ -15,7 +15,7 @@ const PITCH = { min: 28, max: 86 };
 const DISTANCE = { min: 380, max: 2300 };
 /** Le point regardé reste au-dessus de l'île (px depuis son milieu) */
 const REACH = 900;
-const HOME = { x: 0, y: 40, yaw: 180, pitch: 52, distance: 1750 };
+const HOME = { x: 0, y: 190, yaw: 180, pitch: 56, distance: 2150 };
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));

@@ -1953,7 +1953,7 @@ export class HubService implements HubDebugHost {
           this.terrain,
           plotBase(island.info, PLOTS[0])
         );
-        this.onArchipel?.(this.archipel);
+        this.onArchipel?.();
       }
       this.station = island.info.station
         ? new HubStation(
@@ -2440,7 +2440,7 @@ export class HubService implements HubDebugHost {
   /** L'archipel (archipel/) : la piste construite, sa construction ; null : pas prêt */
   archipel: HubArchipel | null = null;
   /** L'archipel prêt : sa piste enregistrée à poser (archipel.service.ts) */
-  onArchipel: ((archipel: HubArchipel) => void) | null = null;
+  onArchipel: (() => void) | null = null;
 
   /** Le kart est sur l'île construite (ou au-dessus de sa plage) */
   onPlot(): boolean {

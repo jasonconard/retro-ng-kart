@@ -7,6 +7,7 @@ import { HubRaceCourse, HubRaceEntry, decodeRace } from "../race/hub-race-data";
 import { PathPoint, TRACK_HALF, degrees } from "./pieces";
 import { offShore } from "./plot-shape";
 import { Loop } from "./track";
+import type { Finish } from "./track-decks";
 import { PlotBase, levelHeight, lineOf } from "./track-line";
 
 /** Le pas de la ligne des adversaires (px) */
@@ -170,6 +171,17 @@ function domeOf(base: PlotBase): { x: number; y: number }[] {
     const at = offShore((k / DOME_POINTS) * Math.PI * 2, DOME_PAST);
     return { x: base.x + at.x, y: base.y + at.y };
   });
+}
+
+/** Où passe la ligne d'arrivée d'une course construite (px de la carte, hauteur) */
+export function finishOf(course: HubRaceCourse): Finish {
+  const { x, y, direction } = course.start;
+  const angle = (direction * Math.PI) / 180;
+  return {
+    x: x + Math.sin(angle) * GRID.finish,
+    y: y + Math.cos(angle) * GRID.finish,
+    h: course.heights[0],
+  };
 }
 
 export function trackRace(

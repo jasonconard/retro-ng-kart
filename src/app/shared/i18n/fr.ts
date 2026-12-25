@@ -1,3 +1,4 @@
+import { FR_ARCHIPEL } from "./areas/fr-archipel";
 import { FR_GARAGE } from "./areas/fr-garage";
 import { FR_HELP } from "./areas/fr-help";
 import { FR_HUD } from "./areas/fr-hud";
@@ -14,6 +15,7 @@ export const FR = {
   ...FR_ISLAND,
   ...FR_HUD,
   ...FR_GARAGE,
+  ...FR_ARCHIPEL,
   "game.name": "Roam Riders",
   "game.slogan": "Race Your Own Way",
 

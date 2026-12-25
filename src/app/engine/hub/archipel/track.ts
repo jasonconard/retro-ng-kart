@@ -437,7 +437,15 @@ export function linkFor(
     }
   }
   if (!best || radius < LINK.radius) {
-    return { fault: "tight" };
+    // (les deux bouts ne se regardent pas encore : la piste n'a qu'à continuer)
+    const facing = (pose: Pose) => {
+      const angle = (pose.dir * Math.PI) / 180;
+      return (
+        Math.sin(angle) * (to.x - from.x) + Math.cos(angle) * (to.y - from.y) >
+        0
+      );
+    };
+    return facing(from) && facing(to) ? { fault: "tight" } : null;
   }
   // (la plus forte pente d'une montée en douceur : une fois et demie la moyenne)
   const climb = Math.abs(to.level - from.level) * LEVEL_HEIGHT * 1.5;

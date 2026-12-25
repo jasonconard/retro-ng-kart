@@ -1,9 +1,10 @@
 import { PlatformSet } from "../hub-platforms";
 import { LEVEL_HEIGHT } from "./pieces";
 import { at, eight, lay, ring, round } from "./testing/tracks";
-import { trackPath } from "./track";
+import { loopOf, trackPath } from "./track";
 import { TRACK_DECK, trackDecks } from "./track-decks";
 import { TRACK_LIFT } from "./track-line";
+import { finishOf, trackRace } from "./track-race";
 
 const BASE = { x: 15_360, y: 21_504, h: 20 };
 const FLOOR = BASE.h + TRACK_LIFT;
@@ -83,5 +84,25 @@ describe("la piste en tabliers", () => {
     expect(climb.rails).toHaveLength(1);
     expect(climb.rails[0][0]).toBeGreaterThan(0);
     expect(climb.rails[0][1]).toBe(climb.line.length - 1);
+  });
+
+  it("dessine l'arrivée de la boucle sur sa piste, au sol", () => {
+    for (const pieces of [ring(), eight()]) {
+      const course = trackRace("a", "A", loopOf(pieces), BASE);
+      const finish = finishOf(course);
+      const [deck] = trackDecks(pieces, BASE, "road", finish);
+      const [x, y, h] = deck.line[deck.finish];
+      expect(Math.hypot(x - finish.x, y - finish.y)).toBeLessThan(9);
+      expect(h).toBe(finish.h);
+      const gate = course.checkpoints.at(-1);
+      const middle = {
+        x: (gate.a.x + gate.b.x) / 2,
+        y: (gate.a.y + gate.b.y) / 2,
+      };
+      expect(Math.hypot(middle.x - finish.x, middle.y - finish.y)).toBeLessThan(
+        9
+      );
+    }
+    expect(trackDecks(ring(), BASE, "road")[0].finish).toBeUndefined();
   });
 });

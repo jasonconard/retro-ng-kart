@@ -368,6 +368,29 @@
   }
 }
 
+// (son île : trois boutons, sans battement)
+.site.plot .go {
+  animation: none;
+
+  &.other {
+    border-color: rgba(120, 190, 240, 0.45);
+    background: rgba(255, 255, 255, 0.12);
+    color: white;
+  }
+}
+
+// La construction d'une île : ses écrans seuls par-dessus le jeu
+.hub.archipel
+  > :not(
+    .hub-screen,
+    .teleport,
+    app-archipel-build,
+    app-archipel-race,
+    app-scores
+  ) {
+  display: none;
+}
+
 @keyframes pulse {
   50% {
     transform: scale(1.06);

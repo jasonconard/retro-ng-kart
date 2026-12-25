@@ -17,6 +17,9 @@ export const PLOTS: readonly { id: string; rx: number; ry: number }[] = [
   { id: "archipel-1", rx: 7, ry: 10 },
 ];
 
+/** Une course sur une île construite (son id), pas sur un circuit de l'île */
+export const isPlot = (id: string) => PLOTS.some((plot) => plot.id === id);
+
 /** L'herbe à cette hauteur (px), la mer à 0 ; elle y monte sur cette distance (px) */
 export const GRASS = 12;
 const BEACH = 70;

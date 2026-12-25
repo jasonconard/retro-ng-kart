@@ -11,11 +11,11 @@ import type { HubRaceCourse } from "../race/hub-race-data";
 import { BuildCamera, Eye, onPlane } from "./build-camera";
 import { Piece, Pose } from "./pieces";
 import { offShore } from "./plot-shape";
-import { Loop, freeEnds } from "./track";
+import { Aim, Loop, freeEnds } from "./track";
 import { TrackStyle, trackDecks } from "./track-decks";
 import { GhostTone, TrackGhost } from "./track-ghost";
 import { PlotBase, levelHeight } from "./track-line";
-import { trackRace } from "./track-race";
+import { finishOf, trackRace } from "./track-race";
 
 /** La brume repoussée d'autant pendant la construction : l'île entière se voit */
 const FOG_AWAY = 4;
@@ -35,6 +35,8 @@ export class HubArchipel {
   private readonly ghost: TrackGhost;
   private readonly eye: Eye = { x: 0, y: 0, z: 0 };
   private readonly ray = new Vector3();
+  /** La caméra du jeu, une fois passée au-dessus de l'île */
+  private camera: PerspectiveCamera | null = null;
 
   constructor(
     scene: Scene,
@@ -56,13 +58,18 @@ export class HubArchipel {
     return { x: this.base.x + at.x, y: this.base.y + at.y };
   }
 
-  /** La piste refaite : son sol, son dessin, ses bouts libres */
+  /** La piste refaite : son sol, son dessin (l'arrivée de `course`), ses bouts libres */
   setTrack(pieces: readonly Piece[], style: TrackStyle) {
-    const decks = trackDecks(pieces, this.base, style);
+    const { course } = this;
+    const decks = trackDecks(
+      pieces,
+      this.base,
+      style,
+      course && finishOf(course)
+    );
     this.decks.setBuilt(decks);
     this.terrain.built = decks.length > 0 ? new PlatformSet([], decks) : null;
-    this.course = null;
-    this.ghost.free(this.building ? freeEnds(pieces) : []);
+    this.ends(pieces);
   }
 
   /** La boucle prête à courir (null : ouverte, ou refusée) */
@@ -74,7 +81,12 @@ export class HubArchipel {
   open(pieces: readonly Piece[]) {
     this.building = true;
     this.view.home();
-    this.ghost.free(freeEnds(pieces));
+    this.ends(pieces);
+  }
+
+  /** Les flèches des bouts libres de ces pièces */
+  ends(pieces: readonly Piece[]) {
+    this.ghost.free(this.building ? freeEnds(pieces) : []);
   }
 
   close() {
@@ -104,11 +116,11 @@ export class HubArchipel {
    * Ce que vise un point de l'image (-1 à 1, y vers le haut) : pour chaque niveau, le
    * point de l'île (px depuis son milieu) ; null : le ciel
    */
-  aim(
-    camera: PerspectiveCamera,
-    x: number,
-    y: number
-  ): (level: number) => { x: number; y: number } | null {
+  aim(x: number, y: number): Aim | null {
+    const { camera } = this;
+    if (!camera) {
+      return null;
+    }
     const { position } = camera;
     camera.updateMatrixWorld();
     const ray = this.ray.set(x, y, 0.5).unproject(camera).sub(position);
@@ -120,11 +132,43 @@ export class HubArchipel {
     };
   }
 
+  /** Où se voit une pose de la piste dans l'image (-1 à 1) ; false : derrière */
+  seen(pose: Pose, out: { x: number; y: number }): boolean {
+    const { camera, base } = this;
+    if (!camera) {
+      return false;
+    }
+    const at = this.ray
+      .set(base.x + pose.x, -(base.y + pose.y), levelHeight(base, pose.level))
+      .project(camera);
+    out.x = at.x;
+    out.y = at.y;
+    return at.z < 1;
+  }
+
+  /** L'île glissée sous le doigt, de tant de pixels d'une image haute de `height` */
+  drag(dx: number, dy: number, height: number) {
+    const { camera, view } = this;
+    if (!camera) {
+      return;
+    }
+    const tall =
+      2 *
+      Math.tan((camera.fov * Math.PI) / 360) *
+      Math.min(view.distance, view.limit);
+    const scale = tall / height;
+    view.pan(
+      -dx * scale,
+      (dy * scale) / Math.sin((view.pitch * Math.PI) / 180)
+    );
+  }
+
   /** La caméra de la construction cette image ; false : fermée */
   film(camera: PerspectiveCamera, target: Vector3): boolean {
     if (!this.building) {
       return false;
     }
+    this.camera = camera;
     const { view, base } = this;
     view.limit = camera.far - ISLAND_BEHIND;
     const fov =

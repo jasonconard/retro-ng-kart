@@ -8,6 +8,7 @@
   [style.--touch-scale]="buttonScale()"
   [style.--touch-row.px]="touchRow()"
   [class.stele-open]="!!steles.card() || !!treasures.card()"
+  [class.archipel]="archipel.building()"
 >
   <div class="hub-screen" #screen></div>
   @if (hub.veil() > 0) {
@@ -375,7 +376,57 @@
     </div>
   }
 
-  @if (atGarage()) {
+  @if (archipel.screen() === "build") {
+    <app-archipel-build (closed)="archipel.close()" />
+  } @else if (archipel.screen() === "race") {
+    <app-archipel-race
+      (launched)="launchArchipel($event)"
+      (closed)="archipel.back()"
+    />
+  }
+  @if (onArchipel()) {
+    <!-- Sur son île : construire, courir, rentrer -->
+    <div class="site plot">
+      <span class="label">
+        <span class="eyebrow">{{ "arch.mine" | t }}</span>
+        <b>{{ archipel.name() }}</b>
+      </span>
+      <button
+        class="go"
+        type="button"
+        data-sfx="confirm"
+        (click)="openArchipel()"
+      >
+        @if (padActive()) {
+          <app-pad-button glyph="A" />
+        }
+        {{
+          (showTouch() || padActive()
+            ? "arch.site.build"
+            : "arch.site.enterBuild"
+          ) | t
+        }}
+      </button>
+      @if (archipel.ready()) {
+        <button
+          class="go other"
+          type="button"
+          data-sfx="confirm"
+          (click)="openArchipel('race')"
+        >
+          {{ "arch.site.run" | t }}
+        </button>
+      }
+      <button
+        class="go other"
+        type="button"
+        data-sfx="back"
+        (click)="leaveArchipel()"
+      >
+        {{ "arch.site.home" | t }}
+      </button>
+    </div>
+  } @else if (atGarage()) {
     <div class="site">
       <span class="label">
         <span class="eyebrow">{{ "garage2.shop.village" | t }}</span>
@@ -652,6 +703,7 @@
         [joinCode]="multiCode()"
         (resumed)="resume()"
         (quit)="quitToTitle()"
+        (archipel)="openArchipel()"
       />
     }
   }

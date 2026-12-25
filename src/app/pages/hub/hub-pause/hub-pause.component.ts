@@ -194,6 +194,8 @@ export class HubPauseComponent implements OnDestroy {
   readonly joinCode = input<string | null>(null);
   readonly resumed = output<void>();
   readonly quit = output<void>();
+  /** Vers son île de l'archipel */
+  readonly archipel = output<void>();
 
   readonly tabs = PAUSE_TABS;
   /** The Carte tab's column folded away: the map takes the whole width */

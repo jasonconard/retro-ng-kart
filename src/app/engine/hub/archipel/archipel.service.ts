@@ -33,11 +33,13 @@ import {
   placeFault,
   runsOf,
   snap,
+  trackPath,
 } from "./track";
 import type { TrackStyle } from "./track-decks";
 import { lineOf } from "./track-line";
 
 export type BuildTool = "place" | "pick" | "copy" | "erase";
+export type ArchipelScreen = "build" | "race";
 
 const [PLOT] = PLOTS;
 const NAME = "Mon île";
@@ -45,6 +47,16 @@ const NAME = "Mon île";
 const TURN_STEP = 45;
 /** Le kart essaie la piste à ce point de son tracé (16 px chacun) */
 const TRY_FROM = 4;
+
+/** Sur une pièce, son bout visé d'aussi près (px) : on la prolonge ; sinon, elle */
+const END_REACH = 60;
+/** Le trou d'un raccord visé d'aussi près (px) */
+const LINK_REACH = 90;
+const over = (link: Piece, aim: Aim) =>
+  trackPath(link).some((point) => {
+    const at = aim(point.level);
+    return !!at && Math.hypot(point.x - at.x, point.y - at.y) < LINK_REACH;
+  });
 
 /** Ce qui est posé en une fois (annulé, refait en une fois) */
 interface Build {
@@ -73,16 +85,22 @@ export class ArchipelService {
   readonly pieces = computed<readonly Piece[]>(() => this.plot().pieces);
   readonly style = computed(() => this.plot().style);
   readonly name = computed(() => this.plot().name);
+  readonly circuit = computed(() => this.plot().circuit);
   readonly laps = computed(() => this.plot().laps);
   readonly opponents = computed(() => this.plot().opponents);
   readonly items = computed(() => this.plot().items);
 
-  /** La construction ouverte */
-  readonly building = signal(false);
+  /** L'écran ouvert au-dessus de l'île : la construction, le départ d'une course */
+  readonly screen = signal<ArchipelScreen | null>(null);
+  readonly building = computed(() => this.screen() !== null);
   readonly tool = signal<BuildTool>("place");
   readonly kind = signal<PieceKind>("straight");
   /** La variante de la pièce tenue (pieces.ts variantsOf) */
   private readonly variant = signal(0);
+  readonly shape = computed(() => {
+    const variants = variantsOf(this.kind());
+    return variants[this.variant() % variants.length];
+  });
   /** Posée à l'écart : son cap, son niveau */
   private readonly dir = signal(180);
   readonly level = signal(0);
@@ -106,30 +124,58 @@ export class ArchipelService {
   readonly link = computed(() =>
     this.loop() ? null : linkFor(this.pieces(), this.nextId())
   );
+  /** Le raccord proposé, sa pièce ; null : aucun */
+  readonly linkPiece = computed(() => {
+    const link = this.link();
+    return link && "piece" in link ? link.piece : null;
+  });
+  /** La boucle fermée, et une droite à plat assez longue pour son départ */
+  readonly ready = signal(false);
   readonly limit = MAX_PIECES;
 
   private aim: Aim | null = null;
+  /** L'écran par lequel on est entré */
+  private entry: ArchipelScreen = "build";
 
   /** La piste enregistrée posée sur l'île dès qu'elle est prête */
   attach() {
-    this.hub.onArchipel = (archipel) =>
-      archipel.setTrack(this.pieces(), this.style());
-    this.hub.archipel?.setTrack(this.pieces(), this.style());
+    this.hub.onArchipel = () => this.lay();
+    this.lay();
   }
 
-  async open(): Promise<boolean> {
+  async open(screen: ArchipelScreen = "build"): Promise<boolean> {
     if (!(await this.hub.startBuilding(this.pieces()))) {
       return false;
     }
-    this.building.set(true);
-    this.tool.set("place");
-    this.pickUp(null);
+    this.entry = screen;
+    this.show(screen);
     return true;
   }
 
-  close() {
+  /** Retour : du départ d'une course à la construction si on en vient, sinon au kart */
+  back() {
+    if (this.screen() === "race" && this.entry === "build") {
+      this.show("build");
+    } else {
+      this.close();
+    }
+  }
+
+  /** D'un écran à l'autre, la caméra du ciel gardée */
+  show(screen: ArchipelScreen) {
     this.drop();
-    this.building.set(false);
+    this.screen.set(screen);
+    this.tool.set("place");
+    this.hub.archipel?.ends(screen === "build" ? this.pieces() : []);
+    this.refresh();
+  }
+
+  close() {
+    if (!this.building()) {
+      return;
+    }
+    this.drop();
+    this.screen.set(null);
     this.hub.stopBuilding();
   }
 
@@ -154,17 +200,30 @@ export class ArchipelService {
     this.refresh();
   }
 
-  /** Un clic, un toucher : l'outil choisi, là où vise le pointeur */
-  use(aim: Aim) {
+  /**
+   * Un clic, un toucher : l'outil choisi, là où vise le pointeur. Poser sur une pièce
+   * déjà là (loin d'un bout libre) la choisit ; au doigt, le vide rend l'outil Poser
+   */
+  use(aim: Aim, touch = false) {
     this.point(aim);
     const piece = pieceAt(this.pieces(), aim);
     switch (this.tool()) {
       case "place": {
-        this.place();
+        if (piece && !this.held()) {
+          this.tool.set("pick");
+          this.pickUp(piece);
+          this.refresh();
+        } else {
+          this.place();
+        }
         return;
       }
       case "pick": {
         this.pickUp(piece);
+        if (!piece && touch) {
+          this.setTool("place");
+          this.point(null);
+        }
         return;
       }
       case "copy": {
@@ -269,17 +328,21 @@ export class ArchipelService {
   }
 
   undo() {
-    this.show(this.history.undo());
+    this.restore(this.history.undo());
   }
 
   redo() {
-    this.show(this.history.redo());
+    this.restore(this.history.redo());
   }
 
   // ---- Le nom, la course ----
 
   rename(name: string) {
     this.update({ name: cleanPlotName(name) || NAME });
+  }
+
+  renameCircuit(circuit: string) {
+    this.update({ circuit: cleanPlotName(circuit) || this.circuit() });
   }
 
   setRace(race: Partial<Pick<PlotSave, "laps" | "opponents" | "items">>) {
@@ -290,7 +353,7 @@ export class ArchipelService {
   prepareRace(): string | null {
     const ready = this.hub.archipel?.prepareRace(
       PLOT.id,
-      this.name(),
+      this.circuit(),
       this.loop()
     );
     return ready ? PLOT.id : null;
@@ -303,7 +366,7 @@ export class ArchipelService {
       return false;
     }
     this.drop();
-    this.building.set(false);
+    this.screen.set(null);
     this.hub.tryTrack(pose);
     return true;
   }
@@ -392,14 +455,44 @@ export class ArchipelService {
 
   /** La pièce tenue suit le pointeur */
   private refresh() {
-    const found =
-      this.building() && this.aim && this.tool() === "place"
+    const { archipel } = this.hub;
+    const building = this.screen() === "build";
+    const link = building ? this.linkPiece() : null;
+    const placing = building && this.aim && this.tool() === "place";
+    if (placing && link && this.aim && over(link, this.aim)) {
+      // (le trou visé : c'est le raccord qui se pose)
+      this.held.set(link);
+      this.fault.set(null);
+      archipel?.hold(link, "ok");
+      return;
+    }
+    let found =
+      placing && this.aim
         ? snap(this.pieces(), this.wanted(), this.aim, this.nextId())
         : null;
-    const fault = found ? placeFault(this.pieces(), found.piece) : null;
+    let fault = found ? placeFault(this.pieces(), found.piece) : null;
+    if (found && this.aim) {
+      // (sur une pièce déjà là, loin de son bout : c'est elle qu'on vise)
+      const under = pieceAt(this.pieces(), this.aim);
+      const { to } = found;
+      if (under && !(to && (to.piece !== under || this.near(to.pose)))) {
+        found = null;
+        fault = null;
+      }
+    }
     this.held.set(found?.piece ?? null);
     this.fault.set(fault);
-    this.hub.archipel?.hold(found?.piece ?? null, fault ? "bad" : "ok");
+    if (found) {
+      archipel?.hold(found.piece, fault ? "bad" : "ok");
+    } else {
+      archipel?.hold(link, "link");
+    }
+  }
+
+  /** Ce bout visé de près */
+  private near(pose: Pose): boolean {
+    const at = this.aim?.(pose.level);
+    return !!at && Math.hypot(pose.x - at.x, pose.y - at.y) < END_REACH;
   }
 
   private drop() {
@@ -411,10 +504,16 @@ export class ArchipelService {
   private apply(change: Partial<Build>) {
     const build = { ...this.history.state, ...change };
     this.history.push(build);
-    this.show(build);
+    this.restore(build);
   }
 
-  private show({ pieces, style }: Build) {
+  private lay() {
+    // (la course d'abord : son arrivée se dessine sur la piste)
+    this.ready.set(this.prepareRace() !== null);
+    this.hub.archipel?.setTrack(this.pieces(), this.style());
+  }
+
+  private restore({ pieces, style }: Build) {
     this.canUndo.set(this.history.canUndo);
     this.canRedo.set(this.history.canRedo);
     if (pieces !== this.pieces()) {
@@ -422,7 +521,7 @@ export class ArchipelService {
       forgetRecord(PLOT.id);
     }
     this.update({ pieces: pieces as Piece[], style });
-    this.hub.archipel?.setTrack(pieces, style);
+    this.lay();
     this.pickUp(null);
     this.refresh();
   }

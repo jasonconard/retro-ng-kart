@@ -18,6 +18,7 @@ export const OPPONENTS = [0, 3, 7] as const;
 
 export interface PlotSave {
   name: string;
+  circuit: string;
   style: TrackStyle;
   pieces: Piece[];
   laps: number;
@@ -30,9 +31,12 @@ export interface ArchipelSave {
   plots: PlotSave[];
 }
 
+const CIRCUIT = "Ma boucle";
+
 export function newPlot(name: string): PlotSave {
   return {
     name,
+    circuit: CIRCUIT,
     style: "wood",
     pieces: [],
     laps: 3,
@@ -108,9 +112,13 @@ function readPlot(value: unknown, name: string): PlotSave {
     return plot;
   }
   const list = Array.isArray(one["pieces"]) ? one["pieces"] : [];
+  const text = (key: string, otherwise: string) => {
+    const saved = one[key];
+    return (typeof saved === "string" && cleanPlotName(saved)) || otherwise;
+  };
   return {
-    name:
-      (typeof one["name"] === "string" && cleanPlotName(one["name"])) || name,
+    name: text("name", name),
+    circuit: text("circuit", CIRCUIT),
     style: oneOf(one["style"], TRACK_STYLES, plot.style),
     pieces: list
       .slice(0, MAX_PIECES)

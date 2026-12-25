@@ -21,10 +21,11 @@ describe("la construction d'une île", () => {
     hold: ReturnType<typeof vi.fn>;
     choose: ReturnType<typeof vi.fn>;
     prepareRace: ReturnType<typeof vi.fn>;
+    ends: ReturnType<typeof vi.fn>;
   };
   let hub: {
     archipel: typeof archipel;
-    onArchipel: ((one: typeof archipel) => void) | null;
+    onArchipel: (() => void) | null;
     startBuilding: ReturnType<typeof vi.fn>;
     stopBuilding: ReturnType<typeof vi.fn>;
     tryTrack: ReturnType<typeof vi.fn>;
@@ -39,6 +40,7 @@ describe("la construction d'une île", () => {
       hold: vi.fn(),
       choose: vi.fn(),
       prepareRace: vi.fn(() => false),
+      ends: vi.fn(),
     };
     hub = {
       archipel,
@@ -124,6 +126,42 @@ describe("la construction d'une île", () => {
     expect(service.link()).toBeNull();
   });
 
+  it("propose le raccord, posé d'un clic dans le trou", async () => {
+    localStorage.setItem(
+      ARCHIPEL_STORAGE_KEY,
+      writeArchipel({ ...newPlot("A"), pieces: ring().slice(1) })
+    );
+    const service = make();
+    await service.open();
+    const link = service.linkPiece();
+    expect(link?.kind).toBe("straight");
+    expect(archipel.hold).toHaveBeenLastCalledWith(link, "link");
+    service.point(over(-250, 10));
+    expect(service.held()).toBe(link);
+    service.use(over(-250, 10));
+    expect(service.loop()?.parts).toHaveLength(6);
+  });
+
+  it("choisit la pièce touchée, le vide rend l'outil Poser", async () => {
+    const service = make();
+    await service.open();
+    service.use(over(0, 0), true);
+    const [first] = service.pieces();
+    // (sur la pièce, loin de ses bouts : rien à poser, elle à choisir)
+    service.point(over(first.x, first.y - 90));
+    expect(service.held()).toBeNull();
+    service.point(over(first.x, first.y - 220));
+    expect(service.held()).not.toBeNull();
+    service.use(over(first.x, first.y - 128), true);
+    expect(service.pieces()).toHaveLength(1);
+    expect(service.chosen()).toBe(first);
+    expect(service.tool()).toBe("pick");
+    service.use(over(600, 600), true);
+    expect(service.pieces()).toHaveLength(1);
+    expect(service.chosen()).toBeNull();
+    expect(service.tool()).toBe("place");
+  });
+
   it("garde l'île d'une visite à l'autre, et la pose dès que le jeu est prêt", async () => {
     const service = make();
     await service.open();
@@ -137,7 +175,7 @@ describe("la construction d'une île", () => {
     expect(again.laps()).toBe(5);
     expect(again.pieces()).toEqual(service.pieces());
     again.attach();
-    hub.onArchipel?.(archipel);
+    hub.onArchipel?.();
     expect(archipel.setTrack).toHaveBeenLastCalledWith(again.pieces(), "neon");
   });
 
