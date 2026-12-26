@@ -1,12 +1,13 @@
 import { bossInfo } from "./boss-catalog";
 import { NEON_HP } from "./dj-neon";
 import { SimPilot, simulateNeon } from "./dj-neon-sim";
+import { fightSeed } from "./sim-seed";
 
 /** En 200cc : un joueur correct, sans plus, et sans aucun objet */
 const FAIR: SimPilot = { speed: 2.2, reaction: 420, dodge: 0.85, aims: true };
 const HEARTS = bossInfo("dj-neon")!.playerHp!;
 const fight = (pilot: SimPilot, k: number, limit = 600_000) =>
-  simulateNeon(k * 31 + 7, pilot, limit, HEARTS);
+  simulateNeon(fightSeed(k), pilot, limit, HEARTS);
 type Fight = ReturnType<typeof fight>;
 /** Des combats de `from` à `to` (par lots : un test reste court sur une machine lente) */
 const fights = (pilot: SimPilot, from: number, to: number, limit?: number) =>
@@ -25,6 +26,11 @@ const mean = (list: number[]) =>
 const wins = (all: Fight[]) =>
   all.filter((one) => one.won && one.hearts < HEARTS).length / all.length;
 
+/*
+ * Les limites sont prises loin du vrai taux (quatre écarts-types au moins), mesuré sur
+ * 3000 combats au hasard bien mélangé (2026-12-26) : une autre machine calcule les sinus à
+ * un cheveu près, et le compte change de quelques victoires.
+ */
 describe("un combat entier contre DJ Néon", () => {
   it.each([0, 15, 30, 45])(
     "un pilote correct, combats %i et suivants : gagné, dans l'ordre",
@@ -47,14 +53,16 @@ describe("un combat entier contre DJ Néon", () => {
     const time = mean(all.map((one) => one.seconds));
     expect(time).toBeGreaterThan(90);
     expect(time).toBeLessThan(180);
-    expect(wins(all)).toBeGreaterThan(0.85);
+    // (99 % en vrai)
+    expect(wins(all)).toBeGreaterThan(0.9);
     expect(mean(all.map((one) => one.hearts))).toBeGreaterThan(0.3);
   });
 
-  it("un joueur lent : une fois sur trois au moins", () => {
+  it("un joueur lent : le plus souvent aussi", () => {
+    // (89 % en vrai)
     expect(
       wins(fights({ ...FAIR, speed: 1.9, reaction: 600, dodge: 0.6 }, 0, 40))
-    ).toBeGreaterThan(0.33);
+    ).toBeGreaterThan(0.67);
   });
 
   it("qui ne bouge pas : perdu, vite", () => {
@@ -84,11 +92,13 @@ describe("un combat entier contre DJ Néon", () => {
     }
   );
 
-  it("n'éviter rien coûte cher", () => {
-    // (deux coups par phase : le combat est court, on y perd des cœurs plus que la partie)
+  it("n'éviter rien coûte cher : perdu deux fois sur trois", () => {
     const lost = (all: Fight[]) => mean(all.map((one) => one.hearts));
-    expect(lost(played("sourd", DEAF, 0, 40))).toBeGreaterThan(
-      3 * lost(played("correct", FAIR, 0, 40))
+    const deaf = played("sourd", DEAF, 0, 40);
+    expect(lost(deaf)).toBeGreaterThan(
+      2 * lost(played("correct", FAIR, 0, 40))
     );
+    // (31 % de victoires en vrai ; 70 % quand les dalles ne brûlaient qu'un demi-temps)
+    expect(wins(deaf)).toBeLessThan(0.62);
   });
 });
