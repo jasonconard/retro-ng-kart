@@ -187,6 +187,21 @@ describe("l'orchestre", () => {
     expect(count(1)).toBeGreaterThan(count(0) * 1.6);
   });
 
+  it("à l'arrêt, la basse et le piano sans batterie : rien qui souffle", () => {
+    const drums = (energy: number, zone: JazzState["zone"]) =>
+      listen(60, () => ({ energy, zone })).flatMap((bar) =>
+        bar.notes.filter((n) => n.instrument === "batterie")
+      );
+    expect(drums(0, "campagne")).toEqual([]);
+    expect(drums(0.6, "campagne").length).toBeGreaterThan(20);
+    // (les maracas de sakura restent derrière les notes)
+    for (const { pitch, velocity } of drums(0.6, "sakura")) {
+      if (String(pitch).startsWith("shaker")) {
+        expect(velocity).toBeLessThan(0.2);
+      }
+    }
+  });
+
   it("la nuit, un autre soliste, et la cymbale se tait", () => {
     const heard = (night: number) =>
       new Set(

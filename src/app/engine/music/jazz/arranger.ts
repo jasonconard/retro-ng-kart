@@ -23,9 +23,7 @@ export type Hit =
   | "crash"
   | "shaker1"
   | "shaker2"
-  | "shaker3"
-  | "frotte"
-  | "frotte2";
+  | "shaker3";
 
 /** Une note à jouer, dans sa mesure : tout est en temps, le balancement déjà mis */
 export interface JazzNote {
@@ -408,22 +406,14 @@ export class Arranger {
     if (tune.feel === "droit") {
       for (let n = 0; n < 8; n++) {
         const shaker = (["shaker1", "shaker2", "shaker3"] as const)[n % 3];
-        hit(shaker, n / 2, (n % 2 ? 0.16 : 0.26) * soft);
+        hit(shaker, n / 2, (n % 2 ? 0.09 : 0.15) * soft);
       }
-      hit("frotte", 1, 0.5 * soft);
-      hit("frotte2", 3, 0.5 * soft);
       if (energy >= RIDES) {
         hit("kick", 0, 0.3 * soft);
         hit("tap", 2.5, 0.12 * soft);
       }
     } else {
-      for (let beat = 0; beat < 4; beat++) {
-        hit(
-          beat % 2 ? "frotte2" : "frotte",
-          Math.max(0, beat - 0.06),
-          (beat % 2 ? 0.95 : 0.7) * soft
-        );
-      }
+      // (à l'arrêt, pas de batterie : la basse et le piano suffisent)
       const rides = energy >= RIDES && !(night >= NIGHT_LEADS && energy < 0.7);
       if (energy >= WALKS) {
         hit("pied", 1, 0.3 * soft);
@@ -543,10 +533,10 @@ export class Arranger {
     });
     notes.push({
       instrument: "batterie",
-      pitch: "frotte",
+      pitch: "ride",
       at: 0,
       length: 1,
-      velocity: 0.8,
+      velocity: 0.3,
     });
   }
 }

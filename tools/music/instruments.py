@@ -12,7 +12,9 @@ Les originaux (200 Mo) ne sont pas dans le dépôt ; où les reprendre :
   vibraphone d'atonia (une note sur trois, MIDI 53 à 89) : 116348, 116351, 116354, 116357, 116360, 116363, 116366, 116369, 116372, 116375, 116378,
   116381, 116384
   batterie jazz de soneproject : 459187, 459211, 459212, 459258, 459259, 459283, 459299, 459309, 459316
-- le frottement des balais est calculé ici.
+
+Pas de souffle calculé : des balais imités par un bruit filtré couvraient tout le reste, un
+frottement désagréable (le joueur, 2026-12-26).
 """
 
 import glob
@@ -152,15 +154,6 @@ def main(root):
     for k in range(1, 4):
         x = load(glob.glob(f"{root}/vsco/*__shake{k}.wav")[0])
         drums.append((f"shaker{k}", cut(x / np.abs(x).max() * 0.8, 0.3, 0.08)))
-    # le frottement des balais : un souffle filtré, en deux longueurs
-    rng = np.random.default_rng(4_114)
-    for k, seconds in (("frotte", 0.62), ("frotte2", 0.62)):
-        n = int(seconds * RATE)
-        noise = np.fft.rfft(rng.standard_normal(n))
-        f = np.fft.rfftfreq(n, 1 / RATE)
-        noise *= np.exp(-((np.log2(np.maximum(f, 1) / 2_700)) ** 2) / 0.9)
-        x = np.fft.irfft(noise, n) * np.sin(np.pi * np.arange(n) / n) ** 1.3
-        drums.append((k, x / np.abs(x).max() * 0.5))
     cards["batterie"] = write("batterie", drums)
     (OUT / "instruments.json").write_text(json.dumps(cards, separators=(",", ":")) + "\n")
     total = sum(p.stat().st_size for p in OUT.glob("*"))
