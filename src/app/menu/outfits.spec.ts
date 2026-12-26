@@ -1,3 +1,4 @@
+import { LIGHT_PILOTS } from "../engine/kart3d/kart3d-looks";
 import { node } from "../engine/ai/testing/circuit-files";
 import { PILOT_LOOKS } from "../engine/kart3d/kart3d-looks";
 import { OUTFITS, outfitOf, outfitPortrait } from "./outfits";
@@ -113,7 +114,10 @@ describe("les tenues des pilotes", () => {
       const original = await read(driver);
       expect(bones(dressed.gltf)).toEqual(bones(original.gltf));
       expect(triangles(dressed.gltf)).toBeGreaterThanOrEqual(4000);
-      expect(triangles(dressed.gltf)).toBeLessThanOrEqual(7500);
+      // (plus pour les pilotes refaits : leur modèle économique va aux petits appareils)
+      expect(triangles(dressed.gltf)).toBeLessThanOrEqual(
+        LIGHT_PILOTS.has(driver) ? 9000 : 7500
+      );
       expect(dressed.bytes).toBeLessThan(300 * 1024);
       // (sa tête, ses mains, sa cape bougent avec lui : rien d'oublié sur un autre os)
       const count = following(dressed);

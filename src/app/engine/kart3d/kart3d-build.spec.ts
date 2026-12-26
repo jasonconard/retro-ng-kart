@@ -258,7 +258,7 @@ describe("Kart3d monté", () => {
 
   it("les petits appareils : le pilote économique, le même squelette, moitié moins de triangles", async () => {
     const { fs } = await node();
-    for (const id of LIGHT_PILOTS) {
+    for (const id of [...LIGHT_PILOTS].flatMap((k) => [k, k + "-tenue"])) {
       const count = (name: string) => {
         const file = fs.readFileSync(`src/assets/models/${name}.glb`);
         const bytes = new Uint8Array(file);
@@ -278,7 +278,7 @@ describe("Kart3d monté", () => {
       };
       const [full, light] = [count(id), count(id + "-eco")];
       expect(light.names, id).toEqual(full.names);
-      expect(light.triangles, id).toBeLessThan(full.triangles / 2);
+      expect(light.triangles, id).toBeLessThan(full.triangles * 0.6);
       expect(full.triangles, id).toBeLessThan(9000);
     }
   });

@@ -143,15 +143,16 @@ async function loadPilot(
   look: Kart3dLook,
   light = false
 ): Promise<GLTF | null> {
-  // (le modèle économique, s'il existe ; une tenue garde le sien)
-  if (light && !look.outfit && LIGHT_PILOTS.has(look.driver)) {
-    const poor = await loadModel(look.driver + "-eco");
-    if (poor) {
-      return poor;
+  // (le modèle économique, s'il existe)
+  const eco = light && LIGHT_PILOTS.has(look.driver);
+  for (const name of look.outfit ? [look.outfit, look.driver] : [look.driver]) {
+    const model =
+      (eco ? await loadModel(name + "-eco") : null) ?? (await loadModel(name));
+    if (model) {
+      return model;
     }
   }
-  const dressed = look.outfit ? await loadModel(look.outfit) : null;
-  return dressed ?? loadModel(look.driver);
+  return null;
 }
 
 function loadEmblem(id: string): Promise<Texture | null> {

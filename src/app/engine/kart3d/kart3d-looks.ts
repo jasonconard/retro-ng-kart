@@ -123,7 +123,7 @@ export function portraitUrl(id: string): string {
 }
 
 /**
- * Les pilotes qui ont aussi un modèle économique (assets/models/<id>-eco.glb, moitié moins
+ * Les pilotes qui ont aussi un modèle économique (assets/models/<id>-eco.glb, et <id>-tenue-eco.glb ; moitié moins
  * de triangles : design/vehicles/blender/build_pilots.py), pour les petits appareils
  */
 export const LIGHT_PILOTS: ReadonlySet<string> = new Set([
