@@ -65,6 +65,16 @@ export class CupProgressService {
     return this.records()[`${cupId}:${ccId}`] ?? null;
   }
 
+  /** Forgets every result at this engine class (hubDebug.coupes) */
+  forget(ccId: string) {
+    this.records.update((records) =>
+      Object.fromEntries(
+        Object.entries(records).filter(([key]) => !key.endsWith(`:${ccId}`))
+      )
+    );
+    this.save();
+  }
+
   /** Keeps the result if better (a better place, or as good with more points) */
   record(cupId: string, ccId: string, result: CupRecord): boolean {
     const key = `${cupId}:${ccId}`;

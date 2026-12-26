@@ -1,5 +1,6 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { CUPS } from "../../../menu/catalog";
+import { addHubDebug } from "../hub-debug-views";
 import { CupProgressService } from "../../../menu/cup-progress.service";
 import { paintOfCup } from "../../../menu/paints";
 import { StyleRewardsService } from "../../../menu/style-rewards.service";
@@ -18,6 +19,8 @@ import {
 } from "./cup-run";
 
 const STORAGE_KEY = "retro-ng-kart.cup-run.v1";
+/** La cylindrée des résultats d'essai (hubDebug.coupes) */
+const DEBUG_CC = "essai";
 /** Un trophée jusqu'à cette place */
 const PODIUM = 3;
 
@@ -64,6 +67,36 @@ export class CupService {
 
   constructor() {
     this.grant();
+    addHubDebug("coupes", (place?: number | string) => this.debug(place));
+  }
+
+  /**
+   * `hubDebug.coupes()` : l'or partout ; `coupes(2)`, `coupes(3)` : l'argent, le bronze ;
+   * `coupes("rien")` : comme avant. Rangé à part : les vrais résultats ne bougent pas
+   */
+  debug(place: number | string = 1): string {
+    const wanted = Number(place);
+    if (place !== "rien" && ![1, 2, 3].includes(wanted)) {
+      return "coupes() : l'or partout ; coupes(2) l'argent, coupes(3) le bronze, coupes(\"rien\") : comme avant";
+    }
+    this.progress.forget(DEBUG_CC);
+    if (place !== "rien") {
+      for (const { id } of CUPS) {
+        const result = { place: wanted, points: 0, driverId: "", at: 0 };
+        this.progress.record(id, DEBUG_CC, result);
+      }
+    }
+    // (les peintures suivent : retirées si leur coupe n'est pas vraiment gagnée)
+    const lost = new Set(
+      CUPS.filter(({ id }) => this.progress.bestPlace(id) !== 1).map(
+        ({ id }) => paintOfCup(id)?.id
+      )
+    );
+    this.style.import(this.style.won().filter((id) => !lost.has(id)));
+    this.grant();
+    return CUPS.map(
+      ({ id, name }) => `${name} : ${this.progress.bestPlace(id) || "—"}`
+    ).join(", ");
   }
 
   /** Les peintures des coupes gagnées, celles d'avant comprises ; la nouvelle de `cup` */

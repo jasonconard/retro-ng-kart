@@ -206,6 +206,29 @@ describe("l'or d'une coupe", () => {
     expect(style.won()).toEqual(["coupe-sauvage"]);
   });
 
+  it("hubDebug.coupes : tout gagné, puis comme avant, les vrais résultats gardés", () => {
+    const progress = TestBed.inject(CupProgressService);
+    const style = TestBed.inject(StyleRewardsService);
+    progress.record("neon", "cc50", {
+      place: 1,
+      points: 60,
+      driverId: "moi",
+      at: 1,
+    });
+    const before = progress.snapshot();
+    const cups = TestBed.inject(CupService);
+    style.award("pois");
+    cups.debug();
+    expect(CUPS.every(({ id }) => progress.bestPlace(id) === 1)).toBe(true);
+    expect(style.won()).toHaveLength(5);
+    cups.debug(3);
+    expect(progress.bestPlace("wild")).toBe(3);
+    expect(progress.bestPlace("neon")).toBe(1);
+    cups.debug("rien");
+    expect(progress.snapshot()).toEqual(before);
+    expect(style.won()).toEqual(["coupe-neon", "pois"]);
+  });
+
   it("une coupe gagnée avant ces récompenses donne sa peinture au chargement", () => {
     TestBed.inject(CupProgressService).record("neon", "cc100", {
       place: 1,
