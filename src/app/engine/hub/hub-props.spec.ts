@@ -1670,14 +1670,21 @@ describe("hub props: Toit Néon's tower and its neon block", () => {
     expect(variant("roofprop", 1).z).toBeGreaterThan(10);
   });
 
-  it("draws its building's façades from the deck's edge down, within their solids", () => {
+  it("draws its building's façades from the deck's edge down, stopping nothing", () => {
     expect(bits("roofshell")).toEqual([1, 2, 4, 8, 16]);
     const solids = SOLID_VARIANTS["roofshell"];
-    for (const bit of [1, 2, 4, 8]) {
-      const [[cx, cy, hx, hy]] = solids[bit] as readonly SolidBox[];
+    // (a section 32 px long at scale 100, a corner's pillar, half a section; 13 deep)
+    for (const [bit, across] of [
+      [1, 32 / 3],
+      [2, 32 / 3],
+      [4, 13],
+      [8, 16 / 3],
+    ]) {
+      // (the kart drives off the roof over them)
+      expect(solids[bit], `${bit}`).toBe(0);
       const piece = variant("roofshell", bit);
-      expect(piece.x, `${bit}`).toBeLessThanOrEqual(Math.abs(cx) + hx + 0.5);
-      expect(piece.y, `${bit}`).toBeLessThanOrEqual(cy + hy + 0.5);
+      expect(piece.x, `${bit}`).toBeLessThanOrEqual(across + 0.5);
+      expect(piece.y, `${bit}`).toBeLessThanOrEqual(13.5);
       // (its top at the deck's edge, a kerb on it; its face down under the ground,
       // the deck 26 to 77 px over it)
       expect(piece.z, `${bit}`).toBeLessThan(2);
@@ -1685,11 +1692,6 @@ describe("hub props: Toit Néon's tower and its neon block", () => {
       // (the neon along it, the floors' lights)
       expect(piece.bright, `${bit}`).toBeGreaterThan(0);
     }
-    // (the sections side by side: 32 px long at scale 100)
-    const [[, , half]] = solids[1] as readonly SolidBox[];
-    expect(2 * half * HUB_PROP_SCALE).toBeCloseTo(32);
-    const [[, , halfOfHalf]] = solids[8] as readonly SolidBox[];
-    expect(2 * halfOfHalf * HUB_PROP_SCALE).toBeCloseTo(16);
   });
 
   it("draws its ramp's walls leaning with it, a parapet over it, within their solids", () => {

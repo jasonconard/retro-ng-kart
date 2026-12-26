@@ -665,7 +665,7 @@ CIRCUITS = [
         # its middle (a square: the deck and its parapet), its walls falling to the
         # ground over `fall` px (one cell: from the deck's last ring of points straight
         # to the ground's, a sheer drop) behind its building's façades (ROOF_SHELL: the
-        # kart stopped at the deck's edge), the tower's body under them (ROOF_SPIRE, a
+        # kart drives off the roof over their kerb), the tower's body under them (ROOF_SPIRE, a
         # landmark); its spur road ending at its main door (`door`: ROOF_SPIRE, where
         # the road meets the façades; or a ramp up onto the deck, `ramp`: its last px
         # along the road, its half width, between concrete walls, ROOF_RAMP_WALL);
