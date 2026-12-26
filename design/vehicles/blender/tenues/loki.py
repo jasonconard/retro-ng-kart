@@ -60,6 +60,7 @@ def part(name, k):
     b.free()
     me.name = name
     o = link(bpy.data.objects.new(name, me), col)
+    o.vertex_groups.clear()  # (sinon le nouveau groupe s'appellerait « head.001 », sans os)
     for i, m in enumerate(me.materials):
         me.materials[i] = M[m.name.split("_")[1].split(".")[0]]
     return o

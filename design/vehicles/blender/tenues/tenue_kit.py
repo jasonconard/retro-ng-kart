@@ -457,7 +457,8 @@ def finish_tenue(extra=(), hidden=None):
     print("  POIDS", ", ".join(f"{k} {n}" for k, n in sorted(heavy.items(), key=lambda kv: -kv[1])[:12]))
     join_into(parts, body)
     body.name = body.data.name = NAME
-    lost = [v.index for v in body.data.vertices if not any(x.weight > 1e-3 for x in v.groups)]
+    real = {gr.index for gr in body.vertex_groups if gr.name in rig.data.bones}  # (un groupe sans os ne compte pas)
+    lost = [v.index for v in body.data.vertices if not any(x.weight > 1e-3 and x.group in real for x in v.groups)]
     if lost:
         body.vertex_groups["spine"].add(lost, 1.0, "REPLACE")
     # (les faces écrasées par les découpes : rien à dessiner)

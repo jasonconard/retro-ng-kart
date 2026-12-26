@@ -4,6 +4,8 @@ arrière-plan :
 blender --background --factory-startup --python vues.py -- SORTIE.png pilote… : l'original et
   sa tenue l'un sous l'autre (face, trois quarts, profil, dos de trois quarts, dos, de loin)
 … -- --planche SORTIE.png : la planche des 14 (l'original à côté de sa tenue, face et dos)
+… -- --poses SORTIE.png pilote… : la tenue dans les poses de kart3d.ts (arrêté, lancé dans
+  un virage, un bras levé, les deux bras levés), de trois quarts et de dos
 … -- --portraits [pilote…] : src/assets/img/outfits/<pilote>.webp (256 px, fond transparent)
 """
 import bpy
@@ -12,7 +14,7 @@ import os
 import re
 import sys
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODELS = os.path.join(HERE, "..", "..", "models")
@@ -139,6 +141,37 @@ if args[0] == "--portraits":
         im.filepath_raw = os.path.join(PORTRAITS, pid + ".webp")
         im.save(quality=82)
         print(pid, os.path.getsize(im.filepath_raw) // 1024, "Ko")
+elif args[0] == "--poses":
+    def turn(rig, bone, x, y, z):
+        """turnWorld(pilotEuler(x, y, z)) de kart3d.ts : axes du jeu (y en haut, z devant)"""
+        pb = next((b for b in rig.pose.bones if b.name.replace(".", "") == bone.replace(".", "")), None)
+        if pb:
+            q = Matrix.Rotation(x, 4, "X") @ Matrix.Rotation(y, 4, "Z") @ Matrix.Rotation(-z, 4, "Y")
+            at = Matrix.Translation(pb.matrix.translation)
+            pb.matrix = at @ q @ at.inverted() @ pb.matrix
+            bpy.context.view_layer.update()
+
+    W, H = 250, 270
+    rows = []
+    for pid in args[2:]:
+        row = []
+        # (vitesse, virage, bras gauche, les deux bras)
+        for speed, steer, arm, both in ((0, 0, 0, 0), (16, 1, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)):
+            show(pid + "-tenue")
+            rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+            turn(rig, "spine", 0, 0, steer * 0.18)
+            turn(rig, "head", 0, -steer * 0.3 + (0 if speed else 0.25), 0)
+            for s, k in (("L", 1), ("R", -1)):
+                up = max(both, arm if k > 0 else 0)
+                if up:
+                    turn(rig, "upperarm." + s, -2.4 * up, 0, k * 0.4 * up)
+                turn(rig, "ear." + s, -0.15 - min(0.5, speed * 0.03), 0, 0)
+            lift = min(1, speed / 14)
+            for i in range(4):
+                turn(rig, f"cape_{i + 1}", -(0.3 if i else 0.55) * (1 - lift), 0, 0)
+            row += [over(shoot(yaw, 12, W, H, 1.9, (0, 0, 0.6))) for yaw in (-35, 160)]
+        rows.append(np.concatenate(row, axis=1))
+    save(np.concatenate(rows[::-1], axis=0), args[1])
 elif args[0] == "--planche":
     W, H = 196, 214
     rows = []
