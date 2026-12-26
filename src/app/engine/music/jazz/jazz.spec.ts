@@ -1,7 +1,7 @@
 // @ts-expect-error: node (vitest), the types come without it
 import { readFileSync } from "node:fs";
 import { CARNET_REGIONS } from "../../hub/carnet/carnet-catalog";
-import { Arranger, JazzNote, rests, swung } from "./arranger";
+import { Arranger, JazzNote, RANGES, rests, rubs, swung } from "./arranger";
 import {
   Conductor,
   JazzBar,
@@ -13,9 +13,9 @@ import {
   motifShift,
   turnaround,
 } from "./conductor";
-import { attackOf } from "./player";
+import { JazzPlayer, attackOf } from "./player";
 import { chordOf, midiOf, nearest, transpose } from "./theory";
-import { LEITMOTIV, TUNES, ZONE_TUNES } from "./tunes";
+import { LEITMOTIV, TUNES, ZONE_TUNES, beatsOf, leitmotivAt } from "./tunes";
 import { BIOME_ZONES, zoneOf } from "./zones";
 
 const STATE: JazzState = {
@@ -56,7 +56,11 @@ const tuned = (bar: JazzBar) =>
 describe("les morceaux", () => {
   const bars = TUNES.flatMap((tune) =>
     Object.entries(tune.parts).flatMap(([part, list]) =>
-      list.map((bar, n) => ({ name: `${tune.id} ${part}${n + 1}`, bar }))
+      list.map((bar, n) => ({
+        name: `${tune.id} ${part}${n + 1}`,
+        bar,
+        beats: beatsOf(tune.feel),
+      }))
     )
   );
 
@@ -69,20 +73,21 @@ describe("les morceaux", () => {
   });
 
   it("les notes ne se chevauchent pas et tiennent dans leur mesure", () => {
-    for (const { name, bar } of bars) {
+    for (const { name, bar, beats } of bars) {
       let end = 0;
       for (const { beat, length } of bar.melody) {
         expect(beat, name).toBeGreaterThanOrEqual(end);
         end = beat + length;
       }
-      expect(end, name).toBeLessThanOrEqual(4);
+      expect(end, name).toBeLessThanOrEqual(beats);
     }
   });
 
   it("les notes tenues sonnent sur leur accord", () => {
-    for (const { name, bar } of bars) {
+    for (const { name, bar, beats } of bars) {
       for (const { beat, midi, length } of bar.melody) {
-        const chord = bar.chords[Math.floor((beat * bar.chords.length) / 4)];
+        const chord =
+          bar.chords[Math.floor((beat * bar.chords.length) / beats)];
         if (length >= 1.5) {
           expect(rests(chord, midi), `${name}, temps ${beat}`).toBe(true);
         }
@@ -90,26 +95,75 @@ describe("les morceaux", () => {
     }
   });
 
-  it("le leitmotiv est dans chacun des trois", () => {
-    const motif = LEITMOTIV[0].melody.map((n) => n.midi);
+  it("le leitmotiv est dans chacun, sur un deux-cinq, à sa hauteur", () => {
+    const steps = (midis: number[]) => midis.map((m) => m - midis[0]).join();
+    const motif = steps(
+      LEITMOTIV.flatMap((bar) => bar.melody.map((n) => n.midi))
+    );
     for (const tune of TUNES) {
-      expect(
-        Object.values(tune.parts).some((part) =>
-          part.some(
-            (bar) => bar.melody.map((n) => n.midi).join() === motif.join()
-          )
-        ),
-        tune.id
-      ).toBe(true);
+      const found = Object.values(tune.parts).some((part) =>
+        part.some((bar, n) => {
+          const next = part[n + 1];
+          return (
+            !!next &&
+            steps([...bar.melody, ...next.melody].map((m) => m.midi)) ===
+              motif &&
+            bar.chords[0].kind === "m7" &&
+            next.chords[0].kind === "9" &&
+            (bar.chords[0].root + 5) % 12 === next.chords[0].root
+          );
+        })
+      );
+      expect(found, tune.id).toBe(true);
+    }
+    // (en valse : les mêmes notes, en trois temps)
+    expect(
+      leitmotivAt(0, 3).flatMap((bar) => bar.melody.map((n) => n.midi))
+    ).toEqual(LEITMOTIV.flatMap((bar) => bar.melody.map((n) => n.midi)));
+  });
+
+  it("chaque soliste a l'air entier dans sa tessiture : aucun saut d'octave", () => {
+    for (const tune of TUNES) {
+      const midis = Object.values(tune.parts)
+        .flat()
+        .flatMap((bar) => bar.melody.map((n) => n.midi));
+      for (const { instrument, octave } of [tune.day, tune.night, tune.reply]) {
+        const [low, high] = RANGES[instrument]!;
+        const name = `${tune.id}, ${instrument}`;
+        expect(Math.min(...midis) + 12 * octave, name).toBeGreaterThanOrEqual(
+          low
+        );
+        expect(Math.max(...midis) + 12 * octave, name).toBeLessThanOrEqual(
+          high
+        );
+      }
     }
   });
 
-  it("chaque zone a le sien, trois à elles, et chaque biome sa zone", () => {
+  it("aucun ne ressemble à un autre : ni le rythme, ni le dessin de ses débuts", () => {
+    const seen = new Map<string, string>();
+    for (const tune of TUNES) {
+      const start = tune.parts[tune.form[0]].slice(0, 2);
+      const notes = start.flatMap((bar, n) =>
+        bar.melody.map((m) => ({ at: 4 * n + m.beat, midi: m.midi }))
+      );
+      for (const key of [
+        notes.map((n) => n.at).join(),
+        notes.map((n) => n.midi - notes[0].midi).join(),
+      ]) {
+        expect(seen.get(key), tune.id).toBeUndefined();
+        seen.set(key, tune.id);
+      }
+    }
+    expect(new Set(TUNES.map((t) => t.name)).size).toBe(TUNES.length);
+  });
+
+  it("chaque zone a son air à elle, et chaque biome sa zone", () => {
     for (const { id } of CARNET_REGIONS) {
       expect(ZONE_TUNES[id], id).toBeDefined();
       expect(Object.values(BIOME_ZONES), id).toContain(id);
     }
-    expect(Object.values(ZONE_TUNES).filter((z) => !z.lent)).toHaveLength(3);
+    expect(new Set(TUNES.map((t) => t.id)).size).toBe(CARNET_REGIONS.length);
     const { biomes } = JSON.parse(
       readFileSync("src/assets/hub/island1/island.json", "utf8")
     ) as { biomes: { id: string }[] };
@@ -149,7 +203,7 @@ describe("la théorie", () => {
 
 describe("l'orchestre", () => {
   it("la basse reste dans son registre et marche sans sauter", () => {
-    for (const zone of ["ville", "campagne", "volcan", "cote"] as const) {
+    for (const { id: zone } of CARNET_REGIONS) {
       const bass = listen(150, () => ({ zone })).flatMap((bar) =>
         tuned(bar).filter((n) => n.instrument === "basse")
       );
@@ -169,7 +223,7 @@ describe("l'orchestre", () => {
         for (const bar of listen(90, () => ({ zone: id, night }))) {
           for (const note of bar.notes) {
             expect(note.at).toBeGreaterThanOrEqual(0);
-            expect(note.at).toBeLessThan(4.2);
+            expect(note.at, id).toBeLessThan((bar.end - bar.time) / bar.beat);
             expect(note.length).toBeGreaterThan(0);
             expect(note.velocity).toBeGreaterThan(0);
             expect(note.velocity).toBeLessThan(1.3);
@@ -192,12 +246,17 @@ describe("l'orchestre", () => {
       listen(60, () => ({ energy, zone })).flatMap((bar) =>
         bar.notes.filter((n) => n.instrument === "batterie")
       );
-    expect(drums(0, "campagne")).toEqual([]);
-    expect(drums(0.6, "campagne").length).toBeGreaterThan(20);
-    // (les maracas de sakura restent derrière les notes)
-    for (const { pitch, velocity } of drums(0.6, "sakura")) {
-      if (String(pitch).startsWith("shaker")) {
-        expect(velocity).toBeLessThan(0.2);
+    for (const { id } of CARNET_REGIONS) {
+      const { feel } = ZONE_TUNES[id];
+      if (feel === "swing" || feel === "valse" || feel === "marche") {
+        expect(drums(0, id), id).toEqual([]);
+      }
+      expect(drums(0.6, id).length, id).toBeGreaterThan(20);
+      // (les maracas restent derrière les notes)
+      for (const { pitch, velocity } of drums(0.6, id)) {
+        if (String(pitch).startsWith("shaker")) {
+          expect(velocity).toBeLessThan(0.2);
+        }
       }
     }
   });
@@ -216,6 +275,58 @@ describe("l'orchestre", () => {
     expect(heard(0)).not.toContain("sourdine");
     expect(heard(1)).toContain("sourdine");
     expect(heard(1)).not.toContain("ride");
+  });
+
+  it("rien un demi-ton sous une note tenue de l'air", () => {
+    const arranger = new Arranger(luck(3));
+    /** Les notes de l'accompagnement et celles de l'air qui sonnent avec elles */
+    const check = (tune: (typeof TUNES)[number], night: number) => {
+      const beats = beatsOf(tune.feel);
+      const lead = night ? tune.night.instrument : tune.day.instrument;
+      for (const list of Object.values(tune.parts)) {
+        list.forEach((bar, index) => {
+          const next = list[(index + 1) % 8].chords[0];
+          const plan = { tune, bar, next, index, night, energy: 0.5 };
+          const comp = arranger.arrange({ ...plan, lead: "theme" }).filter(
+            ({ instrument, pitch, at }) =>
+              instrument === tune.comp &&
+              instrument !== lead &&
+              // (ni la basse de la harpe, ni l'accord qui annonce la suite)
+              !(instrument === "harpe" && Number(pitch) < 57) &&
+              at < beats - 0.6
+          );
+          for (const { pitch, at } of comp) {
+            const n = Math.floor(((at + 0.4) * bar.chords.length) / beats);
+            const chord = bar.chords[Math.min(bar.chords.length - 1, n)];
+            for (const { beat, length, midi } of bar.melody) {
+              if (length >= 1 && beat <= at && beat + length > at + 0.1) {
+                expect(
+                  rubs(Number(pitch), midi, chord.root),
+                  `${tune.id} ${index + 1}, temps ${at}`
+                ).toBe(false);
+              }
+            }
+          }
+        });
+      }
+    };
+    for (const tune of TUNES) {
+      check(tune, 0);
+      check(tune, 1);
+    }
+  });
+
+  it("la valse à trois temps, l'écho tout bas", () => {
+    for (const zone of ["toundra", "basalte"] as const) {
+      for (const bar of listen(40, () => ({ zone }))) {
+        expect((bar.end - bar.time) / bar.beat).toBeCloseTo(3);
+      }
+    }
+    const [call, echo] = listen(40, () => ({ zone: "montagne" }))
+      .filter((bar) => bar.phase === "jeu")
+      .map((bar) => bar.notes.filter((n) => n.instrument === "trompette"));
+    expect(call.map((n) => n.pitch)).toEqual(echo.map((n) => n.pitch));
+    expect(echo[0].velocity).toBeLessThan(call[0].velocity * 0.7);
   });
 
   it("sans hasard heureux : la même graine, la même musique", () => {
@@ -240,14 +351,11 @@ describe("le chef", () => {
 
   it("les mesures se suivent sans trou ni chevauchement", () => {
     const bars = listen(120, (t) => ({
-      zone: t < 40 ? "campagne" : t < 80 ? "sakura" : "ville",
+      zone: t < 40 ? "campagne" : t < 80 ? "toundra" : "cote",
       energy: t % 20 < 10 ? 0.2 : 0.9,
     }));
     for (let n = 1; n < bars.length; n++) {
-      expect(bars[n].time).toBeCloseTo(
-        bars[n - 1].time + 4 * bars[n - 1].beat,
-        5
-      );
+      expect(bars[n].time).toBeCloseTo(bars[n - 1].end, 5);
     }
   });
 
@@ -296,8 +404,19 @@ describe("le chef", () => {
     const conductor = new Conductor(luck(5));
     const race = listen(40, (t) => ({ race: t > 0.5 }), 5, conductor);
     expect(race[0].time).toBeLessThan(1);
-    const tempo = 60 / race.at(-1)!.beat;
-    expect(tempo).toBeCloseTo(ZONE_TUNES.campagne.tune.bpm * RACE_PACE, 0);
+    for (const { id: zone } of CARNET_REGIONS) {
+      const last = listen(40, () => ({ zone, race: true })).at(-1)!;
+      expect(60 / last.beat, zone).toBeCloseTo(
+        ZONE_TUNES[zone].bpm * RACE_PACE,
+        0
+      );
+      // (jouable : jamais plus de huit notes du soliste par seconde)
+      const { day } = ZONE_TUNES[zone];
+      const lead = last.notes.filter((n) => n.instrument === day.instrument);
+      expect(lead.length / (last.end - last.time), zone).toBeLessThan(
+        day.instrument === "piano" || day.instrument === "harpe" ? 25 : 8
+      );
+    }
   });
 
   it("une victoire : le leitmotiv à trois voix, un accord, puis un vrai silence", () => {
@@ -358,7 +477,7 @@ describe("les instruments", () => {
 
   it("chaque instrument des morceaux a ses notes, assez serrées", () => {
     const used = new Set(
-      Object.values(ZONE_TUNES).flatMap(({ tune }) => [
+      TUNES.flatMap((tune) => [
         tune.day.instrument,
         tune.night.instrument,
         tune.reply.instrument,
@@ -378,7 +497,9 @@ describe("les instruments", () => {
     const hits = new Set(
       [
         ...listen(200, () => ({ energy: 1 })),
-        ...listen(60, () => ({ zone: "sakura" })),
+        ...CARNET_REGIONS.flatMap(({ id: zone }) =>
+          listen(60, () => ({ zone, energy: 1 }))
+        ),
       ].flatMap((bar) =>
         bar.notes.filter((n) => n.instrument === "batterie").map((n) => n.pitch)
       )
@@ -387,6 +508,54 @@ describe("les instruments", () => {
     for (const hit of [...hits, "crash"]) {
       expect(known).toContain(hit);
     }
+  });
+
+  it("un son qui n'est pas venu est redemandé un peu plus tard", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    // (un moteur de son factice : ses nœuds acceptent tout et ne font rien)
+    const node = (): unknown =>
+      new Proxy(() => {}, {
+        get: (_, key) => (key === "then" ? undefined : node()),
+        set: () => true,
+        apply: () => node(),
+      });
+    const clock = { now: 0 };
+    const ctx = {
+      createGain: node,
+      createBiquadFilter: node,
+      createStereoPanner: node,
+      createDelay: node,
+      createChannelMerger: node,
+      get currentTime() {
+        return clock.now;
+      },
+      sampleRate: 44_100,
+      decodeAudioData: async () => ({
+        sampleRate: 44_100,
+        getChannelData: () => new Float32Array(10),
+      }),
+    } as unknown as BaseAudioContext;
+    let network = false;
+    const fetchFile = vi.fn(async (url: string) => {
+      if (!network) {
+        throw new Error("hors ligne");
+      }
+      return new Response(url.endsWith(".json") ? JSON.stringify(cards) : "");
+    });
+    const player = new JazzPlayer(ctx, node() as AudioNode, fetchFile);
+    const settle = () => new Promise((done) => setTimeout(done, 5));
+    expect(player.ready()).toBe(false);
+    await settle();
+    network = true;
+    const asked = fetchFile.mock.calls.length;
+    clock.now = 5;
+    expect(player.ready()).toBe(false);
+    expect(fetchFile.mock.calls.length).toBe(asked);
+    clock.now = 20;
+    expect(player.ready()).toBe(false);
+    await settle();
+    expect(player.ready()).toBe(true);
+    warn.mockRestore();
   });
 
   it("l'attaque se retrouve, même si le décodeur a décalé le son", () => {

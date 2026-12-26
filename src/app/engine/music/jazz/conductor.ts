@@ -1,15 +1,15 @@
 import type { CarnetRegionId } from "../../hub/carnet/carnet-catalog";
 import { Arranger, BarPlan, JazzNote, LeadPart } from "./arranger";
-import { Chord, transpose } from "./theory";
+import { Chord } from "./theory";
 import {
   Instrument,
-  LEITMOTIV,
   LEITMOTIV_ROOT,
   MelodyNote,
   Tune,
   TuneBar,
   ZONE_TUNES,
-  ZoneTune,
+  beatsOf,
+  leitmotivAt,
 } from "./tunes";
 
 /** Ce que la musique sait du jeu */
@@ -30,6 +30,8 @@ export interface JazzBar {
   /** Son début (s, l'horloge du son) et la durée d'un temps (s) */
   time: number;
   beat: number;
+  /** Sa fin : la mesure suivante commence là (s) */
+  end: number;
   notes: JazzNote[];
   phase: JazzPhase;
   tune: string;
@@ -39,7 +41,6 @@ export interface JazzSnapshot {
   phase: JazzPhase;
   zone: CarnetRegionId;
   tune: string;
-  lent: boolean;
   part: string;
   bar: number;
   bpm: number;
@@ -91,7 +92,7 @@ const EMPTY: readonly MelodyNote[] = [];
  */
 export class Conductor {
   private phase: JazzPhase = "silence";
-  private current: ZoneTune | null = null;
+  private current: Tune | null = null;
   private zone: CarnetRegionId = "campagne";
   /** La zone où le joueur est, et depuis quand */
   private wanted: CarnetRegionId | null = null;
@@ -179,12 +180,11 @@ export class Conductor {
     if (!this.current) {
       return null;
     }
-    const { tune, lent } = this.current;
+    const tune = this.current;
     return {
       phase: this.phase,
       zone: this.zone,
       tune: tune.name,
-      lent: !!lent,
       part: tune.form[Math.floor(this.bar / 8) % tune.form.length],
       bar: (this.bar % 8) + 1,
       bpm: Math.round(this.bpm),
@@ -208,11 +208,9 @@ export class Conductor {
       this.started = now;
     } else if (this.phase === "jeu" && this.bar % 2 === 0 && moved) {
       this.zone = wanted;
-      const same = ZONE_TUNES[wanted].tune.id === this.current.tune.id;
       this.current = ZONE_TUNES[wanted];
       this.phase = "pont";
-      // (le même morceau, prêté à une autre hauteur : il reprend où il en était)
-      this.chorus = same ? this.chorus : 0;
+      this.chorus = 0;
       this.bar = 0;
     }
     switch (this.phase) {
@@ -229,7 +227,7 @@ export class Conductor {
 
   /** Le tempo voulu : l'heure, l'élan, la course */
   private pace(state: JazzState): number {
-    const { tune } = this.current!;
+    const tune = this.current!;
     if (state.race) {
       return tune.bpm * RACE_PACE;
     }
@@ -247,19 +245,19 @@ export class Conductor {
   }
 
   /** La mesure jouée à son heure, et l'heure de la suivante */
-  private sound(plan: Omit<BarPlan, "tune" | "shift" | "night" | "energy">) {
-    const { tune, shift } = this.current!;
+  private sound(plan: Omit<BarPlan, "tune" | "night" | "energy">): JazzBar {
+    const tune = this.current!;
     const beat = 60 / this.bpm;
     const time = this.at!;
     const notes = this.arranger.arrange({
       ...plan,
       tune,
-      shift,
       night: this.night,
       energy: this.energy,
     });
-    this.at = time + 4 * beat;
-    return { time, beat, notes, phase: this.phase, tune: tune.id };
+    const end = time + beatsOf(tune.feel) * beat;
+    this.at = end;
+    return { time, beat, end, notes, phase: this.phase, tune: tune.id };
   }
 
   /** Deux mesures sur le deux-cinq du morceau, avec le leitmotiv ou sans */
@@ -268,22 +266,17 @@ export class Conductor {
     const root = tune.minor
       ? (tune.tonic + (tune.id === "filature" ? 0 : 5)) % 12
       : (tune.tonic + 2) % 12;
-    const by = motifShift(root);
-    const bar = LEITMOTIV[index];
-    return {
-      chords: bar.chords.map((c) => transpose(c, by)),
-      melody: bar.melody.map((n) => ({ ...n, midi: n.midi + by })),
-    };
+    return leitmotivAt(motifShift(root), beatsOf(tune.feel))[index];
   }
 
   private firstChord(): Chord {
-    const { tune } = this.current!;
+    const tune = this.current!;
     return tune.parts[tune.form[0]][0].chords[0];
   }
 
   /** L'entrée : le leitmotiv presque seul, deux mesures, puis l'orchestre */
   private entrance(state: JazzState): JazzBar {
-    const { tune } = this.current!;
+    const tune = this.current!;
     const index = this.bar;
     this.glide(state, GLIDE);
     const bar = this.sound({
@@ -304,7 +297,7 @@ export class Conductor {
 
   /** Le pont : le deux-cinq du morceau qui vient, son tempo, puis son début */
   private bridge(state: JazzState): JazzBar {
-    const { tune } = this.current!;
+    const tune = this.current!;
     const pair = turnaround(tune.tonic, tune.minor);
     const index = this.bar;
     this.glide(state, GLIDE_BRIDGE);
@@ -325,7 +318,7 @@ export class Conductor {
 
   /** La victoire : le leitmotiv par tout l'orchestre, puis l'accord de la fin */
   private fanfare(): JazzBar {
-    const { tune, shift } = this.current!;
+    const tune = this.current!;
     const index = this.bar;
     if (index >= 2) {
       return this.closing(tune);
@@ -340,10 +333,9 @@ export class Conductor {
     // (la trompette et le vibraphone doublent le soliste)
     for (const instrument of ["trompette", "vibraphone"] as Instrument[]) {
       for (const note of this.motif(index, tune).melody) {
-        const midi = note.midi + shift;
         bar.notes.push({
           instrument,
-          pitch: midi + (instrument === "vibraphone" ? 12 : 0),
+          pitch: note.midi + (instrument === "vibraphone" ? 12 : 0),
           at: note.beat,
           length: note.length,
           velocity: 0.8,
@@ -365,7 +357,7 @@ export class Conductor {
 
   /** La fin d'une grille : deux mesures de deux-cinq, un accord, le silence */
   private ending(state: JazzState): JazzBar {
-    const { tune } = this.current!;
+    const tune = this.current!;
     const pair = turnaround(tune.tonic, tune.minor);
     const index = this.bar;
     this.glide(state, GLIDE);
@@ -407,7 +399,7 @@ export class Conductor {
   }
 
   private playing(now: number, state: JazzState): JazzBar {
-    const { tune } = this.current!;
+    const tune = this.current!;
     const { form } = tune;
     const length = form.length * 8;
     const place = this.bar % length;
