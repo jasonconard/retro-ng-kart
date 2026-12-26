@@ -22,6 +22,7 @@ import { Difficulty, GameMode, Rules } from "../../engine/models/rules";
 import { BossService } from "../../engine/hub/boss/boss.service";
 import { HubRaceHud } from "../../engine/hub/race/hub-race";
 import { RaceResult } from "../../engine/models/raceResult";
+import { CUP_HOSTS } from "../../engine/hub/cup/cup-hosts";
 import { IslandSite } from "../../engine/hub/island";
 import { HubTalkShown } from "../../engine/hub/hub-talk";
 import { VehicleShopService } from "../../menu/vehicle-shop.service";
@@ -179,6 +180,14 @@ class FakeHub {
     return Promise.resolve(true);
   });
   retryRace = vi.fn(() => Promise.resolve(true));
+  /** Une coupe : la course suivante, son plan de caméra */
+  nextRace = vi.fn<(id: string, rules: Rules) => Promise<boolean>>(() => {
+    this.raceResult.set(null);
+    this.raceHud.set(raceHud());
+    return Promise.resolve(true);
+  });
+  raceIntro = signal(false);
+  skipRaceIntro = vi.fn();
   /** An arena laid on the island (HubService.arenaCourse): its games played there */
   arenaCourse = vi.fn<(id: string) => object | null>(() => ({}));
   startBattle = vi.fn<(id: string, rules: Rules) => Promise<boolean>>(() => {
@@ -846,6 +855,76 @@ describe("HubPageComponent: the pause menu", () => {
       expect(fixture.componentInstance.pauseOpen()).toBe(false);
       expect(element.querySelector("app-scores")).toBeNull();
       clock.mockRestore();
+    });
+
+    it("une coupe : du commissaire à la 2e course, puis quittée et reprise", async () => {
+      const page = fixture.componentInstance;
+      const ziggy = CUP_HOSTS[0];
+      const here = {
+        npc: { id: ziggy.id } as HubTalkShown["npc"],
+        line: "",
+        lineEn: "",
+        on: true,
+      };
+      const settled = async () => {
+        await new Promise((done) => setTimeout(done, 350));
+        await fixture.whenStable();
+      };
+      hub.hud.update((hud) => ({ ...hud, site: null }));
+      hub.talk.set(here);
+      await fixture.whenStable();
+      expect(page.atCup()).toMatchObject({ id: "neon", resume: null });
+      page.startHere();
+      await fixture.whenStable();
+      expect(element.querySelectorAll(".races li")).toHaveLength(4);
+      page.launchCup();
+      await settled();
+      expect(hub.startRace.mock.calls[0][0]).toBe("city");
+      expect(hub.startRace.mock.calls[0][1].opponentIds).toBeUndefined();
+      expect(element.querySelector("app-cup-veil")).toBeNull();
+      hub.raceResult.set({
+        mode: GameMode.race,
+        position: 1,
+        raceTime: 1,
+        lapTimes: [1],
+        standings: [
+          {
+            position: 1,
+            name: "TOONEY",
+            driverId: "tooney",
+            isPlayer: true,
+            time: 1,
+          },
+          {
+            position: 2,
+            name: "LOKI",
+            driverId: "loki",
+            isPlayer: false,
+            time: null,
+          },
+        ],
+        points: 0,
+        itemNb: 0,
+      });
+      await fixture.whenStable();
+      page.closeScores();
+      await fixture.whenStable();
+      expect(element.querySelector("app-scores")).toBeNull();
+      expect(element.querySelector("app-cup-board")?.textContent).toContain(
+        "15 pts"
+      );
+      page.continueCup();
+      await settled();
+      expect(hub.nextRace.mock.calls[0][0]).toBe("harbour");
+      expect(hub.nextRace.mock.calls[0][1].opponentIds).toEqual(["loki"]);
+      expect(element.querySelector("app-cup-board")).toBeNull();
+      page.leaveRace();
+      await fixture.whenStable();
+      expect(page.cups.racing()).toBe(false);
+      expect(page.atCup()?.resume).toEqual({ n: 2, total: 4 });
+      page.startHere();
+      await settled();
+      expect(hub.startRace.mock.calls[1][0]).toBe("harbour");
     });
   });
 

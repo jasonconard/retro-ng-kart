@@ -1,0 +1,110 @@
+<div class="band top" aria-hidden="true"></div>
+<div class="band bottom" aria-hidden="true"></div>
+
+<header class="heading">
+  <span class="sc-eyebrow">{{ cup() }}</span>
+  @if (medal(); as m) {
+    <app-icon class="trophy" [class]="m" name="trophy" />
+  }
+  <h2 class="title" [class.lost]="!medal()">{{ title() }}</h2>
+  @if (mine(); as me) {
+    <p class="summary">
+      {{ "cup.board.mine" | t: { place: me.position, points: me.points } }}
+    </p>
+  }
+  @if (board().final?.record) {
+    <p class="summary">{{ "cup.board.record" | t }}</p>
+  }
+</header>
+
+<section class="sc-panel" [attr.aria-label]="'cup.board.title' | t">
+  <div class="panel-head">
+    <span class="panel-title">{{ "cup.board.title" | t }}</span>
+    <span class="panel-info">{{
+      "cup.races" | t: { n: board().done, total: board().total }
+    }}</span>
+  </div>
+  <ol class="rows">
+    @for (row of rows(); track row.id) {
+      <li
+        class="row"
+        [class.me]="row.me"
+        [class]="row.medal"
+        [style.--d.ms]="row.delay"
+      >
+        <span class="pos">{{ row.position }}</span>
+        <i class="stroke" [style.background]="row.color"></i>
+        <img
+          class="face"
+          [src]="row.portrait"
+          alt=""
+          [style.border-color]="row.color"
+        />
+        <span class="name">{{ row.name }}</span>
+        <span class="moved" [class.up]="row.moved > 0">
+          @if (row.moved !== 0) {
+            <app-icon [name]="row.moved > 0 ? 'arrow-up' : 'arrow-down'" />
+          }
+        </span>
+        <span class="time">+{{ row.gained }}</span>
+        <b class="gap">{{ row.points }} pts</b>
+      </li>
+    }
+  </ol>
+  @if (board().final; as final) {
+    <div class="rewards">
+      <div class="reward coins">
+        <span class="badge"><app-icon name="coins" /></span>
+        <span class="reward-texts">
+          <small>{{ "cup.board.coins" | t }}</small>
+          <b>+{{ final.coins }}</b>
+        </span>
+      </div>
+    </div>
+  } @else {
+    <div class="lap">
+      <app-icon name="flag" />
+      <span class="lap-label">{{ "cup.board.next" | t }}</span>
+      <b class="lap-time">{{ next() }}</b>
+    </div>
+  }
+  <div class="actions">
+    @if (!board().final) {
+      <button type="button" class="btn" data-sfx="back" (click)="act('stop')">
+        <app-icon name="log-out" />{{ "cup.board.stop" | t }}
+      </button>
+    }
+    <button
+      type="button"
+      class="btn gold"
+      data-sfx="confirm"
+      (click)="act('continue')"
+    >
+      {{ (board().final ? "cup.board.home" : "cup.board.go") | t
+      }}<app-icon name="chevron-right" />
+    </button>
+  </div>
+</section>
+
+@if (!touch) {
+  <div class="hints in-band" aria-hidden="true">
+    @if (!board().final) {
+      <span class="hint">
+        @if (padActive()) {
+          <app-pad-button glyph="X" />
+        } @else {
+          <app-key-cap key="Q" />
+        }
+        {{ "cup.board.stop" | t }}
+      </span>
+    }
+    <span class="hint">
+      @if (padActive()) {
+        <app-pad-button glyph="A" />
+      } @else {
+        <app-key-cap key="Entrée" />
+      }
+      {{ "cup.board.continue" | t }}
+    </span>
+  </div>
+}

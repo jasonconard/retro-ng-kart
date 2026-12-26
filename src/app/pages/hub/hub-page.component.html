@@ -519,6 +519,36 @@
         {{ "garage2.shop.open" | t }}
       </button>
     }
+  } @else if (atCup(); as cup) {
+    <div class="site plot">
+      <span class="label">
+        <span class="eyebrow">{{
+          cup.resume
+            ? ("cup.resume" | t: cup.resume)
+            : ("cup.eyebrow" | t: { n: 4 })
+        }}</span>
+        <b>{{ cup.name }}</b>
+      </span>
+      <button class="go" type="button" data-sfx="confirm" (click)="openCup()">
+        @if (padActive()) {
+          <app-pad-button glyph="A" />
+        }
+        {{ (cup.resume ? "cup.goOn" : "cup.go") | t }}
+      </button>
+      @if (cup.resume) {
+        <button
+          class="go other"
+          type="button"
+          data-sfx="back"
+          (click)="openCup(true)"
+        >
+          @if (padActive()) {
+            <app-pad-button glyph="Y" />
+          }
+          {{ "cup.again" | t }}
+        </button>
+      }
+    </div>
   } @else if (freeSite(); as site) {
     <div class="site">
       <span class="label">
@@ -770,7 +800,25 @@
       />
     }
   }
-  @if (hub.raceResult(); as result) {
+  @if (cupVeil(); as veil) {
+    <app-cup-veil
+      [cup]="veil.cup"
+      [name]="veil.name"
+      [n]="veil.n"
+      [total]="veil.total"
+      [solid]="cupLoading()"
+      (click)="hub.skipRaceIntro()"
+    />
+  }
+  @if (cupBoardOpen() && cups.board(); as board) {
+    <app-cup-board
+      [board]="board"
+      [cup]="cupTitle()"
+      [next]="cupNext()"
+      (continued)="continueCup()"
+      (stopped)="leaveRace()"
+    />
+  } @else if (hub.raceResult(); as result) {
     @if (!result.battle && raceScores(); as scores) {
       <!-- The race run on the island is over: its scores over the race going on -->
       <app-scores
@@ -780,8 +828,8 @@
         [coins]="scores.coins"
         [records]="scores.records"
         [next]="scores.next"
-        [retryable]="!hub.onlineRacing()"
-        (continued)="leaveRace()"
+        [retryable]="!hub.onlineRacing() && !cups.racing()"
+        (continued)="closeScores()"
         (retry)="retryRace()"
         (quit)="quitToTitle()"
       >
@@ -815,6 +863,15 @@
     <app-hub-race-choice
       [course]="course"
       (launched)="launchRace()"
+      (closed)="closeRace()"
+    />
+  }
+  @if (cupChoice(); as cup) {
+    <app-hub-race-choice
+      [course]="cup"
+      [races]="cup.races"
+      [instead]="cup.instead"
+      (launched)="launchCup()"
       (closed)="closeRace()"
     />
   }

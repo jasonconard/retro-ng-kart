@@ -13,10 +13,16 @@ import { allThemes } from "../challenges/theme-courses";
 import { zoneBiomes } from "../challenges/zone-biomes";
 import { Island } from "../island";
 import { QUEST_SPOTS } from "../quests/quest-spots.data";
+import { CUP_HOSTS } from "../cup/cup-hosts";
 import { ISLAND_FOLK } from "./hub-village";
 import { SHOP_KEEPERS, ZONE_MERCHANTS, shopZone } from "./zone-merchants";
 
 const DIR = "src/assets/hub/island1/";
+/** Ceux que l'on place par les mêmes règles : les marchands, les commissaires de coupe */
+const PLACED = [
+  ...ZONE_MERCHANTS,
+  ...CUP_HOSTS.map((host) => ({ ...host, zone: "ville" as const })),
+];
 type Point = readonly [number, number];
 
 describe("les marchands de zone", () => {
@@ -60,7 +66,7 @@ describe("les marchands de zone", () => {
       }
     }) as typeof fetch;
     const island = await Island.load(DIR);
-    for (const folk of ZONE_MERCHANTS) {
+    for (const folk of PLACED) {
       await island.ensureAround(folk.x, folk.y, 300);
     }
     globalThis.fetch = original;
@@ -82,7 +88,7 @@ describe("les marchands de zone", () => {
       who,
       d: Math.min(...points.map(([a, b]) => Math.hypot(a - x, b - y))),
     });
-    for (const folk of ZONE_MERCHANTS) {
+    for (const folk of PLACED) {
       const { id, x, y } = folk;
       expect(zoneBiomes(folk.zone), id).toContain(island.biomeAt(x, y)?.id);
       expect(ground.inside(x, y), id).toBe(true);
@@ -107,7 +113,7 @@ describe("les marchands de zone", () => {
       // (hors de portée de voix des autres : TALK_NEAR ; la touche d'un départ ou d'une
       // course est à eux)
       const others = [
-        ...ISLAND_FOLK.filter((f) => f !== folk),
+        ...ISLAND_FOLK.filter((f) => f.id !== folk.id),
         ...allThemes().map((t) => t.npc),
         ...(island.info.npcs ?? []),
       ].map(at);

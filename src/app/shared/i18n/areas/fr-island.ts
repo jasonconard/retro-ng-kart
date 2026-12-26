@@ -90,6 +90,7 @@ export const FR_ISLAND = {
   "island.map.kind.deep": "Passage sous-marin",
   "island.map.kind.museum": "Musée",
   "island.map.kind.shop": "Marchands",
+  "island.map.kind.cup": "Coupes",
   "island.map.filter.todo": "Défis à faire",
   "island.map.filter.won": "Défis réussis",
   "island.map.filter.circuit": "Circuits",
@@ -106,6 +107,7 @@ export const FR_ISLAND = {
   "island.map.filter.deep": "Fonds marins",
   "island.map.filter.museum": "Musée",
   "island.map.filter.shop": "Marchands",
+  "island.map.filter.cup": "Coupes",
   "island.map.filter.friend": "Amis",
   // Le cadre du carnet (hub-carnet) ; le contenu des fiches reste en français
   "island.carnet.eyebrow": "Carnet de l'île n°1",

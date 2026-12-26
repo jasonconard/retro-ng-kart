@@ -248,3 +248,39 @@ button {
     width: 100%;
   }
 }
+
+// Une coupe : ses circuits, dans l'ordre
+.races {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  counter-reset: race;
+
+  li {
+    padding: 8px 12px;
+    border: 1.5px solid $rr-line;
+    border-radius: 4px 14px;
+    background: rgba(11, 24, 38, 0.9);
+    font-size: 15px;
+    font-weight: 700;
+    counter-increment: race;
+
+    &::before {
+      margin-right: 6px;
+      color: $rr-gold;
+      font-style: italic;
+      font-weight: 900;
+      content: counter(race);
+    }
+  }
+}
+
+.instead {
+  margin: 0 0 16px;
+  color: $rr-gold;
+  font-size: 14px;
+  font-weight: 700;
+}

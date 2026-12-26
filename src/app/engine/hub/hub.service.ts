@@ -478,6 +478,7 @@ import {
   challengeRamps,
 } from "./challenges/hub-challenge-courses";
 import { themeNpcs } from "./challenges/hub-theme-courses";
+import { INTRO_TIME, introShot } from "./cup/cup-intro";
 import type { QuestMarks } from "./quests/hub-quests";
 import { schoolNpcs } from "./school/hub-school";
 import { villageNpcs } from "./village/hub-village";
@@ -1482,6 +1483,7 @@ export class HubService implements HubDebugHost {
   private readonly cinema = new HubCinema();
   /** The scores' camera (race/scores-show.ts) and when they began (performance.now) */
   private readonly scoresCamera = new ScoresCamera();
+  private readonly introKart = { x: 0, y: 0, z: 0, heading: 0 };
   private scoresAt = 0;
   /** The boost's speed effects (world/speed-fx.ts): FOV, recoil, shake, lines */
   private readonly speedFx = new SpeedFx();
@@ -8423,11 +8425,28 @@ export class HubService implements HubDebugHost {
     // (the pilot's view: the kart hidden, the camera in its helmet; NaN: a sprite)
     const eye =
       mode === "first" ? this.kart3d.heightOver(player, EYE_SHARE) : Number.NaN;
-    this.kart3d.hidden = mode === "first" && !party;
+    const introEnd = this.race?.introUntil ?? -1;
+    const introLeft = introEnd < 0 ? 0 : introEnd - this.raceClock(now);
+    const intro = introLeft > 0 && !back;
+    this.kart3d.hidden = mode === "first" && !party && !intro;
     this.cameraYaw = Number.NaN;
     if (party && result) {
       // The scores: their own cinema shots, whatever the view
       this.scoresShot(obj, angle, scoresMood(result.position), delta);
+    } else if (intro) {
+      const kart = this.introKart;
+      kart.x = obj.position.x + spriteBack * cos;
+      kart.y = obj.position.y + spriteBack * sin;
+      kart.z = obj.position.z;
+      kart.heading = angle;
+      introShot(
+        INTRO_TIME - introLeft,
+        kart,
+        this.race!.course.racingLine.points,
+        this.cinemaGround,
+        camera.position,
+        target
+      );
     } else if (mode === "first") {
       // The pilot's eyes: over the kart's foot, a touch ahead
       const fx = obj.position.x + spriteBack * cos;
@@ -11145,9 +11164,53 @@ export class HubService implements HubDebugHost {
   async startRace(
     id: string,
     rules: Rules,
-    together: { setup: RaceSetup; me: string; host: boolean } | null = null
+    together: { setup: RaceSetup; me: string; host: boolean } | null = null,
+    intro = false
   ): Promise<boolean> {
-    return this.launchRace(this.raceCourse(id), rules, together, null);
+    return this.launchRace(
+      this.raceCourse(id),
+      rules,
+      together,
+      null,
+      null,
+      intro
+    );
+  }
+
+  /**
+   * Une coupe : de cette course finie à la suivante, sans repasser par l'île ; à la fin,
+   * le kart revient d'où la coupe est partie. Faux : elle n'a pas pu partir, le kart est
+   * rendu à l'île
+   */
+  async nextRace(id: string, rules: Rules): Promise<boolean> {
+    if (!this.race || this.online) {
+      return false;
+    }
+    const back = this.raceReturn;
+    // (levé avant de ranger la course, comme retryRace)
+    this.raceComing.set(true);
+    this.clearRace();
+    let started = false;
+    try {
+      started = await this.startRace(id, rules, null, true);
+    } finally {
+      this.raceComing.set(false);
+    }
+    if (started) {
+      this.raceReturn = back;
+    } else if (back && this.running) {
+      await this.teleport(back.x, back.y, back.rotation);
+    }
+    return started;
+  }
+
+  /** Le plan d'une course de coupe à l'écran (son titre : la page) */
+  readonly raceIntro = signal(false);
+
+  skipRaceIntro() {
+    if (!this.paused) {
+      this.race?.skipIntro(performance.now());
+    }
   }
 
   /** The arena whose games are played on the island itself, null: not on it (none) */
@@ -11184,7 +11247,8 @@ export class HubService implements HubDebugHost {
     rules: Rules,
     together: { setup: RaceSetup; me: string; host: boolean } | null,
     arena: HubArena | null,
-    boss: { arena: BossArena; info: FightInfo; hp: number } | null = null
+    boss: { arena: BossArena; info: FightInfo; hp: number } | null = null,
+    intro = false
   ): Promise<boolean> {
     if (boss) {
       course = bossCourse(boss.arena);
@@ -11594,6 +11658,10 @@ export class HubService implements HubDebugHost {
         COURSE_NEEDS[arena?.id ?? course?.id ?? ""] ?? []
       );
       this.online = online;
+      if (intro) {
+        race.introduce(now, INTRO_TIME);
+        this.raceIntro.set(true);
+      }
       if (online) {
         // (the karts driven elsewhere: their states the network's; the start: the
         // host's, once everybody is there)
@@ -12184,6 +12252,7 @@ export class HubService implements HubDebugHost {
     this.endWaves(race);
     this.raceHud.set(null);
     this.raceResult.set(null);
+    this.raceIntro.set(false);
     this.raceSlipstream.set(0);
     this.raceSlipstreamBoost.set(0);
     // (the boxes, the objects and what they left on the road: gone with the race)
@@ -13216,6 +13285,9 @@ export class HubService implements HubDebugHost {
       }
     }
     race.tick(now);
+    if (this.raceIntro() && now >= race.introUntil) {
+      this.raceIntro.set(false);
+    }
     this.raceCalls(race, now);
     // (an arena's game: the Épidémie's Geiger counter)
     if (race instanceof HubBattle && race.game) {

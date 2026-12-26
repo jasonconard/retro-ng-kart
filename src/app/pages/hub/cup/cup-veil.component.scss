@@ -1,0 +1,41 @@
+@use "../../../../styles/rr" as *;
+
+:host {
+  position: absolute;
+  z-index: 45;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 24px max(12vh, 40px) max(24px, var(--safe-left, 0px));
+  color: $rr-text;
+  font-family: $rr-font;
+}
+
+:host(.solid) {
+  background: linear-gradient(120deg, #0b1622 0%, #123a57 60%, #0b1622 100%);
+  animation: veil-in 0.25s ease-out;
+}
+
+@keyframes veil-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.6));
+
+  b {
+    font-size: clamp(34px, 7vw, 76px);
+    font-style: italic;
+    font-weight: 900;
+    line-height: 1.05;
+  }
+}
+
+.eyebrow {
+  @include rr-eyebrow;
+}

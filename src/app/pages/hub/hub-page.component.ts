@@ -33,7 +33,7 @@ import {
   SettingsService,
 } from "../../shared/services/settings.service";
 import { MenuStateService } from "../../menu/menu-state.service";
-import { ARENAS, CIRCUITS } from "../../menu/catalog";
+import { ARENAS, CIRCUITS, CUPS, DIFFICULTIES } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
 import { DeepHudComponent } from "./deep/deep-hud.component";
 import { DiveHudComponent } from "./deep/dive-hud.component";
@@ -97,6 +97,10 @@ import { ArchipelService } from "../../engine/hub/archipel/archipel.service";
 import { HOME, landing } from "../../engine/hub/archipel/ferry";
 import { PLOTS, isPlot } from "../../engine/hub/archipel/plot";
 import { HubRaceChoiceComponent } from "./hub-race-choice/hub-race-choice.component";
+import { CupBoardComponent } from "./cup/cup-board.component";
+import { CupVeilComponent } from "./cup/cup-veil.component";
+import { cupOfHost } from "../../engine/hub/cup/cup-hosts";
+import { CupService } from "../../engine/hub/cup/cup.service";
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
 import { BossHudComponent } from "./boss-hud/boss-hud.component";
 import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
@@ -135,6 +139,8 @@ const ARENA_KARTS = 8;
 const ARENA_AI_SKILL = 0.92;
 /** A view's name shown this long once chosen (ms) */
 const VIEW_LABEL_TIME = 1400;
+/** L'écran entre deux courses d'une coupe, plein avant que la course soit rangée (ms) */
+const CUP_VEIL = 300;
 
 /** Sizes of the touch buttons (the settings) */
 const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
@@ -221,6 +227,8 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     CoinGainComponent,
     HubArenaChoiceComponent,
     HubRaceChoiceComponent,
+    CupBoardComponent,
+    CupVeilComponent,
     HubRaceHudComponent,
     BossHudComponent,
     ScoresComponent,
@@ -346,6 +354,55 @@ export class HubPageComponent implements OnDestroy {
       !this.challenges.run() &&
       !this.pauseOpen()
   );
+  // ---- Les coupes (engine/hub/cup) ----
+
+  readonly cups = inject(CupService);
+  /** Près d'un commissaire, rien d'autre à lancer ici : sa coupe (jamais en ligne) */
+  readonly atCup = computed(() => {
+    const talk = this.hub.talk();
+    const cup = talk?.on ? cupOfHost(talk.npc.id) : null;
+    if (
+      !cup ||
+      this.hub.raceHud() ||
+      this.entrance() ||
+      this.challenges.nearby() ||
+      this.challenges.run() ||
+      this.pauseOpen() ||
+      this.multi.active() ||
+      this.cupVeil()
+    ) {
+      return null;
+    }
+    const run = this.cups.run();
+    return {
+      id: cup,
+      name: this.cupName(cup),
+      // (commencée, puis quittée : sa prochaine course)
+      resume:
+        run?.cup === cup ? { n: run.done + 1, total: run.races.length } : null,
+    };
+  });
+  /** Sa cylindrée se choisit, l'île arrêtée */
+  readonly cupChoice = signal<{
+    id: string;
+    name: string;
+    races: string[];
+    instead: string | null;
+  } | null>(null);
+  /** La course de coupe qui se prépare, puis son titre sur le plan de caméra */
+  readonly cupVeil = signal<{
+    cup: string;
+    name: string;
+    n: number;
+    total: number;
+  } | null>(null);
+  readonly cupLoading = signal(false);
+  /** Les scores lus : le classement de la coupe à leur place */
+  readonly cupBoardOpen = signal(false);
+  readonly cupNext = computed(() => this.courseName(this.cups.next()));
+  /** Le nom de la coupe courue (gardé quand elle vient de finir) */
+  readonly cupTitle = signal("");
+
   private readonly shop = inject(VehicleShopService);
   private readonly quests = inject(QuestService);
   private launching = false;
@@ -402,7 +459,7 @@ export class HubPageComponent implements OnDestroy {
   private readonly raceView = viewChild(HubRaceChoiceComponent);
   /** Un de ces deux panneaux ouvert */
   private readonly choosing = computed(
-    () => !!this.arenaChoice() || !!this.raceChoice()
+    () => !!this.arenaChoice() || !!this.raceChoice() || !!this.cupChoice()
   );
   /** The pilots' tags' layer (a race, a battle on the island): placed by the hub */
   private readonly tagsView = viewChild(PilotTagsComponent);
@@ -734,7 +791,13 @@ export class HubPageComponent implements OnDestroy {
       this.arenaView()?.onKey(event);
       return;
     }
-    if (this.raceChoice()) {
+    if (this.cupVeil()) {
+      if (event.key === "Enter" || event.key === "Escape") {
+        this.hub.skipRaceIntro();
+      }
+      return;
+    }
+    if (this.raceChoice() || this.cupChoice()) {
       this.raceView()?.onKey(event);
       return;
     }
@@ -834,6 +897,7 @@ export class HubPageComponent implements OnDestroy {
         const own = !!hud && isPlot(hud.id);
         const timed = !own || this.archipel.host() === null;
         const coins = own ? 0 : raceCoins(result.position);
+        this.challenges.earn(this.cups.score(result.standings));
         if (!own) {
           this.challenges.earn(coins);
           this.shop.raceDone(hud?.id ?? "", result.position);
@@ -856,6 +920,23 @@ export class HubPageComponent implements OnDestroy {
           next: own ? null : nextTier(result.position),
         });
       });
+    });
+    // (une course de coupe quittée, d'où que ce soit : la coupe attend)
+    effect(() => {
+      if (!this.hub.raceHud()) {
+        untracked(() => {
+          if (this.cups.racing() && !this.launching) {
+            this.cups.leave();
+            this.cupBoardOpen.set(false);
+          }
+        });
+      }
+    });
+    // (le plan fini, ou la course quittée : son titre s'en va)
+    effect(() => {
+      if (!this.hub.raceIntro() && !this.cupLoading()) {
+        this.cupVeil.set(null);
+      }
     });
     // (the pilots' tags over the karts: placed every frame by the island)
     effect(() => {
@@ -1129,8 +1210,14 @@ export class HubPageComponent implements OnDestroy {
     }
     if (this.hub.raceResult()) {
       // (its buttons are the pad's; Start: back to the island)
-      if (button === PAD.START) {
+      if (button === PAD.START && !this.cups.racing()) {
         this.leaveRace();
+      }
+      return;
+    }
+    if (this.cupVeil()) {
+      if (button === PAD.A || button === PAD.START) {
+        this.hub.skipRaceIntro();
       }
       return;
     }
@@ -1179,6 +1266,7 @@ export class HubPageComponent implements OnDestroy {
       (this.entrance() ||
         this.challenges.nearby() ||
         this.atGarage() ||
+        this.atCup() ||
         this.quests.offer())
     ) {
       this.startHere();
@@ -1424,8 +1512,9 @@ export class HubPageComponent implements OnDestroy {
   }
 
   closeRace() {
-    if (this.raceChoice()) {
+    if (this.raceChoice() || this.cupChoice()) {
       this.raceChoice.set(null);
+      this.cupChoice.set(null);
       this.hub.setPaused(false);
     }
   }
@@ -1438,6 +1527,10 @@ export class HubPageComponent implements OnDestroy {
     }
     if (this.atGarage()) {
       this.openShop();
+      return;
+    }
+    if (this.atCup()) {
+      this.openCup();
       return;
     }
     if (
@@ -1453,6 +1546,10 @@ export class HubPageComponent implements OnDestroy {
 
   /** Retour arrière, le Y de la manette : le second bouton de ce qui est proposé ici */
   otherHere() {
+    if (this.atCup()?.resume) {
+      this.openCup(true);
+      return;
+    }
     if (
       !this.entrance() &&
       !this.hub.racing() &&
@@ -1461,6 +1558,128 @@ export class HubPageComponent implements OnDestroy {
       !this.challenges.other()
     ) {
       this.quests.other();
+    }
+  }
+
+  private cupName(id: string): string {
+    const name = `cup.name.${id}`;
+    const said = this.i18n.t(name as TextKey);
+    return said === name
+      ? (CUPS.find((cup) => cup.id === id)?.name ?? id)
+      : said;
+  }
+
+  private courseName(id: string | null): string {
+    return (
+      (id && this.hub.raceCourse(id)?.name) ||
+      (CIRCUITS.find((circuit) => circuit.id === id)?.name ?? "")
+    );
+  }
+
+  /** Chez un commissaire : sa coupe reprise où elle en est, ou neuve (`fresh`) */
+  openCup(fresh = false) {
+    const here = this.atCup();
+    if (!here || this.launching || this.choosing() || this.hub.racing()) {
+      return;
+    }
+    if (here.resume && !fresh) {
+      void this.cupRace();
+      return;
+    }
+    const races = CUPS.find((cup) => cup.id === here.id)?.races ?? [];
+    const other = this.cups.run();
+    this.cupChoice.set({
+      id: here.id,
+      name: here.name,
+      races: races
+        .filter((race) => typeof race === "string")
+        .map((race) => this.courseName(race)),
+      instead: other && other.cup !== here.id ? this.cupName(other.cup) : null,
+    });
+    this.hub.setPaused(true, true);
+  }
+
+  /** La cylindrée choisie : la coupe commence */
+  launchCup() {
+    const choice = this.cupChoice();
+    if (!choice) {
+      return;
+    }
+    this.closeRace();
+    if (this.cups.start(choice.id, this.state.difficultyId())) {
+      void this.cupRace();
+    }
+  }
+
+  /**
+   * La prochaine course de la coupe, d'où que soit le kart : l'écran plein pendant que
+   * son circuit se prépare, son plan de caméra, puis le départ
+   */
+  private async cupRace() {
+    const run = this.cups.run();
+    const id = this.cups.next();
+    if (!run || !id || this.launching) {
+      return;
+    }
+    this.launching = true;
+    const cup = this.cupName(run.cup);
+    this.cupTitle.set(cup);
+    this.cupVeil.set({
+      cup,
+      name: this.courseName(id),
+      n: run.done + 1,
+      total: run.races.length,
+    });
+    this.cupLoading.set(true);
+    this.hub.setPaused(true, true);
+    let started = false;
+    try {
+      // (l'écran plein avant que rien ne bouge dessous)
+      await new Promise((done) => setTimeout(done, CUP_VEIL));
+      this.cups.board.set(null);
+      this.cupBoardOpen.set(false);
+      const rules: Rules = {
+        ...RACE_RULES,
+        difficulty:
+          DIFFICULTIES.find((one) => one.id === run.cc)?.value ??
+          RACE_RULES.difficulty,
+        laps:
+          CIRCUITS.find((circuit) => circuit.id === id)?.laps ??
+          RACE_RULES.laps,
+        opponentIds: this.cups.rivals() ?? undefined,
+      };
+      this.cups.racing.set(true);
+      started = this.hub.racing()
+        ? await this.hub.nextRace(id, rules)
+        : await this.hub.startRace(id, rules, null, true);
+    } finally {
+      this.launching = false;
+      this.hub.setPaused(false);
+      this.cupLoading.set(false);
+      if (!started) {
+        // (elle attend chez son commissaire)
+        this.cups.leave();
+        this.cupVeil.set(null);
+        this.sfx.play("back");
+      }
+    }
+  }
+
+  /** Les scores lus : le classement de la coupe, ou l'île */
+  closeScores() {
+    if (this.cups.board()) {
+      this.cupBoardOpen.set(true);
+    } else {
+      this.leaveRace();
+    }
+  }
+
+  /** Le classement lu : la course suivante, ou l'île */
+  continueCup() {
+    if (this.cups.board()?.final) {
+      this.leaveRace();
+    } else {
+      void this.cupRace();
     }
   }
 

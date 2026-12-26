@@ -5,6 +5,7 @@ import { VehicleStoreService } from "../../menu/vehicle-store.service";
 import { ShopStoreService } from "../../menu/shop-store.service";
 import { CupProgressService } from "../../menu/cup-progress.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
+import { CupService } from "../../engine/hub/cup/cup.service";
 import { SettingsService } from "./settings.service";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { ProgressionService } from "../../engine/hub/progression/progression.service";
@@ -43,6 +44,7 @@ export type ResetTarget = "challenges" | "cups" | "all";
 export class SaveService {
   private readonly progress = inject(ProgressService);
   private readonly cups = inject(CupProgressService);
+  private readonly cupRun = inject(CupService);
   private readonly carnet = inject(CarnetService);
   private readonly settings = inject(SettingsService);
   private readonly challenges = inject(ChallengeService);
@@ -75,6 +77,8 @@ export class SaveService {
       at: new Date().toISOString(),
       progress: this.progress.snapshot(),
       cups: this.cups.snapshot(),
+      // (la coupe commencée, à reprendre)
+      cupRun: this.cupRun.snapshot(),
       carnet: this.carnet.snapshot(),
       challenges: this.challenges.snapshot(),
       // (the time trials' ghosts: their records' runs)
@@ -165,6 +169,7 @@ export class SaveService {
       }
       this.progress.import(save["progress"]);
       this.cups.import(save["cups"]);
+      this.cupRun.import(save["cupRun"]);
       if (save["carnet"]) {
         this.carnet.import(save["carnet"]);
       }
@@ -236,6 +241,7 @@ export class SaveService {
     }
     if (target === "cups" || target === "all") {
       this.cups.reset();
+      this.cupRun.reset();
     }
     if (target === "all") {
       this.carnet.reset();

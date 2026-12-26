@@ -1,0 +1,79 @@
+import { TestBed } from "@angular/core/testing";
+import { CupProgressService } from "../../../menu/cup-progress.service";
+import { CUPS, CIRCUITS } from "../../../menu/catalog";
+import { ISLAND_FOLK } from "../village/hub-village";
+import { CUP_HOSTS, cupOfHost } from "./cup-hosts";
+import { CupService } from "./cup.service";
+
+const finish = (mine: number) =>
+  Array.from({ length: 8 }, (_, i) => ({
+    position: i + 1,
+    driverId: i + 1 === mine ? "moi" : `p${i + 1}`,
+    name: `n${i}`,
+    isPlayer: i + 1 === mine,
+    time: null,
+  }));
+
+describe("CupService", () => {
+  let cups: CupService;
+
+  beforeEach(() => {
+    localStorage.clear();
+    cups = TestBed.inject(CupService);
+  });
+
+  it("compte chaque arrivée une fois, puis paie la coupe finie", () => {
+    expect(cups.start("inconnue", "cc100")).toBe(false);
+    expect(cups.start("neon", "cc100")).toBe(true);
+    // (une course hors de la coupe ne compte pas)
+    expect(cups.score(finish(1))).toBe(0);
+    expect(cups.next()).toBe("city");
+    for (let i = 0; i < 4; i++) {
+      cups.racing.set(true);
+      cups.board.set(null);
+      const coins = cups.score(finish(1), 5);
+      expect(coins).toBe(i === 3 ? 300 : 0);
+      expect(cups.score(finish(1))).toBe(0);
+      expect(cups.board()?.done).toBe(i + 1);
+    }
+    expect(cups.board()?.final).toEqual({ place: 1, coins: 300, record: true });
+    expect(cups.run()).toBeNull();
+    expect(
+      TestBed.inject(CupProgressService).best("neon", "cc100")
+    ).toMatchObject({ place: 1, points: 60 });
+  });
+
+  it("quittée, elle attend à sa prochaine course, même après un rechargement", () => {
+    cups.start("neon", "cc150");
+    cups.racing.set(true);
+    cups.score(finish(3));
+    cups.leave();
+    TestBed.resetTestingModule();
+    const again = TestBed.inject(CupService);
+    expect(again.next()).toBe("harbour");
+    expect(again.racing()).toBe(false);
+    expect(again.rivals()).toHaveLength(7);
+    again.reset();
+    expect(again.run()).toBeNull();
+    expect(localStorage.getItem("retro-ng-kart.cup-run.v1")).toBeNull();
+  });
+});
+
+describe("les commissaires", () => {
+  it("chacun sa coupe, dont chaque course existe, et des répliques courtes", () => {
+    for (const host of CUP_HOSTS) {
+      expect(cupOfHost(host.id)).toBe(host.cup);
+      expect(ISLAND_FOLK).toContain(host);
+      const cup = CUPS.find(({ id }) => id === host.cup);
+      expect(cup?.races).toHaveLength(4);
+      for (const race of cup!.races) {
+        expect(CIRCUITS.some(({ id }) => id === race)).toBe(true);
+      }
+      expect(host.linesEn).toHaveLength(host.lines.length);
+      for (const line of [...host.lines, ...host.linesEn!]) {
+        expect(line.length, line).toBeLessThanOrEqual(125);
+      }
+    }
+    expect(cupOfHost("village-crier")).toBeNull();
+  });
+});
