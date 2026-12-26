@@ -151,6 +151,29 @@ elif args[0] == "--poses":
             pb.matrix = at @ q @ at.inverted() @ pb.matrix
             bpy.context.view_layer.update()
 
+    def raised(rig, s, side, up):
+        """raised() puis reach() de kart3d.ts : la main au-dessus de l'épaule, écartée de la tête"""
+        bones = [next((b for b in rig.pose.bones if b.name.replace(".", "") == n + s), None) for n in ("upperarm", "forearm", "hand")]
+        if None in bones:
+            return
+        upper, fore, hand = bones
+        S, E, W = (b.matrix.translation.copy() for b in bones)
+        a, b = (E - S).length, (W - E).length
+        # (axes du jeu (x, y en haut, z devant) → Blender (x, -z, y))
+        T = W.lerp(S + Vector((side * 0.56, -0.1, 0.8)) * (a + b) * 0.97, up)
+        d = min(max((T - S).length, abs(a - b) + 1e-3), a + b - 1e-3)
+        n = (T - S).normalized()
+        pole = (E - S) - n * (E - S).dot(n)
+        pole = pole.normalized() if pole.length > 1e-4 else Vector((0, 0, -1))
+        cos = (a * a + d * d - b * b) / (2 * a * d)
+        E2 = S + n * a * cos + pole * a * math.sqrt(max(0, 1 - cos * cos))
+        for bone, tip, goal in ((upper, fore, E2), (fore, hand, S + n * d)):
+            o = bone.matrix.translation.copy()
+            q = (tip.matrix.translation - o).rotation_difference(goal - o).to_matrix().to_4x4()
+            at = Matrix.Translation(o)
+            bone.matrix = at @ q @ at.inverted() @ bone.matrix
+            bpy.context.view_layer.update()
+
     W, H = 250, 270
     rows = []
     for pid in args[2:]:
@@ -164,7 +187,7 @@ elif args[0] == "--poses":
             for s, k in (("L", 1), ("R", -1)):
                 up = max(both, arm if k > 0 else 0)
                 if up:
-                    turn(rig, "upperarm." + s, -2.4 * up, 0, k * 0.4 * up)
+                    raised(rig, s, k, up)
                 turn(rig, "ear." + s, -0.15 - min(0.5, speed * 0.03), 0, 0)
             lift = min(1, speed / 14)
             for i in range(4):

@@ -568,6 +568,36 @@ function reach(arm: PilotRig["arms"][number], target: Vector3) {
   );
 }
 
+/** Un bras levé, depuis l'épaule : sa part de côté, vers le haut, vers l'avant */
+const RAISED = [0.56, 0.8, 0.1] as const;
+/** Le salut : la main va et vient de côté (la part du bras) */
+const WAVE = 0.2;
+
+/**
+ * La main levée, `at` (le volant, axes du pilote) déplacé d'autant : le bras presque
+ * tendu, assez écarté pour passer à côté d'un casque ou d'un chapeau à larges bords
+ */
+function raised(
+  root: Object3D,
+  arm: PilotRig["arms"][number],
+  wave: number,
+  at: Vector3,
+  up: number
+) {
+  if (!arm.upper || !arm.fore || !arm.hand) {
+    return;
+  }
+  const [S, E, W] = [arm.upper, arm.fore, arm.hand].map((bone) =>
+    root.worldToLocal(bone.getWorldPosition(new Vector3()))
+  );
+  const length = (S.distanceTo(E) + E.distanceTo(W)) * 0.97;
+  const [side, high, ahead] = RAISED;
+  S.x += arm.side * (side + WAVE * wave) * length;
+  S.y += high * length;
+  S.z += ahead * length;
+  at.lerp(S, up);
+}
+
 export interface PilotPose {
   /** Torso and head Eulers [x, y, z] in the pilot's axes */
   torso: [number, number, number];
@@ -603,20 +633,11 @@ function posePilot(p: PilotRig, o: PilotPose) {
       0.02 - arm.side * 0.15 * Math.sin(ang) * 0.5,
       0.02
     ).add(p.steer);
-    reach(arm, root.localToWorld(local));
     const up = Math.max(o.armsUp, arm.side > 0 ? (o.arm ?? 0) : 0);
-    if (up > 0 && arm.upper && arm.fore) {
-      turnWorld(arm.upper, pilotEuler(root, -2.4 * up, 0, arm.side * 0.4 * up));
-      turnWorld(
-        arm.fore,
-        pilotEuler(
-          root,
-          0.6 * up * Math.sin(o.time * (o.armsUp > 0 ? 24 : 9)),
-          0,
-          0
-        )
-      );
+    if (up > 0) {
+      raised(root, arm, Math.sin(o.time * (o.armsUp > 0 ? 24 : 9)), local, up);
     }
+    reach(arm, root.localToWorld(local));
   }
   p.ears.forEach((b, i) =>
     turnWorld(
