@@ -60,7 +60,7 @@ export interface BarPlan {
   lead: LeadPart;
   /** Une fin de partie : la batterie la souligne */
   fill?: boolean;
-  /** Seuls la basse et le soliste (l'entrée du leitmotiv) */
+  /** Seuls la basse et le soliste (l'entrée du motif) */
   bare?: boolean;
   /** La dernière mesure : un accord tenu */
   final?: boolean;

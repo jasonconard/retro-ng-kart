@@ -3,13 +3,14 @@ import { Arranger, BarPlan, JazzNote, LeadPart } from "./arranger";
 import { Chord } from "./theory";
 import {
   Instrument,
-  LEITMOTIV_ROOT,
+  MOTIF_ROOT,
   MelodyNote,
+  MusicRegion,
   Tune,
   TuneBar,
   ZONE_TUNES,
   beatsOf,
-  leitmotivAt,
+  motifAt,
 } from "./tunes";
 
 /** Ce que la musique sait du jeu */
@@ -66,6 +67,8 @@ const GLIDE_RACE = 0.09;
 /** En course : le tempo du jour, tant de fois plus vite */
 export const RACE_PACE = 1.24;
 const RACE_ENERGY = 0.9;
+/** Hors du Cœur de l'île : un morceau sur trois finit sur le leitmotiv du jeu, tout bas */
+export const WINKS = 1 / 3;
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -77,9 +80,9 @@ export function turnaround(tonic: number, minor: boolean): [Chord, Chord] {
   ];
 }
 
-/** Le leitmotiv sur ce deux-cinq : de combien le monter (entre -6 et 5) */
+/** Un motif sur ce deux-cinq : de combien le monter (entre -6 et 5) */
 export function motifShift(root: number): number {
-  return ((((root - LEITMOTIV_ROOT + 6) % 12) + 12) % 12) - 6;
+  return ((((root - MOTIF_ROOT + 6) % 12) + 12) % 12) - 6;
 }
 
 const EMPTY: readonly MelodyNote[] = [];
@@ -107,6 +110,8 @@ export class Conductor {
   private energy = 0;
   private night = 0;
   private racing = false;
+  /** Cette fin-ci cite le leitmotiv */
+  private winks = false;
   private readonly arranger: Arranger;
 
   constructor(private readonly random: () => number = Math.random) {
@@ -260,13 +265,17 @@ export class Conductor {
     return { time, beat, end, notes, phase: this.phase, tune: tune.id };
   }
 
-  /** Deux mesures sur le deux-cinq du morceau, avec le leitmotiv ou sans */
-  private motif(index: number, tune: Tune): TuneBar {
-    // (l'air de Retro City commence par lui : sur sa propre tonique)
+  /** Un motif, celui de la région ou un autre, sur le deux-cinq du morceau : sa mesure */
+  private motif(
+    index: number,
+    tune: Tune,
+    region: MusicRegion = tune.region
+  ): TuneBar {
+    // (l'air de Retro City commence par le sien : sur sa propre tonique)
     const root = tune.minor
       ? (tune.tonic + (tune.id === "filature" ? 0 : 5)) % 12
       : (tune.tonic + 2) % 12;
-    return leitmotivAt(motifShift(root), beatsOf(tune.feel))[index];
+    return motifAt(region, motifShift(root), beatsOf(tune.feel))[index];
   }
 
   private firstChord(): Chord {
@@ -274,7 +283,7 @@ export class Conductor {
     return tune.parts[tune.form[0]][0].chords[0];
   }
 
-  /** L'entrée : le leitmotiv presque seul, deux mesures, puis l'orchestre */
+  /** L'entrée : le motif de la région presque seul, deux mesures, puis l'orchestre */
   private entrance(state: JazzState): JazzBar {
     const tune = this.current!;
     const index = this.bar;
@@ -324,7 +333,7 @@ export class Conductor {
       return this.closing(tune);
     }
     const bar = this.sound({
-      bar: this.motif(index, tune),
+      bar: this.motif(index, tune, "coeur"),
       next: index ? this.home(tune) : this.motif(1, tune).chords[0],
       index,
       lead: "theme",
@@ -332,7 +341,7 @@ export class Conductor {
     });
     // (la trompette et le vibraphone doublent le soliste)
     for (const instrument of ["trompette", "vibraphone"] as Instrument[]) {
-      for (const note of this.motif(index, tune).melody) {
+      for (const note of this.motif(index, tune, "coeur").melody) {
         bar.notes.push({
           instrument,
           pitch: note.midi + (instrument === "vibraphone" ? 12 : 0),
@@ -355,7 +364,10 @@ export class Conductor {
     return bar;
   }
 
-  /** La fin d'une grille : deux mesures de deux-cinq, un accord, le silence */
+  /**
+   * La fin d'une grille : deux mesures de deux-cinq, un accord, le silence. Loin du Cœur,
+   * de temps en temps, celui qui répond y cite le leitmotiv du jeu, tout bas
+   */
   private ending(state: JazzState): JazzBar {
     const tune = this.current!;
     const pair = turnaround(tune.tonic, tune.minor);
@@ -364,12 +376,30 @@ export class Conductor {
     if (index >= 2) {
       return this.closing(tune);
     }
-    const bar = this.sound({
-      bar: { chords: [pair[index]], melody: EMPTY },
-      next: index ? this.home(tune) : pair[1],
-      index,
-      lead: index ? "silence" : "improvise",
-    });
+    if (index === 0) {
+      this.winks = tune.region !== "coeur" && this.random() < WINKS;
+    }
+    const wink = this.winks ? this.motif(index, tune, "coeur") : null;
+    const bar = this.sound(
+      wink
+        ? {
+            bar: {
+              chords: wink.chords,
+              melody: wink.melody.map((note) => ({ ...note, soft: true })),
+            },
+            next: index
+              ? this.home(tune)
+              : this.motif(1, tune, "coeur").chords[0],
+            index,
+            lead: "reponse",
+          }
+        : {
+            bar: { chords: [pair[index]], melody: EMPTY },
+            next: index ? this.home(tune) : pair[1],
+            index,
+            lead: index ? "silence" : "improvise",
+          }
+    );
     this.bar++;
     return bar;
   }

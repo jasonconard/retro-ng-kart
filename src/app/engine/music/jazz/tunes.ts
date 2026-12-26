@@ -47,6 +47,8 @@ export interface Lead {
 
 export interface Tune {
   id: string;
+  /** Sa grande région : son motif à l'entrée et dans l'air */
+  region: MusicRegion;
   name: string;
   /** La tonique, 0 à 11, et son mode : le pont vers ce morceau y conduit */
   tonic: number;
@@ -94,30 +96,103 @@ function part(...lines: string[]): TuneBar[] {
   return bars;
 }
 
-/**
- * Le leitmotiv du jeu, « Filature douce » (choisi par le joueur le 2026-12-26) : sol si♭
- * ré FA mi ré si♭ DO. Écrit sur un deux-cinq (Gm7, C9) : il se glisse donc dans tous
- * les morceaux, là où ils passent par un deux-cinq.
- */
-export const LEITMOTIV: readonly TuneBar[] = part(
-  "Gm7",
-  "0:G4:.5 .5:Bb4:.5 1:D5:.5 1.5:F5:1.5 3:E5:.5 3.5:D5:.5",
-  "C9",
-  "0:Bb4:.5 .5:C5:2.5"
-);
-/** Le même en valse : la note tenue raccourcie, l'air tient en trois temps */
-const LEITMOTIV_VALSE: readonly TuneBar[] = part(
-  "Gm7",
-  "0:G4:.5 .5:Bb4:.5 1:D5:.5 1.5:F5:.5 2:E5:.5 2.5:D5:.5",
-  "C9",
-  "0:Bb4:.5 .5:C5:2"
-);
-/** La fondamentale de son premier accord : ce qui le transpose */
-export const LEITMOTIV_ROOT = 7;
+/** Une grande région de l'île : ses zones partagent un motif */
+export type MusicRegion = "coeur" | "jardins" | "nord" | "feu" | "sables";
 
-/** Le leitmotiv, monté ou descendu de `by` demi-tons, à quatre temps ou à trois */
-export function leitmotivAt(by: number, beats: 3 | 4 = 4): TuneBar[] {
-  return (beats === 3 ? LEITMOTIV_VALSE : LEITMOTIV).map((bar) => ({
+export interface Motif {
+  name: string;
+  /** Deux mesures sur un deux-cinq (Gm7, C9), à quatre temps, et en valse */
+  four: readonly TuneBar[];
+  three?: readonly TuneBar[];
+}
+
+/**
+ * Un motif par région, tous choisis à l'oreille par le joueur le 2026-12-26. « Filature
+ * douce » (sol si♭ ré FA mi ré si♭ DO) est le leitmotiv du jeu ; les autres sont ses
+ * cousins, faits des mêmes notes : renversées, étirées, sur un autre rythme. Écrits sur un
+ * deux-cinq, ils se glissent dans tous les morceaux, là où ils passent par un deux-cinq.
+ */
+export const MOTIFS: Readonly<Record<MusicRegion, Motif>> = {
+  coeur: {
+    name: "Filature douce",
+    four: part(
+      "Gm7",
+      "0:G4:.5 .5:Bb4:.5 1:D5:.5 1.5:F5:1.5 3:E5:.5 3.5:D5:.5",
+      "C9",
+      "0:Bb4:.5 .5:C5:2.5"
+    ),
+    // (la note tenue raccourcie : l'air tient en trois temps)
+    three: part(
+      "Gm7",
+      "0:G4:.5 .5:Bb4:.5 1:D5:.5 1.5:F5:.5 2:E5:.5 2.5:D5:.5",
+      "C9",
+      "0:Bb4:.5 .5:C5:2"
+    ),
+  },
+  jardins: {
+    name: "Pétale qui tombe",
+    four: part(
+      "Gm7",
+      "0:F5:1 1:D5:.5 1.5:Bb4:.5 2:G4:1 3:Bb4:1",
+      "C9",
+      "0:D5:1.5 1.5:C5:1.5"
+    ),
+  },
+  nord: {
+    name: "Aurore",
+    four: part(
+      "Gm7",
+      "0:G4:1 1:C5:.5 1.5:D5:.5 2:G5:2",
+      "C9",
+      "0:F5:.5 .5:Bb4:.5 1:C5:2"
+    ),
+    three: part(
+      "Gm7",
+      "0:G4:.5 .5:C5:.5 1:D5:.5 1.5:G5:1.5",
+      "C9",
+      "0:F5:.5 .5:Bb4:.5 1:C5:1.5"
+    ),
+  },
+  feu: {
+    name: "Pieds brûlés",
+    four: part(
+      "Gm7",
+      "0:D5:.5 .5:C#5:.5 1:D5:.5 2:F5:.5 2.5:D5:.5 3.5:Bb4:.5",
+      "C9",
+      "0:C5:.5 1:Bb4:.5 1.5:C5:1"
+    ),
+    three: part(
+      "Gm7",
+      "0:D5:.5 .5:C#5:.5 1:D5:.5 1.5:F5:.5 2:D5:.5 2.5:Bb4:.5",
+      "C9",
+      "0:C5:.5 .5:Bb4:.5 1:C5:1.5"
+    ),
+  },
+  sables: {
+    name: "Pas de caravane",
+    four: part(
+      "Gm7",
+      "0:G4:1 1:Bb4:.5 1.5:G4:.5 2:D5:1 3:C#5:.5 3.5:D5:.5",
+      "C9",
+      "0:Bb4:.5 .5:C5:2"
+    ),
+  },
+};
+/** La fondamentale de leur premier accord : ce qui les transpose */
+export const MOTIF_ROOT = 7;
+
+/** Le motif d'une région, monté ou descendu de `by` demi-tons, à quatre temps ou à trois */
+export function motifAt(
+  region: MusicRegion,
+  by: number,
+  beats: 3 | 4 = 4
+): TuneBar[] {
+  const { name, four, three } = MOTIFS[region];
+  const bars = beats === 3 ? three : four;
+  if (!bars) {
+    throw new Error(`« ${name} » n'est pas écrit en valse`);
+  }
+  return bars.map((bar) => ({
     chords: bar.chords.map((chord) => transpose(chord, by)),
     melody: bar.melody.map((note) => ({ ...note, midi: note.midi + by })),
   }));
@@ -125,6 +200,7 @@ export function leitmotivAt(by: number, beats: 3 | 4 = 4): TuneBar[] {
 
 const FILATURE: Tune = {
   id: "filature",
+  region: "coeur",
   name: "Filature douce",
   tonic: 7,
   minor: true,
@@ -134,7 +210,7 @@ const FILATURE: Tune = {
   form: "AABA",
   parts: {
     A: [
-      ...LEITMOTIV,
+      ...motifAt("coeur", 0),
       ...part(
         "Gm7",
         "0:G4:.5 .5:Bb4:.5 1:D5:.5 1.5:F5:1.5 3:E5:.5 3.5:D5:.5",
@@ -177,6 +253,7 @@ const FILATURE: Tune = {
 
 const CHEMIN: Tune = {
   id: "chemin",
+  region: "coeur",
   name: "Chemin creux",
   tonic: 5,
   minor: false,
@@ -214,8 +291,8 @@ const CHEMIN: Tune = {
         "D7",
         "0:F#5:1.5 1.5:E5:.5 2:C5:2"
       ),
-      // (le leitmotiv, à sa hauteur d'origine : le deux-cinq du morceau)
-      ...LEITMOTIV,
+      // (le motif, à sa hauteur d'origine : le deux-cinq du morceau)
+      ...motifAt("coeur", 0),
       ...part(
         "Gm7",
         "0:Bb4:.5 .5:D5:.5 1:F5:1 2.5:D5:1.5",
@@ -232,6 +309,7 @@ const CHEMIN: Tune = {
 
 const PETALES: Tune = {
   id: "petales",
+  region: "jardins",
   name: "Pétales",
   tonic: 2,
   minor: true,
@@ -259,7 +337,7 @@ const PETALES: Tune = {
       "0:E5:1 1:D5:.5 1.5:E5:2.5"
     ),
     B: [
-      ...LEITMOTIV,
+      ...motifAt("jardins", 0),
       ...part(
         "Fmaj7",
         "0:C6:1 1:A5:.5 1.5:G5:.5 2:E5:2",
@@ -284,6 +362,7 @@ const PETALES: Tune = {
 
 const SIESTE: Tune = {
   id: "sieste",
+  region: "jardins",
   name: "La sieste du panda",
   tonic: 4,
   minor: true,
@@ -318,7 +397,7 @@ const SIESTE: Tune = {
         "Cmaj7",
         "0:G5:1.5 1.5:E5:.5 2:B4:1.5"
       ),
-      ...leitmotivAt(2),
+      ...motifAt("jardins", 2),
       ...part(
         "Gmaj7",
         "0:D5:.5 1:D5:.5 2:D5:.5 2.5:E5:.5 3:G5:1",
@@ -339,6 +418,7 @@ const SIESTE: Tune = {
 
 const COPEAUX: Tune = {
   id: "copeaux",
+  region: "nord",
   name: "La marche des copeaux",
   tonic: 10,
   minor: false,
@@ -373,7 +453,7 @@ const COPEAUX: Tune = {
         "Edim",
         "0:E5:1.5 1.5:Db5:.5 2:Bb4:1.5"
       ),
-      ...leitmotivAt(-7),
+      ...motifAt("nord", -7),
       ...part(
         "Dm7",
         "0:F4:.5 .5:A4:.5 1:C5:1 2.5:D5:.5 3:C5:1",
@@ -394,6 +474,7 @@ const COPEAUX: Tune = {
 
 const AURORE: Tune = {
   id: "aurore",
+  region: "nord",
   name: "Aurore à trois temps",
   tonic: 4,
   minor: false,
@@ -450,7 +531,7 @@ const AURORE: Tune = {
         "G#m7",
         "0:B4:3"
       ),
-      ...leitmotivAt(-1, 3),
+      ...motifAt("nord", -1, 3),
       ...part(
         "Emaj7",
         "0:G#5:1 1:F#5:1 2:E5:1",
@@ -467,6 +548,7 @@ const AURORE: Tune = {
 
 const ECHO: Tune = {
   id: "echo",
+  region: "nord",
   name: "L'écho du refuge",
   tonic: 0,
   minor: false,
@@ -501,7 +583,7 @@ const ECHO: Tune = {
         "A7",
         "0:C#5:1.5 1.5:E5:.5 2:G5:1.5"
       ),
-      ...leitmotivAt(-5),
+      ...motifAt("nord", -5),
       ...part(
         "Dm7",
         "0:F5:1 1:E5:.5 1.5:D5:1 3:A4:1",
@@ -522,6 +604,7 @@ const ECHO: Tune = {
 
 const BRAISES: Tune = {
   id: "braises",
+  region: "feu",
   name: "Pieds nus sur les braises",
   tonic: 9,
   minor: true,
@@ -550,7 +633,7 @@ const BRAISES: Tune = {
       "0:A4:1 1.5:A4:.5 2:A4:1"
     ),
     B: [
-      ...leitmotivAt(7),
+      ...motifAt("feu", 7),
       ...part(
         "Cmaj7",
         "0:E5:1.5 1.5:G5:.5 2:B5:1.5",
@@ -575,6 +658,7 @@ const BRAISES: Tune = {
 
 const CASIERS: Tune = {
   id: "casiers",
+  region: "feu",
   name: "La valse des casiers",
   tonic: 0,
   minor: true,
@@ -621,7 +705,7 @@ const CASIERS: Tune = {
       "0:G4:1 1:C5:2"
     ),
     B: [
-      ...leitmotivAt(-2, 3),
+      ...motifAt("feu", -2, 3),
       ...part(
         "Ebmaj7",
         "0:G4:1 1:Bb4:1 2:Eb5:1",
@@ -646,6 +730,7 @@ const CASIERS: Tune = {
 
 const PONTS: Tune = {
   id: "ponts",
+  region: "sables",
   name: "À pas de pont",
   tonic: 9,
   minor: false,
@@ -680,7 +765,7 @@ const PONTS: Tune = {
         "D#dim",
         "0:A4:.5 .5:C5:.5 1:D#5:1 2:F#5:1.5"
       ),
-      ...leitmotivAt(4),
+      ...motifAt("sables", 4),
       ...part(
         "C#m7",
         "0:G#5:1 1.5:E5:.5 2:C#5:1.5",
@@ -701,6 +786,7 @@ const PONTS: Tune = {
 
 const TAPIS: Tune = {
   id: "tapis",
+  region: "sables",
   name: "Le tapis s'ennuie",
   tonic: 2,
   minor: true,
@@ -735,7 +821,7 @@ const TAPIS: Tune = {
         "Ebmaj7",
         "0:G4:1 1:Bb4:1 2:D5:1.5"
       ),
-      ...leitmotivAt(-7),
+      ...motifAt("sables", -7),
       ...part(
         "Bbmaj7",
         "0:D4:.5 .5:F4:.5 1:Bb4:1 2:D5:2",
@@ -756,6 +842,7 @@ const TAPIS: Tune = {
 
 const RESSORT: Tune = {
   id: "ressort",
+  region: "coeur",
   name: "Ressort rouillé",
   tonic: 5,
   minor: true,
@@ -784,7 +871,7 @@ const RESSORT: Tune = {
       "0:F4:.5 .5:F4:.5 1.5:F4:1.5"
     ),
     B: [
-      ...leitmotivAt(3),
+      ...motifAt("coeur", 3),
       ...part(
         "Abmaj7",
         "0:C5:1.5 1.5:Eb5:.5 2:G5:1.5",
@@ -809,6 +896,7 @@ const RESSORT: Tune = {
 
 const MAREE: Tune = {
   id: "maree",
+  region: "jardins",
   name: "Marée basse",
   tonic: 2,
   minor: false,
@@ -843,7 +931,7 @@ const MAREE: Tune = {
         "B7b9",
         "0:G5:1.5 1.5:F#5:.5 2:D#5:1.5"
       ),
-      ...leitmotivAt(-3),
+      ...motifAt("jardins", -3),
       ...part(
         "F#m7",
         "0:C#5:.5 .5:E5:.5 1:A5:1.5 3:B5:1",

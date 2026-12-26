@@ -10,12 +10,21 @@ import {
   PLAYS_FOR,
   RACE_PACE,
   RESTS_FOR,
+  WINKS,
   motifShift,
   turnaround,
 } from "./conductor";
 import { JazzPlayer, attackOf } from "./player";
 import { chordOf, midiOf, nearest, transpose } from "./theory";
-import { LEITMOTIV, TUNES, ZONE_TUNES, beatsOf, leitmotivAt } from "./tunes";
+import {
+  MOTIFS,
+  MusicRegion,
+  TUNES,
+  TuneBar,
+  ZONE_TUNES,
+  beatsOf,
+  motifAt,
+} from "./tunes";
 import { BIOME_ZONES, zoneOf } from "./zones";
 
 const STATE: JazzState = {
@@ -48,6 +57,10 @@ function listen(
   }
   return bars;
 }
+/** Le dessin d'un air : ses notes, à partir de la première */
+const drawn = (midis: number[]) => midis.map((m) => m - midis[0]).join();
+const sung = (list: readonly TuneBar[]) =>
+  list.flatMap((bar) => bar.melody.map((n) => n.midi));
 const tuned = (bar: JazzBar) =>
   bar.notes.filter(
     (n): n is JazzNote & { pitch: number } => typeof n.pitch === "number"
@@ -95,31 +108,50 @@ describe("les morceaux", () => {
     }
   });
 
-  it("le leitmotiv est dans chacun, sur un deux-cinq, à sa hauteur", () => {
-    const steps = (midis: number[]) => midis.map((m) => m - midis[0]).join();
-    const motif = steps(
-      LEITMOTIV.flatMap((bar) => bar.melody.map((n) => n.midi))
-    );
+  it("le motif de sa région est dans chacun, et aucun autre, sur un deux-cinq", () => {
     for (const tune of TUNES) {
-      const found = Object.values(tune.parts).some((part) =>
-        part.some((bar, n) => {
-          const next = part[n + 1];
-          return (
-            !!next &&
-            steps([...bar.melody, ...next.melody].map((m) => m.midi)) ===
-              motif &&
-            bar.chords[0].kind === "m7" &&
-            next.chords[0].kind === "9" &&
-            (bar.chords[0].root + 5) % 12 === next.chords[0].root
-          );
-        })
-      );
-      expect(found, tune.id).toBe(true);
+      const found = new Set<string>();
+      for (const part of Object.values(tune.parts)) {
+        for (let n = 0; n + 1 < part.length; n++) {
+          const [bar, next] = [part[n], part[n + 1]];
+          for (const [region, { four }] of Object.entries(MOTIFS)) {
+            if (drawn(sung([bar, next])) === drawn(sung(four))) {
+              found.add(region);
+              expect(bar.chords[0].kind, tune.id).toBe("m7");
+              expect(next.chords[0].kind, tune.id).toBe("9");
+              expect((bar.chords[0].root + 5) % 12, tune.id).toBe(
+                next.chords[0].root
+              );
+            }
+          }
+        }
+      }
+      expect([...found], tune.id).toEqual([tune.region]);
     }
-    // (en valse : les mêmes notes, en trois temps)
-    expect(
-      leitmotivAt(0, 3).flatMap((bar) => bar.melody.map((n) => n.midi))
-    ).toEqual(LEITMOTIV.flatMap((bar) => bar.melody.map((n) => n.midi)));
+  });
+
+  it("cinq régions, un motif chacune : ni le même rythme, ni le même dessin", () => {
+    const zones = (region: MusicRegion) =>
+      CARNET_REGIONS.map(({ id }) => id).filter(
+        (id) => ZONE_TUNES[id].region === region
+      );
+    expect(zones("coeur").sort()).toEqual(["campagne", "sud", "ville"]);
+    expect(zones("jardins").sort()).toEqual(["bambou", "cote", "sakura"]);
+    expect(zones("nord").sort()).toEqual(["montagne", "nord", "toundra"]);
+    expect(zones("feu").sort()).toEqual(["basalte", "volcan"]);
+    expect(zones("sables").sort()).toEqual(["desert", "gres"]);
+    const motifs = Object.values(MOTIFS);
+    const rhythm = (list: readonly TuneBar[]) =>
+      list.map((bar) => bar.melody.map((n) => n.beat).join()).join("|");
+    expect(new Set(motifs.map((m) => rhythm(m.four))).size).toBe(motifs.length);
+    expect(new Set(motifs.map((m) => drawn(sung(m.four)))).size).toBe(
+      motifs.length
+    );
+    // (en valse : les mêmes notes, en trois temps ; sinon, il le dit)
+    for (const { four, three } of motifs) {
+      expect(sung(three ?? four)).toEqual(sung(four));
+    }
+    expect(() => motifAt("sables", 0, 3)).toThrow("valse");
   });
 
   it("chaque soliste a l'air entier dans sa tessiture : aucun saut d'octave", () => {
@@ -185,7 +217,7 @@ describe("la théorie", () => {
     expect(nearest(0, 62, 48, 72)).toBe(60);
   });
 
-  it("le deux-cinq du morceau, et le leitmotiv qui s'y pose sans grand saut", () => {
+  it("le deux-cinq du morceau, et le motif qui s'y pose sans grand saut", () => {
     expect(turnaround(5, false)).toEqual([chordOf("Gm7"), chordOf("C9")]);
     expect(motifShift(7)).toBe(0);
     for (let root = 0; root < 12; root++) {
@@ -349,6 +381,54 @@ describe("le chef", () => {
     expect(first.notes.some((n) => n.instrument === "batterie")).toBe(false);
   });
 
+  it("chaque zone entre par le motif de sa région", () => {
+    for (const { id: zone } of CARNET_REGIONS) {
+      const { day, region, feel } = ZONE_TUNES[zone];
+      const lead = listen(12, () => ({ zone }))
+        .slice(0, 2)
+        .flatMap(tuned)
+        .filter((n) => n.instrument === day.instrument)
+        .map((n) => n.pitch);
+      const motif = motifAt(region, 0, beatsOf(feel));
+      const [first] = sung(motif);
+      const steps = sung(motif).map((m) => m - first);
+      // (à la deuxième mesure, le piano et la harpe posent aussi leurs accords)
+      let next = 0;
+      for (const pitch of lead) {
+        if (pitch - lead[0] === steps[next]) {
+          next++;
+        }
+      }
+      expect(next, zone).toBe(steps.length);
+    }
+  });
+
+  it("loin du Cœur, un morceau sur trois finit sur le leitmotiv, tout bas", () => {
+    const endings = (zone: JazzState["zone"], seed: number) =>
+      listen(280, () => ({ zone }), seed).filter((bar) => bar.phase === "fin");
+    const cites = (zone: JazzState["zone"], seed: number) => {
+      const { reply } = ZONE_TUNES[zone];
+      const notes = endings(zone, seed)
+        .slice(0, 2)
+        .flatMap(tuned)
+        .filter((n) => n.instrument === reply.instrument);
+      return drawn(notes.map((n) => n.pitch)) === drawn(sung(MOTIFS.coeur.four))
+        ? notes
+        : null;
+    };
+    const seeds = Array.from({ length: 24 }, (_, n) => n + 1);
+    // (le soliste qui répond n'y pose pas d'accords : ses notes sont tout l'air)
+    const heard = seeds.map((seed) => cites("desert", seed)).filter(Boolean);
+    expect(heard.length / seeds.length).toBeGreaterThan(WINKS / 3);
+    expect(heard.length / seeds.length).toBeLessThan(WINKS * 2);
+    for (const note of heard[0]!) {
+      expect(note.velocity).toBeLessThan(0.7);
+    }
+    expect(seeds.slice(0, 8).some((seed) => cites("campagne", seed))).toBe(
+      false
+    );
+  });
+
   it("les mesures se suivent sans trou ni chevauchement", () => {
     const bars = listen(120, (t) => ({
       zone: t < 40 ? "campagne" : t < 80 ? "toundra" : "cote",
@@ -427,6 +507,16 @@ describe("le chef", () => {
     expect(bars[0].time).toBe(30.1);
     const brass = bars[0].notes.filter((n) => n.instrument === "trompette");
     expect(brass).toHaveLength(6);
+    // (partout sur l'île : la victoire a le leitmotiv du jeu, jamais le motif du coin)
+    for (const { id: zone } of CARNET_REGIONS) {
+      const won = new Conductor(luck(5)).win(1, { ...STATE, zone });
+      const horn = won
+        .slice(0, 2)
+        .flatMap(tuned)
+        .filter((n) => n.instrument === "trompette")
+        .map((n) => n.pitch);
+      expect(drawn(horn), zone).toContain(drawn(sung(MOTIFS.coeur.four)));
+    }
     const end = bars[2].time + 4 * bars[2].beat;
     // (l'écran du résultat fait taire l'île : le silence n'en est pas raccourci)
     conductor.hush();
