@@ -133,8 +133,12 @@ export const LIGHT_PILOTS: ReadonlySet<string> = new Set([
   "dark-bald",
   "dj-neon",
   "hat-trick",
+  "loki",
   "luna-star",
   "ninja-drift",
   "nonna-nitro",
+  "punk-fox",
+  "rex-rumble",
+  "tooney",
   "turbo-tina",
 ]);

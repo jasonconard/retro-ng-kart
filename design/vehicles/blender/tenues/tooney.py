@@ -8,30 +8,21 @@ col = fresh(NAME)
 M = colours(ID, {
     "fur": "#f2dcb4", "belly": "#fffaf0", "glove": "#ffffff", "pink": "#f4a2b8", "cheek": "#f7b6c4",
     "eye": "#1c1420", "white": "#ffffff", "nose": "#e2849e", "carrot": "#ff8420", "groove": "#d95a10",
-    "leaf": "#3fae3a", "leafDark": "#25803a", "gold": "#ffd23a", "boot": "#2f9a38",
+    "mouth": "#a8303c", "iris": "#7a4524", "leaf": "#3fae3a", "leafDark": "#25803a", "gold": "#ffd23a", "boot": "#2f9a38",
 })
 M["leather"] = M["steel"] = M["glass"] = M["leaf"]
-original("tooney.py", "# ---- the body", "body = skin_body")
-body = skin_body(NAME, V, E, col, sub=2, decimate=0.34)
-original("tooney.py", "J = {", "bones = standard_bones")
-
-
-def zone(x, y, z):
-    if y > 0.2 and (abs(x) > 0.15 or z > 0.1) and is_arm(x, y, z):
-        t = arm_at(x, y, z)[0]
-        return "glove" if t > 1.95 else "leaf" if t > 1.55 else "fur"
-    if y < 0.12 and z > 0.24:
-        return "boot"
-    return "fur"
-
-
-arm_cuts(body, (1.55, 1.95))
-cuts(body, zs=(0.24,), where=lambda x, y, z: y < 0.18)
-paint(body, {k: M[k] for k in ("fur", "glove", "leaf", "boot")}, zone)
+M["skin"] = M["leaf"]  # (ses paupières : le loup vert)
+original("tooney.py", "J = {", "# its colours")
+body = T.build(NAME, col, {"fur": M["fur"]}, lambda y, a: "fur", YS)
 for s in (-1, 1):
-    on_arm("cuff", cyl(0.052, 0.062, 0.03, 10), M["leaf"], 1.6, s)
-    k = g(s * 0.097, 0.055, 0.245)
-    cp("bootCuff", torus(0.062, 0.02, 12, 5), M["leafDark"], k, "shin." + side(s), rot=(1.0, 0, 0))
+    arm(s, J, col, {k: M[k] for k in ("fur", "leaf", "leafDark")},
+        [(-0.6, 0.038), (-0.2, 0.053), (0.1, 0.057), (0.5, 0.05), (1.0, 0.045), (1.296, 0.042), (1.304, 0.058), (1.4, 0.056), (1.8, 0.044), (2.1, 0.028)],
+        ring_steps(1.3, 1.4, extra=(-0.6, -0.3, -0.1, 0.1, 0.5, 0.85, 1.0, 1.15, 1.8, 2.1)), lambda t, a: "fur" if t < 1.3 else "leafDark" if t < 1.4 else "leaf")
+    hand(s, J, col, M["glove"], k=1.0)
+    leg(s, J, col, {k: M[k] for k in ("fur", "leafDark", "boot")},
+        [(-0.5, 0.062), (0.0, 0.086), (0.5, 0.083), (0.896, 0.072), (0.904, 0.086), (1.06, 0.083), (1.066, 0.07), (1.5, 0.058), (2.05, 0.052)],
+        ring_steps(0.9, 1.063, extra=(-0.5, -0.2, 0.1, 0.5, 0.7, 1.2, 1.55, 2.05)), lambda t, a: "fur" if t < 0.9 else "leafDark" if t < 1.063 else "boot")
+    shoe(s, J, col, M["boot"], M["leafDark"], k=1.05, toe=1.15)
 
 # ---- la carotte : cinq bourrelets, un sillon plus sombre entre chacun
 shape = [(0.0, 0.0), (0.02, 0.118), (0.075, 0.178), (0.15, 0.212), (0.24, 0.218), (0.32, 0.198), (0.385, 0.155), (0.43, 0.102)]
@@ -67,14 +58,15 @@ cp("tail", sphere(0.07, 10, 8), M["belly"], g(0, 0.12, -0.205), "spine")
 
 # ---- la tête d'origine, un loup vert peint autour des yeux
 original("tooney.py", "# ---- the head: big", "# goggles on the brow")
-cuts(head, ys=(-0.012, 0.092), where=lambda x, y, z: z > 0.02)
+cuts(head, ys=(-0.016, 0.094), where=lambda x, y, z: z > 0.02)
+shaped_normals(head, SHAPE)
 head.data.materials.append(M["leaf"])
 for p in head.data.polygons:
-    c = p.center
-    if c.y < -0.04 and -0.012 < c.z < 0.092:
+    p.use_smooth = True
+    if p.center.y < -0.02 and -0.016 < p.center.z < 0.094:
         p.material_index = 1
 # la cagoule : orange, ouverte sur le visage
-R = 0.2 * 1.1
+R = 0.2
 
 
 def hood(bm):
@@ -121,6 +113,5 @@ outward(cape, M["leaf"], M["leafDark"], Vector((0, 0.4, 1)))
 rib = tree(cape)
 decal(rib, [(-0.007, 0.0), (0.007, 0.0), (0.008, 0.2), (0.0, 0.42), (-0.008, 0.2)][::-1], g(0, 0.43, -0.18), (0, 0, 1), M["gold"], up=(0, 1, 0), lift=0.006, src=cape)
 
-bones = []
-original("tooney.py", 'for s, n in ((-1, "R"), (1, "L")):\n    b0 = HC', "spine = [g(0.06")
-finish_tenue(bones + chain_bones(spine), hidden=lambda x, y, z: 0.05 < y < 0.36 and not is_arm(x, y, z, 1.3) and math.hypot(x, z - 0.012) < girth(y) - 0.02)
+original("tooney.py", "ears = []", "spine = [g(0.06")
+finish_tenue(ears + chain_bones(spine), ready=True)
