@@ -284,7 +284,8 @@ export const RIDING_MODELS: Partial<Record<QuestThing, Draw>> = {
   sheep: balloonSheep,
   // (le tapis déroulé, ses franges, et sa vague figée)
   carpet: (b) => {
-    const wave = (k: number) => 1.6 + Math.sin(k * 1.1) * 1.1;
+    // (le nez en l'air : on voit son dessin de derrière, et une vague douce le parcourt)
+    const wave = (k: number) => 1 + k * 0.42 + Math.sin(k * 1.25) * 0.45;
     for (let k = 0; k < 8; k++) {
       const [y, next] = [k * 2 - 8, k * 2 - 6];
       const [z, up] = [wave(k), wave(k + 1)];
@@ -302,8 +303,13 @@ export const RIDING_MODELS: Partial<Record<QuestThing, Draw>> = {
         b.tri(p, r, q, color, true);
         b.tri(p, s, r, color, true);
       };
-      strip(-5, 5, 0, k % 7 ? "#b3282d" : "#e8b04a");
-      strip(-3.4, 3.4, 0.25, k % 2 ? "#8e1f24" : "#e8b04a");
+      strip(-5, 5, 0, "#e8b04a");
+      if (k % 7) {
+        strip(-4, 4, 0.2, "#b3282d");
+      }
+      if (k === 3 || k === 4) {
+        strip(-1.8, 1.8, 0.4, "#f4d58a");
+      }
     }
     for (const [y, z] of [
       [-8.6, wave(0)],
