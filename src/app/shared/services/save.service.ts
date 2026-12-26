@@ -11,6 +11,7 @@ import { ProgressionService } from "../../engine/hub/progression/progression.ser
 import { AbilityService } from "../../engine/hub/progression/ability.service";
 import { IsletService } from "../../engine/hub/islets/islet.service";
 import { StyleRewardsService } from "../../menu/style-rewards.service";
+import { QuestService } from "../../engine/hub/quests/quest.service";
 import { ArchipelService } from "../../engine/hub/archipel/archipel.service";
 import { DeepService } from "../../engine/hub/deep/deep.service";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
@@ -54,6 +55,7 @@ export class SaveService {
   private readonly climbs = inject(ClimbService);
   private readonly nooks = inject(NookService);
   private readonly style = inject(StyleRewardsService);
+  private readonly quests = inject(QuestService);
   private readonly lava = inject(LavaFindService);
   private readonly ghosts = inject(GhostFindService);
   private readonly treasures = inject(TreasureService);
@@ -99,6 +101,8 @@ export class SaveService {
       nooks: this.nooks.found(),
       // (ce qui se gagne et ne s'achète pas : les peintures des champions, les quêtes)
       style: this.style.snapshot(),
+      // (les petites quêtes : celle en cours, les faites)
+      quests: this.quests.snapshot(),
       // (le trésor de l'îlot du Titan)
       lava: this.lava.found(),
       // (les coffres que montre la lanterne spectrale)
@@ -173,6 +177,7 @@ export class SaveService {
         this.climbs.import(save["climbs"]);
         this.nooks.import(save["nooks"]);
         this.style.import(save["style"]);
+        this.quests.import(save["quests"]);
         this.lava.import(save["lava"]);
         this.ghosts.import(save["lantern"]);
         this.treasures.import(save["treasures"]);
@@ -220,6 +225,7 @@ export class SaveService {
       this.climbs.reset();
       this.nooks.reset();
       this.style.reset();
+      this.quests.reset();
       this.lava.reset();
       this.ghosts.reset();
       this.treasures.reset();

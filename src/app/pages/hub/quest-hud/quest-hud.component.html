@@ -1,0 +1,59 @@
+@if (card(); as c) {
+  <div class="prompt choice">
+    <span class="label">
+      <span class="eyebrow">{{ "quest.eyebrow" | t }}</span>
+      <b>{{ c.name }}</b>
+      @if (c.instead) {
+        <small>{{ "quest.instead" | t: { name: c.instead } }}</small>
+      } @else if (c.first) {
+        <small>{{ "quest.reward" | t: { n: c.reward } }}</small>
+      }
+    </span>
+    <span class="buttons">
+      @if (c.first) {
+        <button
+          type="button"
+          class="go"
+          data-sfx="confirm"
+          (click)="quests.accept()"
+        >
+          @if (pad()) {
+            <app-pad-button glyph="A" />
+          }
+          {{ c.first | t }}
+        </button>
+      }
+      <button
+        type="button"
+        class="go other"
+        data-sfx="back"
+        (click)="quests.other()"
+      >
+        @if (pad()) {
+          <app-pad-button glyph="Y" />
+        }
+        {{ c.second | t }}
+      </button>
+    </span>
+  </div>
+}
+@if (pill(); as p) {
+  <div class="tracked" role="status">
+    @if (p.bearing !== null) {
+      <svg
+        class="arrow"
+        viewBox="-10 -10 20 20"
+        aria-hidden="true"
+        [style.transform]="'rotate(' + p.bearing + 'rad)'"
+      >
+        <path d="M0 -8 L6 6 L0 3 L-6 6 Z" />
+      </svg>
+    } @else {
+      <b class="mark" aria-hidden="true">!</b>
+    }
+    <span>
+      <b>{{ p.name }}</b>
+      <small>{{ p.line }}</small>
+    </span>
+  </div>
+}

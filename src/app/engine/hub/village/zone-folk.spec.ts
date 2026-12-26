@@ -1,18 +1,13 @@
 import { CARNET_PLACES, CARNET_REGIONS } from "../carnet/carnet-catalog";
 import { CHALLENGES } from "../challenges/challenge-catalog";
-import { COURSES } from "../challenges/challenge-courses";
 import {
   CourseGround,
   closedRaceBoxes,
   featureBoxes,
 } from "../challenges/course-ground";
 import { gradeAt } from "../challenges/course-planner";
-import { ROUTE_COURSES } from "../challenges/route-courses";
-import {
-  THEME_COURSES,
-  ThemeCourse,
-  allThemes,
-} from "../challenges/theme-courses";
+import { drivenPoints } from "../challenges/testing/driven-points";
+import { THEME_COURSES, allThemes } from "../challenges/theme-courses";
 import { zoneBiomes } from "../challenges/zone-biomes";
 import { decodeBossArenas } from "../boss/boss-catalog";
 import { Island } from "../island";
@@ -53,29 +48,6 @@ const WEATHER_WORDS: Record<string, RegExp> = {
   sunny: /soleil/,
 };
 
-/** Les points de chaque parcours de défi (là où l'on roule) */
-function coursePoints(): Point[] {
-  const themes = (theme: ThemeCourse): Point[] => [
-    ...(theme.route?.path ?? []),
-    ...(theme.route?.gates ?? []).map((g): Point => [g.x, g.y]),
-    ...(theme.pads ?? []).map((p): Point => [p.x, p.y]),
-    ...(theme.items ?? []).map((p): Point => [p.x, p.y]),
-    ...(theme.ramps ?? []).flatMap((r): Point[] => [
-      [r.a[0], r.a[1]],
-      [r.b[0], r.b[1]],
-    ]),
-  ];
-  return [
-    ...allThemes().flatMap(themes),
-    ...ROUTE_COURSES.flatMap((route) => route.path as readonly Point[]),
-    ...Object.values(COURSES).flatMap((zone): Point[] => [
-      ...(zone?.trial?.path ?? []),
-      ...(zone?.drift?.gates ?? []).map((g): Point => [g.x, g.y]),
-      ...(zone?.jump?.targets ?? []).map((t): Point => [t.x, t.y]),
-    ]),
-  ];
-}
-
 describe("les habitants des zones", () => {
   beforeAll(async () => {
     fs = (await import(/* @vite-ignore */ "node:fs" as string)) as typeof fs;
@@ -90,6 +62,11 @@ describe("les habitants des zones", () => {
       // (Vieux Brumaire aux collines sakura, Père Marée dans le sud)
       const elsewhere = ["sakura", "sud"].includes(region.id);
       expect(hints.length, region.id).toBe(elsewhere ? 0 : 1);
+      // (là, un donneur de quêtes à la place)
+      const quests = ZONE_FOLK.filter(
+        (f) => f.zone === region.id && f.role === "quete"
+      );
+      expect(quests.length, region.id).toBe(elsewhere ? 1 : 0);
     }
   });
 
@@ -206,7 +183,7 @@ describe("les habitants des zones", () => {
         (s) => [s.x, s.y, 90] as const
       ),
     });
-    const driven = coursePoints();
+    const driven = drivenPoints();
     const starts = CHALLENGES.flatMap((c) => (c.start ? [c.start] : []));
     for (const folk of ZONE_FOLK) {
       const { x, y } = folk;

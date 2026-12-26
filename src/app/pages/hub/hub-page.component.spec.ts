@@ -1,3 +1,4 @@
+import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { TestBed, ComponentFixture } from "@angular/core/testing";
 import { signal } from "@angular/core";
 import { Router, provideRouter } from "@angular/router";
@@ -719,6 +720,17 @@ describe("HubPageComponent: the pause menu", () => {
       fixture.componentInstance.launchRace();
       expect(hub.startRace).not.toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(["/course"]);
+    });
+
+    it("no entrance while a challenge runs past it", async () => {
+      const challenges = TestBed.inject(ChallengeService);
+      hub.hud.update((hud) => ({ ...hud, site: site as never }));
+      await fixture.whenStable();
+      expect(fixture.componentInstance.entrance()).not.toBeNull();
+      challenges.run.set({} as never);
+      expect(fixture.componentInstance.entrance()).toBeNull();
+      challenges.run.set(null);
+      expect(fixture.componentInstance.entrance()).not.toBeNull();
     });
 
     it("no entrance, no map and no second race while it is run", async () => {

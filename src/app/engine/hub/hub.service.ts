@@ -477,6 +477,7 @@ import {
   challengeRamps,
 } from "./challenges/hub-challenge-courses";
 import { themeNpcs } from "./challenges/hub-theme-courses";
+import type { QuestMarks } from "./quests/hub-quests";
 import { schoolNpcs } from "./school/hub-school";
 import { villageNpcs } from "./village/hub-village";
 import { AbilityService } from "./progression/ability.service";
@@ -1579,6 +1580,12 @@ export class HubService implements HubDebugHost {
   onTravel: (() => void) | null = null;
   /** A challenge giver's lines now, if they change (challenge.service.ts), null: its own */
   giverLines: ((id: string) => readonly string[] | null) | null = null;
+  /** The same for the villagers' quests, first (quests/quest.service.ts) */
+  questLines: ((id: string) => readonly string[] | null) | null = null;
+  /** The animals seen around the kart, as the notebook has them (a quest's) */
+  onAnimals: ((animals: readonly FaunaSighting[]) => void) | null = null;
+  /** The quests' things to draw (quests/hub-quests.ts), null: none */
+  questMarks: QuestMarks | null = null;
   /** The weather Old Brumaire has announced (weather/hub-forecast.ts) */
   private readonly forecast = new ForecastKeeper();
   /** The teleport asked now is part of a drive (a door, a challenge's own move) */
@@ -7505,6 +7512,7 @@ export class HubService implements HubDebugHost {
             animals.push(rare);
           }
         }
+        this.onAnimals?.(animals);
         this.carnet.observe(
           x,
           y,
@@ -7807,6 +7815,7 @@ export class HubService implements HubDebugHost {
         (npc) =>
           this.prelude?.lines(npc.id) ??
           (npc.id === FORECASTER ? [this.forecastLine()] : null) ??
+          this.questLines?.(npc.id) ??
           this.giverLines?.(npc.id) ??
           null
       );
@@ -7856,6 +7865,11 @@ export class HubService implements HubDebugHost {
       const at = this.talkAt;
       slot.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
     }
+  }
+
+  /** The one speaking has something else to say now (a quest taken, given back) */
+  refreshTalk() {
+    this.talker?.refresh();
   }
 
   /** Old Brumaire's line now: the weather he announces (alone on the island) */
@@ -9120,7 +9134,8 @@ export class HubService implements HubDebugHost {
         performance.now(),
         this.player.x,
         this.player.y,
-        this.challengeMarks
+        this.challengeMarks,
+        this.race || this.challengeMarks ? null : this.questMarks
       );
     }
     const lava = this.lavaView ? this.lavaNow(performance.now()) : null;

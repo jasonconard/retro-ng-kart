@@ -1,3 +1,4 @@
+import { QuestService } from "../../engine/hub/quests/quest.service";
 import { TestBed } from "@angular/core/testing";
 import { SaveService } from "./save.service";
 import { AudioService } from "../../engine/services/audio.service";
@@ -116,6 +117,23 @@ describe("SaveService (Options › Données)", () => {
     expect(TestBed.inject(IsletService).count()).toBe(0);
     // (la sortie de la cuvette : pas de retour forcé, le prélude est fini)
     expect(hub["teleport"]).not.toHaveBeenCalled();
+  });
+
+  it("les petites quêtes : exportées, rechargées, reperdues avec les pièces", () => {
+    const quests = TestBed.inject(QuestService);
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    expect(file.quests).toEqual({ active: null, done: [] });
+    file.quests = { active: { id: "hulotte" }, done: ["balai-fugueur"] };
+    saves.importData(file);
+    expect(quests.active()?.id).toBe("hulotte");
+    expect(quests.done()).toEqual(["balai-fugueur"]);
+    // (un fichier d'avant les quêtes : ses pièces, donc aucune faite)
+    delete file.quests;
+    saves.importData(file);
+    expect(quests.done()).toEqual([]);
+    quests.import({ done: ["hulotte"] });
+    saves.reset("challenges");
+    expect(quests.done()).toEqual([]);
   });
 
   it("le grand fond : exporté, rechargé (l'inconnu écarté), remis à zéro", () => {

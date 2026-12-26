@@ -1,0 +1,33 @@
+@use "../../../../styles/rr" as *;
+
+// (les quêtes : dorées, les défis violets)
+.eyebrow {
+  color: $rr-gold;
+}
+
+.prompt {
+  border-color: rgba(255, 207, 58, 0.75);
+  box-shadow: 0 0 18px rgba(255, 207, 58, 0.28);
+
+  small {
+    color: $rr-text-2;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+}
+
+.tracked {
+  border-color: rgba(255, 207, 58, 0.6);
+}
+
+.mark {
+  width: 22px;
+  color: $rr-gold;
+  font-size: 20px;
+  text-align: center;
+}
+
+:host(.under) .tracked {
+  margin-top: 54px;
+}
