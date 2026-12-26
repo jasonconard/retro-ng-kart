@@ -17,6 +17,7 @@ import { BOSSES } from "../../engine/hub/boss/boss-catalog";
 import { IsletService } from "../../engine/hub/islets/islet.service";
 import { ABILITIES } from "../../engine/hub/progression/abilities";
 import { VehicleStoreService } from "../../menu/vehicle-store.service";
+import { ShopStoreService } from "../../menu/shop-store.service";
 import { DEEP_CHESTS } from "../../engine/hub/deep/deep-layout";
 import { VEHICLES } from "../../menu/catalog";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
@@ -325,6 +326,26 @@ describe("SaveService (Options › Données)", () => {
     vehicles.grant(id);
     saves.importData({ app: "retro-ng-kart", version: 1 });
     expect(vehicles.owned()).toEqual([id]);
+  });
+
+  it("les achats de la boutique suivent les pièces : chargées, d'un fichier d'avant, remises à zéro", () => {
+    const shop = TestBed.inject(ShopStoreService);
+    shop.grant("loki-vacances");
+    // (un achat d'une version plus récente : gardé)
+    shop.grant("peinture-2030");
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    saves.reset("cups");
+    expect(shop.owned()).toHaveLength(2);
+    saves.reset("challenges");
+    expect(shop.owned()).toEqual([]);
+    expect(saves.importData(file)).toBe(true);
+    expect(shop.owned()).toEqual(["loki-vacances", "peinture-2030"]);
+    delete file.shop;
+    expect(saves.importData(file)).toBe(true);
+    expect(shop.owned()).toEqual([]);
+    shop.grant("loki-vacances");
+    saves.importData({ app: "retro-ng-kart", version: 1 });
+    expect(shop.owned()).toEqual(["loki-vacances"]);
   });
 
   it("un fichier d'avant le prélude : le prélude compté fini ; les fantômes repartent de zéro", () => {

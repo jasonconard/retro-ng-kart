@@ -1,6 +1,7 @@
 <section
   class="shop"
   role="dialog"
+  [class.with-tiles]="aisle().tiles"
   [attr.aria-label]="'garage2.shop.title' | t"
 >
   <header>
@@ -19,98 +20,95 @@
       ×
     </button>
   </header>
-  <p class="intro">{{ "garage2.shop.intro" | t }}</p>
-  <div class="list">
-    @for (line of lines(); track line.id) {
-      @if (line.id === firstColor()) {
-        <h4>{{ "garage2.shop.colors" | t }}</h4>
-      }
-      <div
-        class="offer"
-        [class.on]="line.id === picked()"
-        [class.locked]="line.state === 'boss' || line.state === 'feat'"
-        (click)="picked.set(line.id)"
+  <nav class="aisles" role="tablist">
+    @for (one of aisles(); track one.id) {
+      <button
+        type="button"
+        role="tab"
+        data-sfx="tick"
+        [class.on]="one.id === aisleId()"
+        [attr.aria-selected]="one.id === aisleId()"
+        (click)="open(one.id)"
       >
-        @if (line.color) {
-          <span class="swatch" [style.background]="line.color"></span>
-        } @else {
-          <app-icon class="kind" [name]="line.icon" />
-        }
-        <span class="text">
-          <b>{{ line.name }}</b>
-          <small>{{ line.description }}</small>
-          <span class="chips">
-            @for (chip of line.chips; track chip.text) {
-              <i [class.minus]="!chip.plus">{{ chip.text }}</i>
+        <app-icon [name]="one.icon" />
+        <span>{{ $any("garage2.aisle." + one.id) | t }}</span>
+      </button>
+    }
+  </nav>
+  @if (aisle().tiles) {
+    <div class="stock tiles">
+      @for (one of aisle().items; track one.id) {
+        <button
+          type="button"
+          class="tile"
+          [class.on]="one.id === picked()"
+          [class.locked]="!!one.lock"
+          [attr.aria-pressed]="one.id === picked()"
+          [attr.aria-label]="one.over ? one.over + ', ' + one.name : one.name"
+          (click)="picked.set(one.id)"
+        >
+          @if (one.image; as image) {
+            <img [src]="image" alt="" loading="lazy" draggable="false" />
+          } @else {
+            <app-icon class="kind" [name]="one.icon" />
+          }
+          <span class="tag" [class.mine]="one.state === 'owned'">
+            @if (one.taken) {
+              <app-icon name="check" />
+            } @else if (one.state === "owned") {
+              {{ "garage2.shop.owned" | t }}
+            } @else if (one.lock) {
+              <app-icon name="lock" />
+            } @else {
+              {{ number(one.price) }}
             }
           </span>
-        </span>
-        <span class="deal">
-          @switch (line.state) {
-            @case ("owned") {
-              @if (line.color) {
-                <em class="mine"
-                  ><app-icon name="check" />{{ "garage2.shop.owned" | t }}</em
-                >
-              } @else if (line.taken) {
-                <em class="mine"
-                  ><app-icon name="check" />{{ "garage2.shop.taken" | t }}</em
-                >
-              } @else {
-                <button
-                  type="button"
-                  class="take"
-                  (click)="$event.stopPropagation(); act(line.id)"
-                >
-                  {{ "garage2.shop.take" | t }}
-                </button>
-              }
-            }
-            @case ("boss") {
-              <em class="lock"
-                ><app-icon name="lock" />{{
-                  "garage2.shop.boss" | t: { name: line.boss }
-                }}</em
-              >
-            }
-            @case ("feat") {
-              <em class="lock"><app-icon name="lock" />{{ line.goal }}</em>
-            }
-            @default {
-              <em class="price"
-                ><app-icon name="coins" />{{ number(line.price) }}</em
-              >
-              @if (line.state === "short") {
-                <small class="missing">{{
-                  "garage2.shop.missing" | t: { n: number(line.missing) }
-                }}</small>
-              } @else {
-                <button
-                  type="button"
-                  class="buy"
-                  (click)="$event.stopPropagation(); act(line.id)"
-                >
-                  {{ "garage2.shop.buy" | t }}
-                </button>
-              }
-            }
+        </button>
+      }
+    </div>
+  } @else {
+    <div class="stock list">
+      @for (one of aisle().items; track one.id) {
+        <div
+          class="offer"
+          [class.on]="one.id === picked()"
+          [class.locked]="!!one.lock"
+          (click)="picked.set(one.id)"
+        >
+          @if (one.color) {
+            <span class="swatch" [style.background]="one.color"></span>
+          } @else {
+            <app-icon class="kind" [name]="one.icon" />
           }
-        </span>
-      </div>
-    }
-  </div>
+          <span class="text">
+            <b>{{ one.name }}</b>
+            <small>{{ one.description }}</small>
+            <span class="chips">
+              @for (stat of one.chips; track stat.key) {
+                <i [class.minus]="stat.delta < 0">{{ chip(stat) }}</i>
+              }
+            </span>
+          </span>
+          <ng-container
+            [ngTemplateOutlet]="deal"
+            [ngTemplateOutletContext]="{ $implicit: one }"
+          />
+        </div>
+      }
+    </div>
+  }
   <div class="foot" aria-live="polite">
+    @let shown = item();
     @if (asking()) {
-      @let line = this.line();
       <div class="ask">
         <p>
           {{
             "garage2.shop.ask"
               | t
                 : {
-                    name: line.name,
-                    price: number(line.price),
-                    left: number(shop.coins() - line.price),
+                    name: shown.name,
+                    price: number(shown.price),
+                    left: number(shop.coins() - shown.price),
                   }
           }}
         </p>
@@ -121,18 +119,103 @@
           {{ "garage2.shop.buy" | t }}
         </button>
       </div>
-    } @else if (bought() === picked()) {
+    } @else if (aisle().tiles) {
+      <div class="sheet">
+        <span class="text">
+          @if (shown.over) {
+            <span class="over">{{ shown.over }}</span>
+          }
+          <b>{{ shown.name }}</b>
+          <small>{{ shown.description }}</small>
+          @if (bought() === shown.id) {
+            <span class="done"
+              ><app-icon name="sparkles" />{{
+                "garage2.shop.worn" | t: { name: shown.over }
+              }}</span
+            >
+          } @else if (shown.way) {
+            <small class="soon">{{ shown.way }}</small>
+          }
+        </span>
+        <ng-container
+          [ngTemplateOutlet]="deal"
+          [ngTemplateOutletContext]="{ $implicit: shown }"
+        />
+      </div>
+    } @else if (bought() === shown.id) {
       <p class="done">
         <app-icon name="sparkles" />{{
-          "garage2.shop.bought" | t: { name: this.line().name }
+          "garage2.shop.bought" | t: { name: shown.name }
         }}
       </p>
-    } @else if (line().state === "boss") {
-      <p class="soon">
-        {{ "garage2.shop.bossSoon" | t: { name: line().boss } }}
-      </p>
-    } @else if (line().state === "feat") {
-      <p class="soon">{{ line().way }}</p>
+    } @else if (shown.way) {
+      <p class="soon">{{ shown.way }}</p>
     }
   </div>
 </section>
+
+<!-- Ce qu'on peut en faire : son prix et le bouton, ou ce qui le bloque -->
+<ng-template #deal let-one>
+  <span class="deal">
+    @switch (actOf(one)) {
+      @case ("buy") {
+        <em class="price"><app-icon name="coins" />{{ number(one.price) }}</em>
+        <button
+          type="button"
+          class="buy"
+          (click)="$event.stopPropagation(); press(one.id)"
+        >
+          {{ "garage2.shop.buy" | t }}
+        </button>
+      }
+      @case ("take") {
+        <button
+          type="button"
+          class="take"
+          (click)="$event.stopPropagation(); press(one.id)"
+        >
+          {{ "garage2.shop.take" | t }}
+        </button>
+      }
+      @case ("wear") {
+        <button
+          type="button"
+          class="take"
+          (click)="$event.stopPropagation(); press(one.id)"
+        >
+          {{ "garage2.shop.wear" | t }}
+        </button>
+      }
+      @case ("undress") {
+        <em class="mine"
+          ><app-icon name="check" />{{ "garage2.shop.wearing" | t }}</em
+        >
+        <button
+          type="button"
+          class="take"
+          (click)="$event.stopPropagation(); press(one.id)"
+        >
+          {{ "garage2.shop.undress" | t }}
+        </button>
+      }
+      @default {
+        @if (one.lock) {
+          <em class="lock"><app-icon name="lock" />{{ one.lock }}</em>
+        } @else if (one.state === "short") {
+          <em class="price"
+            ><app-icon name="coins" />{{ number(one.price) }}</em
+          >
+          <small class="missing">{{
+            "garage2.shop.missing" | t: { n: number(one.missing) }
+          }}</small>
+        } @else {
+          <em class="mine"
+            ><app-icon name="check" />{{
+              (one.taken ? "garage2.shop.taken" : "garage2.shop.owned") | t
+            }}</em
+          >
+        }
+      }
+    }
+  </span>
+</ng-template>

@@ -239,7 +239,7 @@ describe("GarageBoardComponent", () => {
     board.row.set("shop");
     key("Enter");
     await fixture.whenStable();
-    expect(el.querySelectorAll(".offer").length).toBe(12);
+    expect(el.querySelectorAll(".offer").length).toBe(8);
     expect(el.textContent).toContain("Bats DJ Néon");
     expect(el.textContent).toContain("Podium à la Station orbitale");
     expect(el.textContent).toContain(
@@ -291,7 +291,8 @@ describe("GarageBoardComponent", () => {
     const vehicle = state.vehicle().id;
     board.shopPick.set("cyan-neon");
     await fixture.whenStable();
-    expect(el.textContent).toContain("Couleurs d'effets");
+    // (son rayon ouvert avec elle)
+    expect(el.querySelector(".aisles .on")!.textContent).toContain("Effets");
     expect(board.podiumLook().vehicle).toBe(state.kartLook().vehicle);
     expect(board.podiumLook().effects?.neon).toEqual({
       on: true,
@@ -312,6 +313,79 @@ describe("GarageBoardComponent", () => {
     board.shopPick.set("fluo-pink");
     await fixture.whenStable();
     expect(el.textContent).toContain("Encore 400 pièces");
+  });
+
+  it("the shop's aisles: LB / RB, the grid's arrows, an outfit bought, worn, taken off", async () => {
+    const { fixture, state, board } = await create();
+    const el: HTMLElement = fixture.nativeElement;
+    const key = (k: string, shiftKey = false) =>
+      board.onKey(new KeyboardEvent("keydown", { key: k, shiftKey }));
+    const coins = TestBed.inject(ChallengeService);
+    coins.earn(1600);
+    const tooney = board.drivers().find((d) => d.id === "tooney")!;
+    state.selectDriver(tooney);
+    board.openShop();
+    await fixture.whenStable();
+    key("Tab");
+    await fixture.whenStable();
+    // (celle du pilote choisi d'abord ; les quatorze sont là)
+    expect(board.shopPick()).toBe("tooney-super-carotte");
+    expect(el.querySelectorAll(".tile")).toHaveLength(14);
+    expect(el.querySelector(".tile.on img")!.getAttribute("src")).toBe(
+      "assets/img/outfits/tooney.webp"
+    );
+    expect(board.podiumLook()).toMatchObject({
+      driver: "tooney",
+      outfit: "tooney-tenue",
+    });
+    expect(state.kartLook().outfit).toBeUndefined();
+    expect(board.podiumLocked()).toBe(true);
+    // (achetée : une question, puis portée)
+    key("Enter");
+    await fixture.whenStable();
+    expect(el.querySelector(".ask")!.textContent).toContain("1\u202f000");
+    key("Tab");
+    expect(board.shopPick()).toBe("tooney-super-carotte");
+    key("Enter");
+    await fixture.whenStable();
+    expect(coins.coins()).toBe(600);
+    expect(state.kartLook().outfit).toBe("tooney-tenue");
+    expect(el.querySelector(".sheet")!.textContent).toContain("la porte déjà");
+    expect(board.hints().map((h) => h.label)).toContain("Remettre l'originale");
+    // (l'originale remise, la tenue gardée)
+    key("Enter");
+    expect(state.kartLook().outfit).toBeUndefined();
+    await fixture.whenStable();
+    expect(el.querySelector(".sheet")!.textContent).toContain("Porter");
+    // (une autre, sur son pilote : le podium la montre, trop chère : rien ne se passe)
+    key("ArrowLeft");
+    key("ArrowLeft");
+    key("ArrowLeft");
+    key("ArrowLeft");
+    expect(board.shopPick()).toBe("loki-vacances");
+    expect(board.podiumLook().driver).toBe("loki");
+    key("Enter");
+    await fixture.whenStable();
+    expect(el.querySelector(".ask")).toBeNull();
+    expect(el.querySelector(".sheet")!.textContent).toContain(
+      "Encore 900 pièces"
+    );
+    key("ArrowUp");
+    expect(board.shopPick()).toBe("loki-vacances");
+    // (celle d'un pilote à gagner : vue, avec ce qui la bloque)
+    board.shopPick.set("dj-neon-disco");
+    await fixture.whenStable();
+    expect(el.querySelector(".sheet")!.textContent).toContain("Bats DJ Néon");
+    key("Enter");
+    expect(state.driver().id).toBe("tooney");
+    // (en boucle : des tenues aux effets, puis aux véhicules, et retour)
+    key("Tab");
+    key("Tab");
+    await fixture.whenStable();
+    expect(el.querySelectorAll(".offer")).toHaveLength(8);
+    key("Tab", true);
+    await fixture.whenStable();
+    expect(el.querySelector(".aisles .on")!.textContent).toContain("Effets");
   });
 
   it("the shop in English", async () => {

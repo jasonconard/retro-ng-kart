@@ -2,6 +2,7 @@ import { isNativeApp, shareFile } from "../native";
 import { Injectable, inject } from "@angular/core";
 import { ProgressService } from "../../menu/progress.service";
 import { VehicleStoreService } from "../../menu/vehicle-store.service";
+import { ShopStoreService } from "../../menu/shop-store.service";
 import { CupProgressService } from "../../menu/cup-progress.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { SettingsService } from "./settings.service";
@@ -47,6 +48,7 @@ export class SaveService {
   private readonly progression = inject(ProgressionService);
   private readonly abilities = inject(AbilityService);
   private readonly vehicles = inject(VehicleStoreService);
+  private readonly shop = inject(ShopStoreService);
   private readonly islets = inject(IsletService);
   private readonly deep = inject(DeepService);
   private readonly climbs = inject(ClimbService);
@@ -86,6 +88,8 @@ export class SaveService {
       abilities: this.abilities.owned(),
       // (les véhicules achetés à la boutique, ou donnés)
       vehicles: this.vehicles.snapshot(),
+      // (tenues, peintures, pièces du kart et spécialités achetées)
+      shop: this.shop.snapshot(),
       // (les secrets des îlots)
       islets: this.islets.found(),
       // (le grand fond : ses zones, ses coffres, ses pages, la Ronde des perles)
@@ -163,6 +167,7 @@ export class SaveService {
       if (save["challenges"]) {
         this.challenges.import(save["challenges"], save["ghosts"]);
         this.vehicles.import(save["vehicles"]);
+        this.shop.import(save["shop"]);
         this.islets.import(save["islets"]);
         this.deep.import(save["deep"]);
         this.climbs.import(save["climbs"]);
@@ -210,6 +215,7 @@ export class SaveService {
       // (la même règle qu'au chargement d'un fichier : ce que les pièces ont acheté
       // et ce qui en a donné suit les pièces, donc tout trésor de l'île se regagne)
       this.vehicles.reset();
+      this.shop.reset();
       this.islets.reset();
       this.climbs.reset();
       this.nooks.reset();

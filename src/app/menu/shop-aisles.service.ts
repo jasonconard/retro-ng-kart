@@ -1,0 +1,227 @@
+import { Injectable, computed, inject } from "@angular/core";
+import { ChallengeService } from "../engine/hub/challenges/challenge.service";
+import { PILOT_LOCKS, pilotOpen } from "../engine/race/pilot-locks";
+import { DriverService } from "../engine/services/driver.service";
+import { I18nService } from "../shared/i18n/i18n.service";
+import { LookChange, MenuStateService } from "./menu-state.service";
+import { OUTFITS, Outfit, outfitPortrait } from "./outfits";
+import {
+  AisleId,
+  ShopItem,
+  firstShown,
+  outfitText,
+  partText,
+  priced,
+} from "./shop-items";
+import { ShopStoreService } from "./shop-store.service";
+import { VehicleShopService } from "./vehicle-shop.service";
+
+export interface Aisle {
+  id: AisleId;
+  icon: string;
+  /** Des vignettes et la fiche de celle choisie ; sinon une ligne par article */
+  tiles: boolean;
+  items: readonly ShopItem[];
+}
+
+/**
+ * La boutique du garage rangée en rayons (shop-items.ts) : ce qu'on y voit, l'achat, puis
+ * prendre, porter ou remettre l'original. Les véhicules et les couleurs d'effets du
+ * départ passent par VehicleShopService, le reste par ShopStoreService. Les pièces du
+ * jeu paient tout.
+ */
+@Injectable({ providedIn: "root" })
+export class ShopAislesService {
+  private readonly shop = inject(VehicleShopService);
+  private readonly store = inject(ShopStoreService);
+  private readonly state = inject(MenuStateService);
+  private readonly wallet = inject(ChallengeService);
+  private readonly drivers = inject(DriverService).drivers;
+  private readonly i18n = inject(I18nService);
+
+  readonly aisles = computed<readonly Aisle[]>(() => [
+    {
+      id: "vehicles",
+      icon: "car",
+      tiles: false,
+      items: this.vehicles(),
+    },
+    { id: "outfits", icon: "shirt", tiles: true, items: this.outfits() },
+    { id: "effects", icon: "sparkles", tiles: false, items: this.colors() },
+  ]);
+
+  private readonly items = computed(
+    () =>
+      new Map(
+        this.aisles().flatMap((aisle) =>
+          aisle.items.map((item) => [item.id, item] as const)
+        )
+      )
+  );
+
+  find(id: string): ShopItem | undefined {
+    return this.items().get(id);
+  }
+
+  /** Le rayon où se trouve un article ; `near` : celui-là d'abord, s'il l'a aussi */
+  aisleOf(id: string, near?: AisleId): AisleId {
+    const having = this.aisles().filter((aisle) =>
+      aisle.items.some((item) => item.id === id)
+    );
+    return (
+      having.find((aisle) => aisle.id === near) ??
+      having[0] ??
+      this.aisles()[0]
+    ).id;
+  }
+
+  /** Ce qu'un rayon montre d'abord : pour les tenues, celle du pilote choisi */
+  firstOf(id: AisleId): string {
+    const { items } = this.aisles().find((aisle) => aisle.id === id)!;
+    const own =
+      id === "outfits"
+        ? OUTFITS.find((o) => o.driverId === this.state.driver().id)?.id
+        : undefined;
+    return own ?? firstShown(items) ?? "";
+  }
+
+  /** Ce que le podium change pour le montrer, avant tout achat */
+  preview(id: string): LookChange {
+    const item = this.find(id);
+    switch (item?.kind) {
+      case "vehicle":
+        return { vehicle: id };
+      case "outfit":
+        return { driver: outfitById(id)?.driverId, outfit: id };
+      case "color": {
+        // (tous les effets allumés à cette couleur, sur le kart du joueur)
+        const lit = { on: true, color: item.color! };
+        return { effects: { flame: lit, neon: lit, trail: lit } };
+      }
+      default:
+        return {};
+    }
+  }
+
+  /** Un achat : vrai s'il s'est fait (ni en double, ni à découvert) ; pris aussitôt */
+  buy(id: string): boolean {
+    const item = this.find(id);
+    if (item?.state !== "buy") {
+      return false;
+    }
+    if (item.kind !== "outfit") {
+      return this.shop.buy(id);
+    }
+    if (!this.wallet.spend(item.price)) {
+      return false;
+    }
+    this.store.grant(id);
+    this.take(id);
+    return true;
+  }
+
+  /** Prendre ce qu'on a, le porter (une tenue : son pilote choisi avec elle) */
+  take(id: string) {
+    const item = this.find(id);
+    if (item?.state !== "owned") {
+      return;
+    }
+    if (item.kind === "vehicle") {
+      this.state.setLoadout({ vehicle: id });
+    }
+    const outfit = item.kind === "outfit" ? outfitById(id) : undefined;
+    if (outfit) {
+      this.state.wearOutfit(outfit.driverId, id);
+      const pilot = this.drivers().find((d) => d.id === outfit.driverId);
+      if (pilot) {
+        this.state.selectDriver(pilot);
+      }
+    }
+  }
+
+  /** La tenue d'origine remise */
+  undress(id: string) {
+    const outfit = outfitById(id);
+    if (outfit) {
+      this.state.wearOutfit(outfit.driverId, null);
+    }
+  }
+
+  private vehicles(): ShopItem[] {
+    const english = this.i18n.language() === "en";
+    return this.shop.offers().map(({ part, state, missing }) => {
+      const boss = (english ? part.boss?.nameEn : part.boss?.name) ?? "";
+      const goal = (english ? part.feat?.goalEn : part.feat?.goal) ?? "";
+      return {
+        ...partText(part, this.i18n.language()),
+        id: part.id,
+        kind: "vehicle",
+        over: "",
+        icon: part.icon,
+        image: null,
+        color: null,
+        state,
+        missing,
+        price: part.price ?? 0,
+        taken: part.id === this.state.vehicle().id,
+        lock: boss ? this.i18n.t("garage2.shop.boss", { name: boss }) : goal,
+        way: boss
+          ? this.i18n.t("garage2.shop.bossSoon", { name: boss })
+          : ((english ? part.feat?.wayEn : part.feat?.way) ?? ""),
+      };
+    });
+  }
+
+  private outfits(): ShopItem[] {
+    // (un boss battu entre-temps se lit dans le navigateur : relu à l'ouverture)
+    this.shop.open();
+    const language = this.i18n.language();
+    const coins = this.wallet.coins();
+    return OUTFITS.map((outfit) => {
+      const pilot = this.drivers().find((d) => d.id === outfit.driverId);
+      const open = pilotOpen(outfit.driverId);
+      const offer = priced(outfit.price, this.store.has(outfit.id), coins);
+      const hint = PILOT_LOCKS[outfit.driverId]?.hint[language] ?? "";
+      return {
+        ...outfitText(outfit, language),
+        ...offer,
+        id: outfit.id,
+        kind: "outfit",
+        over: pilot?.name ?? "",
+        chips: [],
+        icon: "shirt",
+        image: outfitPortrait(outfit),
+        color: null,
+        state: open ? offer.state : "pilot",
+        taken: this.state.outfitWorn(outfit.driverId)?.id === outfit.id,
+        lock: open ? "" : this.i18n.t("garage2.pilot.locked"),
+        way: open ? "" : hint,
+      };
+    });
+  }
+
+  private colors(): ShopItem[] {
+    const english = this.i18n.language() === "en";
+    return this.shop.colors().map(({ color, state, missing }) => ({
+      id: color.id,
+      kind: "color",
+      name: english ? color.nameEn : color.name,
+      over: "",
+      description: this.i18n.t("garage2.shop.colorText"),
+      chips: [],
+      icon: "palette",
+      image: null,
+      color: color.color,
+      state,
+      missing,
+      price: color.price,
+      taken: false,
+      lock: "",
+      way: "",
+    }));
+  }
+}
+
+function outfitById(id: string): Outfit | undefined {
+  return OUTFITS.find((outfit) => outfit.id === id);
+}

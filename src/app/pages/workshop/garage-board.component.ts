@@ -53,8 +53,9 @@ import {
 } from "../../shared/i18n/i18n.service";
 import { PadGlyph } from "../../shared/pad-key/pad-key.component";
 import { StaggerDirective } from "../../shared/motion/stagger.directive";
+import { ShopAislesService } from "../../menu/shop-aisles.service";
 import { VehicleShopService } from "../../menu/vehicle-shop.service";
-import { VehicleShopComponent } from "./vehicle-shop.component";
+import { VehicleShopComponent, actOf } from "./vehicle-shop.component";
 
 /** A key's help under the board (the pause's or the workshop's footer) */
 export interface GarageHint {
@@ -190,10 +191,11 @@ export class GarageBoardComponent {
   readonly row = signal<GarageRow>("pilot");
   readonly sub = signal<GarageSub>("pilot");
   readonly effectsOpen = signal(false);
-  /** The vehicles' shop, in place of the parts (vehicle-shop.component.ts) */
+  /** The shop, in place of the parts (vehicle-shop.component.ts), its stock */
   readonly shop = inject(VehicleShopService);
+  private readonly stock = inject(ShopAislesService);
   private readonly shopView = viewChild(VehicleShopComponent);
-  /** The vehicle looked at in the shop (its chosen one first), on the podium */
+  /** The item looked at in the shop (the chosen vehicle first), on the podium */
   readonly shopPick = linkedSignal<boolean, string>({
     source: this.shop.open,
     // (once, as it opens: a purchase does not move it)
@@ -205,32 +207,16 @@ export class GarageBoardComponent {
   readonly rowOpens = computed(
     () => this.row() === "custom" || this.row() === "shop"
   );
-  readonly podiumLook = computed(() => {
-    if (!this.shop.open()) {
-      return this.state.kartLook();
-    }
-    // (an effects' colour: every effect lit with it, on the player's kart)
-    const color = this.pickedColor()?.color.color;
-    if (color) {
-      const lit = { on: true, color };
-      return this.state.lookWith({
-        effects: { flame: lit, neon: lit, trail: lit },
-      });
-    }
-    return this.state.lookWith({ vehicle: this.shopPick() });
+  readonly podiumLook = computed(() =>
+    this.shop.open()
+      ? this.state.lookWith(this.stock.preview(this.shopPick()))
+      : this.state.kartLook()
+  );
+  /** The podium shows something that is not the player's yet */
+  readonly podiumLocked = computed(() => {
+    const item = this.shop.open() && this.stock.find(this.shopPick());
+    return !!item && item.state !== "owned";
   });
-  private readonly pickedColor = computed(() =>
-    this.shop.colors().find((one) => one.color.id === this.shopPick())
-  );
-  /** The podium shows a vehicle, or a colour, that is not the player's yet */
-  readonly podiumLocked = computed(
-    () =>
-      this.shop.open() &&
-      (this.shop
-        .offers()
-        .some((o) => o.part.id === this.shopPick() && o.state !== "owned") ||
-        (!!this.pickedColor() && this.pickedColor()!.state !== "owned"))
-  );
   readonly shopCoins = computed(() =>
     this.i18n.t("garage2.shop.balance", {
       n: this.shop.coins().toLocaleString(this.english() ? "en-GB" : "fr-FR"),
@@ -248,9 +234,7 @@ export class GarageBoardComponent {
 
   /** The shop's first line: the chosen vehicle's, else the first one for sale */
   private shopStart(): string {
-    const offers = this.shop.offers();
-    const chosen = this.state.vehicle().id;
-    return (offers.find((o) => o.part.id === chosen) ?? offers[0]).part.id;
+    return this.stock.firstOf("vehicles");
   }
 
   /** In the effects' window: the line under the keys (the last one: « Terminé ») */
@@ -290,16 +274,13 @@ export class GarageBoardComponent {
         { key: "Échap", pad: ["B"], label: t("cancel") },
       ];
     }
-    const color = this.pickedColor();
-    const state =
-      color?.state ??
-      this.shop.offers().find((o) => o.part.id === this.shopPick())?.state;
-    const enter =
-      state === "owned" && !color ? "take" : state === "buy" ? "buy" : null;
+    const act = actOf(this.stock.find(this.shopPick()));
+    const tiles = this.shopView()?.aisle().tiles;
     return [
-      { key: "↑ ↓", pad: cross, label: t("hint.pick") },
-      ...(enter
-        ? [{ key: "↵", pad: ["A"], label: t(enter) } satisfies GarageHint]
+      { key: tiles ? "← → ↑ ↓" : "↑ ↓", pad: cross, label: t("hint.pick") },
+      { key: "Tab", pad: ["LB", "RB"], label: t("hint.aisle") },
+      ...(act
+        ? [{ key: "↵", pad: ["A"], label: t(act) } satisfies GarageHint]
         : []),
       { key: "Échap", pad: ["B"], label: t("close") },
     ];

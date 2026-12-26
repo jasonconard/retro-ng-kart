@@ -154,6 +154,13 @@ import {
   LucideSlidersHorizontal,
   LucideSpline,
   LucideShip,
+  LucideShirt,
+  LucideCog,
+  LucideDisc3,
+  LucideKeyRound,
+  LucideLuggage,
+  LucideClover,
+  LucideMapPinned,
 } from "@lucide/angular";
 
 /** The icons of the menus, by the names used in the catalog and templates */
@@ -306,6 +313,13 @@ const ICONS: Record<string, LucideIcon> = {
   "sliders-horizontal": LucideSlidersHorizontal,
   spline: LucideSpline,
   ship: LucideShip,
+  shirt: LucideShirt,
+  cog: LucideCog,
+  "disc-3": LucideDisc3,
+  "key-round": LucideKeyRound,
+  luggage: LucideLuggage,
+  clover: LucideClover,
+  "map-pinned": LucideMapPinned,
 };
 
 /** A Lucide icon by name: `<app-icon name="flag" />`, sized by the font size. */

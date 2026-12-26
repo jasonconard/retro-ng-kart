@@ -2,6 +2,8 @@ import { DriverStats } from "../engine/models/driverStats";
 import { TestBed } from "@angular/core/testing";
 import { Difficulty, GameMode } from "../engine/models/rules";
 import { KART_GADGETS, TYRES } from "./catalog";
+import { OUTFITS } from "./outfits";
+import { ShopStoreService } from "./shop-store.service";
 import {
   DIFFICULTY_STORAGE_KEY,
   PLAYER_STORAGE_KEY,
@@ -180,8 +182,13 @@ describe("MenuStateService: the outfits", () => {
   const saved = () =>
     JSON.parse(localStorage.getItem(PLAYER_STORAGE_KEY) ?? "null");
 
+  /** Toutes achetées (la boutique : shop-store.service.ts) */
+  const buyAll = () =>
+    OUTFITS.forEach(({ id }) => TestBed.inject(ShopStoreService).grant(id));
+
   it("keeps one outfit per driver, whatever the mode, read back at the next start", () => {
     const state = TestBed.inject(MenuStateService);
+    buyAll();
     state.wearOutfit("loki", "loki-vacances");
     state.wearOutfit("tooney", "tooney-super-carotte");
     state.wearOutfit("dj-neon", "dj-neon-disco");
@@ -202,6 +209,7 @@ describe("MenuStateService: the outfits", () => {
 
   it("refuses an unknown outfit, or another driver's", () => {
     const state = TestBed.inject(MenuStateService);
+    buyAll();
     state.wearOutfit("loki", "loki-vacances");
     state.wearOutfit("loki", "loki-2030");
     state.wearOutfit("loki", "tooney-super-carotte");
@@ -242,6 +250,9 @@ describe("MenuStateService: the outfits", () => {
     expect(shown({})).toEqual(["loki", undefined]);
     expect(shown({ outfit: "loki-vacances" })).toEqual(["loki", "loki-tenue"]);
     state.wearOutfit("loki", "loki-vacances");
+    // (pas achetée, ou plus à soi : l'originale)
+    expect(shown({})).toEqual(["loki", undefined]);
+    buyAll();
     expect(shown({})).toEqual(["loki", "loki-tenue"]);
     expect(shown({ outfit: null })).toEqual(["loki", undefined]);
     expect(shown({ driver: "rex-rumble" })).toEqual(["rex-rumble", undefined]);

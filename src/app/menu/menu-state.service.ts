@@ -16,6 +16,7 @@ import { isSticker } from "../engine/kart3d/stickers";
 import type { KartLook } from "../engine/multi/multi-protocol";
 import { ProgressService } from "./progress.service";
 import { VehicleStoreService } from "./vehicle-store.service";
+import { ShopStoreService } from "./shop-store.service";
 import { Outfit, outfitOf } from "./outfits";
 import {
   ARENAS,
@@ -276,6 +277,7 @@ export class MenuStateService {
   private driverService = inject(DriverService);
   private progress = inject(ProgressService);
   private vehicles = inject(VehicleStoreService);
+  private bought = inject(ShopStoreService);
 
   private readonly saved = loadPlayer();
   readonly mode = signal<GameMode>(GameMode.race);
@@ -424,7 +426,7 @@ export class MenuStateService {
     return isLocked(
       item,
       this.mode(),
-      (!!item.id && this.vehicles.has(item.id)) ||
+      (!!item.id && (this.vehicles.has(item.id) || this.bought.has(item.id))) ||
         (!!item.unlockKey && this.progress.isUnlocked(item.unlockKey))
     );
   }
@@ -476,15 +478,19 @@ export class MenuStateService {
     }));
   }
 
-  /** The outfit this driver wears (null: the original) */
+  /**
+   * The outfit this driver wears (null: the original); one no longer the player's (the
+   * game started again, another save loaded): the original, until it is bought again
+   */
   outfitWorn(driverId: string): Outfit | null {
-    return outfitOf(driverId, this.outfits()[driverId]);
+    const outfit = outfitOf(driverId, this.outfits()[driverId]);
+    return outfit && this.bought.has(outfit.id) ? outfit : null;
   }
 
   /**
    * This driver puts on this outfit (its id; null: the original again), kept in the
-   * browser. An unknown outfit, or another driver's: nothing changes. Whether it was
-   * bought is not checked here: the shop's job
+   * browser. An unknown outfit, or another driver's: nothing changes; one not bought is
+   * kept but not worn (outfitWorn)
    */
   wearOutfit(driverId: string, id: string | null) {
     if (id !== null && !outfitOf(driverId, id)) {
