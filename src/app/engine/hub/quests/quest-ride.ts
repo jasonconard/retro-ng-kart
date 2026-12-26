@@ -64,20 +64,22 @@ export interface RideKart {
 type HeightAt = (x: number, y: number) => number;
 type MeshOf = (draw: (b: LowPolyBuilder) => void) => Mesh;
 
-/** À côté du kart (px : sur son flanc, un peu devant la caméra) */
-const FLANK = 24;
-const AHEAD = 20;
+/** À côté du kart (px : sur son flanc, un peu devant : la caméra est 10 px derrière) */
+const FLANK = 6.2;
+const AHEAD = 4.5;
+/** En route, tout est à l'échelle du kart (4 px de large, 3,5 de haut) */
+const SIZE = 0.33;
 /** Il traîne d'autant au plus (px) ; plus loin que `LOST`, il est là d'un bond */
-const LAG = 8;
+const LAG = 2.5;
 const LOST = 500;
 /** La ficelle (px), et où flotte ce qu'elle tient : au-dessus de son attache, de côté */
-export const ROPE = 34;
-const FLOATS = { balloon: 27, kite: 31 };
-const ASIDE = 12;
+export const ROPE = 12;
+const FLOATS = { balloon: 8.6, kite: 9.4 };
+const ASIDE = 3.4;
 /** Le ressort du ballon : sa raideur, ce qui l'amortit ; le vent de la course */
 const SPRING = 30;
 const DAMP = 5;
-const WIND = 0.045;
+const WIND = 0.008;
 /** Il gonfle en tant de s ; rendu, il se dégonfle en tant de s */
 const INFLATES = 0.8;
 export const DEFLATES = 2.4;
@@ -161,12 +163,12 @@ export class QuestRides {
     const { ball } = this;
     const out = Math.min(1, t * 2);
     mesh.position.set(
-      ball.x + Math.sin(t * 9) * 26 * out + Math.sin(t * 3.1) * 20,
-      ball.y + Math.cos(t * 7) * 24 * out,
-      ball.z + Math.abs(Math.sin(t * 5.3)) * 16 * out + t * 22
+      ball.x + Math.sin(t * 9) * 8 * out + Math.sin(t * 3.1) * 6,
+      ball.y + Math.cos(t * 7) * 8 * out,
+      ball.z + Math.abs(Math.sin(t * 5.3)) * 4 * out + t * 5
     );
     mesh.rotation.set(Math.sin(t * 13) * 1.2, t * 11, t * 15);
-    mesh.scale.setScalar(Math.max(0.12, 1 - t / DEFLATES));
+    mesh.scale.setScalar(SIZE * Math.max(0.15, 1 - t / DEFLATES));
   }
 
   /** Une image de `thing`, son modèle `mesh`, à côté du kart */
@@ -216,14 +218,14 @@ export class QuestRides {
     // (dans le monde : y vers le nord ; le flanc droit du kart)
     const [fx, fy] = [sin, -cos];
     const [sx, sy] = [-cos, -sin];
-    const ax = kart.x - fx * 6 + sx * 7;
-    const ay = -kart.y - fy * 6 + sy * 7;
-    const az = kart.h + 9;
+    const ax = kart.x - fx * 1.5 + sx * 1.2;
+    const ay = -kart.y - fy * 1.5 + sy * 1.2;
+    const az = kart.h + 1.8;
     const { ball } = this;
     const high = FLOATS[ride.way as "balloon" | "kite"];
-    const bob = Math.sin(now / 700) * 1.6;
-    const tx = ax + fx * 10 + sx * ASIDE - this.kart.vx * WIND;
-    const ty = ay + fy * 10 + sy * ASIDE - this.kart.vy * WIND;
+    const bob = Math.sin(now / 700) * 0.35;
+    const tx = ax + fx * 6.5 + sx * ASIDE - this.kart.vx * WIND;
+    const ty = ay + fy * 6.5 + sy * ASIDE - this.kart.vy * WIND;
     const tz = az + high + bob;
     if (!this.at.on || Math.hypot(ball.x - ax, ball.y - ay) > LOST) {
       this.at.on = true;
@@ -245,8 +247,7 @@ export class QuestRides {
       ball.y = ay + (ball.y - ay) * k;
       ball.z = az + (ball.z - az) * k;
     }
-    const size = ride.size!;
-    mesh.position.set(ball.x, ball.y, ball.z - size);
+    mesh.position.set(ball.x, ball.y, ball.z - ride.size! * SIZE);
     // (il regarde derrière, vers le joueur : il n'est pas d'accord)
     const kite = ride.way === "kite";
     mesh.rotation.set(
@@ -254,7 +255,7 @@ export class QuestRides {
       Math.sin(now / 620) * (kite ? 0.3 : 0.14),
       heading + Math.sin(now / (kite ? 800 : 1900)) * (kite ? 0.35 : 0.7)
     );
-    mesh.scale.setScalar(kite ? 1 : grown((now - this.since) / 1000));
+    mesh.scale.setScalar(SIZE * (kite ? 1 : grown((now - this.since) / 1000)));
     this.pull(ax, ay, az, ball.x, ball.y, ball.z);
   }
 
@@ -275,7 +276,7 @@ export class QuestRides {
     const slack = Math.max(0, ROPE - Math.hypot(bx - ax, by - ay, bz - az));
     for (let n = 0; n < array.length; n += 3) {
       const t = ropeBase[n + 2] / ROPE_PARTS;
-      const sag = 4 * t * (1 - t) * Math.min(9, slack * 0.7);
+      const sag = 4 * t * (1 - t) * Math.min(2, slack * 0.7);
       array[n] = ropeBase[n] + (bx - ax) * t;
       array[n + 1] = ropeBase[n + 1] + (by - ay) * t;
       array[n + 2] = (bz - az) * t - sag;
@@ -314,27 +315,29 @@ export class QuestRides {
       const k = Math.max(1 - Math.exp(-dt * 5), d > LAG ? 1 - LAG / d : 0);
       at.x += dx * k;
       at.y += dy * k;
-      at.rolled += (d * k) / (ride.size ?? 6);
+      at.rolled += (d * k) / ((ride.size ?? 6) * SIZE);
     }
     if (mirage) {
       mesh.visible = (cycle % 1) * (THERE + GONE) < THERE;
     }
-    const moves = !lost && d > 2;
+    const moves = !lost && d > 0.6;
     // (vers où il va ; arrêté, comme le kart. Son devant : +y)
     const way = moves ? Math.atan2(-dy, dx) - Math.PI / 2 : heading + Math.PI;
     // (le kart au-dessus du sol, un saut, l'aile, l'eau : il monte avec lui)
     const ground = this.heightAt(at.x, at.y);
     const lift = Math.max(0, kart.h - this.heightAt(kart.x, kart.y));
-    let z = ground + (lift > 6 ? lift : 0);
-    mesh.scale.setScalar(1);
+    let z = ground + (lift > 1.5 ? lift : 0);
+    mesh.scale.setScalar(SIZE);
     switch (ride.way) {
       case "roll": {
         // (il roule vers +x de son modèle : un quart de tour, et son centre reste haut)
-        const r = ride.size!;
+        const r = ride.size! * SIZE;
         const turn = way + Math.PI / 2;
         const back = -r * Math.sin(at.rolled);
         z +=
-          r - r * Math.cos(at.rolled) + (moves ? this.hopOf(now, 190, 1) : 0);
+          r -
+          r * Math.cos(at.rolled) +
+          (moves ? this.hopOf(now, 190, 0.35) : 0);
         mesh.rotation.set(0, at.rolled, turn);
         mesh.position.set(
           at.x + Math.cos(turn) * back,
@@ -345,7 +348,7 @@ export class QuestRides {
       }
       case "hover":
       case "mirage":
-        z += 7 + Math.sin(now / 480) * 2;
+        z += 1.9 + Math.sin(now / 480) * 0.5;
         mesh.rotation.set(
           Math.sin(now / 380) * 0.16,
           Math.sin(now / 610) * 0.12,
@@ -354,7 +357,7 @@ export class QuestRides {
         break;
       case "crab":
         // (de travers : son flanc devant)
-        z += moves ? this.hopOf(now, 45, 1.2) : 0;
+        z += moves ? this.hopOf(now, 45, 0.4) : 0;
         mesh.rotation.set(
           0,
           moves ? Math.sin(now / 90) * 0.1 : 0,
@@ -362,7 +365,7 @@ export class QuestRides {
         );
         break;
       default:
-        z += moves ? this.hopOf(now, 110, 3.4) : 0;
+        z += moves ? this.hopOf(now, 110, 1.1) : 0;
         mesh.rotation.set(
           0,
           Math.sin(now / 170) * (ride.sway ?? 0.08),
@@ -395,18 +398,20 @@ export class QuestRides {
       const turn = Math.floor(phase);
       if (born.at !== turn) {
         born.at = turn;
-        born.x = mesh.position.x + Math.sin(turn * 2.3 + n) * 2;
-        born.y = mesh.position.y + Math.cos(turn * 1.7 + n) * 2;
-        born.z = mesh.position.z + (falls ? 7 : 11);
+        born.x = mesh.position.x + Math.sin(turn * 2.3 + n) * 0.6;
+        born.y = mesh.position.y + Math.cos(turn * 1.7 + n) * 0.6;
+        born.z = mesh.position.z + (falls ? 2.1 : 3.6);
       }
       const t = phase - turn;
       puff.visible = mesh.visible;
       puff.position.set(
-        born.x + Math.sin(t * 5 + n) * 1.5,
+        born.x + Math.sin(t * 5 + n) * 0.45,
         born.y,
-        born.z + (falls ? t * 12 - t * t * 26 : t * 13)
+        born.z + (falls ? t * 4 - t * t * 8 : t * 3.6)
       );
-      puff.scale.setScalar(falls ? 1 - t * 0.5 : Math.sin(Math.PI * t) * 1.5);
+      puff.scale.setScalar(
+        SIZE * (falls ? 1 - t * 0.5 : Math.sin(Math.PI * t) * 1.3)
+      );
     });
   }
 

@@ -56,7 +56,7 @@ describe("ce qu'on transporte", () => {
         const mesh = main(list);
         if (mesh) {
           const d = Math.hypot(mesh.position.x - kart.x, mesh.position.y);
-          expect(d, thing).toBeLessThan(70);
+          expect(d, thing).toBeLessThan(18);
           expect(mesh.position.z, thing).toBeGreaterThan(GROUND - 1);
         }
       });
@@ -64,7 +64,7 @@ describe("ce qu'on transporte", () => {
       kart.x += 4000;
       ride(thing, 0.1, 0);
       expect(Math.abs(main(shown()).position.x - kart.x), thing).toBeLessThan(
-        70
+        18
       );
       kart.h = GROUND + 100;
       ride(thing, 2, 100);
@@ -84,7 +84,8 @@ describe("ce qu'on transporte", () => {
         const rope = list.find((mesh) => mesh !== sheep)!;
         const d = sheep.position.distanceTo(rope.position);
         expect(d).toBeLessThan(ROPE + 2);
-        expect(sheep.position.z).toBeGreaterThan(kart.h + 12);
+        // (au plus bas, en freinant à fond : jamais dans l'herbe)
+        expect(sheep.position.z).toBeGreaterThan(kart.h + 2);
       });
     }
   });

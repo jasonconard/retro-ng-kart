@@ -343,6 +343,6 @@ export const PUFF_MODELS: Record<PuffKind, Draw> = {
 export const ROPE_PARTS = 8;
 export function ropeModel(b: LowPolyBuilder) {
   for (let k = 0; k < ROPE_PARTS; k++) {
-    b.prism([0, 0, k], [0, 0, k + 1], 0.32, 0.32, 4, "#f4efe6");
+    b.prism([0, 0, k], [0, 0, k + 1], 0.05, 0.05, 4, "#f4efe6");
   }
 }
