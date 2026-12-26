@@ -1,10 +1,10 @@
 """Makes a driver's images from the views of its 3D model (design/vehicles/blender/driver_views.py):
 its sprite sheet (the 32 turntable views, the race frames, the drifts' smoke and sparks taken
-from another driver's sheet), its plain background colour and its head (its
-portrait: design/vehicles/blender/tenues/vues.py --bustes).
+from another driver's sheet), its plain background colour (its portrait and
+its head: design/vehicles/blender/tenues/vues.py --bustes, --tetes).
 
 usage: python3 tools/driver_sheet.py <views dir> <driver id> <#background> [<effects' driver id>]
-  → src/assets/players/<driver id>/sprite.png, bg.png, head.png
+  → src/assets/players/<driver id>/sprite.png, bg.png
 """
 import sys
 from pathlib import Path
@@ -100,12 +100,6 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     sheet.save(out / "sprite.png", optimize=True)
     Image.new("RGBA", (5, 5), background).save(out / "bg.png")
-    bust = palette([small(Image.open(views_dir / "bust.png"), 128)])[0]
-    head = bust.crop((6, 14, 118, 126)).resize((64, 64), Image.LANCZOS)
-    solid = head.getchannel("A").point(lambda a: 255 if a > 120 else 0)
-    head = head.convert("RGB").quantize(32, kmeans=2).convert("RGBA")
-    head.putalpha(solid)
-    head.save(out / "head.png", optimize=True)
 
 
 main()
