@@ -1,6 +1,7 @@
 import { bossInfo } from "./boss-catalog";
 import { CAPITAINE_HP } from "./capitaine";
 import { SimPilot, simulateCapitaine } from "./capitaine-sim";
+import { fightSeed } from "./sim-seed";
 
 /** En 200cc : un joueur correct, sans plus */
 const FAIR: SimPilot = {
@@ -13,18 +14,19 @@ const FAIR: SimPilot = {
 const HEARTS = bossInfo("capitaine")!.playerHp!;
 const fights = (pilot: SimPilot, count: number, limit = 600_000) =>
   Array.from({ length: count }, (_, k) =>
-    simulateCapitaine(k * 31 + 7, pilot, limit, HEARTS)
+    simulateCapitaine(fightSeed(k), pilot, limit, HEARTS)
   );
 const mean = (list: number[]) =>
   list.reduce((sum, one) => sum + one, 0) / list.length;
 
 /*
- * Les limites sont prises loin du vrai taux, mesuré sur 400 combats au hasard bien
- * mélangé (2026-12-26) : une autre machine calcule les sinus à un cheveu près, ses
- * combats tournent autrement, et le compte change de quelques victoires.
+ * Les limites sont prises loin du vrai taux (quatre écarts-types au moins), mesuré sur
+ * 3000 combats au hasard bien mélangé (2026-12-26) : une autre machine calcule les sinus à
+ * un cheveu près, ses combats tournent autrement, et le compte change de quelques
+ * victoires.
  */
 describe("un combat entier contre le Capitaine fantôme", () => {
-  it("un pilote correct le bat avec ses cœurs, une fois sur deux, en passant par tout", () => {
+  it("un pilote correct le bat avec ses cœurs, deux fois sur trois, en passant par tout", () => {
     const all = fights(FAIR, 60);
     for (const one of all) {
       expect(one.won).toBe(true);
@@ -40,21 +42,21 @@ describe("un combat entier contre le Capitaine fantôme", () => {
     expect(time).toBeGreaterThan(180);
     expect(time).toBeLessThan(300);
     const wins = all.filter((one) => one.hearts < HEARTS).length;
-    // (51 % en vrai)
-    expect(wins / all.length).toBeGreaterThan(0.3);
+    // (68 % en vrai ; 51 avant que ses annonces durent un peu plus)
+    expect(wins / all.length).toBeGreaterThan(0.43);
     expect(mean(all.map((one) => one.hearts))).toBeGreaterThan(1.5);
   });
 
-  it("sans aucun objet, un joueur lent : une fois sur trois environ", () => {
-    // (36 % et 30 % en vrai)
+  it("sans aucun objet : une fois sur deux ; un joueur lent : un peu moins", () => {
+    // (53 % et 45 % en vrai ; 35 et 32 avant)
     const bare = fights({ ...FAIR, items: Infinity }, 80);
     expect(
       bare.filter((one) => one.won && one.hearts < HEARTS).length
-    ).toBeGreaterThan(12);
+    ).toBeGreaterThan(22);
     const slow = fights({ ...FAIR, speed: 1.9, reaction: 600, dodge: 0.6 }, 80);
     expect(
       slow.filter((one) => one.won && one.hearts < HEARTS).length
-    ).toBeGreaterThan(8);
+    ).toBeGreaterThan(17);
   });
 
   it("qui ne bouge pas, qui tourne en rond sans viser, qui n'évite rien : perdu", () => {

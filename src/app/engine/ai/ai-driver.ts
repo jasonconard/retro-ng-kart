@@ -11,6 +11,7 @@ import {
   RacerStatus,
 } from "../models/racer";
 import { Difficulty } from "../models/rules";
+import { driftCharge } from "../race/talents";
 import { BRAKE_TURN_SPEED } from "../services/driver.service";
 import { RacingLine, seenFrom } from "./racing-line";
 import { Point } from "../models/point";
@@ -382,7 +383,7 @@ function driftSteer(
     return { steer: side };
   }
   const into = diff * side;
-  const held = performance.now() - racer.driftingTime;
+  const held = (performance.now() - racer.driftingTime) / driftCharge(racer);
   let fire = DriftFire.none;
   if (held > DRIFT_RED_TIME) {
     fire = DriftFire.red;

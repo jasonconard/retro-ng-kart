@@ -164,6 +164,7 @@ class FakeHub {
   kart = () => null;
   /** A race run on the island itself (HubService.startRace): none by default */
   raceHud = signal<HubRaceHud | null>(null);
+  powerKept = signal(0);
   bossIntro = signal(false);
   bossHeartsSlot: HTMLElement | null = null;
   bossHeartsFloor: HTMLElement | null = null;

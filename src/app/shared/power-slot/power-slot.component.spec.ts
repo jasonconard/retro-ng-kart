@@ -62,4 +62,26 @@ describe("the object's roulette", () => {
     expect(now.slice(0, -1).map((i) => i.src)).toEqual(first.slice(0, -1));
     expect(now.at(-1)?.getAttribute("src")).toBe(POWERS.shuriken.icon);
   });
+
+  it("tells an object kept in hand (Hat Trick's talent), once more at each", () => {
+    TestBed.configureTestingModule({
+      providers: [{ provide: AudioService, useValue: { setVolumes: vi.fn() } }],
+    });
+    const fixture = TestBed.createComponent(PowerSlotComponent);
+    fixture.componentRef.setInput("power", "carrot");
+    fixture.componentRef.setInput("uses", 1);
+    fixture.componentRef.setInput("rolling", false);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector(".kept")).toBeNull();
+    fixture.componentRef.setInput("kept", 1);
+    fixture.detectChanges();
+    const first = el.querySelector(".kept");
+    expect(first?.textContent).toContain("!");
+    // (un autre : un élément neuf, son animation repart)
+    fixture.componentRef.setInput("kept", 2);
+    fixture.detectChanges();
+    expect(el.querySelectorAll(".kept")).toHaveLength(1);
+    expect(el.querySelector(".kept")).not.toBe(first);
+  });
 });

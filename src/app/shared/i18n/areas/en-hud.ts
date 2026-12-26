@@ -37,6 +37,7 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.race.giveUpMenu": "Give up: back to the menu, the race doesn't count.",
   "hud.race.lookBack": "Look behind",
   "hud.race.item": "Item",
+  "hud.race.itemKept": "Kept!",
   "hud.race.brake": "Brake",
   "hud.race.brakeKey": "BRAKE",
   "hud.race.jump": "Jump and drift",

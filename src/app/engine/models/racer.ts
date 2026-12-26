@@ -377,6 +377,11 @@ export class Racer {
   size?: number;
   /** La course des vagues : sa jauge de puissance, en vitesse de pointe (1 : vide) */
   surge?: number;
+  /**
+   * L'allure que lui donnent les talents (race/talents.ts), en vitesse de pointe : Luna
+   * Star sous les étoiles, un kart dans l'ombre de Dark Bald ; aucun : 1
+   */
+  aura?: number;
 
   design: Design;
 
@@ -419,6 +424,8 @@ export class Racer {
   /** The object held (item boxes), its uses left, until when it is still drawn (ms) */
   power: PowerId | null;
   powerUses: number;
+  /** Its object already kept once after its use (Hat Trick's talent: race/talents.ts) */
+  powerKept = false;
   powerRollUntil: number;
   /** An AI uses its object from then (ms) */
   powerUseAt: number;

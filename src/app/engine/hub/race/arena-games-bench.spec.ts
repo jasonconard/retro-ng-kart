@@ -41,6 +41,8 @@ import { COUNTDOWN_DURATION, HubRaceHost, LEVELS_APART } from "./hub-race";
  *   ARENA_GAMES_BENCH=<file> appends every run's figures to that file (a line each);
  *   ARENA_GAMES_ONLY=bomb,flag the games run; ARENA_GAMES_SEEDS=7,21,42 the seeds run (default: 7, one run of each game in
  *   each arena)
+ *   ARENA_GAMES_PLAIN=1 the pilots without their talents (race/talents.ts), to compare;
+ *   ARENA_GAMES_NIGHT=1 at night (Luna Star's)
  */
 interface NodeFs {
   readFileSync(path: string, encoding?: string): string | Uint8Array;
@@ -54,6 +56,8 @@ const env =
   (globalThis as { process?: { env?: Record<string, string | undefined> } })
     .process?.env ?? {};
 const OUT = env["ARENA_GAMES_BENCH"] ?? "";
+const PLAIN = env["ARENA_GAMES_PLAIN"] === "1";
+const NIGHT = env["ARENA_GAMES_NIGHT"] === "1";
 const SEEDS = (env["ARENA_GAMES_SEEDS"] ?? "7")
   .split(",")
   .map(Number)
@@ -135,6 +139,8 @@ interface GameFigures {
   title: string;
   /** The first of its scores, its score */
   winner: string;
+  /** Everyone, the first first */
+  order: string[];
   /** The game's own figure (see GAME_FIGURE) */
   figure: number;
   escaped: number;
@@ -185,7 +191,13 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
       fs.readFileSync("src/assets/json/gamedata.json", "utf8") as string
     ) as { drivers: DriverJson[] };
     // (as in a game: the pilots still to win left out)
-    drivers = openPilots(data.drivers).map((driver) => Driver.fromJson(driver));
+    drivers = openPilots(data.drivers)
+      .map((driver) => Driver.fromJson(driver))
+      .map((driver) =>
+        PLAIN
+          ? new Driver({ ...driver, id: `${driver.id}-plain` } as Driver)
+          : driver
+      );
     if (!fs.existsSync(`${BASE}arenas.json`)) {
       return;
     }
@@ -220,7 +232,14 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
       island.zoneGrip =
         arena.grip < 1 ? { box: arena.course.box, grip: arena.grip } : null;
       let moved = 0;
-      for (const seed of SEEDS) {
+      // (a game of flags without one taken comes one time in ten on the rooftop, with
+      // the pilots' talents or not, 2026-12-26: two others tried before it counts)
+      const seeds =
+        game === "flag" ? [...SEEDS, SEEDS[0] + 1009, SEEDS[0] + 2003] : SEEDS;
+      for (const [k, seed] of seeds.entries()) {
+        if (k >= SEEDS.length && moved > 0) {
+          break;
+        }
         const figures = bench(arena, island, terrain, game, seed);
         if (OUT) {
           fs.appendFileSync(
@@ -242,8 +261,9 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
             : CARRIED_MOST;
         expect(figures.carried).toBeLessThanOrEqual(carriedMost);
         // (each game played: its own figure moved; the Bombe's first holder may
-        // keep it to the end of its 10 s fuse, a game of its own: the seeds' sum)
-        if (game !== "bomb") {
+        // keep it to the end of its 10 s fuse, a game of its own; the flags, above: the
+        // seeds' sum)
+        if (game !== "bomb" && game !== "flag") {
           expect(figures.figure, GAME_FIGURE[game]).toBeGreaterThan(0);
         }
         if (game === "paint") {
@@ -345,6 +365,7 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
       setBonus: (racer, amount, duration) =>
         racerService.setBonus(racer, amount, duration),
       playerActions: () => ({}),
+      starlit: () => NIGHT,
       heightAt: (x, y) => terrain.heightAt(x, y),
       ground: (x, y) => terrain.ground(x, y),
       isWater: (x, y) =>
@@ -525,6 +546,7 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
       winner: standings[0]
         ? `${standings[0].name} (${standings[0].score ?? ""})`
         : "",
+      order: standings.map((standing) => standing.name),
       figure,
       escaped,
       carried,

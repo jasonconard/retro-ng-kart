@@ -55,7 +55,8 @@ export const IMPACTS = 4;
 export const IMPACT_RADIUS = 21;
 export const IMPACT_GAP = 86;
 export const ORDER_TIME = 1150;
-export const BALL_FLIGHT = 1150;
+/** (1260, pas 1150 : la bordée était ce qui coûtait le plus de cœurs) */
+export const BALL_FLIGHT = 1260;
 const BALL_EVERY = 90;
 const RAKE_EVERY = 760;
 
@@ -124,11 +125,16 @@ export const YANK_TIME = 750;
 
 /** Le duel, sur le pont : trois couloirs, son sabre en balaie deux */
 export const LANE = 37;
-export const SABRE_WARN = 1600;
+/**
+ * L'annonce du sabre : le temps de lire le couloir vert, puis d'y aller (à 1600, un pilote
+ * correct y laissait un cœur par combat : il n'arrivait pas à temps)
+ */
+export const SABRE_WARN = 1850;
 export const SABRE_SPEED = 0.3;
 const SABRE_HALF = LANE / 2;
 export const DASH_WARN = 1700;
-const DASH_LOCK = 950;
+/** Sa charge ne suit plus le kart si longtemps avant de partir : on change de couloir */
+const DASH_LOCK = 1250;
 export const DASH_HALF = 17;
 export const DASH_SPEED = 0.42;
 export const LODGED_TIME = 2700;

@@ -240,6 +240,7 @@ export class HubBattle extends HubRace {
     if (now < this.startTime) {
       return;
     }
+    this.stepTalents(this.active);
     for (const racer of this.active) {
       // (online: driven elsewhere, its state the network's)
       if (this.remotes.has(racer)) {

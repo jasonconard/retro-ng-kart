@@ -29,6 +29,8 @@ interface Side {
   karts: Map<string, Racer>;
   scene: Scene;
   sounds: string[];
+  /** The karts whose object stayed in hand (Hat Trick's talent) */
+  kept: Racer[];
   out: [ItemMessage, string | undefined][];
 }
 
@@ -41,6 +43,7 @@ function side(host: boolean, remotes: string[], me: string): Side {
   const racers = [...karts.values()];
   const ids = new Map([...karts].map(([id, racer]) => [racer, id]));
   const sounds: string[] = [];
+  const kept: Racer[] = [];
   const out: [ItemMessage, string | undefined][] = [];
   const scene = new Scene();
   const powerHost: PowerHost = {
@@ -52,6 +55,7 @@ function side(host: boolean, remotes: string[], me: string): Side {
     swap: () => undefined,
     sound: (kind) => sounds.push(kind),
     draw: () => "lightning",
+    kept: (racer) => kept.push(racer),
   };
   const link: OnlineItemsLink = {
     host,
@@ -64,7 +68,7 @@ function side(host: boolean, remotes: string[], me: string): Side {
   const powers = new OnlinePowers(scene, racers, powerHost, link, {
     spots: [{ x: 200, y: 200 }],
   });
-  return { powers, karts, scene, sounds, out };
+  return { powers, karts, scene, sounds, kept, out };
 }
 
 /** The messages each side sent, to the other (as the network would carry them) */
@@ -108,6 +112,41 @@ describe("the objects of a race together (host and guest)", () => {
     expect(mine.power).toBe("lightning");
     expect(mine.powerUses).toBe(1);
     expect(mine.powerRollUntil).toBe(1000 + ROLL_TIME);
+  });
+
+  it("Hat Trick's talent: the host draws it, the guest's object comes back, told once", () => {
+    const { host, guest } = pair();
+    const mine = guest.karts.get("g") as Racer;
+    const copy = host.karts.get("g") as Racer;
+    for (const g of [mine, copy]) {
+      g.driver = { ...g.driver, id: "hat-trick" } as Driver;
+      g.power = "carrot";
+      g.powerUses = 1;
+    }
+    host.powers.update(1900);
+    host.out.splice(0);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    // (the guest draws nothing itself: gone on its screen, until the host's word)
+    guest.powers.use(mine, 2000);
+    expect(mine.power).toBeNull();
+    expect(guest.kept).toEqual([]);
+    flush(host, guest, 2050);
+    host.powers.update(2060);
+    expect(copy.power).toBe("carrot");
+    expect(copy.powerKept).toBe(true);
+    flush(host, guest, 2100);
+    expect(mine.power).toBe("carrot");
+    expect(mine.powerUses).toBe(1);
+    expect(guest.kept).toEqual([mine]);
+    // (used again: gone for good, on both sides)
+    guest.powers.use(mine, 6000);
+    flush(host, guest, 6050);
+    host.powers.update(6060);
+    flush(host, guest, 6100);
+    expect(copy.power).toBeNull();
+    expect(mine.power).toBeNull();
+    expect(guest.kept).toHaveLength(1);
+    vi.restoreAllMocks();
   });
 
   it("lets the host judge a guest's lightning: the kart ahead spins on the host only", () => {

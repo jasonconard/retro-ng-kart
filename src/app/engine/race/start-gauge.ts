@@ -1,6 +1,7 @@
 import { DRIFT_TURBOS, Racer } from "../models/racer";
 import { Difficulty } from "../models/rules";
 import { START_GAUGE_DATA } from "../data/data-files";
+import { startBoost } from "./talents";
 
 /**
  * The start gauge (design/roam-riders.pen, « 6 · Jauge de départ »), the races' and
@@ -94,8 +95,9 @@ export function stepStartGauge(
 }
 
 /**
- * The start given to a kart at GO (`now`): a drift's boost (`setBonus`: the race's),
- * or a stall: held still as if hit (spinning, no control) for START_STALL_TIME
+ * The start given to a kart at GO (`now`): a drift's boost (`setBonus`: the race's;
+ * Turbo Tina's a better one, even for a plain start: talents.ts), or a stall: held still
+ * as if hit (spinning, no control) for START_STALL_TIME
  */
 export function applyStart(
   racer: Racer,
@@ -103,15 +105,21 @@ export function applyStart(
   now: number,
   setBonus: (racer: Racer, amount: number, duration: number) => void
 ) {
-  if (result === "good" || result === "turbo") {
-    const turbo = DRIFT_TURBOS[result === "turbo" ? 2 : 1];
-    racer.turboUntil = now + turbo.time;
-    racer.fireHops = 0;
-    setBonus(racer, turbo.boost, turbo.time);
-  } else if (result === "stall") {
+  if (result === "stall") {
     racer.spinUntil = now + START_STALL_TIME;
     racer.accelerationLevel = 0;
     racer.speed = 0;
+    return;
+  }
+  const level = result === "turbo" ? 2 : 1;
+  const turbo = startBoost(
+    racer,
+    result === "normal" ? null : DRIFT_TURBOS[level]
+  );
+  if (turbo) {
+    racer.turboUntil = now + turbo.time;
+    racer.fireHops = 0;
+    setBonus(racer, turbo.boost, turbo.time);
   }
 }
 

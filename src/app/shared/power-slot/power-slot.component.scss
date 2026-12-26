@@ -114,6 +114,47 @@ img {
   }
 }
 
+// Hat Trick's talent: the object kept, told a moment under its name (its hat, a word),
+// anchored as the name is
+.kept {
+  position: absolute;
+  top: 92px;
+  left: var(--power-name-left, 50%);
+  transform: translateX(var(--power-name-shift, -50%));
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px 2px 3px;
+  border-radius: 10px;
+  background: #7b3fe4;
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  animation: power-kept 1.6s ease-out;
+
+  img {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+@keyframes power-kept {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
+  }
+  12%,
+  75% {
+    opacity: 1;
+    translate: none;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 .uses {
   position: absolute;
   right: -6px;

@@ -571,6 +571,13 @@ import {
 } from "./progression/obsidian-places";
 import { ObsidianView } from "./progression/obsidian-view";
 import { lanternReach, postAt, SpectralLantern } from "./progression/spectral";
+import { starlit, type StarlitPlaces } from "./progression/starlit";
+import {
+  easeAura,
+  followsStars,
+  splashBoost,
+  talentPace,
+} from "../race/talents";
 import { GHOST_CHESTS, ghostStart } from "./progression/spectral-places";
 import { SpectralView } from "./progression/spectral-view";
 import { GhostFindService } from "./progression/ghost-find.service";
@@ -1184,6 +1191,8 @@ export class HubService implements HubDebugHost {
    * the island driven freely), its result once the player has done its laps
    */
   readonly raceHud = signal<HubRaceHud | null>(null);
+  /** The player's objects kept in hand in this race (Hat Trick's talent: its slot) */
+  readonly powerKept = signal(0);
   readonly raceResult = signal<RaceResult | null>(null);
   /**
    * An arena's game played on the island (survival, bomb...: race/hub-arena-game.ts)
@@ -3815,6 +3824,44 @@ export class HubService implements HubDebugHost {
     }
   }
 
+  /** Les talents en balade (race/talents.ts) : l'allure de Luna, l'ombre d'un ami */
+  private talentTick(player: Racer) {
+    // (jamais pendant un défi : personne ne le rend plus dur)
+    const shade =
+      this.challengeMarks === null && (this.remotes?.shades(player) ?? false);
+    const stars = followsStars(player) && this.starlitAt(player);
+    easeAura(player, talentPace(player, shade, stars));
+  }
+
+  private readonly starPlaces: StarlitPlaces = {
+    night: 0,
+    deep: false,
+    terrain: null,
+    ship: null,
+    station: null,
+    halls: [],
+  };
+
+  /** Le talent de Luna Star : la nuit, ou un lieu sans soleil (progression/starlit.ts) */
+  private readonly starlitAt = (racer: Racer): boolean => {
+    const places = this.starPlaces;
+    places.night = this.skyState.night;
+    places.deep = this.deep?.active ?? false;
+    places.terrain = this.terrain;
+    places.ship = this.mothership;
+    places.station = this.station;
+    places.halls = this.island?.info.halls ?? [];
+    return starlit(racer, places);
+  };
+
+  /** Repêché : l'élan de Tooney (race/talents.ts) */
+  private splashOut(player: Racer) {
+    const spring = splashBoost(player);
+    if (spring) {
+      this.racerService.setBonus(player, spring.boost, spring.time);
+    }
+  }
+
   /** The last tick's time (the race's clock) */
   private tickedAt = 0;
 
@@ -3851,6 +3898,7 @@ export class HubService implements HubDebugHost {
       this.raceTick(this.race, now);
       return;
     }
+    this.talentTick(player);
     if (this.deep?.active) {
       this.aloft.leave();
       this.tiny.leave();
@@ -3891,6 +3939,7 @@ export class HubService implements HubDebugHost {
       if (t > RESPAWN_DELAY) {
         player.fallStart = -1;
         player.respawned = false;
+        this.splashOut(player);
       }
       return;
     }
@@ -4287,6 +4336,7 @@ export class HubService implements HubDebugHost {
       player.heading = carry.rotationTo;
       this.terrain?.place(carry.to.x, carry.to.y, undefined);
       this.racerService.resetHeight(player);
+      this.splashOut(player);
       return;
     }
     const pose = carryPose(carry, t);
@@ -11517,6 +11567,7 @@ export class HubService implements HubDebugHost {
         this.startWaves(race, scene);
       }
       this.bossTold = false;
+      this.powerKept.set(0);
       race.selfDriven = this.debugAutopilot;
       // (out of a guided bounce's arc: the race puts the karts on its grid)
       for (const racer of racers) {
@@ -12852,6 +12903,7 @@ export class HubService implements HubDebugHost {
         }
       },
       stalled: () => this.playGame("kart-cale"),
+      starlit: this.starlitAt,
       splashed: (racer) => {
         if (
           racer === this.player &&
@@ -13030,6 +13082,11 @@ export class HubService implements HubDebugHost {
         this.racerService.setBonus(racer, amount, duration),
       push: (racer, dx, dy) => race.push(racer, dx, dy),
       rankOf: (racer) => race.rankOf(racer),
+      kept: (racer) => {
+        if (racer === this.player) {
+          this.powerKept.update((count) => count + 1);
+        }
+      },
       // (a boss fight: a hit takes health points, its own boxes)
       ...(race instanceof HubBossFight
         ? {

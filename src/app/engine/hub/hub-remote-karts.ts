@@ -21,6 +21,8 @@ import {
 import { opponentDriftPic, viewPic } from "../models/racer";
 import { ROAM_CLASS } from "../models/rules";
 import { gridRacer } from "../race/starting-grid";
+import { kartMass } from "../race/kart-bumps";
+import { bumpTaken, driftCharge, shadesAt, shockTaken } from "../race/talents";
 import { RacerService } from "../services/racer.service";
 import { normalizeAngle } from "../ai/ai-driver";
 import { KartBuffer, KartSample } from "../multi/kart-buffer";
@@ -344,7 +346,7 @@ export class HubRemoteKarts {
       } else if (kart.driftSince < 0) {
         kart.driftSince = now;
       }
-      const drifted = side ? now - kart.driftSince : 0;
+      const drifted = side ? (now - kart.driftSince) / driftCharge(racer) : 0;
       let fire = 0;
       if (drifted > DRIFT_RED_TIME) {
         fire = 2;
@@ -502,17 +504,35 @@ export class HubRemoteKarts {
       ) {
         continue;
       }
-      const overlap = (near - distance) * BUMP_PUSH;
+      // (the talents, as in the races: Rex pushes harder, Loki holds: talents.ts)
+      const mass = kartMass(player);
+      const taken = bumpTaken(player, mass, kart.racer, kartMass(kart.racer));
+      const overlap = (near - distance) * BUMP_PUSH * taken;
       const nx = dx / distance;
       const ny = dy / distance;
       move(nx * overlap, ny * overlap);
       // (driving into it: slowed a little)
       const ahead = Math.sin(player.angle) * -nx + Math.cos(player.angle) * -ny;
       if (ahead > 0 && player.speed > 0) {
-        player.speed *= BUMP_SLOW;
-        player.accelerationLevel *= BUMP_SLOW;
+        const slow = 1 - (1 - BUMP_SLOW) * shockTaken(player);
+        player.speed *= slow;
+        player.accelerationLevel *= slow;
       }
     }
+  }
+
+  /** The player's kart in the shade of a friend's Dark Bald (race/talents.ts) */
+  shades(player: Racer): boolean {
+    for (const { shown, racer, at } of this.karts.values()) {
+      if (
+        shown &&
+        Math.abs(player.h - at.z) < BUMP_HEIGHT &&
+        shadesAt(racer, at.x - player.x, at.y - player.y, player)
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   dispose() {

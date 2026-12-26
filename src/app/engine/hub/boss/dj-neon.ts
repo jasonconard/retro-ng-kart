@@ -112,9 +112,13 @@ export const NEON_PHASES: readonly NeonPhase[] = [
 /** Tant de dorées manquées de suite : il monte le son, un vinyle à chaque figure */
 const LOUD = 3;
 
-/** Les dalles : une mesure d'annonce, puis elles claquent (temps) */
+/**
+ * Les dalles : une mesure d'annonce, puis elles claquent et brûlent presque un temps
+ * entier. À un demi-temps, on les traversait sans rien éviter et on gagnait sept fois sur
+ * dix : c'est là que se joue le combat, pas dans la vie du joueur
+ */
 export const WARN = BAR;
-export const ZAP = 0.5;
+export const ZAP = 0.9;
 /** Une dalle dorée compte à tant du temps fort, avant ou après (temps) */
 export const GOLD_EASE = 0.45;
 /** Le kart va jusque-là pendant l'annonce, en 200cc (px par ms), le temps de réagir */
