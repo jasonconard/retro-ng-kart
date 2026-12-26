@@ -70,6 +70,8 @@ import {
 } from "../hub-carnet/carnet-page.component";
 import { CarnetPictoComponent } from "../hub-carnet/carnet-picto.component";
 import { CarnetRareDrawingComponent } from "../hub-carnet/carnet-rare-drawing.component";
+import { QuestService } from "../../../engine/hub/quests/quest.service";
+import { QUESTS } from "../../../engine/hub/quests/quest-table";
 import { ChallengeTexts } from "./challenge-texts";
 import { ProgressionSheetComponent } from "./progression-sheet.component";
 
@@ -145,6 +147,7 @@ export class HubProgressionComponent {
   readonly progression = inject(ProgressionService);
   private readonly hub = inject(HubService);
   private readonly i18n = inject(I18nService);
+  private readonly questing = inject(QuestService);
   private readonly pad = inject(GamepadService);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -348,6 +351,31 @@ export class HubProgressionComponent {
     const zone = this.zone();
     return zone && zone !== "prelude" && zone !== "ecole" ? zone : null;
   });
+  /** Les petites quêtes de la zone (engine/hub/quests/) ; null : elle n'en a pas */
+  readonly quests = computed(() => {
+    const rows = QUESTS.filter((quest) => quest.zone === this.region()).map(
+      (quest) => {
+        const done = this.questing.done().includes(quest.id);
+        const active = this.questing.active()?.id === quest.id;
+        return {
+          id: quest.id,
+          done,
+          name: this.questing.say(quest.name),
+          state: done
+            ? this.i18n.t("quest.list.done")
+            : active
+              ? this.i18n.t("quest.list.active")
+              : this.i18n.t("quest.list.waits", {
+                  name: this.questing.npcName(quest.giver),
+                }),
+        };
+      }
+    );
+    return rows.length > 0
+      ? { rows, done: rows.filter((row) => row.done).length }
+      : null;
+  });
+
   /** Le trésor légendaire de la zone : son nom une fois trouvé, sinon son indice */
   readonly treasure = computed(() => {
     const one = treasureOf(this.region() ?? "");

@@ -1,0 +1,721 @@
+import type { CarnetRegionId } from "../carnet/carnet-catalog";
+import type { Compass } from "../village/zone-folk";
+
+/**
+ * LES PETITES QUÊTES des habitants (le joueur, 2026-12-26) : une phrase, une balade, une
+ * récompense. Deux ou trois par zone, proposées l'une après l'autre par le même
+ * habitant, sans temps imposé ni punition. Quatre sortes :
+ *
+ * - `find` : retrouver un objet perdu (ou un mouton, qui suit le kart), le rapporter ;
+ * - `carry` : porter un colis à quelqu'un, qui donne la récompense ;
+ * - `spot` : voir une bête de près, revenir le dire (trois bêtes rares, à leur heure) ;
+ * - `visit` : aller voir un lieu, revenir raconter.
+ *
+ * Les places (objets, bêtes) sont cherchées par tools/quests/plan-quests.ts et écrites
+ * dans quest-spots.data.ts ; quest-table.spec.ts les contrôle sur les données de l'île.
+ */
+export type QuestKind = "find" | "carry" | "spot" | "visit";
+
+/** Ce qui se retrouve (son modèle : hub-quests.ts) */
+export type QuestThing =
+  | "broom"
+  | "sheep"
+  | "kite"
+  | "hat"
+  | "mitten"
+  | "bucket"
+  | "lantern"
+  | "carpet"
+  | "gear"
+  | "buoy";
+
+/** Un texte : en français, en anglais */
+export type Said = readonly [fr: string, en: string];
+
+export interface Quest {
+  /** Gardé dans la sauvegarde : ne change plus */
+  id: string;
+  kind: QuestKind;
+  zone: CarnetRegionId;
+  /** L'habitant qui la propose (son id de personnage : hub-talk.ts) */
+  giver: string;
+  name: Said;
+  /** Sa demande */
+  ask: Said;
+  /** Le joueur revenu trop tôt : un indice */
+  wait: Said;
+  /** À la fin : son merci (un colis : les mots de qui le reçoit) */
+  thanks: Said;
+  /** En pièces (20 à 80) */
+  reward: number;
+  thing?: QuestThing;
+  /** Un colis : à qui (son id de personnage) */
+  to?: string;
+  /** Une bête : son espèce au carnet */
+  species?: string;
+  /** Un lieu à voir ; un objet, une bête : le lieu autour duquel chercher */
+  place?: string;
+  /** Le côté annoncé dans ses répliques, vu de l'habitant (contrôlé) */
+  toward?: Compass;
+}
+
+/** Les pièces de chaque sorte ; une bête rare : le plus */
+const COINS = { find: 40, carry: 50, spot: 40, visit: 40, rare: 80 };
+
+export const QUESTS: readonly Quest[] = [
+  // ---- Retro City : Basile du balai ----
+  {
+    id: "balai-fugueur",
+    kind: "find",
+    zone: "ville",
+    giver: "indice-ville",
+    name: ["Le balai fugueur", "The runaway broom"],
+    ask: [
+      "Mon balai de secours a filé vers Visite Urbaine. Il n'aime pas le lundi. Tu me le ramènes ?",
+      "My spare broom ran off towards Visite Urbaine. It hates Mondays. Will you bring it back?",
+    ],
+    wait: [
+      "Pas de balai ? Cherche près de Visite Urbaine : il adore les vitrines.",
+      "No broom? Look near Visite Urbaine: it loves shop windows.",
+    ],
+    thanks: [
+      "Mon balai ! Il sent le caramel. Je ne poserai aucune question.",
+      "My broom! It smells of caramel. I won't ask any questions.",
+    ],
+    reward: COINS.find,
+    thing: "broom",
+    place: "visite-urbaine",
+  },
+  {
+    id: "sandwich-gigi",
+    kind: "carry",
+    zone: "ville",
+    giver: "indice-ville",
+    name: ["Le sandwich de Gigi", "Gigi's sandwich"],
+    ask: [
+      "Gigi Jante a oublié son sandwich. Il était encore tiède hier. Tu le portes à Neon Harbour ?",
+      "Gigi Jante forgot this sandwich. It was still warm yesterday. Take it to Neon Harbour?",
+    ],
+    wait: [
+      "Le sandwich attend à Neon Harbour. Gigi aussi. Ne mange rien en route !",
+      "The sandwich is due in Neon Harbour. So is Gigi. No snacking on the way!",
+    ],
+    thanks: [
+      "Mon sandwich ! Cornichons, moutarde, confiture… Oui, c'est bien le mien.",
+      "My sandwich! Pickles, mustard, jam… Yes, that's mine all right.",
+    ],
+    reward: COINS.carry,
+    to: "garage-neon-harbour",
+  },
+  {
+    id: "pigeon-en-or",
+    kind: "spot",
+    zone: "ville",
+    giver: "indice-ville",
+    name: ["Le pigeon en or", "The golden pigeon"],
+    ask: [
+      "Personne ne me croit pour le pigeon doré. Va le voir en plein jour, au pas, et sois mon témoin !",
+      "Nobody believes me about the golden pigeon. See it by day, drive slowly, and be my witness!",
+    ],
+    wait: [
+      "Il sort en plein jour, au milieu des gris. Si tu vas trop vite, il s'envole.",
+      "It comes out in daylight, among the grey ones. Go too fast and it flies off.",
+    ],
+    thanks: [
+      "Ha ! Il existe ! Je vais le dire à tout le monde. Ils vont tous me demander ton nom.",
+      "Ha! It's real! I'm telling everyone. They'll all want to know your name.",
+    ],
+    reward: COINS.rare,
+    species: "pigeon-dore",
+  },
+  // ---- Campagne : Colin des moutons ----
+  {
+    id: "gerard-le-mouton",
+    kind: "find",
+    zone: "campagne",
+    giver: "indice-campagne",
+    name: ["Gérard a filé", "Gérard has bolted"],
+    ask: [
+      "Il me manque Gérard, un mouton très têtu. Il boude vers la Guinguette du Lac. Tu vas le chercher ?",
+      "I'm missing Gérard, a very stubborn sheep. He's sulking near the lake café. Will you fetch him?",
+    ],
+    wait: [
+      "Gérard boude encore ? Approche-toi de lui, il finit toujours par suivre.",
+      "Gérard still sulking? Get close to him, he always follows in the end.",
+    ],
+    thanks: [
+      "Gérard ! Il dit que tu conduis bien. Il dit aussi qu'il repartira demain.",
+      "Gérard! He says you drive well. He also says he's leaving again tomorrow.",
+    ],
+    reward: COINS.find,
+    thing: "sheep",
+    place: "guinguette-lac",
+  },
+  {
+    id: "fromage-de-colin",
+    kind: "carry",
+    zone: "campagne",
+    giver: "indice-campagne",
+    name: ["Un fromage très mûr", "A very ripe cheese"],
+    ask: [
+      "Ce fromage est pour Clémence, au village. Roule fenêtres ouvertes. Tu n'en as pas ? Parfait.",
+      "This cheese is for Clémence, in the village. Drive with the windows open. No windows? Perfect.",
+    ],
+    wait: [
+      "Clémence attend son fromage au village. Elle le sentira venir.",
+      "Clémence is waiting for her cheese in the village. She'll smell it coming.",
+    ],
+    thanks: [
+      "Le fromage de Colin ! Pose-le loin du moteur. Et loin de moi.",
+      "Colin's cheese! Put it far from the engine. And far from me.",
+    ],
+    reward: COINS.carry,
+    to: "village-mechanic",
+  },
+  {
+    id: "mouton-de-trop",
+    kind: "spot",
+    zone: "campagne",
+    giver: "indice-campagne",
+    name: ["Un mouton de trop", "One sheep too many"],
+    ask: [
+      "Par temps gris, je compte un mouton de trop, au-dessus des autres. Va le voir de près, en journée !",
+      "On grey days I count one sheep too many, above the others. Go and see it up close, by day!",
+    ],
+    wait: [
+      "Il lui faut un ciel gris et la lumière du jour. Lève les yeux au-dessus du troupeau.",
+      "It needs a grey sky and daylight. Look up, above the flock.",
+    ],
+    thanks: [
+      "Un mouton nuage ! Je n'ai donc pas besoin de lunettes. Dommage, elles étaient belles.",
+      "A cloud sheep! So I don't need glasses. A pity, they were lovely.",
+    ],
+    reward: COINS.rare,
+    species: "mouton-nuage",
+  },
+  // ---- Collines sakura : Hana Râteau ----
+  {
+    id: "mille-portes",
+    kind: "visit",
+    zone: "sakura",
+    giver: "quete-sakura",
+    name: ["Mille, vraiment ?", "A thousand, really?"],
+    ask: [
+      "On dit qu'il y a mille toriis dans l'Allée, tout au nord. Je n'y crois pas. Va voir !",
+      "They say there are a thousand torii gates in the far north. I don't buy it. Go and see!",
+    ],
+    wait: [
+      "L'Allée des Mille Toriis est tout au nord. Compte bien, je vérifierai.",
+      "The Thousand Torii Alley is far to the north. Count carefully, I'll check.",
+    ],
+    thanks: [
+      "Tu as perdu le compte ? Moi aussi, chaque fois. Disons mille.",
+      "You lost count? So do I, every time. Let's say a thousand.",
+    ],
+    reward: COINS.visit + 10,
+    place: "mille-toriis",
+    toward: "nord",
+  },
+  {
+    id: "cerf-volant",
+    kind: "find",
+    zone: "sakura",
+    giver: "quete-sakura",
+    name: ["Le cerf-volant curieux", "The curious kite"],
+    ask: [
+      "Mon cerf-volant est parti vers le Temple sakura. Il voulait voir du pays. Tu me le rapportes ?",
+      "My kite left for the sakura temple. It wanted to see the world. Will you bring it back?",
+    ],
+    wait: [
+      "Il est tombé près du Temple sakura. Il fait semblant d'être un pétale.",
+      "It came down near the sakura temple. It's pretending to be a petal.",
+    ],
+    thanks: [
+      "Le voilà ! Il a une égratignure et beaucoup d'histoires.",
+      "Here it is! One scratch and a great many stories.",
+    ],
+    reward: COINS.find,
+    thing: "kite",
+    place: "temple-sakura",
+  },
+  // ---- Bambouseraie : Ping du bosquet ----
+  {
+    id: "panda-ronfleur",
+    kind: "spot",
+    zone: "bambou",
+    giver: "indice-bambou",
+    name: ["Est-ce qu'il ronfle ?", "Does it snore?"],
+    ask: [
+      "Un panda roux fait la sieste par ici. Trouve-le et dis-moi s'il ronfle. C'est pour la science.",
+      "A red panda is napping around here. Find it and tell me if it snores. It's for science.",
+    ],
+    wait: [
+      "Regarde au pied des bambous. Roux, rond, et très occupé à ne rien faire.",
+      "Look at the foot of the bamboo. Red, round, and very busy doing nothing.",
+    ],
+    thanks: [
+      "Il ronfle ? Je le savais ! La science avance.",
+      "It snores? I knew it! Science marches on.",
+    ],
+    reward: COINS.spot,
+    species: "panda-roux",
+  },
+  {
+    id: "the-du-moine",
+    kind: "carry",
+    zone: "bambou",
+    giver: "indice-bambou",
+    name: ["Le thé de Moine Bao", "Monk Bao's tea"],
+    ask: [
+      "Ce thé est pour Moine Bao, à la Fontaine des Moines. Il se boit chaud. Donc vite. Donc toi.",
+      "This tea is for Monk Bao, at the Monks' Fountain. Best served hot. So fast. So you.",
+    ],
+    wait: [
+      "Moine Bao est à la Fontaine des Moines, au sud. Le thé refroidit, sa patience aussi.",
+      "Monk Bao is at the Monks' Fountain, to the south. The tea is cooling, and so is his patience.",
+    ],
+    thanks: [
+      "Du thé encore chaud ! La sagesse arrive donc parfois en kart.",
+      "Tea, still hot! So wisdom does sometimes come by kart.",
+    ],
+    reward: COINS.carry,
+    to: "chase-bambou",
+    toward: "sud",
+  },
+  // ---- Le Nord : Dédé Copeau ----
+  {
+    id: "bonnet-de-dede",
+    kind: "find",
+    zone: "nord",
+    giver: "indice-nord",
+    name: ["Le bonnet de Dédé", "Dédé's hat"],
+    ask: [
+      "Un corbeau a volé mon bonnet et l'a lâché vers Valhalla. Mes oreilles te remercient d'avance.",
+      "A crow stole my hat and dropped it near Valhalla. My ears thank you in advance.",
+    ],
+    wait: [
+      "Le bonnet est du côté de Valhalla. Rouge, avec un pompon. Le corbeau a du goût.",
+      "The hat is somewhere near Valhalla. Red, with a bobble. That crow has taste.",
+    ],
+    thanks: [
+      "Mon bonnet ! Il y a un nid dedans. Bon. Je vais attendre les œufs.",
+      "My hat! There's a nest in it. Right. I'll wait for the eggs.",
+    ],
+    reward: COINS.find,
+    thing: "hat",
+    place: "valhalla",
+  },
+  {
+    id: "hulotte",
+    kind: "visit",
+    zone: "nord",
+    giver: "indice-nord",
+    name: ["Qui hulule ?", "Who's hooting?"],
+    ask: [
+      "Quelqu'un hulule au Château de la Hulotte. Va voir si c'est un fantôme. Moi, j'ai… du bois à couper.",
+      "Someone's hooting at the Owl's Castle. See if it's a ghost. Me, I've got… wood to chop.",
+    ],
+    wait: [
+      "Le Château de la Hulotte est au sud-est. Si tu cours en revenant, je comprendrai.",
+      "The Owl's Castle is to the south-east. If you come back running, I'll understand.",
+    ],
+    thanks: [
+      "Une chouette ? Juste une chouette ? Je n'ai jamais eu peur, tu sais.",
+      "An owl? Just an owl? I was never scared, you know.",
+    ],
+    reward: COINS.visit,
+    place: "chateau-ruine",
+    toward: "sud-est",
+  },
+  // ---- Toundra : Nanouk Moufle ----
+  {
+    id: "moufle-gauche",
+    kind: "find",
+    zone: "toundra",
+    giver: "indice-toundra",
+    name: ["La moufle gauche", "The left mitten"],
+    ask: [
+      "J'ai perdu ma moufle gauche au Cercle des Aurores. La droite s'ennuie. Tu peux la retrouver ?",
+      "I lost my left mitten at the Aurora Circle. The right one is bored. Can you find it?",
+    ],
+    wait: [
+      "Cherche au Cercle des Aurores. Elle est rouge, et sans doute très froide.",
+      "Search the Aurora Circle. It's red, and probably very cold.",
+    ],
+    thanks: [
+      "Les voilà réunies ! Regarde : elles se tiennent par la main.",
+      "Together again! Look: they're holding hands.",
+    ],
+    reward: COINS.find,
+    thing: "mitten",
+    place: "toundra-cercle",
+  },
+  {
+    id: "rocher-a-cornes",
+    kind: "spot",
+    zone: "toundra",
+    giver: "indice-toundra",
+    name: ["Le rocher à cornes", "The rock with horns"],
+    ask: [
+      "J'ai vu un rocher marcher. Avec des cornes. Va vérifier : c'était peut-être un bœuf musqué.",
+      "I saw a rock walking. With horns. Go and check: it may have been a musk ox.",
+    ],
+    wait: [
+      "Gros, brun, poilu, dans la neige. Si ça broute, ce n'est pas un rocher.",
+      "Big, brown, hairy, in the snow. If it's grazing, it isn't a rock.",
+    ],
+    thanks: [
+      "Un bœuf musqué ! Et moi qui avais présenté mes excuses à un rocher.",
+      "A musk ox! And there I was, apologising to a rock.",
+    ],
+    reward: COINS.spot,
+    species: "boeuf-musque",
+  },
+  // ---- Montagnes : Edmée du refuge ----
+  {
+    id: "soupe-de-rocaille",
+    kind: "carry",
+    zone: "montagne",
+    giver: "indice-montagne",
+    name: ["La soupe de Rocaille", "Rocaille's soup"],
+    ask: [
+      "Rocaille oublie de manger avant ses duels. Porte-lui cette soupe à Frost Peak. Ne renverse rien !",
+      "Rocaille forgets to eat before a duel. Take this soup to Frost Peak. Don't spill any!",
+    ],
+    wait: [
+      "Rocaille est à Frost Peak, au sud. La soupe, elle, est dans ton coffre. Enfin, j'espère.",
+      "Rocaille is at Frost Peak, to the south. The soup is in your boot. I hope.",
+    ],
+    thanks: [
+      "La soupe d'Edmée ! Avec ça, je gagne deux secondes au tour.",
+      "Edmée's soup! That's worth two seconds a lap.",
+    ],
+    reward: COINS.carry,
+    to: "duel-montagne",
+    toward: "sud",
+  },
+  {
+    id: "ce-qui-cloche",
+    kind: "visit",
+    zone: "montagne",
+    giver: "indice-montagne",
+    name: ["Ce qui cloche", "What the bell"],
+    ask: [
+      "La cloche de l'Ermitage des Nuées ne sonne plus. Va voir, et reviens me dire ce qui cloche.",
+      "The bell at the Hermitage of Clouds has gone quiet. Go and see if it rings a bell.",
+    ],
+    wait: [
+      "L'Ermitage des Nuées est à l'est, sur les hauteurs. Tends l'oreille.",
+      "The Hermitage of Clouds is to the east, on the heights. Keep an ear out.",
+    ],
+    thanks: [
+      "Un oiseau dormait dedans ? Alors c'est lui qui décide de l'heure, maintenant.",
+      "A bird was asleep in it? Then the bird decides the time from now on.",
+    ],
+    reward: COINS.visit,
+    place: "ermitage-nuees",
+    toward: "est",
+  },
+  // ---- Volcan : Zélie Cendrée ----
+  {
+    id: "salamandre-au-frais",
+    kind: "spot",
+    zone: "volcan",
+    giver: "indice-volcan",
+    name: ["La sieste au chaud", "A hot nap"],
+    ask: [
+      "Une salamandre fait la sieste près de la lave. Trouve-la, et dis-moi si elle transpire.",
+      "A salamander naps by the lava. Find it, and tell me if it sweats.",
+    ],
+    wait: [
+      "Cherche près de la lave. Pas dedans. Je préfère préciser.",
+      "Look near the lava. Not in it. I'd rather be clear.",
+    ],
+    thanks: [
+      "Pas une goutte ? Quelle classe.",
+      "Not a drop? Now that's style.",
+    ],
+    reward: COINS.spot,
+    species: "salamandre",
+  },
+  {
+    id: "seau-de-zelie",
+    kind: "find",
+    zone: "volcan",
+    giver: "indice-volcan",
+    name: ["Le dernier seau", "The last bucket"],
+    ask: [
+      "Mon seau d'eau a roulé vers la vallée des forges. C'était le dernier. Vite, ça chauffe !",
+      "My water bucket rolled down to the forge valley. It was the last one. Quick, it's heating up!",
+    ],
+    wait: [
+      "Le seau est du côté de la vallée des forges. Il doit bouillir d'impatience.",
+      "The bucket is down by the forge valley. It must be boiling with impatience.",
+    ],
+    thanks: [
+      "Mon seau ! Vide, bien sûr. Mais vide et fidèle.",
+      "My bucket! Empty, of course. Empty but loyal.",
+    ],
+    reward: COINS.find,
+    thing: "bucket",
+    place: "lava-works",
+  },
+  // ---- Côte de basalte : Loïc Casier ----
+  {
+    id: "casier-pour-yvon",
+    kind: "carry",
+    zone: "basalte",
+    giver: "indice-basalte",
+    name: ["Un casier pour Yvon", "A pot for Yvon"],
+    ask: [
+      "Yvon attend ce casier aux Marches du Géant. Il y a un crabe dedans. Le crabe est au courant.",
+      "Yvon wants this lobster pot at the Giant's Steps. There's a crab in it. The crab knows.",
+    ],
+    wait: [
+      "Yvon est au sud, aux Marches du Géant. Le crabe connaît la route.",
+      "Yvon is south, at the Giant's Steps. The crab knows the way.",
+    ],
+    thanks: [
+      "Mon casier ! Et un crabe… qui me salue ? Loïc l'a encore trop bien élevé.",
+      "My pot! And a crab… waving at me? Loïc has raised it too well again.",
+    ],
+    reward: COINS.carry,
+    to: "escape-basalte",
+    toward: "sud",
+  },
+  {
+    id: "macareux-de-travers",
+    kind: "spot",
+    zone: "basalte",
+    giver: "indice-basalte",
+    name: ["Un regard de travers", "A sideways look"],
+    ask: [
+      "Va voir si les macareux sont sur la lande. S'ils te regardent de travers, c'est bon signe.",
+      "Go and see if the puffins are on the heath. If they look at you sideways, that's a good sign.",
+    ],
+    wait: [
+      "Ils sont sur la lande, au sud. Petits, noirs et blancs, le nez peint.",
+      "They're on the heath, to the south. Small, black and white, painted beak.",
+    ],
+    thanks: [
+      "De travers ? Parfait. Ils vont bien.",
+      "Sideways? Perfect. They're fine.",
+    ],
+    reward: COINS.spot,
+    species: "macareux",
+    toward: "sud",
+  },
+  // ---- Piliers de grès : Mei des ponts ----
+  {
+    id: "pont-qui-penche",
+    kind: "visit",
+    zone: "gres",
+    giver: "indice-gres",
+    name: ["Le pont qui penche", "The leaning bridge"],
+    ask: [
+      "De la Faille du Tigre, on voit tous mes ponts. Va voir lequel penche. De près, je n'ose pas.",
+      "You can see all my bridges from the Tiger's Rift. See which one leans. I daren't, up close.",
+    ],
+    wait: [
+      "La Faille du Tigre est à l'ouest. Ferme un œil, ça aide à voir droit.",
+      "The Tiger's Rift is to the west. Close one eye, it helps you see straight.",
+    ],
+    thanks: [
+      "Aucun ne penche ? C'est donc moi. Je m'en doutais.",
+      "None of them leans? Then it's me. I suspected as much.",
+    ],
+    reward: COINS.visit,
+    place: "gres-faille",
+    toward: "ouest",
+  },
+  {
+    id: "lanterne-oubliee",
+    kind: "find",
+    zone: "gres",
+    giver: "indice-gres",
+    name: ["La lanterne oubliée", "The forgotten lantern"],
+    ask: [
+      "J'ai oublié ma lanterne au Belvédère. Le soir, je compte les marches avec les genoux. Aide-moi !",
+      "I left my lantern at the Belvedere. At night I count the steps with my knees. Help!",
+    ],
+    wait: [
+      "Au Belvédère des Mille Piliers, à l'ouest. Elle doit briller toute seule.",
+      "At the Thousand Pillars Belvedere, to the west. It must be glowing all alone.",
+    ],
+    thanks: [
+      "Ma lanterne ! Mes genoux te disent merci. Les deux.",
+      "My lantern! My knees say thank you. Both of them.",
+    ],
+    reward: COINS.find,
+    thing: "lantern",
+    place: "gres-belvedere",
+    toward: "ouest",
+  },
+  // ---- Désert : Nour des caravanes ----
+  {
+    id: "gourde-de-sacha",
+    kind: "carry",
+    zone: "desert",
+    giver: "indice-desert",
+    name: ["Une gourde pour Sacha", "A flask for Sacha"],
+    ask: [
+      "Au Relais du Mirage, Sacha vend de tout, sauf de l'eau. Tu lui portes cette gourde ?",
+      "Sacha sells everything at the Mirage outpost, except water. Will you deliver this flask?",
+    ],
+    wait: [
+      "Le Relais du Mirage est loin au sud. S'il disparaît, attends un peu, il revient.",
+      "The Mirage outpost is far to the south. If it vanishes, wait a bit, it comes back.",
+    ],
+    thanks: [
+      "De l'eau ! De la vraie ! D'habitude, ici, on ne me livre que des mirages.",
+      "Water! Real water! All I ever get delivered out here is mirages.",
+    ],
+    reward: COINS.carry + 10,
+    to: "garage-mirage",
+    toward: "sud",
+  },
+  {
+    id: "tapis-voyageur",
+    kind: "find",
+    zone: "desert",
+    giver: "indice-desert",
+    name: ["Le tapis voyageur", "The travelling carpet"],
+    ask: [
+      "Mon tapis est parti vers les Ruines. Non, il ne vole pas. Enfin… jusqu'à hier, il ne volait pas.",
+      "My carpet took off for the Ruins. No, it doesn't fly. Well… until yesterday it didn't.",
+    ],
+    wait: [
+      "Regarde près des Ruines du désert. Rouge, roulé, l'air innocent.",
+      "Look near the desert Ruins. Red, rolled up, looking innocent.",
+    ],
+    thanks: [
+      "Mon tapis ! Je vais l'attacher. Regarde-le : il fait semblant de dormir.",
+      "My carpet! I'm tying it down. Look at it: pretending to be asleep.",
+    ],
+    reward: COINS.find,
+    thing: "carpet",
+    place: "ruines",
+  },
+  {
+    id: "petit-dinosaure",
+    kind: "spot",
+    zone: "desert",
+    giver: "indice-desert",
+    name: ["Bonne nuit, petit dino", "Good night, little dino"],
+    ask: [
+      "La nuit, sous les étoiles, un bébé dinosaure cherche sa mère. Va voir s'il va bien. Doucement !",
+      "On starry nights a baby dinosaur looks for its mother. See if it's all right. Gently!",
+    ],
+    wait: [
+      "Il sort les nuits étoilées, au nord d'ici. Roule au pas : il a peur des moteurs.",
+      "It comes out on starry nights, north of here. Drive slowly: it's afraid of engines.",
+    ],
+    thanks: [
+      "Il t'a suivi un peu ? C'est qu'il t'aime bien. Ou que tu sens la fougère.",
+      "It followed you a little? Then it likes you. Or you smell of fern.",
+    ],
+    reward: COINS.rare,
+    species: "bebe-dinosaure",
+    toward: "nord",
+  },
+  // ---- Le Sud : Firmin Ressort ----
+  {
+    id: "roue-dentee",
+    kind: "find",
+    zone: "sud",
+    giver: "quete-sud",
+    name: ["Un robot tourne en rond", "A robot going in circles"],
+    ask: [
+      "Un robot a perdu sa roue dentée vers la Base Tharsis. Depuis, il tourne en rond. Tu la retrouves ?",
+      "A robot lost its cogwheel near Tharsis Base. It's been going in circles since. Can you find it?",
+    ],
+    wait: [
+      "Cherche la roue vers la Base Tharsis. Le robot, lui, repasse toutes les douze secondes.",
+      "Look for the cog near Tharsis Base. The robot comes by every twelve seconds.",
+    ],
+    thanks: [
+      "Il avance droit ! Droit dans le mur, mais droit. Quel progrès !",
+      "It's going straight! Straight into the wall, but straight. What progress!",
+    ],
+    reward: COINS.find,
+    thing: "gear",
+    place: "base-tharsis",
+  },
+  {
+    id: "bonjour-aux-etoiles",
+    kind: "visit",
+    zone: "sud",
+    giver: "quete-sud",
+    name: ["Bonjour aux étoiles", "Hello to the stars"],
+    ask: [
+      "La Grande Oreille écoute les étoiles. Va lui dire bonjour, et reviens me dire si elle répond.",
+      "The Great Ear listens to the stars. Say hello for me, and tell me if it answers.",
+    ],
+    wait: [
+      "La Grande Oreille, tu ne peux pas la rater. Elle, elle t'entend déjà.",
+      "The Great Ear is hard to miss. It can already hear you.",
+    ],
+    thanks: [
+      "Pas de réponse ? C'est normal. Les étoiles sont loin, et très polies.",
+      "No answer? That's normal. The stars are far away, and very polite.",
+    ],
+    reward: COINS.visit,
+    place: "grande-oreille",
+  },
+  // ---- Littoral : Mousse Bigorneau ----
+  {
+    id: "pari-du-crabe",
+    kind: "spot",
+    zone: "cote",
+    giver: "indice-cote",
+    name: ["Le pari du crabe", "The crab bet"],
+    ask: [
+      "Trouve un crabe sur la plage. J'ai parié qu'il marchait de travers.",
+      "Find a crab on the beach. I bet it walks sideways.",
+    ],
+    wait: [
+      "Regarde le sable, au bord de l'eau. Il te verra avant toi. Il a de bons yeux.",
+      "Look at the sand, by the water. It will see you first. It has good eyes.",
+    ],
+    thanks: [
+      "De travers ? Gagné ! Contre qui ? Contre moi. J'ai aussi perdu.",
+      "Sideways? I won! Against whom? Myself. I also lost.",
+    ],
+    reward: COINS.spot,
+    species: "crabe",
+  },
+  {
+    id: "bouee-en-fuite",
+    kind: "find",
+    zone: "cote",
+    giver: "indice-cote",
+    name: ["La bouée en fuite", "The buoy that got away"],
+    ask: [
+      "Ma bouée s'est sauvée vers Neon Harbour. Un comble, pour une bouée. Tu me la rapportes ?",
+      "My lifebuoy ran away towards Neon Harbour. Who saves whom? Will you bring it back?",
+    ],
+    wait: [
+      "Vers Neon Harbour, au sud. Rouge et blanche, avec un trou au milieu. C'est normal, le trou.",
+      "Towards Neon Harbour, to the south. Red and white, with a hole. The hole is normal.",
+    ],
+    thanks: [
+      "Ma bouée ! Elle voulait voir les lumières. On la comprend.",
+      "My buoy! It wanted to see the lights. Who can blame it.",
+    ],
+    reward: COINS.find,
+    thing: "buoy",
+    place: "neon-harbour",
+    toward: "sud",
+  },
+];
+
+/** Toutes les quêtes faites : une peinture (menu/style-rewards.service.ts) */
+export const ALL_QUESTS_PAINT = "quetes-ile";
+
+/** Les habitants qui en proposent, chacun les siennes dans l'ordre */
+export const QUEST_GIVERS: readonly string[] = [
+  ...new Set(QUESTS.map((quest) => quest.giver)),
+];
+
+export const questById = (id: unknown): Quest | null =>
+  QUESTS.find((quest) => quest.id === id) ?? null;

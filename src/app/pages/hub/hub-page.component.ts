@@ -58,6 +58,7 @@ import {
   racePauseInfo,
 } from "./race-pause/pause-info";
 import { ChallengeHudComponent } from "./challenge-hud/challenge-hud.component";
+import { QuestHudComponent } from "./quest-hud/quest-hud.component";
 import { ChallengeResultComponent } from "./challenge-result/challenge-result.component";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { WEAPON_POWER } from "../../engine/hub/school/weapon-school";
@@ -84,6 +85,7 @@ import { HintSteleService } from "../../engine/hub/carnet/hint-steles";
 import { CoinGainComponent } from "./coin-gain/coin-gain.component";
 import { NoticeService } from "../../engine/hub/notices/notice.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
+import { QuestService } from "../../engine/hub/quests/quest.service";
 import { HubArenaChoiceComponent } from "./hub-arena-choice/hub-arena-choice.component";
 import { ArchipelBuildComponent } from "./archipel/archipel-build.component";
 import { ArchipelHomeComponent } from "./archipel/archipel-home.component";
@@ -208,6 +210,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     RacePauseComponent,
     PilotTagsComponent,
     ChallengeHudComponent,
+    QuestHudComponent,
     ChallengeResultComponent,
     SpeedometerComponent,
     PadButtonComponent,
@@ -342,6 +345,7 @@ export class HubPageComponent implements OnDestroy {
       !this.pauseOpen()
   );
   private readonly shop = inject(VehicleShopService);
+  private readonly quests = inject(QuestService);
   private launching = false;
   /** A teleport pad's flash on screen (its race about to start) */
   readonly teleporting = signal(false);
@@ -867,6 +871,7 @@ export class HubPageComponent implements OnDestroy {
     });
     // The challenges: their clock while the island shows, stopped under the pause
     this.challenges.attach();
+    this.quests.attach();
     effect(() => this.challenges.frozen.set(this.pauseOpen()));
     // The hint steles' cards: none during a challenge
     effect(() => this.steles.blocked.set(!!this.challenges.run()));
@@ -1056,6 +1061,7 @@ export class HubPageComponent implements OnDestroy {
 
   ngOnDestroy() {
     this.challenges.detach();
+    this.quests.detach();
     this.archipel.close();
     clearTimeout(this.teleportTimer);
     clearTimeout(this.presenceTimer);
@@ -1168,7 +1174,10 @@ export class HubPageComponent implements OnDestroy {
     } else if (
       button === PAD.A &&
       driving &&
-      (this.entrance() || this.challenges.nearby() || this.atGarage())
+      (this.entrance() ||
+        this.challenges.nearby() ||
+        this.atGarage() ||
+        this.quests.offer())
     ) {
       this.startHere();
     } else if (button === PAD.Y && driving && !this.pauseOpen()) {
@@ -1435,6 +1444,8 @@ export class HubPageComponent implements OnDestroy {
       !this.challenges.run()
     ) {
       this.challenges.accept();
+    } else {
+      this.quests.accept();
     }
   }
 
@@ -1444,9 +1455,10 @@ export class HubPageComponent implements OnDestroy {
       !this.entrance() &&
       !this.hub.racing() &&
       !this.challenges.run() &&
-      !this.challenges.closed()
+      !this.challenges.closed() &&
+      !this.challenges.other()
     ) {
-      this.challenges.other();
+      this.quests.other();
     }
   }
 
