@@ -1,7 +1,12 @@
 @use "../../../styles/rr" as *;
 
+// A phone on its side: the shelves beside the chosen item's sheet
+$landscape: "(max-height: 520px) and (orientation: landscape)";
+$narrow: "(max-width: 760px) and (orientation: portrait)";
+
 :host {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
   color: $rr-text;
@@ -11,18 +16,18 @@
 .shop {
   @include rr-panel;
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 10px;
   min-height: 0;
   box-sizing: border-box;
   padding: 14px;
   border-color: $rr-gold;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 
 header {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 10px;
 }
@@ -50,6 +55,11 @@ h3 {
   }
 }
 
+// (le nombre seul, quand la place manque : l'icône dit déjà « pièces »)
+.short {
+  display: none;
+}
+
 .close {
   width: 40px;
   height: 40px;
@@ -62,12 +72,66 @@ h3 {
   cursor: pointer;
 }
 
-.intro,
+// ---- Les rayons ----
+
+.aisles {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(8, 18, 29, 0.8);
+
+  button {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 48px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: $rr-text-2;
+    font-family: $rr-font;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+
+    app-icon {
+      width: 18px;
+      height: 18px;
+    }
+    span {
+      overflow: hidden;
+      max-width: 100%;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    &.on {
+      background: $rr-gold-grad;
+      color: $rr-ink;
+    }
+  }
+}
+
 .soon {
   margin: 0;
   font-size: 13px;
   color: $rr-text-2;
 }
+
+.stock {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+// ---- Une liste ----
 
 .list {
   display: flex;
@@ -77,6 +141,7 @@ h3 {
 
 .offer {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 10px;
   padding: 10px;
@@ -84,12 +149,10 @@ h3 {
   border-radius: 8px;
   background: #0b1826;
   cursor: pointer;
-  // (the foot sticks over the list's end: the chosen line scrolled clear of it)
-  scroll-margin-bottom: 84px;
 
   &.on {
     border-color: $rr-cyan;
-    box-shadow: 0 0 0 1px $rr-cyan;
+    box-shadow: inset 0 0 0 1px $rr-cyan;
     background: #123a54;
   }
 }
@@ -114,11 +177,11 @@ h3 {
   border-radius: 50%;
 }
 
-h4 {
-  margin: 8px 0 0;
-  font-size: 15px;
-  font-style: italic;
-  font-weight: 900;
+.thumb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
 }
 
 .text {
@@ -136,6 +199,11 @@ h4 {
     line-height: 1.3;
     color: $rr-text-2;
   }
+}
+
+.over {
+  @include rr-eyebrow;
+  font-size: 10px;
 }
 
 .chips {
@@ -159,13 +227,93 @@ h4 {
   }
 }
 
+// ---- Une grille de vignettes ----
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  // (des rangées à leur hauteur, qui défilent : jamais serrées pour tenir)
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 8px;
+}
+
+.tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: max-content;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px solid $rr-line;
+  border-radius: 8px;
+  background: #24486b;
+  cursor: pointer;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    // (un doigt qui glisse fait défiler la grille, il n'emporte pas l'image)
+    pointer-events: none;
+    -webkit-user-drag: none;
+    user-select: none;
+  }
+  // (un portrait en pied : le visage et le haut du costume)
+  &.portrait img {
+    transform: scale(1.5);
+    transform-origin: 50% 18%;
+  }
+  &.locked {
+    background: #14283c;
+
+    img {
+      filter: brightness(0.6);
+    }
+  }
+  &.on {
+    border: 3px solid $rr-gold;
+    box-shadow: 0 0 14px rgba(255, 200, 61, 0.55);
+  }
+}
+
+.tag {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgba(8, 18, 29, 0.85);
+  font-size: 11px;
+  font-weight: 800;
+  color: $rr-gold;
+
+  app-icon {
+    width: 13px;
+    height: 13px;
+  }
+  .locked & {
+    color: $rr-text-2;
+  }
+  &.mine {
+    color: $rr-green;
+  }
+}
+
+// ---- Ce qu'on peut en faire ----
+
 .deal {
   display: flex;
   flex: none;
   flex-direction: column;
   align-items: flex-end;
   gap: 4px;
-  max-width: 128px;
+  max-width: 132px;
   text-align: right;
 }
 
@@ -210,17 +358,26 @@ h4 {
   font-size: 13px;
 }
 
-// (toujours en vue : la liste défile dessous, la question jamais hors de l'écran)
-.foot {
-  position: sticky;
-  bottom: -14px;
-  z-index: 1;
-  margin: 0 -14px -14px;
-  background: #0f2234;
+// ---- Le pied : la fiche, la question, où aller ----
 
-  &:not(:empty) > * {
-    margin: 10px 14px 14px;
+.foot {
+  flex: none;
+
+  &:empty {
+    display: none;
   }
+}
+
+.sheet {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  // (d'une vignette à l'autre, la grille ne saute pas)
+  min-height: 92px;
+  padding: 10px;
+  border: 1px solid $rr-line;
+  border-radius: 8px;
+  background: #0b1826;
 }
 
 .ask {
@@ -247,11 +404,135 @@ h4 {
   align-items: center;
   gap: 8px;
   margin: 0;
+  font-size: 13px;
   font-weight: 800;
   color: $rr-green;
 
   app-icon {
+    flex: none;
     width: 18px;
     height: 18px;
+  }
+}
+
+// ---- Des colonnes plus étroites ----
+
+@media (max-width: 1280px) {
+  h3 {
+    font-size: 18px;
+  }
+  .tiles {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media #{$narrow} {
+  .shop {
+    gap: 8px;
+    padding: 10px;
+  }
+  h3 {
+    font-size: 16px;
+  }
+  .aisles {
+    gap: 2px;
+
+    // (chacun la largeur de son nom : aucun n'est coupé)
+    button {
+      flex: 1 1 auto;
+      padding: 4px 1px;
+      font-size: 10px;
+    }
+  }
+  .tiles {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+}
+
+// Un téléphone couché : le titre laisse sa place aux rayons, la fiche à côté de la grille
+@media #{$landscape} {
+  .shop {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 8px;
+  }
+  h3 {
+    display: none;
+  }
+  header {
+    grid-row: 1;
+    grid-column: 2;
+    gap: 8px;
+  }
+  .long {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .short {
+    display: inline;
+  }
+  .aisles {
+    grid-row: 1;
+    grid-column: 1;
+    gap: 2px;
+    padding: 2px;
+
+    // (chacun la largeur de son nom : aucun n'est coupé)
+    button {
+      flex: 1 1 auto;
+      min-height: 40px;
+      padding: 2px;
+      font-size: 10px;
+    }
+  }
+  .stock,
+  .foot {
+    grid-column: 1 / -1;
+  }
+  .tiles {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .with-tiles {
+    // (les rayons débordent au-dessus de la fiche, jusqu'aux pièces)
+    grid-template-columns: minmax(0, 1fr) 48px 122px;
+    grid-template-rows: auto minmax(0, 1fr);
+
+    header {
+      grid-column: 3;
+      justify-content: flex-end;
+    }
+    .aisles {
+      grid-column: 1 / 3;
+    }
+    .stock {
+      grid-row: 2;
+      grid-column: 1;
+    }
+    .foot {
+      grid-row: 2;
+      grid-column: 2 / 4;
+      overflow: auto;
+    }
+    .sheet {
+      flex-direction: column;
+      align-items: stretch;
+      box-sizing: border-box;
+      min-height: 100%;
+    }
+    .deal {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      max-width: none;
+      text-align: left;
+    }
   }
 }

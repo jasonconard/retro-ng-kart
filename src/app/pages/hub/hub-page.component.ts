@@ -46,8 +46,7 @@ import { DeepNewsService } from "../../engine/hub/deep/deep-news.service";
 import { HubMapService } from "./hub-map/hub-map.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { VehicleShopService } from "../../menu/vehicle-shop.service";
-import { GARAGE_KEEPER } from "../../engine/hub/village/village-folk";
-import { FIELD_GARAGES } from "../../engine/hub/village/zone-folk";
+import { shopZone } from "../../engine/hub/village/zone-merchants";
 import { HubPauseComponent, PauseTabId } from "./hub-pause/hub-pause.component";
 import { RacePauseComponent } from "./race-pause/race-pause.component";
 import { PilotTagsComponent } from "../../shared/pilot-tags/pilot-tags.component";
@@ -340,9 +339,7 @@ export class HubPageComponent implements OnDestroy {
   readonly atGarage = computed(
     () =>
       !!this.hub.talk()?.on &&
-      [GARAGE_KEEPER, ...FIELD_GARAGES].includes(
-        this.hub.talk()?.npc.id ?? ""
-      ) &&
+      !!shopZone(this.hub.talk()?.npc.id) &&
       !this.hub.raceHud() &&
       !this.entrance() &&
       !this.challenges.nearby() &&
@@ -1467,12 +1464,13 @@ export class HubPageComponent implements OnDestroy {
     }
   }
 
-  /** The garage's shop, in the pause's Garage tab */
+  /** The garage's shop, in the pause's Garage tab, on the merchant's zone's own goods */
   openShop() {
+    const zone = shopZone(this.hub.talk()?.npc.id);
     this.openPause(true, "garage");
     // (the pause may refuse to open: a race launching…)
     if (this.pauseOpen()) {
-      this.shop.open.set(true);
+      this.shop.openAt(zone);
     }
   }
 

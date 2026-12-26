@@ -24,8 +24,10 @@ import { HubRaceHud } from "../../engine/hub/race/hub-race";
 import { RaceResult } from "../../engine/models/raceResult";
 import { IslandSite } from "../../engine/hub/island";
 import { HubTalkShown } from "../../engine/hub/hub-talk";
+import { VehicleShopService } from "../../menu/vehicle-shop.service";
 import { GARAGE_KEEPER } from "../../engine/hub/village/village-folk";
 import { FIELD_GARAGES } from "../../engine/hub/village/zone-folk";
+import { SHOP_KEEPERS } from "../../engine/hub/village/zone-merchants";
 import { of } from "rxjs";
 import { ControlsKey } from "../../engine/enums/controls";
 import { ControlsService } from "../../engine/services/controls.service";
@@ -348,6 +350,16 @@ describe("HubPageComponent: the pause menu", () => {
     };
     for (const id of [GARAGE_KEEPER, ...FIELD_GARAGES]) {
       expect(near(id), id).toBe(true);
+    }
+    // (les marchands des zones aussi, chacun sur ses spécialités)
+    const shop = TestBed.inject(VehicleShopService);
+    for (const [id, zone] of SHOP_KEEPERS) {
+      expect(near(id), id).toBe(true);
+      page.openShop();
+      expect(shop.open(), id).toBe(true);
+      expect(shop.zone(), id).toBe(zone);
+      page.resume();
+      shop.open.set(false);
     }
     expect(near("indice-desert")).toBe(false);
     hub.talk.set(null);

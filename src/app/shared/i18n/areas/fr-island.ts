@@ -89,6 +89,7 @@ export const FR_ISLAND = {
   "island.map.kind.sky": "Île du ciel",
   "island.map.kind.deep": "Passage sous-marin",
   "island.map.kind.museum": "Musée",
+  "island.map.kind.shop": "Marchands",
   "island.map.filter.todo": "Défis à faire",
   "island.map.filter.won": "Défis réussis",
   "island.map.filter.circuit": "Circuits",

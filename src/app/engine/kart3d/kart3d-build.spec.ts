@@ -7,7 +7,7 @@ import {
 } from "three/webgpu";
 import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DEFAULT_EFFECTS } from "../../menu/menu-state.service";
-import { VEHICLES } from "../../menu/catalog";
+import { TYRES, VEHICLES } from "../../menu/catalog";
 import { OUTFITS } from "../../menu/outfits";
 import { node } from "../ai/testing/circuit-files";
 import { PILOT_LOOKS } from "./kart3d-looks";
@@ -71,7 +71,7 @@ describe("Kart3d monté", () => {
   it.each(VEHICLES.map((v) => v.id).filter((id) => id !== "traineau"))(
     "%s : ses roues touchent le sol",
     async (id) => {
-      for (const wheel of ["slick", "classique", "tout-terrain"]) {
+      for (const wheel of TYRES.flatMap(({ model }) => model ?? [])) {
         const kart = await build(id, wheel);
         for (const { pivot, r } of inner(kart).wheels) {
           const box = new Box3().setFromObject(pivot, true);

@@ -10,11 +10,10 @@ import {
   output,
   signal,
 } from "@angular/core";
-import { GaragePart, STATS } from "../../menu/catalog";
-import { PARTS_EN } from "../../menu/catalog-en";
-import { MenuStateService } from "../../menu/menu-state.service";
+import { NgTemplateOutlet } from "@angular/common";
 import { IconComponent } from "../../menu/ui/icon.component";
-import { OfferState } from "../../menu/vehicle-shop";
+import { ShopAislesService } from "../../menu/shop-aisles.service";
+import { AisleId, ItemKind, ShopItem, StatChip } from "../../menu/shop-items";
 import { VehicleShopService } from "../../menu/vehicle-shop.service";
 import {
   I18nService,
@@ -23,73 +22,64 @@ import {
 } from "../../shared/i18n/i18n.service";
 import { MenuSfxService } from "../../shared/services/menu-sfx.service";
 
-/** Ce qu'une ligne montre d'un véhicule : son nom, son texte, ses écarts */
-export interface PartText {
-  name: string;
-  description: string;
-  chips: { text: string; plus: boolean }[];
+/** Ce que fait Entrée (ou le bouton) sur un article ; null : rien */
+export type ShopAct = "buy" | "take" | "wear" | "undress";
+
+export function actOf(item: ShopItem | undefined): ShopAct | null {
+  if (item?.state === "buy") {
+    return "buy";
+  }
+  if (item?.state !== "owned" || item.kind === "color") {
+    return null;
+  }
+  if (item.taken) {
+    return item.kind === "vehicle" ? null : "undress";
+  }
+  return item.kind === "outfit" ? "wear" : "take";
 }
 
-/** Une ligne de la boutique : un véhicule, ou une couleur d'effets (`color`) */
-interface ShopLine extends PartText {
-  id: string;
-  icon: string;
-  color: string | null;
-  state: OfferState;
-  missing: number;
-  price: number;
-  taken: boolean;
-  boss: string;
-  /** Un exploit : ce qu'il faut (court), où aller */
-  goal: string;
-  way: string;
-}
-
-/** Le texte d'une pièce du garage dans la langue du jeu, ses écarts nommés */
-export function partText(part: GaragePart, i18n: I18nService): PartText {
-  const en = i18n.language() === "en" ? PARTS_EN[part.id] : undefined;
-  return {
-    name: en?.name ?? part.name,
-    description: en?.description ?? part.description,
-    chips: STATS.filter(({ key }) => part.deltas[key]).map(({ key }) => {
-      const delta = part.deltas[key]!;
-      const sign = delta > 0 ? "+" : "−";
-      return {
-        text: `${i18n.t(`stat.${key}` as TextKey)} ${sign}${Math.abs(delta)}`,
-        plus: delta > 0,
-      };
-    }),
-  };
+/** Ce que dit le bouton (et l'aide des touches) pour ce geste */
+export function actText(act: ShopAct, kind: ItemKind): TextKey {
+  if (act === "undress" && kind !== "outfit") {
+    return kind === "paint" ? "garage2.paint.undress" : "garage2.part.undress";
+  }
+  return `garage2.shop.${act}`;
 }
 
 /**
- * La boutique des véhicules, sur le côté du garage : le véhicule de la ligne tourne sur
- * le podium ; sous eux, les couleurs des effets (le pilote les porte). Les flèches choisissent, Entrée achète (une question d'abord) ou prend
- * celui qu'on a, Échap ferme.
+ * La boutique, sur le côté du garage : ses rayons en onglets (shop-aisles.service.ts),
+ * l'article choisi montré sur le podium. Un rayon est une liste (véhicules, couleurs) ou
+ * une grille de vignettes avec la fiche de celle choisie au pied (tenues, peintures).
+ * Les flèches choisissent, Tab (LB / RB) change de rayon, Entrée achète (une question d'abord),
+ * prend, porte ou enlève, Échap ferme.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-vehicle-shop",
   templateUrl: "./vehicle-shop.component.html",
   styleUrls: ["./vehicle-shop.component.scss"],
-  imports: [IconComponent, TranslatePipe],
+  imports: [IconComponent, NgTemplateOutlet, TranslatePipe],
 })
 export class VehicleShopComponent {
   readonly shop = inject(VehicleShopService);
-  private readonly state = inject(MenuStateService);
+  private readonly stock = inject(ShopAislesService);
   private readonly i18n = inject(I18nService);
   private readonly sfx = inject(MenuSfxService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
     // (une longue liste sur un petit écran : la ligne choisie reste visible)
-    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const host = this.host.nativeElement;
     afterRenderEffect(() => {
       this.picked();
-      host.querySelector(".offer.on")?.scrollIntoView?.({ block: "nearest" });
+      this.aisleId();
+      host.querySelector(".offer.on, .tile.on")?.scrollIntoView?.({
+        block: "nearest",
+      });
     });
   }
 
-  /** Le véhicule regardé (celui du podium) */
+  /** L'article regardé (celui du podium) */
   readonly picked = model.required<string>();
   readonly closed = output<void>();
 
@@ -100,69 +90,68 @@ export class VehicleShopComponent {
   });
   readonly bought = signal<string | null>(null);
 
-  /** Les véhicules, puis les couleurs des effets */
-  readonly lines = computed<ShopLine[]>(() => [
-    ...this.shop.offers().map((offer) => ({
-      ...partText(offer.part, this.i18n),
-      id: offer.part.id,
-      icon: offer.part.icon,
-      color: null,
-      state: offer.state,
-      missing: offer.missing,
-      price: offer.part.price ?? 0,
-      taken: offer.part.id === this.state.vehicle().id,
-      boss: this.bossName(offer.part),
-      goal: this.english
-        ? (offer.part.feat?.goalEn ?? "")
-        : (offer.part.feat?.goal ?? ""),
-      way: this.english
-        ? (offer.part.feat?.wayEn ?? "")
-        : (offer.part.feat?.way ?? ""),
-    })),
-    ...this.shop.colors().map(({ color, state, missing }) => ({
-      id: color.id,
-      name: this.i18n.language() === "en" ? color.nameEn : color.name,
-      description: this.i18n.t("garage2.shop.colorText"),
-      chips: [],
-      icon: "palette",
-      color: color.color,
-      state,
-      missing,
-      price: color.price,
-      taken: false,
-      boss: "",
-      goal: "",
-      way: "",
-    })),
-  ]);
-  /** La première couleur : son titre au-dessus */
-  readonly firstColor = computed(
-    () => this.lines().find((line) => line.color)?.id
+  readonly aisles = this.stock.aisles;
+  /** Le rayon de l'article regardé */
+  readonly aisleId = linkedSignal<string, AisleId>({
+    source: this.picked,
+    computation: (id, previous) => this.stock.aisleOf(id, previous?.value),
+  });
+  readonly aisle = computed(
+    () =>
+      this.aisles().find((aisle) => aisle.id === this.aisleId()) ??
+      this.aisles()[0]
   );
   readonly index = computed(() =>
     Math.max(
       0,
-      this.lines().findIndex((line) => line.id === this.picked())
+      this.aisle().items.findIndex((item) => item.id === this.picked())
     )
   );
-  readonly line = computed(() => this.lines()[this.index()]);
+  readonly item = computed(() => this.aisle().items[this.index()]);
+  readonly act = computed(() => actOf(this.item()));
+  readonly actOf = actOf;
+  readonly actText = actText;
 
   number(n: number): string {
     return n.toLocaleString(this.i18n.language() === "en" ? "en-GB" : "fr-FR");
   }
 
-  /** Le bouton de la ligne (ou Entrée) : la question, puis l'achat ; ou le prendre */
-  act(id = this.line().id) {
+  /** « Vitesse +1 » */
+  chip({ key, delta }: StatChip): string {
+    const sign = delta > 0 ? "+" : "−";
+    return `${this.i18n.t(`stat.${key}` as TextKey)} ${sign}${Math.abs(delta)}`;
+  }
+
+  /** Un rayon ouvert : ce qu'il montre d'abord */
+  open(id: AisleId) {
+    if (id !== this.aisleId()) {
+      this.aisleId.set(id);
+      this.picked.set(this.stock.firstOf(id));
+      // (un article à deux endroits : ce rayon-ci)
+      this.aisleId.set(id);
+    }
+  }
+
+  /** Le bouton de l'article (ou Entrée) : la question, puis l'achat ; ou le prendre */
+  press(id = this.item().id) {
     this.picked.set(id);
-    const line = this.line();
-    if (line.state === "owned" && !line.color) {
-      this.state.setLoadout({ vehicle: id });
-      this.sfx.play("confirm");
-    } else if (line.state === "buy") {
-      this.bought.set(null);
-      this.asking.set(true);
-    } else {
-      this.sfx.play("back");
+    switch (this.act()) {
+      case "buy":
+        this.bought.set(null);
+        this.asking.set(true);
+        return;
+      case "take":
+      case "wear":
+        this.stock.take(id);
+        this.sfx.play("confirm");
+        return;
+      case "undress":
+        this.bought.set(null);
+        this.stock.undress(id);
+        this.sfx.play("confirm");
+        return;
+      default:
+        this.sfx.play("back");
     }
   }
 
@@ -171,7 +160,7 @@ export class VehicleShopComponent {
       return;
     }
     this.asking.set(false);
-    if (this.shop.buy(this.picked())) {
+    if (this.stock.buy(this.picked())) {
       this.bought.set(this.picked());
       this.sfx.play("confirm");
     }
@@ -183,43 +172,71 @@ export class VehicleShopComponent {
 
   /** Le clavier (la manette par lui) : tout est à la boutique tant qu'elle est là */
   onKey(event: KeyboardEvent): boolean {
-    const last = this.lines().length - 1;
-    switch (event.key) {
-      case "ArrowUp":
-      case "ArrowDown": {
-        const step = event.key === "ArrowUp" ? -1 : 1;
-        const next = Math.min(last, Math.max(0, this.index() + step));
-        this.picked.set(this.lines()[next].id);
-        break;
+    const { key } = event;
+    if (key === "Tab") {
+      if (!this.asking()) {
+        this.turn(event.shiftKey ? -1 : 1);
       }
-      case "Enter":
-      case " ":
-        // (la touche gardée : une question ne se répond pas toute seule)
-        if (event.repeat) {
-          break;
-        }
+    } else if (key.startsWith("Arrow")) {
+      this.move(key);
+    } else if (key === "Enter" || key === " ") {
+      // (la touche gardée : une question ne se répond pas toute seule)
+      if (!event.repeat) {
         if (this.asking()) {
           this.confirm();
         } else {
-          this.act();
+          this.press();
         }
-        break;
-      case "Escape":
-        if (this.asking()) {
-          this.cancel();
-        } else {
-          this.closed.emit();
-        }
-        break;
+      }
+    } else if (key === "Escape") {
+      if (this.asking()) {
+        this.cancel();
+      } else {
+        this.closed.emit();
+      }
     }
     return true;
   }
 
-  private bossName(part: GaragePart): string {
-    return (this.english ? part.boss?.nameEn : part.boss?.name) ?? "";
+  /** Le rayon suivant ou précédent, en boucle */
+  private turn(step: 1 | -1) {
+    const list = this.aisles();
+    const at = list.findIndex((aisle) => aisle.id === this.aisleId());
+    this.open(list[(at + step + list.length) % list.length].id);
   }
 
-  private get english(): boolean {
-    return this.i18n.language() === "en";
+  /** Les flèches : une ligne ; dans une grille, une vignette ou une rangée */
+  private move(key: string) {
+    const { items, tiles } = this.aisle();
+    const back = key === "ArrowUp" || key === "ArrowLeft";
+    const along = key === "ArrowLeft" || key === "ArrowRight";
+    if (along && !tiles) {
+      return;
+    }
+    const last = items.length - 1;
+    const step = tiles && !along ? this.columns() : 1;
+    let next = this.index() + (back ? -step : step);
+    if (next > last && !along) {
+      // (la dernière rangée, moins longue : sa dernière vignette)
+      const row = (k: number) => Math.floor(k / step);
+      next = row(last) > row(this.index()) ? last : this.index();
+    }
+    if (next >= 0 && next <= last) {
+      this.picked.set(items[next].id);
+    }
+  }
+
+  /** Les colonnes de la grille, comme elle est mise en page */
+  private columns(): number {
+    const grid = this.host.nativeElement.querySelector(".tiles");
+    const template = grid ? getComputedStyle(grid).gridTemplateColumns : "";
+    // (pas encore mise en page : « repeat(5, 1fr) »)
+    const repeat = /repeat\((\d+)/.exec(template);
+    return Math.max(
+      1,
+      repeat
+        ? Number(repeat[1])
+        : template.split(" ").filter(Boolean).length || 5
+    );
   }
 }
