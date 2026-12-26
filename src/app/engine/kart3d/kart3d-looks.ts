@@ -127,10 +127,14 @@ export function portraitUrl(id: string): string {
  * de triangles : design/vehicles/blender/build_pilots.py), pour les petits appareils
  */
 export const LIGHT_PILOTS: ReadonlySet<string> = new Set([
+  "capitaine-fantome",
   "captain-bolt",
   "chef-pepper",
   "dark-bald",
+  "dj-neon",
+  "hat-trick",
   "luna-star",
+  "ninja-drift",
   "nonna-nitro",
   "turbo-tina",
 ]);

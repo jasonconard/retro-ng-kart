@@ -9,36 +9,27 @@ M = colours(ID, {
     "skin": "#f0cdb4", "hair": "#c4622a", "gold": "#f0bc38", "eye": "#1c1420", "white": "#ffffff",
     "mouth": "#a8505a", "cheek": "#f0a8a0", "glove": "#ffffff", "card": "#fff8e6", "heart": "#e0263c",
     "back": "#d8283c", "deep": "#a3162e", "sleeve": "#6a35a0", "slash": "#ffcf45", "hose": "#4a2470",
-    "shoe": "#a3162e", "black": "#26222e",
+    "shoe": "#a3162e", "black": "#26222e", "line": "#d49070", "iris": "#74431f",
 })
 M["hat"], M["band"] = M["black"], M["heart"]
 V, E, J = humanoid(w=1.05, h=1.08, belly=1.0, chest=1.05)
-body = skin_body(NAME, V, E, col, sub=2, decimate=0.36)
+short_neck(V, J, 0.665, 0.066)
+original("hat_trick.py", "# ---- the body", "# its colours")
 
 
 def zone(x, y, z):
-    if is_arm(x, y, z, 1.1):
-        return "glove" if arm_at(x, y, z)[0] > 1.95 else "sleeve"
-    if y > 0.6:
+    if y > 0.59:
         return "skin"
-    if y < 0.06 and z > 0.36:
-        return "shoe"
-    if y < 0.17:
-        return "slash" if 0.23 < z < 0.26 else "hose"
-    if z > 0.0:
-        return "card"
-    if y < 0.2 or y > 0.56 or abs(x) > 0.145:
-        return "card"
-    return "back"
+    if y < 0.12:
+        return "hose"
+    return "back" if z < 0 and 0.2 < y < 0.52 and abs(x) < 0.115 else "card"
 
 
-cuts(body, ys=(0.17, 0.6))
-cuts(body, zs=(0.0,), where=lambda x, y, z: y > 0.16)
-cuts(body, ys=(0.06,), where=lambda x, y, z: z > 0.3)
-cuts(body, zs=(0.23, 0.26), where=lambda x, y, z: y < 0.17)
-cuts(body, xs=(-0.145, 0.145), ys=(0.2, 0.56), where=lambda x, y, z: z < 0.02 and 0.16 < y < 0.6 and not is_arm(x, y, z, 1.1))
-arm_cuts(body, (1.95,), 1.1)
-paint(body, {k: M[k] for k in ("card", "back", "sleeve", "slash", "hose", "shoe", "glove", "skin")}, zone)
+body = T.build(NAME, col, {"card": M["card"]}, lambda y, a: "card", YS)
+cuts(body, ys=(0.2, 0.52), xs=(-0.115, 0.115), where=lambda x, y, z: z < 0 and 0.17 < y < 0.55)
+paint(body, {k: M[k] for k in ("card", "back", "hose", "skin")}, zone)
+torso_panel(T, "hem", M["card"], col, 0, 360, 0.09, 0.18, 0.016, na=24, ny=4, edge=0.1)
+torso_panel(T, "hemEdge", M["gold"], col, 0, 360, 0.08, 0.1, 0.019, na=24, ny=2)
 on = tree(body)
 # devant : le grand cœur, l'indice « V » et son petit cœur dans les coins ; un galon d'or
 decal(on, heart(0.092)[::-1], g(0, 0.36, 0.2), (0, -1, 0), M["heart"], lift=0.007)
@@ -54,18 +45,21 @@ decal(on, heart(0.048)[::-1], g(0, 0.388, -0.18), (0, 1, 0), M["card"], lift=0.0
 for sx in (-1, 1):
     for sy in (-1, 1):
         decal(on, dia(0.021, 0.03), g(sx * 0.108, 0.385 + sy * 0.125, -0.17), (sx * 0.4, 1, 0), M["slash"], lift=0.007)
-cp("belt", torus(0.176, 0.021, 20, 5), M["gold"], g(0, 0.185, 0.012), "spine", scale=(1.02, 0.88, 1.1))
-cp("buckle", plate(heart(0.045), 0.02), M["heart"], g(0, 0.188, 0.182), "spine", smooth=False)
-# les manches : deux ballons à crevés d'or, un poignet de dentelle
+torso_panel(T, "belt", M["gold"], col, 0, 360, 0.165, 0.205, 0.02, na=24, ny=3)
+cp("buckle", plate(heart(0.045), 0.02), M["heart"], T.at(0.186, 0, 0.026), "spine", smooth=False)
+# les manches : deux ballons à crevés d'or, un poignet de dentelle ; des chausses, des souliers
 for s in (-1, 1):
-    a, b, w = joint("shoulder", s), joint("elbow", s), joint("wrist", s)
-    puff = aim(cp("puff", sphere(0.096, 14, 9), M["sleeve"], a.lerp(b, 0.28), "upperarm." + side(s), scale=(1, 1, 0.98)), a - b)
-    puff.data.materials.append(M["slash"])
-    for p in puff.data.polygons:
-        if int((math.atan2(p.center.y, p.center.x) / math.pi + 1) * 7) % 3 == 0 and abs(p.center.z) < 0.08:
-            p.material_index = 1
-    aim(cp("puffBand", torus(0.066, 0.016, 12, 5), M["gold"], a.lerp(b, 0.72), "upperarm." + side(s)), a - b)
-    thick(on_arm("lace", rev([(0.045, 0.0), (0.075, -0.03)], 12, wave=lambda q, i: ((0.008 if round(q / (2 * math.pi) * 12) % 2 else -0.004) * i, 0)), M["card"], 1.82, s), 0.01, 0)
+    arm(s, J, col, {k: M[k] for k in ("sleeve", "slash", "gold")},
+        [(-0.6, 0.05), (-0.25, 0.08), (0.1, 0.1), (0.4, 0.099), (0.7, 0.07), (0.716, 0.062), (0.84, 0.062), (0.85, 0.053), (1.2, 0.053), (1.6, 0.048), (1.8, 0.044), (2.1, 0.028)],
+        ring_steps(0.71, 0.845, extra=(-0.6, -0.35, -0.15, 0.1, 0.3, 0.5, 1.0, 1.15, 1.5, 1.8, 2.1)),
+        lambda t, a: "gold" if 0.71 < t < 0.845 else "slash" if t < 0.71 and int(a // 36) % 3 == 0 else "sleeve")
+    hand(s, J, col, M["glove"], k=1.0)
+    thick(on_arm("lace", rev([(0.045, 0.0), (0.075, -0.03)], 12, wave=lambda q, i: ((0.008 if round(q / (2 * math.pi) * 12) % 2 else -0.004) * i, 0)), M["card"], 1.8, s), 0.01, 0)
+    leg(s, J, col, {k: M[k] for k in ("hose", "slash", "heart")},
+        [(-0.5, 0.07), (0.0, 0.096), (0.45, 0.096), (0.8, 0.075), (0.816, 0.066), (0.92, 0.066), (0.93, 0.06), (1.5, 0.05), (2.05, 0.044)],
+        ring_steps(0.81, 0.925, extra=(-0.5, -0.2, 0.1, 0.45, 0.65, 1.05, 1.2, 1.5, 2.05)),
+        lambda t, a: "slash" if 0.81 < t < 0.925 or (t < 0.81 and int(a // 36) % 3 == 0) else "hose" if t < 0.81 else "heart")
+    shoe(s, J, col, M["shoe"], M["gold"], k=1.0)
 
 # ---- le col : sept cartes en éventail, inclinées vers l'arrière
 C = g(0, 0.585, -0.1)
@@ -92,7 +86,7 @@ for k in range(7):
     sheet(heart(0.03, 5) if k % 2 == 0 else dia(0.026, 0.038), 0.205, -0.0075, "heart" if k % 2 == 0 else "black")
     sheet([(-0.04, -0.064), (0.04, -0.064), (0.04, 0.064), (-0.04, 0.064)], 0.2, 0.0075, "back")
     sheet(dia(0.027, 0.046), 0.2, 0.0095, "card")
-cp("ruff", rev([(0.075, 0.03), (0.1, 0.012), (0.14, 0.02), (0.14, 0.008), (0.095, -0.012)], 20, wave=lambda a, i: (0, (0.014 if round(a / (2 * math.pi) * 20) % 2 else -0.01) if i in (2, 3) else 0)), M["card"], g(0, 0.59, 0.02))
+cp("ruff", rev([(0.075, 0.03), (0.1, 0.012), (0.14, 0.02), (0.14, 0.008), (0.095, -0.012)], 20, wave=lambda a, i: (0, (0.014 if round(a / (2 * math.pi) * 20) % 2 else -0.01) if i in (2, 3) else 0)), M["card"], g(0, 0.578, 0.012))
 
 # les pans de la tunique, qui battent derrière
 spine = [g(0, 0.36, -0.135), g(0, 0.4, -0.25), g(0, 0.36, -0.38), g(0, 0.34, -0.5)]
@@ -135,4 +129,4 @@ for i in range(5):
     p = turn @ Vector((math.sin(a) * 0.17, -math.cos(a) * 0.17, 0.042))
     aim(hp("gem", cyl(0.022, 0.014, 0.014, 6), M["heart"], CR + p), (math.sin(a), -math.cos(a), 0.1))
 
-finish_tenue(chain_bones(spine, parent="spine"))
+finish_tenue(chain_bones(spine, parent="spine"), ready=True)
