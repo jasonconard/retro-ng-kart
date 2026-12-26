@@ -17,6 +17,7 @@ import { TerrainProvider } from "../../terrain/terrain-provider";
 import { CARRY_RELEASE } from "../../world/magnets";
 import { PowerHost, Powers } from "../../world/powers";
 import { DRAFT_BOOST, DRAFT_TICKS } from "../../race/slipstream";
+import { SHADE_PACE, SPLASH_BOOST, STAR_PACE } from "../../race/talents";
 import { Scene } from "three";
 import { HubFeatures, HubFeaturesHost } from "../hub-features";
 import {
@@ -235,6 +236,7 @@ describe("HubRace", () => {
   let input: Actions;
   let carried: [Racer, HubRaceNotice][];
   let bonuses: [Racer, number][];
+  let night: boolean;
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
@@ -255,6 +257,7 @@ describe("HubRace", () => {
     input = {};
     carried = [];
     bonuses = [];
+    night = false;
   });
 
   afterEach(() => {
@@ -296,6 +299,7 @@ describe("HubRace", () => {
         racerService.setBonus(racer, amount, duration);
       },
       playerActions: () => input,
+      starlit: () => night,
       heightAt: (x, y) => terrain.heightAt(x, y),
       ground: (x, y) => terrain.ground(x, y),
       isWater: (x, y) => terrain.isWater(x, y),
@@ -948,6 +952,54 @@ describe("HubRace", () => {
     expect(player.fallStart).toBe(-1);
     expect(onRing(player.x, player.y)).toBe(true);
     expect(carried).toEqual([]);
+  });
+
+  it("Tooney's talent: a spring once back on the road, out of the water (none for the others)", () => {
+    const pond = (x: number, y: number) =>
+      Math.hypot(x - CENTRE, y - CENTRE) < 60;
+    const terrain: TerrainProvider = { ...FLAT, isWater: pond };
+    for (const id of ["tooney", "loki"]) {
+      const race = start(ringCourse(), { ...RULES, opponents: 0 }, terrain);
+      const player = race.player;
+      player.driver = drivers.find((driver) => driver.id === id) as Driver;
+      run(race, COUNTDOWN_DURATION / STEP + 2);
+      bonuses = [];
+      player.lastDryX = CENTRE + 150;
+      player.lastDryY = CENTRE - 30;
+      player.x = player.prevX = CENTRE + 10;
+      player.y = player.prevY = CENTRE;
+      run(race, 2);
+      // (tombé : rien encore)
+      expect(player.fallStart).toBeGreaterThan(0);
+      expect(bonuses).toEqual([]);
+      run(race, 60 * 3);
+      expect(player.fallStart).toBe(-1);
+      expect(bonuses).toEqual(
+        id === "tooney" ? [[player, SPLASH_BOOST.boost]] : []
+      );
+    }
+  });
+
+  it("the talents' pace: a kart by Dark Bald slowed, Luna Star faster in the dark, for all", () => {
+    const race = start(ringCourse(), { ...RULES, opponents: 2 });
+    const [player, near, luna] = race.racers;
+    const as = (id: string) => drivers.find((one) => one.id === id) as Driver;
+    player.driver = as("dark-bald");
+    near.driver = as("loki");
+    luna.driver = as("luna-star");
+    night = true;
+    run(race, COUNTDOWN_DURATION / STEP + 2);
+    // (the two others held by the player, away from it)
+    for (let i = 0; i < 200; i++) {
+      near.x = player.x + 30;
+      near.y = player.y;
+      luna.x = player.x - 200;
+      luna.y = player.y;
+      run(race, 1);
+    }
+    expect(player.aura).toBe(1);
+    expect(near.aura).toBeCloseTo(SHADE_PACE, 2);
+    expect(luna.aura).toBeCloseTo(STAR_PACE, 2);
   });
 
   it("a pause: its clocks wait", () => {

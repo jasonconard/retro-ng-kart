@@ -50,6 +50,7 @@ import {
   type DriveActions,
 } from "../models/racer";
 import { normalizeAngle } from "../ai/ai-driver";
+import { driftCharge } from "../race/talents";
 import { Point } from "../models/point";
 import { Hitbox, hitboxOfImage } from "../world/hitbox";
 import {
@@ -1174,10 +1175,11 @@ export class RacerService {
     return Math.max(hop * size, flip);
   }
 
-  /** Sparks of the drift: charged by drifting long */
+  /** Sparks of the drift: charged by drifting long (Ninja Drift's sooner: talents.ts) */
   public getDriftingFire(racer: Racer, currentTime: number): DriftFire {
     if (racer.status === RacerStatus.drifting) {
-      const driftingDuration = currentTime - racer.driftingTime;
+      const driftingDuration =
+        (currentTime - racer.driftingTime) / driftCharge(racer);
       if (driftingDuration > DRIFT_RED_TIME) {
         return DriftFire.red;
       } else if (driftingDuration > DRIFT_BLUE_TIME) {

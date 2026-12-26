@@ -1284,7 +1284,10 @@ export const TYRES: GaragePart[] = [
   },
 ];
 
-/** Each driver's passive talent (no effect yet: placeholders) */
+/**
+ * Each driver's talent, as the garage tells it: a small helping hand, for everybody (the
+ * player, the friends online, the computer's karts). Its rules: engine/race/talents.ts
+ */
 export const TALENTS: Record<string, { name: string; description: string }> = {
   "dark-bald": {
     name: "Côté obscur",
@@ -1296,44 +1299,51 @@ export const TALENTS: Record<string, { name: string; description: string }> = {
   },
   tooney: {
     name: "Rebond toon",
-    description: "Repart plus vite après une chute dans l'eau.",
+    description:
+      "Repart plus vite après une chute, dans l'eau ou dans le vide.",
   },
   "hat-trick": {
     name: "Tour de passe-passe",
-    description: "Garde un objet en réserve dans son chapeau.",
+    description: "L'objet utilisé lui reste parfois dans la main.",
   },
   "turbo-tina": {
     name: "Départ canon",
-    description: "Meilleur départ au feu vert.",
+    description: "Un petit turbo au départ, et des départs réussis plus longs.",
   },
   "captain-bolt": {
     name: "Paratonnerre",
-    description: "Insensible aux éclairs.",
+    description: "Insensible aux éclairs de la Foudre de guerre.",
   },
   "nonna-nitro": {
     name: "Recette secrète",
-    description: "Les objets de soin durent plus longtemps.",
+    description: "Son bouclier la protège plus longtemps.",
   },
   "rex-rumble": {
     name: "Rugissement",
-    description: "Écarte les karts légers.",
+    description: "Écarte plus fort les karts plus légers.",
   },
-  "ninja-drift": { name: "Ombre", description: "Mini-turbos plus rapides." },
+  "ninja-drift": {
+    name: "Ombre",
+    description: "Ses mini-turbos chargent plus vite.",
+  },
   "chef-pepper": {
     name: "Piment",
-    description: "Boost plus long après un objet.",
+    description: "Les boosts de ses objets durent plus longtemps.",
   },
-  "luna-star": { name: "Étoile filante", description: "Plus rapide la nuit." },
+  "luna-star": {
+    name: "Étoile filante",
+    description: "Plus rapide la nuit et partout où le soleil n'entre pas.",
+  },
   "punk-fox": {
     name: "Riff",
     description: "Récupère plus vite après un tête-à-queue.",
   },
-  // (celui-ci agit : engine/hub/progression/spectral.ts, lanternReach)
+  // (engine/hub/progression/spectral.ts, lanternReach)
   "capitaine-fantome": {
     name: "Œil de brume",
     description: "Sa lanterne spectrale éclaire presque deux fois plus loin.",
   },
-  // (celui-ci aussi : engine/race/start-gauge.ts, greenCalm)
+  // (engine/race/start-gauge.ts, greenCalm)
   "dj-neon": {
     name: "Dans le tempo",
     description: "Sa jauge de départ s'attarde dans le vert.",

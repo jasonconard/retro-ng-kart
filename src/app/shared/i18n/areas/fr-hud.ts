@@ -36,6 +36,7 @@ export const FR_HUD = {
     "Abandonner : retour au menu, la course ne compte pas.",
   "hud.race.lookBack": "Regarder derrière",
   "hud.race.item": "Objet",
+  "hud.race.itemKept": "Gardé !",
   "hud.race.brake": "Frein",
   "hud.race.brakeKey": "FREIN",
   "hud.race.jump": "Saut et dérapage",

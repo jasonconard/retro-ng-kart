@@ -6,6 +6,7 @@
  * ms for the times. Every trap runs in a loop of `period` ms, shifted by `phase`: the
  * same race time gives the same state (fair, predictable).
  */
+import { spinShare } from "../race/talents";
 import type { CastleTrap } from "./castle-trap";
 import type { LavaTrap } from "./lava-trap";
 
@@ -183,6 +184,8 @@ export interface HitKart {
   spinUntil: number;
   safeUntil: number;
   accelerationLevel: number;
+  /** Its driver (Punk Fox gets over it sooner: race/talents.ts) */
+  driver?: { id?: string } | null;
 }
 
 /**
@@ -197,7 +200,7 @@ export function spinKart(
   if (racer.fallStart >= 0 || racer.safeUntil > now) {
     return false;
   }
-  racer.spinUntil = now + spin;
+  racer.spinUntil = now + spin * spinShare(racer);
   racer.safeUntil = racer.spinUntil + HIT_SAFE;
   racer.accelerationLevel *= HIT_SPEED;
   return true;

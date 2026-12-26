@@ -173,6 +173,7 @@ export function topSpeed(racer: Racer): number {
       (racer.ai?.stretch ?? 1) *
       (racer.paint ?? 1) *
       (racer.surge ?? 1) *
+      (racer.aura ?? 1) *
       // (rapetissé : le circuit miniature)
       (racer.size === undefined ? 1 : shrunkPace(racer.size))) /
     racer.difficulty
@@ -203,6 +204,7 @@ export function powerSound(kind: PowerSoundKind): ItemSoundKind | null {
 export function clearItems(racer: Racer) {
   racer.power = null;
   racer.powerUses = 0;
+  racer.powerKept = false;
   racer.powerRollUntil = -1;
   racer.powerUseAt = -1;
   racer.shieldUntil = -1;

@@ -430,7 +430,8 @@ export class HubDeep {
       this.motion,
       diveKeys(actions, this.keys),
       this.water,
-      deepTop(player.difficulty)
+      // (Luna Star y file un peu plus vite : race/talents.ts)
+      deepTop(player.difficulty) * (player.aura ?? 1)
     );
     if (event) {
       this.tell({ kind: event });

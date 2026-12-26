@@ -103,31 +103,40 @@ export const TALENTS_EN: Record<string, { name: string; description: string }> =
     loki: { name: "Viking heart", description: "Takes hits better." },
     tooney: {
       name: "Toon bounce",
-      description: "Gets going faster after falling in the water.",
+      description: "Gets going faster after a fall, in the water or the void.",
     },
     "hat-trick": {
       name: "Sleight of hand",
-      description: "Keeps a spare item in his hat.",
+      description: "A used item sometimes stays in hand.",
     },
     "turbo-tina": {
       name: "Cannon start",
-      description: "Better start on the green light.",
+      description: "A little turbo at the start, longer ones for a good start.",
     },
     "captain-bolt": {
       name: "Lightning rod",
-      description: "Unharmed by lightning.",
+      description: "Unharmed by the Lightning Strike's bolts.",
     },
     "nonna-nitro": {
       name: "Secret recipe",
-      description: "Healing items last longer.",
+      description: "Her shield protects her longer.",
     },
-    "rex-rumble": { name: "Roar", description: "Pushes light karts aside." },
-    "ninja-drift": { name: "Shadow", description: "Faster mini-turbos." },
+    "rex-rumble": {
+      name: "Roar",
+      description: "Pushes lighter karts aside harder.",
+    },
+    "ninja-drift": {
+      name: "Shadow",
+      description: "Mini-turbos charge faster.",
+    },
     "chef-pepper": {
       name: "Chili",
-      description: "Longer boost after an item.",
+      description: "Boosts from items last longer.",
     },
-    "luna-star": { name: "Shooting star", description: "Faster at night." },
+    "luna-star": {
+      name: "Shooting star",
+      description: "Faster at night, and wherever the sun can't reach.",
+    },
     "punk-fox": {
       name: "Riff",
       description: "Recovers faster after a spin.",
