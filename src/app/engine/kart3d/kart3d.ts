@@ -88,6 +88,8 @@ export interface Kart3dLook {
   legend?: boolean;
   /** Les roues runiques (kart-runes.ts) */
   runes?: boolean;
+  /** Le modèle de sa tenue (menu/outfits.ts), à la place de celui du pilote */
+  outfit?: string;
   effects: {
     flame: { on: boolean; color: string };
     neon: { on: boolean; color: string };
@@ -109,6 +111,12 @@ function loadModel(name: string): Promise<GLTF | null> {
     );
   }
   return gltfs.get(name);
+}
+
+/** Le pilote dans sa tenue ; sans tenue, ou son fichier absent : l'original */
+async function loadPilot(look: Kart3dLook): Promise<GLTF | null> {
+  const dressed = look.outfit ? await loadModel(look.outfit) : null;
+  return dressed ?? loadModel(look.driver);
 }
 
 function loadEmblem(id: string): Promise<Texture | null> {
@@ -840,7 +848,7 @@ export class Kart3d {
       loadModel(look.vehicle),
       loadModel("wheel-" + look.wheel),
       look.accessory ? loadModel("acc-" + look.accessory) : null,
-      loadModel(look.driver),
+      loadPilot(look),
       loadEmblem(look.sticker ? "rares/" + look.sticker : look.driver),
     ]);
     const wheelGltf = wheel ?? (await loadModel("wheel-classique"));

@@ -297,6 +297,26 @@ describe("online protocol", () => {
     });
   });
 
+  it("carries a player's outfit, leaves out one it can't read, without refusing the player", () => {
+    const hello = (outfit: unknown) =>
+      decode(
+        JSON.stringify({
+          t: "hello",
+          protocol: PROTOCOL,
+          version: "0.1.68",
+          name: "Test1",
+          key: "k1",
+          look: { ...LOOK, outfit },
+        })
+      ) as Extract<MultiMessage, { t: "hello" }>;
+    expect(hello("loki-vacances").look.outfit).toBe("loki-vacances");
+    // (a newer version's: passed on, the original shown: kart3dLookOf)
+    expect(hello("loki-2030").look.outfit).toBe("loki-2030");
+    for (const odd of [undefined, null, "", 3, {}, "x".repeat(41)]) {
+      expect(hello(odd).look).toEqual(LOOK);
+    }
+  });
+
   it("keeps an eruption's message small", () => {
     const b = Array.from(
       { length: ERUPT_BOMBS_MAX },

@@ -16,6 +16,7 @@ import { isSticker } from "../engine/kart3d/stickers";
 import type { KartLook } from "../engine/multi/multi-protocol";
 import { ProgressService } from "./progress.service";
 import { VehicleStoreService } from "./vehicle-store.service";
+import { Outfit, outfitOf } from "./outfits";
 import {
   ARENAS,
   ARENA_DURATIONS,
@@ -65,6 +66,12 @@ export interface Loadout {
   runes?: boolean;
 }
 
+/** Ce qu'un aperçu change : des pièces, un autre pilote, une tenue (null : l'original) */
+export type LookChange = Partial<Loadout> & {
+  driver?: string;
+  outfit?: string | null;
+};
+
 export const DEFAULT_EFFECTS: Effects = {
   flame: { on: true, color: "#3db8ff" },
   neon: { on: false, color: "#ff4fa0" },
@@ -104,6 +111,7 @@ export function decodeEffects(text: string | undefined): Effects {
 export function kart3dLookOf(look: KartLook): Kart3dLook {
   const part = (parts: GaragePart[], id: string) =>
     parts.find((p) => p.id === id);
+  const outfit = outfitOf(look.driver, look.outfit);
   return {
     driver: look.driver,
     vehicle: part(VEHICLES, look.vehicle)?.model ?? VEHICLES[0].model,
@@ -114,6 +122,7 @@ export function kart3dLookOf(look: KartLook): Kart3dLook {
     ...(isSticker(look.sticker) ? { sticker: look.sticker } : {}),
     ...(look.legend ? { legend: true } : {}),
     ...(look.runes ? { runes: true } : {}),
+    ...(outfit ? { outfit: outfit.model } : {}),
   };
 }
 
@@ -197,6 +206,8 @@ interface SavedPlayer {
   /** The garage passed once (the title screen then goes straight to the island) */
   known?: boolean;
   loadouts?: Partial<Record<GameMode, Loadout>>;
+  /** The outfit each driver wears (driver's id → outfit's id; none: the original) */
+  outfits?: Record<string, string>;
 }
 
 /** The player kept in the browser ({} when none or unreadable) */
@@ -247,6 +258,15 @@ function cleanLoadout(saved: unknown): Loadout | null {
   };
 }
 
+/** The saved outfits, without those unknown or of another driver */
+function cleanOutfits(saved: unknown): Record<string, string> {
+  return saved && typeof saved === "object"
+    ? Object.fromEntries(
+        Object.entries(saved).filter(([driver, id]) => outfitOf(driver, id))
+      )
+    : {};
+}
+
 /**
  * Choices made in the menus, kept while the app runs; the cylinder class is also kept
  * in the browser (as the settings), for the island and the races started from it.
@@ -270,6 +290,8 @@ export class MenuStateService {
         .filter(([, loadout]) => loadout)
     )
   );
+  /** The outfit each driver wears, whatever the mode (driver's id → outfit's id) */
+  private readonly outfits = signal(cleanOutfits(this.saved.outfits));
   /** The player passed the garage once: the title screen goes to the island */
   readonly known = signal(
     !!this.saved.known &&
@@ -315,6 +337,8 @@ export class MenuStateService {
       ) ?? VEHICLES[0]
   );
   readonly effects = computed(() => this.loadout().effects);
+  /** The outfit the chosen driver wears (null: the original) */
+  readonly outfit = computed(() => this.outfitWorn(this.driver()?.id));
   readonly deltas = computed(() =>
     sumDeltas([this.gadget(), this.tyres(), this.vehicle()])
   );
@@ -381,6 +405,7 @@ export class MenuStateService {
         driver: this.driver()?.id,
         known: this.known(),
         loadouts: this.loadouts(),
+        outfits: this.outfits(),
       };
       try {
         localStorage.setItem(PLAYER_STORAGE_KEY, JSON.stringify(player));
@@ -406,9 +431,10 @@ export class MenuStateService {
 
   /**
    * The 3D look of the chosen driver with the loadout, changed by `change` (a locked
-   * vehicle too: the garage shows it before it is won)
+   * vehicle too: the garage shows it before it is won; an outfit not bought yet, on
+   * any driver)
    */
-  lookWith(change: Partial<Loadout>): Kart3dLook {
+  lookWith(change: LookChange): Kart3dLook {
     const loadout = {
       ...this.loadout(),
       vehicle: this.vehicle().id,
@@ -416,8 +442,13 @@ export class MenuStateService {
     };
     const part = (parts: GaragePart[], id: string) =>
       parts.find((p) => p.id === id);
+    const driver = change.driver ?? this.driver().id;
+    const outfit =
+      change.outfit === undefined
+        ? this.outfitWorn(driver)
+        : outfitOf(driver, change.outfit);
     return {
-      driver: this.driver().id,
+      driver,
       vehicle: part(VEHICLES, loadout.vehicle)?.model ?? VEHICLES[0].model,
       wheel: part(TYRES, loadout.tyres)?.model ?? "classique",
       accessory: part(this.gadgets(), loadout.gadget)?.model ?? null,
@@ -425,6 +456,7 @@ export class MenuStateService {
       ...(loadout.sticker ? { sticker: loadout.sticker } : {}),
       ...(loadout.legend ? { legend: true } : {}),
       ...(loadout.runes ? { runes: true } : {}),
+      ...(outfit ? { outfit: outfit.model } : {}),
     };
   }
 
@@ -442,6 +474,27 @@ export class MenuStateService {
       ...loadouts,
       [mode]: { ...this.loadout(), ...change },
     }));
+  }
+
+  /** The outfit this driver wears (null: the original) */
+  outfitWorn(driverId: string): Outfit | null {
+    return outfitOf(driverId, this.outfits()[driverId]);
+  }
+
+  /**
+   * This driver puts on this outfit (its id; null: the original again), kept in the
+   * browser. An unknown outfit, or another driver's: nothing changes. Whether it was
+   * bought is not checked here: the shop's job
+   */
+  wearOutfit(driverId: string, id: string | null) {
+    if (id !== null && !outfitOf(driverId, id)) {
+      return;
+    }
+    this.outfits.update((worn) => {
+      const next = { ...worn };
+      delete next[driverId];
+      return id === null ? next : { ...next, [driverId]: id };
+    });
   }
 
   selectDriver(driver: Driver) {

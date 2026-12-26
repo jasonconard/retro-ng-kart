@@ -101,6 +101,8 @@ export interface KartLook {
   legend?: boolean;
   /** Les roues runiques */
   runes?: boolean;
+  /** Sa tenue (menu/outfits.ts ; absente ou inconnue : celle d'origine) */
+  outfit?: string;
 }
 
 /** Where a player is: on the island, in a race, in an arena's game, away (a long pause) */
@@ -520,6 +522,9 @@ function readLook(value: unknown): KartLook | null {
       : {}),
     ...(look.legend === true ? { legend: true } : {}),
     ...(look.runes === true ? { runes: true } : {}),
+    ...(look.outfit && shortText(look.outfit, 40)
+      ? { outfit: look.outfit }
+      : {}),
   };
 }
 
