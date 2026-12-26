@@ -123,14 +123,25 @@ export function kart3dLookOf(look: KartLook): Kart3dLook {
     driver: look.driver,
     vehicle: part(VEHICLES, look.vehicle)?.model ?? VEHICLES[0].model,
     wheel: part(TYRES, look.tyres)?.model ?? "classique",
-    accessory:
-      part([...KART_GADGETS, ...COMBAT_GADGETS], look.gadget)?.model ?? null,
+    ...accessoryOf([...KART_GADGETS, ...COMBAT_GADGETS], look.gadget),
     effects: decodeEffects(look.effects),
     ...(isSticker(look.sticker) ? { sticker: look.sticker } : {}),
     ...(look.legend ? { legend: true } : {}),
     ...(look.runes ? { runes: true } : {}),
     ...(outfit ? { outfit: outfit.model } : {}),
     ...(paint ? { paint: paint.id } : {}),
+  };
+}
+
+/** An accessory on the kart: its model, its own tint if it has one (a zone's merchant's) */
+function accessoryOf(
+  gadgets: readonly GaragePart[],
+  id: string
+): Pick<Kart3dLook, "accessory" | "tint"> {
+  const gadget = gadgets.find((part) => part.id === id);
+  return {
+    accessory: gadget?.model ?? null,
+    ...(gadget?.tint ? { tint: gadget.tint } : {}),
   };
 }
 
@@ -483,7 +494,7 @@ export class MenuStateService {
       driver,
       vehicle: part(VEHICLES, loadout.vehicle)?.model ?? VEHICLES[0].model,
       wheel: part(TYRES, loadout.tyres)?.model ?? "classique",
-      accessory: part(this.gadgets(), loadout.gadget)?.model ?? null,
+      ...accessoryOf(this.gadgets(), loadout.gadget),
       effects: loadout.effects,
       ...(loadout.sticker ? { sticker: loadout.sticker } : {}),
       // (a paint tried on: over the legendary livery too)

@@ -16,7 +16,10 @@ import {
 import { ShopAislesService } from "./shop-aisles.service";
 import { ShopStoreService } from "./shop-store.service";
 
-const sold = [...TYRES, ...KART_GADGETS].filter((part) => part.price);
+// (les accessoires teints des zones : zone-goods.spec.ts)
+const sold = [...TYRES, ...KART_GADGETS].filter(
+  (part) => part.price && !part.zone
+);
 const total = (part: Pick<GaragePart, "deltas">) =>
   Object.values(part.deltas).reduce((a, b) => a + b, 0);
 
@@ -41,10 +44,10 @@ describe("les pièces de la boutique : différentes, jamais meilleures", () => {
     }
     // (aucune ne répète une pièce libre, ni une autre)
     for (const list of [TYRES, KART_GADGETS]) {
-      const ids = list.map(({ deltas }) =>
-        JSON.stringify(Object.entries(deltas).sort())
-      );
-      expect(new Set(ids).size).toBe(list.length);
+      const profiles = list
+        .filter((part) => !part.zone)
+        .map(({ deltas }) => JSON.stringify(Object.entries(deltas).sort()));
+      expect(new Set(profiles).size).toBe(profiles.length);
     }
   });
 

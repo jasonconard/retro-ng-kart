@@ -180,10 +180,12 @@ export class GarageBoardComponent {
   get effects(): EffectInfo[] {
     return this.shownEffects();
   }
-  /** The effects' colours: the garage's, then the cosmetics bought with the coins */
+  private readonly stock = inject(ShopAislesService);
+  /** The effects' colours: the garage's, then those bought (the shop's, the zones') */
   readonly colors = computed(() => [
     ...EFFECT_COLORS,
     ...this.challenges.extraColors(),
+    ...this.stock.zoneColors().map(({ color }) => color),
   ]);
   readonly stats = STATS;
   readonly notches = Array.from({ length: STAT_LIMIT }, (_, i) => i);
@@ -191,9 +193,8 @@ export class GarageBoardComponent {
   readonly row = signal<GarageRow>("pilot");
   readonly sub = signal<GarageSub>("pilot");
   readonly effectsOpen = signal(false);
-  /** The shop, in place of the parts (vehicle-shop.component.ts), its stock */
+  /** The shop, in place of the parts (vehicle-shop.component.ts), the merchant's zone */
   readonly shop = inject(VehicleShopService);
-  private readonly stock = inject(ShopAislesService);
   private readonly shopView = viewChild(VehicleShopComponent);
   /** The item looked at in the shop (the chosen vehicle first), on the podium */
   readonly shopPick = linkedSignal<boolean, string>({
@@ -232,9 +233,12 @@ export class GarageBoardComponent {
     }
   }
 
-  /** The shop's first line: the chosen vehicle's, else the first one for sale */
+  /**
+   * The shop's first line: at a zone's merchant, its own goods'; else the chosen vehicle's,
+   * else the first one for sale
+   */
   private shopStart(): string {
-    return this.stock.firstOf("vehicles");
+    return this.stock.firstOf(this.shop.zone() ? "zone" : "vehicles");
   }
 
   /** In the effects' window: the line under the keys (the last one: « Terminé ») */

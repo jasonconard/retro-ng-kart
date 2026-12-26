@@ -24,6 +24,8 @@ export const POI_ICONS: Record<PoiKind, string> = {
   deep: "M12 3v12M7 10l5 5 5-5M3 20c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0",
   // (une gemme sur son socle)
   museum: "M8 3h8l3 4-7 8-7-8zM5 7h14M12 15V7M7 18h10M5 21h14",
+  // (un étal et son auvent)
+  shop: "M4 4h16l1.5 6h-19zM5 10v11h14V10M9 21v-6h6v6",
 };
 
 /** Leur couleur (la même que `$kinds`, hub-map.component.scss) */
@@ -44,4 +46,5 @@ export const POI_COLORS: Record<PoiKind, string> = {
   sky: "#6fb7ff",
   deep: "#1d3f8f",
   museum: "#c8327d",
+  shop: "#d9822b",
 };

@@ -177,6 +177,13 @@ h3 {
   border-radius: 50%;
 }
 
+.thumb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+}
+
 .text {
   display: flex;
   flex: 1;
@@ -426,6 +433,16 @@ h3 {
   }
   h3 {
     font-size: 16px;
+  }
+  .aisles {
+    gap: 2px;
+
+    // (chacun la largeur de son nom : aucun n'est coupé)
+    button {
+      flex: 1 1 auto;
+      padding: 4px 1px;
+      font-size: 10px;
+    }
   }
   .tiles {
     grid-template-columns: repeat(5, 1fr);

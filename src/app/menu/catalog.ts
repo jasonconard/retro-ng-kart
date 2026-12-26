@@ -1,3 +1,4 @@
+import type { CarnetRegionId } from "../engine/hub/carnet/carnet-catalog";
 import { ArenaGame, Difficulty } from "../engine/models/rules";
 import { ChallengeRules, Criterion } from "../engine/models/challenge";
 import { CircuitWeather } from "../engine/models/circuit";
@@ -931,6 +932,10 @@ export interface GaragePart {
   model?: string;
   /** Sold at the garage's shop, in coins (vehicle-shop.ts) */
   price?: number;
+  /** Sold only by this zone's merchant (zone-goods.ts) */
+  zone?: CarnetRegionId;
+  /** The model's accent in this colour, not the pilot's */
+  tint?: string;
   /** Won by beating this boss (its key « boss:<id> »: boss-catalog.ts) */
   boss?: { name: string; nameEn: string };
   /** Won by a feat on the island (vehicle-shop.ts feats, kept in its store) */
@@ -1242,6 +1247,79 @@ export const KART_GADGETS: GaragePart[] = [
     unlock: "À la boutique du garage",
     price: 350,
     model: "fer",
+  },
+  // (chez les marchands de zone : un accessoire connu, une autre teinte, les mêmes écarts)
+  {
+    id: "taxi-antenna",
+    name: "Antenne de taxi",
+    icon: "radio-tower",
+    description: "Jaune klaxon. Les boîtes te prennent pour un client",
+    deltas: { luck: 1 },
+    unlock: "Chez le marchand de sa zone",
+    price: 250,
+    model: "antenne",
+    zone: "ville",
+    tint: "#ffcc00",
+  },
+  {
+    id: "frosted-wing",
+    name: "Aileron givré",
+    icon: "wind",
+    description: "Il tient le dérapage et le froid",
+    deltas: { handling: 1, speed: -1 },
+    unlock: "Chez le marchand de sa zone",
+    price: 350,
+    model: "aileron",
+    zone: "montagne",
+    tint: "#bfe6f5",
+  },
+  {
+    id: "molten-bumper",
+    name: "Pare-choc en fusion",
+    icon: "shield",
+    description: "Pousse les autres. Ne pas toucher, ça vient de sortir",
+    deltas: { weight: 1, handling: -1 },
+    unlock: "Chez le marchand de sa zone",
+    price: 350,
+    model: "pare-choc",
+    zone: "volcan",
+    tint: "#ff4a12",
+  },
+  {
+    id: "copper-wing",
+    name: "Aileron de cuivre",
+    icon: "wind",
+    description: "Poli par le sable, gratuitement, tous les jours",
+    deltas: { handling: 1, speed: -1 },
+    unlock: "Chez le marchand de sa zone",
+    price: 350,
+    model: "aileron",
+    zone: "desert",
+    tint: "#c8733a",
+  },
+  {
+    id: "rusty-exhaust",
+    name: "Échappement rouillé",
+    icon: "flame-kindling",
+    description: "Il tousse, il crache, il repart plus vite",
+    deltas: { acceleration: 1 },
+    unlock: "Chez le marchand de sa zone",
+    price: 200,
+    model: "echappement",
+    zone: "sud",
+    tint: "#9c4f28",
+  },
+  {
+    id: "buoy-bumper",
+    name: "Pare-choc bouée",
+    icon: "shield",
+    description: "Pousse les autres, et flotte si on insiste",
+    deltas: { weight: 1, handling: -1 },
+    unlock: "Chez le marchand de sa zone",
+    price: 300,
+    model: "pare-choc",
+    zone: "cote",
+    tint: "#ffd23a",
   },
 ];
 

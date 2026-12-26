@@ -97,6 +97,8 @@ export interface Kart3dLook {
   wheel: string;
   /** Accessory model (aileron, echappement, pare-choc, antenne), null: none */
   accessory: string | null;
+  /** La teinte de son accessoire (chez un marchand de zone), à la place de celle du pilote */
+  tint?: string;
   /** Un autocollant d'animal rare à la place de l'emblème (stickers.ts) */
   sticker?: string;
   /** La livrée légendaire à la place de celle du pilote (kart3d-looks.ts) */
@@ -912,7 +914,12 @@ export class Kart3d {
     let exhausts = v.mounts.exhaust;
     let flag: Object3D | null = null;
     if (acc) {
-      const a = buildAccessory(acc, look.accessory, v.mounts, pl.color);
+      const a = buildAccessory(
+        acc,
+        look.accessory,
+        v.mounts,
+        look.tint ?? pl.color
+      );
       v.body.add(a.group);
       exhausts = a.exhaust ?? exhausts;
       flag = a.flag;

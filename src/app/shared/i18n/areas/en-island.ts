@@ -89,6 +89,7 @@ export const EN_ISLAND: Record<keyof typeof FR_ISLAND, string> = {
   "island.map.kind.sky": "Sky island",
   "island.map.kind.deep": "Undersea passage",
   "island.map.kind.museum": "Museum",
+  "island.map.kind.shop": "Merchants",
   "island.map.filter.todo": "Challenges to do",
   "island.map.filter.won": "Challenges done",
   "island.map.filter.circuit": "Circuits",

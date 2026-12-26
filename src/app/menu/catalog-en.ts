@@ -103,6 +103,31 @@ export const PARTS_EN: Record<string, { name: string; description: string }> = {
     name: "Wire wheels",
     description: "Tall and thin: quick to steer, quicker to let go",
   },
+  // (chez les marchands de zone)
+  "taxi-antenna": {
+    name: "Taxi aerial",
+    description: "Honking yellow. The boxes take you for a fare",
+  },
+  "frosted-wing": {
+    name: "Frosted wing",
+    description: "Holds the drift, and the cold",
+  },
+  "molten-bumper": {
+    name: "Molten bumper",
+    description: "Shoves the others. Do not touch: fresh from the forge",
+  },
+  "copper-wing": {
+    name: "Copper wing",
+    description: "Polished by the sand, daily, free of charge",
+  },
+  "rusty-exhaust": {
+    name: "Rusty exhaust",
+    description: "It coughs, it splutters, it picks up faster",
+  },
+  "buoy-bumper": {
+    name: "Buoy bumper",
+    description: "Shoves the others, and floats if you insist",
+  },
 };
 
 /** The vehicle's effects, by id */

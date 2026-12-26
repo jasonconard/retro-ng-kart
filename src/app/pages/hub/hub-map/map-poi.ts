@@ -30,6 +30,7 @@ export type PoiKind =
   | "sky"
   | "deep"
   | "museum"
+  | "shop"
   | "friend";
 
 export type PoiRank = 1 | 2 | 3;
@@ -71,6 +72,8 @@ export const POI_KINDS: readonly { kind: PoiKind; label: string }[] = [
   { kind: "deep", label: "Fonds marins" },
   // (le Musée des Trésors légendaires, toujours montré)
   { kind: "museum", label: "Musée" },
+  // (chez qui la boutique s'ouvre sur les spécialités de la zone : zone-merchants.ts)
+  { kind: "shop", label: "Marchands" },
   { kind: "friend", label: "Amis" },
 ];
 

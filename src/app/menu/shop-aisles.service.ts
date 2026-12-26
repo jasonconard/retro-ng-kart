@@ -1,4 +1,5 @@
 import { Injectable, computed, inject } from "@angular/core";
+import type { Cosmetic } from "../engine/hub/challenges/challenge-catalog";
 import { ChallengeService } from "../engine/hub/challenges/challenge.service";
 import { PILOT_LOCKS, pilotOpen } from "../engine/race/pilot-locks";
 import { DriverService } from "../engine/services/driver.service";
@@ -9,6 +10,7 @@ import { OUTFITS, Outfit, outfitPortrait } from "./outfits";
 import { PAINTS, Paint, isPrize, paintThumb } from "./paints";
 import {
   AisleId,
+  ItemState,
   ShopItem,
   firstShown,
   partText,
@@ -17,6 +19,7 @@ import {
 } from "./shop-items";
 import { ShopStoreService } from "./shop-store.service";
 import { VehicleShopService } from "./vehicle-shop.service";
+import { ZONE_COLORS, ZoneColor, zoneGoods } from "./zone-goods";
 
 export interface Aisle {
   id: AisleId;
@@ -24,6 +27,8 @@ export interface Aisle {
   /** Des vignettes et la fiche de celle choisie ; sinon une ligne par article */
   tiles: boolean;
   items: readonly ShopItem[];
+  /** Une phrase au-dessus de ses articles */
+  note?: string;
 }
 
 /**
@@ -42,6 +47,7 @@ export class ShopAislesService {
   private readonly i18n = inject(I18nService);
 
   readonly aisles = computed<readonly Aisle[]>(() => [
+    ...this.zoneAisle(),
     {
       id: "vehicles",
       icon: "car",
@@ -119,7 +125,10 @@ export class ShopAislesService {
     if (item?.state !== "buy") {
       return false;
     }
-    if (item.kind === "vehicle" || item.kind === "color") {
+    if (
+      item.kind === "vehicle" ||
+      (item.kind === "color" && !ZONE_COLORS.some((one) => one.id === id))
+    ) {
       return this.shop.buy(id);
     }
     if (!this.wallet.spend(item.price)) {
@@ -227,6 +236,33 @@ export class ShopAislesService {
     });
   }
 
+  /** Chez un marchand de zone : ce qui ne se vend que là */
+  private zoneAisle(): Aisle[] {
+    const zone = this.shop.zone();
+    if (!zone) {
+      return [];
+    }
+    const { paints, colors, gadgets } = zoneGoods(zone);
+    return [
+      {
+        id: "zone",
+        icon: "map-pinned",
+        tiles: false,
+        note: this.i18n.t("garage2.zone.note"),
+        items: [
+          ...paints.map((paint) => this.paintItem(paint)),
+          ...gadgets.map((part) => this.partItem(part, "gadget")),
+          ...colors.map((color) => this.zoneColorItem(color)),
+        ],
+      },
+    ];
+  }
+
+  /** Les couleurs d'effets achetées chez les marchands de zone */
+  readonly zoneColors = computed(() =>
+    ZONE_COLORS.filter((color) => this.store.has(color.id))
+  );
+
   /** Celles en vente partout, celles des zones déjà achetées, puis celles à gagner */
   private paints(): ShopItem[] {
     return PAINTS.filter(
@@ -259,12 +295,12 @@ export class ShopAislesService {
     };
   }
 
-  /** Les roues, puis les accessoires */
+  /** Les roues, puis les accessoires (ceux des zones : une fois achetés) */
   private parts(): ShopItem[] {
     const kind = (part: GaragePart) =>
       TYRES.includes(part) ? "tyres" : "gadget";
     return [...TYRES, ...KART_GADGETS]
-      .filter((part) => part.price)
+      .filter((part) => part.price && (!part.zone || this.store.has(part.id)))
       .map((part) => this.partItem(part, kind(part)));
   }
 
@@ -285,11 +321,31 @@ export class ShopAislesService {
   }
 
   private colors(): ShopItem[] {
-    const english = this.i18n.language() === "en";
-    return this.shop.colors().map(({ color, state, missing }) => ({
+    return [
+      ...this.shop
+        .colors()
+        .map(({ color, state, missing }) =>
+          this.colorItem(color, state, missing)
+        ),
+      ...this.zoneColors().map((color) => this.zoneColorItem(color)),
+    ];
+  }
+
+  private zoneColorItem(color: ZoneColor): ShopItem {
+    const { price, id } = color;
+    const offer = priced(price, this.store.has(id), this.wallet.coins());
+    return this.colorItem(color, offer.state, offer.missing);
+  }
+
+  private colorItem(
+    color: Cosmetic,
+    state: ItemState,
+    missing: number
+  ): ShopItem {
+    return {
       id: color.id,
       kind: "color",
-      name: english ? color.nameEn : color.name,
+      name: this.i18n.language() === "en" ? color.nameEn : color.name,
       over: "",
       description: this.i18n.t("garage2.shop.colorText"),
       chips: [],
@@ -302,7 +358,7 @@ export class ShopAislesService {
       taken: false,
       lock: "",
       way: "",
-    }));
+    };
   }
 }
 

@@ -29,6 +29,7 @@ export const EN_GARAGE: Record<keyof typeof FR_GARAGE, string> = {
   "garage2.shop.hint.cancel": "Cancel",
   "garage2.shop.village": "Garage",
   "garage2.shop.enter": "Enter: shop",
+  "garage2.aisle.zone": "Here",
   "garage2.aisle.vehicles": "Vehicles",
   "garage2.aisle.outfits": "Outfits",
   "garage2.aisle.paints": "Paints",
@@ -45,4 +46,6 @@ export const EN_GARAGE: Record<keyof typeof FR_GARAGE, string> = {
   "garage2.paint.undress": "Driver's colours",
   "garage2.paint.worn": "All dry: your kart is wearing it!",
   "garage2.part.undress": "Take off",
+  "garage2.zone.note":
+    "Sold here and nowhere else. Every zone has its own merchant.",
 };

@@ -3,9 +3,11 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
 } from "@angular/core";
+import type { CarnetRegionId } from "../engine/hub/carnet/carnet-catalog";
 import {
   COSMETICS,
   Cosmetic,
@@ -52,6 +54,11 @@ export class VehicleShopService {
   readonly coins = this.challenges.coins;
   /** La boutique est ouverte dans le garage (la page de l'île peut l'ouvrir avec lui) */
   readonly open = signal(false);
+  /** Le marchand de cette zone l'a ouverte (null : le garage) ; fermée, oublié */
+  readonly zone = linkedSignal<boolean, CarnetRegionId | null>({
+    source: this.open,
+    computation: () => null,
+  });
   /** (relues à chaque ouverture : un boss battu entre-temps se lit dans le navigateur) */
   readonly offers = computed(() => {
     this.open();
@@ -121,6 +128,12 @@ export class VehicleShopService {
     this.store.grant(id);
     this.state.setLoadout({ vehicle: id });
     return true;
+  }
+
+  /** Ouverte par un marchand, sur les spécialités de sa zone */
+  openAt(zone: CarnetRegionId | null) {
+    this.open.set(true);
+    this.zone.set(zone);
   }
 
   /** Une course de l'île finie à cette place : son véhicule gagné, s'il y en a un */

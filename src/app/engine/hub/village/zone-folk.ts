@@ -8,7 +8,8 @@ import { ADULT, VillageFolk } from "./village-folk";
  *
  * - `indice` : un par zone qui n'avait que ses donneurs de défis. Ses répliques mènent à
  *   du vrai : un animal rare de sa zone (son heure, sa météo), un défi, un lieu ;
- * - `commerce` : le garage de Clémence hors du village (la même boutique, rien de plus) ;
+ * - `commerce` : le garage de Clémence hors du village (la même boutique, et ce
+ *   qui ne se vend que dans sa zone : zone-merchants.ts) ;
  * - `quete` : ceux qui n'ont que des quêtes à proposer (quests/quest-table.ts), dans les
  *   deux zones sans habitant à indice.
  *

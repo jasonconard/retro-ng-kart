@@ -85,7 +85,7 @@ describe("les habitants des zones", () => {
     }
   });
 
-  it("ne vend rien de nouveau : les garages ouvrent la boutique de Clémence", () => {
+  it("les garages ouvrent la boutique de Clémence", () => {
     const shops = ZONE_FOLK.filter((f) => f.role === "commerce");
     expect(shops.map((f) => f.id)).toEqual([...FIELD_GARAGES]);
     expect(VILLAGE_FOLK.some((f) => f.id === GARAGE_KEEPER)).toBe(true);

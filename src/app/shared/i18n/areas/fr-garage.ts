@@ -27,6 +27,7 @@ export const FR_GARAGE = {
   "garage2.shop.hint.cancel": "Annuler",
   "garage2.shop.village": "Garage",
   "garage2.shop.enter": "Entrée : boutique",
+  "garage2.aisle.zone": "Ici",
   "garage2.aisle.vehicles": "Véhicules",
   "garage2.aisle.outfits": "Tenues",
   "garage2.aisle.paints": "Peintures",
@@ -43,4 +44,6 @@ export const FR_GARAGE = {
   "garage2.paint.undress": "Couleurs du pilote",
   "garage2.paint.worn": "C'est sec : ton kart la porte !",
   "garage2.part.undress": "Démonter",
+  "garage2.zone.note":
+    "En vente ici, et nulle part ailleurs. Chaque zone a son marchand.",
 } as const;

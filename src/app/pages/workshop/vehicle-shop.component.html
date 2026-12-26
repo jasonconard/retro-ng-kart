@@ -72,6 +72,9 @@
     </div>
   } @else {
     <div class="stock list">
+      @if (aisle().note; as note) {
+        <p class="soon">{{ note }}</p>
+      }
       @for (one of aisle().items; track one.id) {
         <div
           class="offer"
@@ -81,6 +84,8 @@
         >
           @if (one.color) {
             <span class="swatch" [style.background]="one.color"></span>
+          } @else if (one.image) {
+            <img class="thumb" [src]="one.image" alt="" draggable="false" />
           } @else {
             <app-icon class="kind" [name]="one.icon" />
           }
