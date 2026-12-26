@@ -759,6 +759,8 @@ export class HubPageComponent implements OnDestroy {
       this.actOnPlot();
     } else if (event.key === "Enter") {
       this.startHere();
+    } else if (event.key === "Backspace" && !event.repeat) {
+      this.otherHere();
     } else {
       this.clockKey(event);
     }
@@ -1169,6 +1171,8 @@ export class HubPageComponent implements OnDestroy {
       (this.entrance() || this.challenges.nearby() || this.atGarage())
     ) {
       this.startHere();
+    } else if (button === PAD.Y && driving && !this.pauseOpen()) {
+      this.otherHere();
     }
   }
 
@@ -1425,9 +1429,24 @@ export class HubPageComponent implements OnDestroy {
       this.openShop();
       return;
     }
-    const challenge = this.challenges.nearby();
-    if (challenge && !this.hub.racing() && !this.challenges.run()) {
-      this.challenges.begin(challenge);
+    if (
+      this.challenges.nearby() &&
+      !this.hub.racing() &&
+      !this.challenges.run()
+    ) {
+      this.challenges.accept();
+    }
+  }
+
+  /** Retour arrière, le Y de la manette : le second bouton de ce qui est proposé ici */
+  otherHere() {
+    if (
+      !this.entrance() &&
+      !this.hub.racing() &&
+      !this.challenges.run() &&
+      !this.challenges.closed()
+    ) {
+      this.challenges.other();
     }
   }
 

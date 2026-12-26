@@ -269,6 +269,20 @@
   }
 }
 
+.prompt .buttons {
+  display: inline-flex;
+  gap: 6px;
+}
+
+// (le second choix : discret à côté du bouton doré)
+.prompt .go.other {
+  margin-left: 0;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: none;
+  color: $rr-text;
+}
+
 button.prompt {
   pointer-events: auto;
   cursor: pointer;

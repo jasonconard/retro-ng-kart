@@ -63,11 +63,22 @@ export class ChallengeHudComponent {
 
   readonly name = computed(() => {
     const run = this.challenges.run();
-    const challenge = run?.challenge ?? this.challenges.nearby();
+    const challenge = run?.challenge ?? this.challenges.offer()?.first;
     if (!challenge) {
       return "";
     }
     return this.i18n.language() === "en" ? challenge.nameEn : challenge.name;
+  });
+
+  /** Les deux boutons d'un duel, d'une revanche ; null : un seul bouton */
+  readonly choice = computed<{ first: TextKey; second: TextKey } | null>(() => {
+    const offer = this.challenges.offer();
+    if (!offer || (!offer.second && !offer.later)) {
+      return null;
+    }
+    return offer.second
+      ? { first: "ch.accept.rematch", second: "ch.other.duel" }
+      : { first: "ch.accept.duel", second: "ch.other.later" };
   });
 
   /** The run's big figure */
@@ -186,9 +197,8 @@ export class ChallengeHudComponent {
   }
 
   start() {
-    const challenge = this.challenges.nearby();
-    if (challenge) {
-      this.challenges.begin(challenge);
+    if (this.challenges.nearby()) {
+      this.challenges.accept();
       this.started.emit();
     }
   }

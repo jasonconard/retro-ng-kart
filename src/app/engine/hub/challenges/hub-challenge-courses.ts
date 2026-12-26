@@ -25,6 +25,7 @@ import {
 } from "./challenge-courses";
 import type { ChallengeMarks } from "./challenge.service";
 import { CHALLENGES } from "./challenge-catalog";
+import { courseIdOf } from "./rematch";
 import { drawSign } from "./challenge-sign";
 import { CHALLENGE_SIGNS } from "./challenge-signs.data";
 import { RING_RAMP, allThemes } from "./theme-courses";
@@ -371,7 +372,7 @@ export class HubChallengeCourses {
       const near =
         (!course.running &&
           Math.hypot(course.x - kartX, course.y - kartY) < SEEN) ||
-        marks?.challenge.id === course.id;
+        (!!marks && courseIdOf(marks.challenge) === course.id);
       if (near && !course.draped && check && this.loaded(...course.probe)) {
         this.refresh(course, true);
       }
