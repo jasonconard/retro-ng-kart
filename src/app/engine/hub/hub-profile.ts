@@ -1,3 +1,4 @@
+import type { PilotDetail } from "../kart3d/kart3d";
 import type { ShadowLevel } from "./hub-shadows";
 /**
  * The hub's performance profiles: how much of the island is drawn and how finely, by
@@ -114,8 +115,8 @@ export interface HubProfile {
    * the props seen poorer sooner (the settings' « Modèles simplifiés »)
    */
   farScale: number;
-  /** Les pilotes en modèle économique (kart3d-looks.ts LIGHT_PILOTS) */
-  lightPilots: boolean;
+  /** Le modèle des pilotes (kart3d.ts) ; de loin, toujours le plus léger */
+  pilots: PilotDetail;
   /**
    * La circulation de la ville (traffic/) : ses véhicules au plus, leur portée autour
    * du kart (px)
@@ -161,7 +162,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: false,
     farScale: 1,
-    lightPilots: true,
+    pilots: "eco",
     traffic: 16,
     trafficRange: 480,
   },
@@ -202,7 +203,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: true,
     farScale: 1,
-    lightPilots: true,
+    pilots: "eco",
     traffic: 30,
     trafficRange: 600,
   },
@@ -242,7 +243,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: true,
     farScale: 1,
-    lightPilots: false,
+    pilots: "full",
     traffic: 44,
     trafficRange: 750,
   },
@@ -282,7 +283,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: true,
     farScale: 1,
-    lightPilots: false,
+    pilots: "full",
     traffic: 56,
     trafficRange: 900,
   },
@@ -339,6 +340,10 @@ export function withDistances(
     result.farScale = FAR_MODEL_SCALE[far];
     if (far !== "normal") {
       result.lighterFar = far === "near";
+    }
+    // (« Tôt » : les pilotes un cran plus légers eux aussi)
+    if (far === "near") {
+      result.pilots = profile.pilots === "full" ? "eco" : "mini";
     }
   }
   return result;

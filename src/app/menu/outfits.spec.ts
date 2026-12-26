@@ -116,9 +116,11 @@ describe("les tenues des pilotes", () => {
       expect(triangles(dressed.gltf)).toBeGreaterThanOrEqual(4000);
       // (plus pour les pilotes refaits : leur modèle économique va aux petits appareils)
       expect(triangles(dressed.gltf)).toBeLessThanOrEqual(
-        LIGHT_PILOTS.has(driver) ? 9000 : 7500
+        LIGHT_PILOTS.has(driver) ? 9600 : 7500
       );
-      expect(dressed.bytes).toBeLessThan(300 * 1024);
+      expect(dressed.bytes).toBeLessThan(
+        (LIGHT_PILOTS.has(driver) ? 340 : 300) * 1024
+      );
       // (sa tête, ses mains, sa cape bougent avec lui : rien d'oublié sur un autre os)
       const count = following(dressed);
       for (const bone of Object.keys(following(original))) {

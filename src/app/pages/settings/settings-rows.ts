@@ -176,7 +176,7 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       kind: "choice",
       icon: "package",
       name: "Modèles simplifiés",
-      sub: "À quelle distance les décors passent en version allégée (l'île se recharge)",
+      sub: "À quelle distance les décors passent en version allégée ; tôt : pilotes simplifiés aussi (l'île se recharge)",
       options: [
         { value: "profile", label: "Profil" },
         { value: "near", label: "Tôt" },

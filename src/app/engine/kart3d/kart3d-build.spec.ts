@@ -279,7 +279,44 @@ describe("Kart3d monté", () => {
       const [full, light] = [count(id), count(id + "-eco")];
       expect(light.names, id).toEqual(full.names);
       expect(light.triangles, id).toBeLessThan(full.triangles * 0.6);
-      expect(full.triangles, id).toBeLessThan(9000);
+      const mini = count(id + "-mini");
+      expect(mini.names, id).toEqual(full.names);
+      expect(mini.triangles, id).toBeLessThan(1300);
+      expect(full.triangles, id).toBeLessThan(9600);
+    }
+  });
+
+  it("de loin, le pilote le plus léger prend sa place, sur les mêmes os", async () => {
+    for (const outfit of [undefined, "dark-bald-tenue"]) {
+      const kart = await build("kart", "classique", "dark-bald", outfit);
+      const { near, distant } = (
+        kart as unknown as {
+          bodies: { near: SkinnedMesh[]; distant: SkinnedMesh[] };
+        }
+      ).bodies;
+      const seen = (list: SkinnedMesh[]) => list.map(({ visible }) => visible);
+      expect(near.length).toBeGreaterThan(0);
+      expect(distant.length).toBeGreaterThan(0);
+      expect(distant.length).toBeLessThanOrEqual(near.length);
+      const state = { speed: 5, steer: 1, boost: 0 };
+      kart.update(1 / 60, state);
+      expect(seen(near)).not.toContain(false);
+      expect(seen(distant)).not.toContain(true);
+      kart.group.updateMatrixWorld(true);
+      const box = (list: SkinnedMesh[]) => {
+        const all = new Box3();
+        for (const mesh of list) {
+          all.expandByObject(mesh, true);
+        }
+        return all;
+      };
+      const [a, b] = [box(near), box(distant)];
+      expect(a.min.distanceTo(b.min)).toBeLessThan(0.12);
+      expect(a.max.distanceTo(b.max)).toBeLessThan(0.12);
+      kart.update(1 / 60, state, undefined, true);
+      expect(seen(near)).not.toContain(true);
+      expect(seen(distant)).not.toContain(false);
+      kart.dispose();
     }
   });
 });

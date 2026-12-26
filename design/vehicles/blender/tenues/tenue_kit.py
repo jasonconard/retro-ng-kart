@@ -396,11 +396,15 @@ def bones_of(path):
     return {j["nodes"][i]["name"]: up.get(i) for i in j["skins"][0]["joints"]}
 
 
-def finish_tenue(extra=(), hidden=None):
-    """hidden(x, y, z) : les faces du corps qu'un vêtement recouvre, ôtées à la fin"""
+def finish_tenue(extra=(), hidden=None, ready=False):
+    """ready : le corps a déjà ses poids (body_kit.py). hidden(x, y, z) : les faces du corps qu'un vêtement recouvre, ôtées à la fin"""
     bones = standard_bones(J) + list(extra)
     rig = build_rig(NAME + "_rig", bones, col)
-    skin_to(body, rig, [b[0] for b in bones if not b[0].startswith(("cape_", "ear.", "x_"))])
+    if ready:
+        body.parent = rig
+        body.modifiers.new("rig", "ARMATURE").object = rig
+    else:
+        skin_to(body, rig, [b[0] for b in bones if not b[0].startswith(("cape_", "ear.", "x_"))])
     known = {}
 
     def weights_of(src):

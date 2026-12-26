@@ -15,33 +15,37 @@ M = colours(ID, {
 M["shine"] = M["skin"] = M["shineSkin"]
 V, E, J = humanoid(w=1.12, h=1.08, belly=0.95, chest=1.12)
 short_neck(V, J, 0.66, 0.082)
-body = skin_body(NAME, V, E, col, sub=2, decimate=0.34)
-half = lambda y: 0.02 + 0.36 * max(0, y - 0.29)
+
+# ---- le corps : une robe de chambre croisée, le pyjama dans l'encolure et aux chevilles
+T = Torso([
+    (-0.062, 0.0, 0.06, 0.06, 0.06), (-0.048, 0.0, 0.14, 0.12, 0.13), (0.01, 0.0, 0.18, 0.146, 0.156), (0.095, 0.0, 0.178, 0.146, 0.15),
+    (0.17, 0.004, 0.162, 0.134, 0.13), (0.225, 0.006, 0.154, 0.128, 0.124), (0.28, 0.008, 0.162, 0.134, 0.126), (0.39, 0.012, 0.195, 0.148, 0.135), (0.455, 0.004, 0.197, 0.138, 0.135),
+    (0.515, 0.0, 0.162, 0.108, 0.118), (0.56, 0.004, 0.106, 0.086, 0.094), (0.61, 0.012, 0.077, 0.074, 0.076), (0.72, 0.02, 0.072, 0.07, 0.072),
+], J, power=2.4, stripe=0.05)
 
 
-def zone(x, y, z):
-    if is_arm(x, y, z, 1.15):
-        t = arm_at(x, y, z)[0]
-        return "shine" if t > 2.0 else "pyjama" if t > 1.86 else "shawl" if t > 1.62 else "robe"
+def zone(y, a):
     if y > 0.6:
         return "shine"
-    if y < 0.075 and z > 0.35:
-        return "slipper"
-    if y < 0.2 and z > 0.27:
-        return "pyjamaLine" if int(z / 0.03) % 2 else "pyjama"
-    if y < 0.17:
-        return "robeDark" if z > 0.24 else "robe"
-    if z > 0 and y > 0.29 and abs(x) < half(y):
+    if 0.28 < y and min(a, 360 - a) < T.angle(y, 0.051):
         return "pyjama"
-    return "robe"
+    return "robeDark" if y < 0.03 else "robe"
 
 
-cuts(body, ys=(0.29, 0.6))
-cuts(body, ys=(0.075,), where=lambda x, y, z: z > 0.3)
-cuts(body, zs=(0.24, 0.27, 0.3, 0.33), where=lambda x, y, z: y < 0.2)
-arm_cuts(body, (1.62, 1.86, 2.0), 1.15)
-cuts(body, planes=[((s * 0.02, 0, 0.29), (s, 0, -0.36)) for s in (-1, 1)], where=lambda x, y, z: z > 0 and y > 0.28 and not is_arm(x, y, z, 1.15))
-paint(body, {k: M[k] for k in ("robe", "robeDark", "shawl", "pyjama", "pyjamaLine", "slipper", "shine")}, zone)
+body = T.build(NAME, col, {k: M[k] for k in ("robe", "robeDark", "pyjama", "shine")}, zone,
+               (-0.062, -0.048, -0.015, 0.03, 0.095, 0.145, 0.19, 0.225, 0.28, 0.33, 0.38, 0.42, 0.46, 0.505, 0.55, 0.6, 0.65, 0.72))
+for s in (-1, 1):
+    arm(s, J, col, {k: M[k] for k in ("robe", "pyjama", "shine")},
+        [(-0.6, 0.06), (-0.2, 0.082), (0.1, 0.087), (0.5, 0.075), (1.0, 0.072), (1.4, 0.071), (1.7, 0.078), (1.716, 0.078), (1.724, 0.046), (1.95, 0.044), (1.97, 0.034), (2.1, 0.028)],
+        ring_steps(1.72, extra=(-0.6, -0.3, -0.1, 0.1, 0.5, 0.85, 1.0, 1.15, 1.45, 1.95, 1.97, 2.1)),
+        lambda t, a: "robe" if t < 1.72 else "pyjama" if t < 1.955 else "shine")
+    hand(s, J, col, M["skin"], k=1.02)
+    # la robe s'arrête au genou ; dessous, le pyjama rayé
+    leg(s, J, col, {k: M[k] for k in ("robe", "robeDark", "pyjama", "pyjamaLine")},
+        [(-0.5, 0.07), (0.0, 0.098), (0.5, 0.094), (1.0, 0.085), (1.2, 0.087), (1.236, 0.088), (1.244, 0.064), (1.6, 0.062), (1.85, 0.06), (2.0, 0.05)],
+        ring_steps(1.16, 1.24, 1.44, 1.62, 1.8, extra=(-0.5, 0.1, 0.7, 1.0, 2.0)),
+        lambda t, a: "robe" if t < 1.16 else "robeDark" if t < 1.24 else "pyjama" if t < 1.44 or 1.62 < t < 1.8 else "pyjamaLine")
+    shoe(s, J, col, M["slipper"], M["fluff"], k=1.08)
 on = tree(body)
 # le col châle : un gros bourrelet du dos de la nuque à la ceinture ; le pyjama et ses boutons
 for s in (-1, 1):
@@ -53,10 +57,10 @@ for s in (-1, 1):
     cp("bow", sphere(0.04, 8, 6), M["lining"], g(s * 0.05, 0.232, 0.195), "spine", rot=(0, s * -0.4, 0), scale=(1.2, 0.5, 0.75))
     sh = joint("shoulder", s)
     cp("epaulette", sphere(0.082, 12, 7), M["gold"], sh + Vector((s * 0.012, 0, 0.05)), rot=(0, s * 0.3, 0), scale=(1.1, 0.92, 0.36))
-    for k in range(6):
-        a = (k / 5 - 0.5) * 2.5 + (0 if s > 0 else math.pi)
+    for k in range(5):
+        a = (k / 4 - 0.5) * 2.5 + (0 if s > 0 else math.pi)
         cp("fringe", cyl(0.013, 0.01, 0.052, 5), M["gold"], sh + Vector((s * 0.02 + math.cos(a) * 0.084, math.sin(a) * 0.072, 0.012)))
-    on_arm("cuff", torus(0.054, 0.018, 10, 4), M["lining"], 1.62, s)
+    on_arm("cuff", torus(0.079, 0.016, 10, 4), M["lining"], 1.7, s)
     cp("slipperFluff", sphere(0.036, 8, 6), M["fluff"], joint("toe", s) + Vector((0, 0.075, 0.045)), "foot." + side(s))
 cp("belt", torus(0.177, 0.024, 20, 5), M["lining"], g(0, 0.225, 0.008), "spine", scale=(1.02, 0.86, 1.15))
 cp("knot", sphere(0.026, 8, 6), M["lining"], g(0, 0.23, 0.2), "spine")
@@ -89,8 +93,8 @@ def sleep_mask(bm):
     for j in range(5):
         v = j / 4
         row = []
-        for i in range(17):
-            u = i / 16 * 2 - 1
+        for i in range(13):
+            u = i / 12 * 2 - 1
             a = u * 1.08
             top = 0.068 - 0.016 * abs(u) ** 2
             low = -0.03 - 0.026 * math.sin(math.pi * min(1, abs(u) * 1.15)) + 0.03 * abs(u) ** 4
@@ -99,7 +103,7 @@ def sleep_mask(bm):
             row.append(bm.verts.new(Vector(SHAPE.radial([d])[0]) + d * (0.006 + 0.012 * math.sin(math.pi * v) * (1 - u ** 4))))
         rows.append(row)
     for p, q in zip(rows, rows[1:]):
-        for i in range(16):
+        for i in range(12):
             bm.faces.new((p[i], p[i + 1], q[i + 1], q[i]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
@@ -129,4 +133,4 @@ for x, y, h, ph in ((-0.018, 0.0, 0.125, 0.0), (0.02, 0.012, 0.15, 1.6), (0.004,
     pts = [up_(x + 0.016 * math.sin(ph + 5.5 * t), y + 0.03 * t, 0.108 + h * t) for t in (0, 0.25, 0.5, 0.75, 1)]
     hp("steam", tube(pts, [0.008, 0.0175, 0.0185, 0.0135, 0.002], 6), M["steam"], (0, 0, 0))
 
-finish_tenue(chain_bones(spine))
+finish_tenue(chain_bones(spine), ready=True)

@@ -35,6 +35,8 @@ import {
   Object3D,
   PlaneGeometry,
   Quaternion,
+  Skeleton,
+  SkinnedMesh,
   SRGBColorSpace,
   Texture,
   TextureLoader,
@@ -122,6 +124,14 @@ export interface Kart3dLook {
   };
 }
 
+/** Le détail d'un pilote : entier, économique (petits appareils), de loin */
+export type PilotDetail = "full" | "eco" | "mini";
+const PILOT_FILES: Record<PilotDetail, string> = {
+  full: "",
+  eco: "-eco",
+  mini: "-mini",
+};
+
 // ---- loading (each file once) ----
 
 const loader = new GLTFLoader();
@@ -141,18 +151,30 @@ function loadModel(name: string): Promise<GLTF | null> {
 /** Le pilote dans sa tenue ; sans tenue, ou son fichier absent : l'original */
 async function loadPilot(
   look: Kart3dLook,
-  light = false
+  detail: PilotDetail
 ): Promise<GLTF | null> {
-  // (le modèle économique, s'il existe)
-  const eco = light && LIGHT_PILOTS.has(look.driver);
+  // (le modèle économique, celui de loin, s'il existe)
+  const end = PILOT_FILES[detail];
   for (const name of look.outfit ? [look.outfit, look.driver] : [look.driver]) {
     const model =
-      (eco ? await loadModel(name + "-eco") : null) ?? (await loadModel(name));
+      (end && LIGHT_PILOTS.has(look.driver)
+        ? await loadModel(name + end)
+        : null) ?? (await loadModel(name));
     if (model) {
       return model;
     }
   }
   return null;
+}
+
+/** Le pilote de loin, dans sa tenue ; null : il n'en a pas, ou il l'est déjà */
+async function loadFarPilot(
+  look: Kart3dLook,
+  detail: PilotDetail
+): Promise<GLTF | null> {
+  return detail === "mini" || !LIGHT_PILOTS.has(look.driver)
+    ? null
+    : loadModel((look.outfit ?? look.driver) + PILOT_FILES.mini);
 }
 
 function loadEmblem(id: string): Promise<Texture | null> {
@@ -464,21 +486,9 @@ function bone(root: Object3D, n: string): Bone | null {
     root.getObjectByName(n.replace(/\./g, ""))) as Bone | null;
 }
 
-/**
- * A pilot sitting at the origin (the seat), hands for the wheel at `steer`; astride: its
- * thighs opened by `straddle` (rad)
- */
-function buildPilot(
-  gltf: GLTF,
-  steer: Vector3,
-  grip: Grip,
-  straddle = 0
-): PilotRig {
+/** Un pilote chargé, dans les matières dessinées du jeu */
+function drawPilot(model: Object3D) {
   const r = ramps();
-  const root = new Group();
-  const model = SkeletonUtils.clone(gltf.scene);
-  model.scale.setScalar(PILOT_SCALE);
-  root.add(model);
   model.traverse((o) => {
     const mesh = o as Mesh;
     if (!mesh.isMesh) {
@@ -502,6 +512,60 @@ function buildPilot(
       ? mesh.material.map(toon)
       : toon(mesh.material);
   });
+}
+
+/**
+ * Le pilote de loin (<id>-mini.glb), en une ou deux pièces cachées, posé sur les os de
+ * celui de près (`root`) : rien de plus à animer
+ */
+function buildFarPilot(root: Object3D, gltf: GLTF): SkinnedMesh[] {
+  const model = SkeletonUtils.clone(gltf.scene);
+  drawPilot(model);
+  const bones = new Map<string, Bone>();
+  let near: SkinnedMesh | null = null;
+  root.traverse((o) => {
+    if ((o as Bone).isBone) {
+      bones.set(o.name, o as Bone);
+    } else if ((o as SkinnedMesh).isSkinnedMesh) {
+      near ??= o as SkinnedMesh;
+    }
+  });
+  const parent = (near as SkinnedMesh | null)?.parent;
+  mergeSkinned(model);
+  const made: SkinnedMesh[] = [];
+  model.traverse((o) => {
+    if ((o as SkinnedMesh).isSkinnedMesh) {
+      made.push(o as SkinnedMesh);
+    }
+  });
+  const own = made[0]?.skeleton.bones.map(({ name }) => bones.get(name));
+  if (!parent || !own?.every((bone) => bone)) {
+    return [];
+  }
+  const skeleton = new Skeleton(own, made[0].skeleton.boneInverses);
+  for (const mesh of made) {
+    parent.add(mesh);
+    mesh.bind(skeleton, mesh.bindMatrix);
+    mesh.visible = false;
+  }
+  return made;
+}
+
+/**
+ * A pilot sitting at the origin (the seat), hands for the wheel at `steer`; astride: its
+ * thighs opened by `straddle` (rad)
+ */
+function buildPilot(
+  gltf: GLTF,
+  steer: Vector3,
+  grip: Grip,
+  straddle = 0
+): PilotRig {
+  const root = new Group();
+  const model = SkeletonUtils.clone(gltf.scene);
+  model.scale.setScalar(PILOT_SCALE);
+  root.add(model);
+  drawPilot(model);
   const all: Bone[] = [];
   model.traverse((o) => {
     if ((o as Bone).isBone) {
@@ -975,7 +1039,12 @@ export class Kart3d {
     /** Les lueurs des roues runiques (aucune : il ne les porte pas) */
     private readonly runes: readonly Mesh[] = [],
     /** Sa peinture, comptée comme portée jusqu'à `dispose` (kart-paint.ts) */
-    private paint: string | null = null
+    private paint: string | null = null,
+    /** Ce qui se dessine de son pilote de près, et de loin (rien : toujours de près) */
+    private readonly bodies: {
+      near: readonly Object3D[];
+      distant: readonly Object3D[];
+    } = { near: [], distant: [] }
   ) {}
 
   private frames = 0;
@@ -988,15 +1057,19 @@ export class Kart3d {
 
   /**
    * Loads what the look needs (cached) and builds it; null if the vehicle is missing.
-   * `light`: its pilot in the economical model (the small devices)
+   * `detail`: its pilot's model (the small devices: the economical one)
    */
-  static async create(look: Kart3dLook, light = false): Promise<Kart3d | null> {
+  static async create(
+    look: Kart3dLook,
+    detail: PilotDetail = "full"
+  ): Promise<Kart3d | null> {
     const paint = isPaint(look.paint) ? look.paint : null;
-    const [veh, wheel, acc, pilot, emblem, coat] = await Promise.all([
+    const [veh, wheel, acc, pilot, farPilot, emblem, coat] = await Promise.all([
       loadModel(look.vehicle),
       loadModel("wheel-" + look.wheel),
       look.accessory ? loadModel("acc-" + look.accessory) : null,
-      loadPilot(look, light),
+      loadPilot(look, detail),
+      loadFarPilot(look, detail),
       loadEmblem(look.sticker ? "rares/" + look.sticker : look.driver),
       paint ? takePaint(paint) : null,
     ]);
@@ -1177,6 +1250,16 @@ export class Kart3d {
       ]),
       ...(rig ? mergeSkinned(rig.root) : []),
     ];
+    // (its pilot from afar: hidden, on the same bones; Kart3d.update shows one or the other)
+    const near: Object3D[] = [];
+    rig?.root.traverse((o) => {
+      if ((o as SkinnedMesh).isSkinnedMesh) {
+        near.push(o);
+      }
+    });
+    const distant = rig && farPilot ? buildFarPilot(rig.root, farPilot) : [];
+    // (les pièces restées seules gardent la géométrie du fichier, partagée)
+    merged.push(...distant.filter(({ name }) => name === "merged"));
     // (merged spread out, folded from the start)
     setSail(sail, 0, 0);
     for (const crown of claws) {
@@ -1207,7 +1290,8 @@ export class Kart3d {
       lantern,
       merged,
       runes,
-      paint
+      paint,
+      { near, distant }
     );
     kart.group.add(group);
     group.scale.setScalar(GABARIT_SCALE[pl.gabarit]);
@@ -1277,6 +1361,15 @@ export class Kart3d {
       // (it tips up on a runner, on their tails: never one of them into the ground)
       v.body.position.y +=
         Math.abs(v.body.rotation.z) * v.skis + s.boost * 0.05 * v.foot.l * 0.45;
+    }
+    const { near, distant } = this.bodies;
+    if (distant.length > 0 && distant[0].visible !== far) {
+      for (const o of near) {
+        o.visible = !far;
+      }
+      for (const o of distant) {
+        o.visible = far;
+      }
     }
     if (this.pilot && (!far || this.frames % FAR_POSE_EVERY === 0)) {
       posePilot(this.pilot, {
