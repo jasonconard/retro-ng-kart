@@ -1,8 +1,8 @@
 """
-Captain Bolt (heavy): a big friendly robot. Blue shiny body, grey joints (rings at
-the shoulders, elbows, wrists and knees), a dark chest panel with green lights and
-a yellow lightning badge, grey mitts and boots; a rounded drum head, a yellow
-visor band with two round eyes, chrome ear bolts, a speaker grille, an antenna.
+Captain Bolt (heavy): a big friendly robot. Blue shiny armour, grey ringed joints, striped
+shoulder balls (red and white), a dark chest panel with green lights and a yellow bolt, grey
+mitts and boots; a drum head with a yellow band and two shiny eyes, chrome ear bolts, a
+grinning speaker, an antenna with a green light.
 """
 import math
 from mathutils import Vector
@@ -12,76 +12,68 @@ col = fresh(NAME)
 M = palette(ID, {
     "body": "#2a7ad8", "joint": "#8a94a2", "panel": "#1c2a40", "light": "#40f0a0", "chrome": "#d0d6de",
     "visor": "#f6c62a", "bolt": "#f6c62a", "eye": "#1a2232", "white": "#ffffff", "dark": "#1a2232",
+    "iris": "#4f8fd0", "red": "#e03a30",
 }, metals=("body", "joint", "chrome"))
 V, E, J = humanoid(w=1.25, h=1.1, belly=1.05, chest=1.15)
-body = skin_body(NAME, V, E, col, sub=1, decimate=1)  # sub 1: chunkier, more robotic
+short_neck(V, J, 0.675, 0.08)
+
+# ---- the body: a barrel chest on a ringed waist, square hips
+T = Torso([
+    (-0.06, 0.0, 0.08, 0.07, 0.07), (-0.045, 0.0, 0.15, 0.122, 0.132), (0.02, 0.0, 0.176, 0.142, 0.148), (0.11, 0.0, 0.172, 0.138, 0.143),
+    (0.155, 0.0, 0.15, 0.121, 0.124), (0.185, 0.0, 0.143, 0.116, 0.118), (0.215, 0.002, 0.15, 0.121, 0.12), (0.25, 0.004, 0.176, 0.14, 0.13), (0.34, 0.008, 0.203, 0.16, 0.14),
+    (0.46, 0.006, 0.21, 0.152, 0.14), (0.54, 0.0, 0.176, 0.115, 0.12), (0.585, 0.0, 0.112, 0.09, 0.094), (0.62, 0.01, 0.088, 0.08, 0.08), (0.7, 0.02, 0.078, 0.072, 0.072),
+], J, power=2.9)
+body = T.build(NAME, col, {k: M[k] for k in ("body", "joint")}, lambda y, a: "joint" if y > 0.6 or 0.15 < y < 0.222 else "body",
+               (-0.06, -0.045, -0.01, 0.035, 0.11, 0.15, 0.17, 0.185, 0.2, 0.222, 0.25, 0.29, 0.34, 0.4, 0.45, 0.495, 0.54, 0.575, 0.6, 0.64, 0.7))
+# the chest panel in its chrome frame, its lights, the bolt; the vents in the back
+torso_panel(T, "frame", M["chrome"], col, -39, 39, 0.285, 0.515, 0.008, na=8, ny=6, edge=0.08)
+torso_panel(T, "panel", M["panel"], col, -34, 34, 0.302, 0.498, 0.014, na=8, ny=6, edge=0.08)
+for a in (-18, 0, 18):
+    pad("lamp", M["light"], col, T.at(0.468, a, 0.014), (0.016, 0.016, 0.016), "chest", seg=8)
+torso_patch(T, "badge", M["bolt"], col, BOLT, 0, 0.378, lift=0.0175, size=1.35)
+for k in range(3):
+    torso_panel(T, "vent", M["panel"], col, 152 + 3 * k, 208 - 3 * k, 0.43 - 0.045 * k, 0.455 - 0.045 * k, 0.006, na=5, ny=3)
+turned("collar", [(0.095, -0.03), (0.128, -0.026), (0.136, 0.0), (0.13, 0.034), (0.112, 0.04), (0.1, 0.02)], M["body"], col, g(0, 0.603, 0.012), "chest", seg=16)
 
 
-def zone(x, y, z):
-    arm = y > 0.27 and (abs(x) > 0.22 or (z > 0.14 and abs(x) > 0.04 and (z > 0.28 or abs(x) > 0.08)))
-    if arm:
-        return "joint" if z > 0.33 else "body"
-    if y > 0.62:
-        return "joint"  # the neck
-    if y < 0.08 and z > 0.38:
-        return "joint"  # the boots
-    if 0.3 < y < 0.5 and abs(x) < 0.12 and z > 0:
-        return "panel"
-    return "body"
+def shoulder_ball(s):
+    """A shoulder: a ball ringed with a red stripe edged in white"""
+    marks = (0, 22, 45, 64, 74, 106, 116, 138, 160, 180)
+    keys = ("body", "body", "body", "white", "red", "white", "body", "body", "body")
+    prof = [(0.106 * math.sin(math.radians(a)), -0.106 * math.cos(math.radians(a))) for a in marks]
+    turned("shoulderBall", prof, {k: M[k] for k in ("body", "white", "red")}, col, Vector((J["shoulder"].x * s + s * 0.012, J["shoulder"].y, J["shoulder"].z + 0.014)),
+           "upperarm.L" if s > 0 else "upperarm.R", key=lambda i: keys[i], seg=16, rot=(0, s * 1.25, 0))
 
 
-cuts(body, xs=(-0.12, 0.12), ys=(0.08, 0.3, 0.5, 0.62), zs=(0.33,))
-paint(body, {k: M[k] for k in ("body", "joint", "panel")}, zone)
-# the chest lights and the lightning badge
-for i in range(3):
-    mesh_obj("lamp", sphere(0.017, 8, 6), M["light"], col, loc=g(-0.06 + i * 0.06, 0.46, 0.2))["bone"] = "chest"
-
-
-def bolt(bm):
-    pts = [(-0.02, 0.06), (0.03, 0.06), (0.005, 0.01), (0.035, 0.01), (-0.025, -0.07), (-0.005, -0.015), (-0.035, -0.015)]
-    f = bm.faces.new([bm.verts.new((x, 0, z)) for x, z in pts])
-    bmesh.ops.solidify(bm, geom=[f], thickness=0.012)
-
-
-mesh_obj("badge", bolt, M["bolt"], col, loc=g(0, 0.37, 0.215), rot=(0.12, 0, 0), smooth=False)["bone"] = "chest"
-# joint rings
-J0 = {k: v for k, v in J.items()}
 for s in (-1, 1):
-    X = lambda k: Vector((J0[k].x * s, J0[k].y, J0[k].z))
-    for key, rr, bone in (("shoulder", 0.085, "chest"), ("elbow", 0.065, "upperarm")):
-        o = mesh_obj("ring", torus(rr, 0.02, 16, 6), M["joint"], col, loc=X(key))
-        nxt = {"shoulder": "elbow", "elbow": "wrist", "wrist": "hand"}[key]
-        o.rotation_mode = "QUATERNION"
-        o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference((X(nxt) - X(key)).normalized())
-        o["bone"] = bone if bone == "chest" else bone + (".L" if s > 0 else ".R")
-    k = mesh_obj("kneeRing", torus(0.07, 0.02, 16, 6), M["joint"], col, loc=X("knee"), rot=(0.4, 0, 0))
-    k["bone"] = "thigh." + ("L" if s > 0 else "R")
-    mesh_obj("shoulderCap", sphere(0.1, 14, 8), M["body"], col, loc=X("shoulder") + Vector((s * 0.02, 0, 0.03)), scale=(1, 1, 0.8))["bone"] = "chest"
+    shoulder_ball(s)
 
-# ---- the head: a drum with rounded ends, the visor band, the eyes, bolts, antenna
+    # the arms: a ringed elbow between two blue shells, big mitts
+    def sleeve(t, a):
+        return "joint" if 0.7 < t < 1.2 or t > 1.86 else "chrome" if t > 1.76 else "body"
+    ribs = [0.76 + 0.075 * k for k in range(6)]
+    arm(s, J, col, {k: M[k] for k in ("body", "joint", "chrome")},
+        [(-0.6, 0.05), (-0.2, 0.07), (0.1, 0.07), (0.696, 0.066), (0.704, 0.046)] + [(t, 0.057 if k % 2 else 0.045) for k, t in enumerate(ribs)] +
+        [(1.196, 0.05), (1.204, 0.064), (1.4, 0.072), (1.75, 0.07), (1.756, 0.076), (1.86, 0.074), (1.868, 0.045), (2.1, 0.04)],
+        ring_steps(0.7, 1.2, 1.76, 1.86, extra=[-0.6, -0.2, 0.1, 0.4, 1.45, 2.1] + ribs), sleeve)
+    hand(s, J, col, M["joint"], k=1.2)
+
+    # the legs: the same knees, a yellow cap, heavy boots
+    def trouser(t, a):
+        return "joint" if 0.72 < t < 1.24 else "body"
+    ribs = [0.78 + 0.08 * k for k in range(6)]
+    leg(s, J, col, {k: M[k] for k in ("body", "joint")},
+        [(-0.5, 0.07), (0.0, 0.094), (0.5, 0.092), (0.716, 0.086), (0.724, 0.062)] + [(t, 0.07 if k % 2 else 0.06) for k, t in enumerate(ribs)] + [(1.236, 0.06), (1.244, 0.076), (1.8, 0.07), (2.05, 0.06)],
+        ring_steps(0.72, 1.24, extra=[-0.5, -0.2, 0.1, 0.5, 1.6, 2.05] + ribs), trouser)
+    k0 = J["knee"]
+    pad("kneeCap", M["bolt"], col, Vector((k0.x * s, k0.y - 0.024, k0.z + 0.048)), (0.042, 0.046, 0.034), "shin.L" if s > 0 else "shin.R", rot=(0.45, 0, 0))
+    shoe(s, J, col, M["joint"], M["dark"], k=1.25, cap=M["chrome"])
+
+# ---- the head: a drum, its yellow band, the eyes, a speaker for a grin, bolts, antenna
 r = 0.19
-HC = g(0, 0.83, 0.03)
-
-
-def drum(bm):
-    bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=r)
-    for v in bm.verts:
-        z = v.co.z
-        k = math.sqrt(max(0, 1 - (z / r) ** 2))
-        if abs(z) < r * 0.8:  # straighten the sides into a drum
-            v.co.x = v.co.x / max(k, 1e-3) * 0.98
-            v.co.y = v.co.y / max(k, 1e-3) * 0.98
-        v.co.z *= 0.9
-
-
-head = mesh_obj("head", drum, M["body"], col, loc=HC)
-head["bone"] = "head"
-mesh_obj("neck", cyl(0.07, 0.08, 0.12, 12), M["joint"], col, loc=g(0, 0.67, 0.025))["bone"] = "head"
-cuts(head, ys=(-0.03, 0.06))
-head.data.materials.append(M["visor"])
-for p in head.data.polygons:  # the visor band all round the front half
-    if -0.03 < p.center.z < 0.06 and p.center.y < 0.02:
-        p.material_index = 1
+HC = g(0, 0.825, 0.03)
+DRUM = [(0.0, -0.15), (0.12, -0.15), (0.152, -0.145), (0.166, -0.128), (0.17, -0.1), (0.17, -0.036), (0.177, -0.032), (0.177, 0.07), (0.17, 0.074), (0.17, 0.112), (0.166, 0.134), (0.152, 0.148), (0.12, 0.154), (0.0, 0.158)]
+head = turned("head", DRUM, {k: M[k] for k in ("body", "visor")}, col, HC, "head", key=lambda i: "visor" if 5 <= i <= 7 else "body", seg=28)
 
 
 def hp(name, build, mat, off, rot=(0, 0, 0), scale=(1, 1, 1)):
@@ -91,13 +83,17 @@ def hp(name, build, mat, off, rot=(0, 0, 0), scale=(1, 1, 1)):
 
 
 for s in (-1, 1):
-    hp("eye", sphere(0.03, 12, 8), M["eye"], (s * 0.06, -r * 0.98, 0.015), scale=(0.9, 0.3, 1.1))
-    hp("eyeH", sphere(0.008, 8, 6), M["white"], (s * 0.052, -r * 1.02, 0.028), scale=(1, 0.3, 1))
-    hp("earBolt", cyl(0.04, 0.04, 0.04, 8), M["chrome"], (s * r * 1.0, 0, 0.0), rot=(0, math.pi / 2, 0))
-    hp("earNut", cyl(0.025, 0.025, 0.03, 6), M["chrome"], (s * (r * 1.0 + 0.03), 0, 0.0), rot=(0, math.pi / 2, 0))
-for i in range(3):  # the speaker grille, a happy little slot pattern
-    hp("grille", lambda bm: bmesh.ops.create_cube(bm, size=1), M["dark"], (0, -r * 0.97, -0.07 - i * 0.022), scale=(0.07 - abs(i - 1) * 0.015, 0.012, 0.008))
-hp("antenna", cyl(0.008, 0.008, 0.12, 6), M["chrome"], (0, 0, r * 0.9 + 0.06))
-hp("antennaBall", sphere(0.025, 10, 8), M["light"], (0, 0, r * 0.9 + 0.13))
+    x = s * 0.062
+    wrapped("eye", [oval(x, 0.018, 0.031, 0.042)], 0.18, M["eye"], HC, col)
+    wrapped("iris", [oval(x, 0.002, 0.021, 0.02, 12)], 0.1815, M["iris"], HC, col)
+    wrapped("pupil", [oval(x, 0.014, 0.017, 0.017, 12)], 0.183, M["eye"], HC, col)
+    wrapped("glint", [oval(x + 0.01, 0.036, 0.0105, 0.013, 10), oval(x - 0.012, 0.002, 0.005, 0.006, 8)], 0.1845, M["white"], HC, col)
+    turned("earBolt", [(0.0, 0.05), (0.02, 0.05), (0.026, 0.044), (0.027, 0.026), (0.042, 0.022), (0.046, 0.012), (0.046, -0.02)][::-1], M["chrome"], col, HC + Vector((s * 0.172, 0, 0.018)), "head", seg=12, rot=(0, s * math.pi / 2, 0))
+# the grin: a dark grille, its bars
+wrapped("grin", [[(-0.05, -0.066), (-0.017, -0.071), (-0.015, -0.116), (-0.032, -0.108)], [(-0.017, -0.071), (0.017, -0.071), (0.015, -0.116), (-0.015, -0.116)], [(0.017, -0.071), (0.05, -0.066), (0.032, -0.108), (0.015, -0.116)]], 0.173, M["dark"], HC, col)
+wrapped("bars", [[(-w, z), (w, z), (w, z - 0.0045), (-w, z - 0.0045)] for z, w in ((-0.079, 0.036), (-0.09, 0.031), (-0.101, 0.026))], 0.1745, M["joint"], HC, col)
+hp("antenna", cyl(0.0085, 0.0085, 0.12, 6), M["chrome"], (0, 0, 0.21))
+turned("antennaFoot", [(0.036, 0.0), (0.034, 0.012), (0.016, 0.022), (0.0, 0.022)], M["chrome"], col, HC + Vector((0, 0, 0.154)), "head", seg=12)
+hp("antennaBall", sphere(0.027, 12, 8, fine=not ECO), M["light"], (0, 0, 0.28))
 
-finish(NAME, col, body, J)
+finish(NAME, col, body, J, ready=True)

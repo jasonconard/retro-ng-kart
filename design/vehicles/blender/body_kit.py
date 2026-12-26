@@ -357,6 +357,80 @@ def shoe(s, J, col, mat, sole, k=1.0, turn=0.12, toe=1.0, cap=None):
 
 def pad(name, mat, col, at, r, bone, rot=(0, 0, 0), seg=8):
     """A rounded pad (a knee, an elbow)"""
-    o = mesh_obj(name, lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=eco(seg, 6), v_segments=eco(6, 4), radius=1), mat, col, loc=at, rot=rot, scale=r)
+    o = mesh_obj(name, lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=eco(seg, 6 if seg > 6 else 5), v_segments=eco(6, 4) if seg > 6 else 4, radius=1), mat, col, loc=at, rot=rot, scale=r)
     o["bone"] = bone
     return o
+
+
+def turned(name, prof, mats, col, at, bone, key=None, seg=20, rot=(0, 0, 0), scale=(1, 1, 1)):
+    """A piece turned on a lathe: prof [(radius, z)…] from bottom to top, open or closed (radius 0);
+    key(i): the material's key between the points i and i + 1 (mats: {key: material}, or one)"""
+    seg = eco(seg, 7, 0.6)
+    mats = mats if isinstance(mats, dict) else {"m": mats}
+    names = list(mats)
+    verts, faces, keys, rows = [], [], [], []
+    for r_, z in prof:
+        n = seg if r_ > 1e-5 else 1
+        rows.append(range(len(verts), len(verts) + n))
+        verts += [(r_ * math.sin(q), -r_ * math.cos(q), z) for q in (2 * math.pi * j / seg for j in range(n))]
+    for i, (a, b) in enumerate(zip(rows, rows[1:])):
+        for j in range(seg):
+            f = [a[j % len(a)], a[(j + 1) % len(a)], b[(j + 1) % len(b)], b[j % len(b)]]
+            f = list(dict.fromkeys(f))
+            if len(f) > 2:
+                faces.append(f)
+                keys.append(names.index(key(i)) if key else 0)
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    for m in mats.values():
+        me.materials.append(m)
+    for p, k in zip(me.polygons, keys):
+        p.use_smooth, p.material_index = True, k
+    o = link(bpy.data.objects.new(name, me), col)
+    o.location, o.rotation_euler, o.scale = at, rot, scale
+    o["bone"] = bone
+    return o
+
+
+def torso_strip(T, name, mat, col, path, w, thick_=0.006, back=False):
+    """A band laid on the torso along path [(x, y)…] (a cardigan's edge, a strap), w its half width"""
+    rows, H = [], []
+    P = [Vector((x, y)) for x, y in path]
+    for i, p in enumerate(P):
+        t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+        n = Vector((t.y, -t.x))
+        row = []
+        for u, lift in ((-1, -0.004), (-0.75, thick_), (0.75, thick_), (1, -0.004)):
+            q = p + n * u * w
+            a = T.angle(q.y, q.x) if abs(q.x) > 1e-5 else 0
+            row.append(T.at(q.y, 180 - a if back else a, lift))
+            H.append(q.y)
+        rows.append(row)
+    verts, faces = grid(rows)
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(v) for v in verts], [], faces)
+    me.materials.append(mat)
+    for p in me.polygons:
+        p.use_smooth = True
+    o = link(bpy.data.objects.new(name, me), col)
+    facing(o, (0, 0.0, P[len(P) // 2].y))
+    give = {}
+    for k, y in enumerate(H):
+        for b, share in T.weights(y).items():
+            if share > 1e-3:
+                give.setdefault(b, o.vertex_groups.new(name=b) if b not in give else give[b]).add([k], share, "REPLACE")
+    return o
+
+
+#: A star for torso_patch: five points round a pentagon
+STAR = [[(0.05 * math.sin(a), 0.05 * math.cos(a)), (0.021 * math.sin(a + 0.63), 0.021 * math.cos(a + 0.63)), (0, 0), (0.021 * math.sin(a - 0.63), 0.021 * math.cos(a - 0.63))] for a in (2 * math.pi * k / 5 for k in range(5))]
+
+
+def soft_box(size, bevel=0.02):
+    """A box with rounded edges, for mesh_obj"""
+    def build(bm):
+        bmesh.ops.create_cube(bm, size=1)
+        for v in bm.verts:
+            v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bevel, segments=1 if ECO else 2, profile=0.5, affect="EDGES")
+    return build

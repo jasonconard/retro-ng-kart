@@ -356,3 +356,59 @@ def opening_shell(name, mat, HC, col, R, scale, axis, border, floor, rows=9, seg
     bm.free()
     facing(o, off)
     return o, [p for p in rs[0]]
+
+
+def bob(name, mat, HC, col, R, hem, off=(0, 0, 0), na=30, ne=7, tuck=0.12, groove=0.035, notch=0.012, thick_=0.024, extra=()):
+    """Hair cut to a line: a dome of radii R going straight down past its widest, to the height
+    hem(a) (a in degrees, 0 = in front); locks two columns wide. extra: angles of clean corners"""
+    na = 2 * eco(na // 2, 7, 0.6)
+    ne = eco(ne, 4, 0.6)
+    A = [(360 * j / na, j % 2) for j in range(na)]
+    A = sorted([(a, k) for a, k in A if all(abs((a - e + 180) % 360 - 180) > 2.5 for e in extra)] + [(e % 360, 0.4) for e in extra])
+    rx, ry, rz = R
+    cols = []
+    for a, valley in A:
+        q = math.radians(a)
+        end = hem(a if a <= 180 else a - 360) + notch * valley
+        quarter = rz * math.pi / 2
+        S = rz * (math.pi / 2 - math.asin(min(1, end / rz))) if end > 0 else quarter - end
+        line = []
+        for i in range(ne + 1):
+            d = 0.012 + (S - 0.012) * i / ne
+            if d < quarter:
+                e = math.pi / 2 - d / rz
+                rad, z = math.cos(e), rz * math.sin(e)
+            else:
+                rad, z = 1 - tuck * ((d - quarter) / 0.12) ** 2, quarter - d
+            rad *= 1 - groove * valley * min(1, d / quarter)
+            line.append(Vector((math.sin(q) * rx * rad, -math.cos(q) * ry * rad, z)) + Vector(off))
+        cols.append(line)
+    o = facing(head_mesh(name, *grid([[c[i] for c in cols] for i in range(ne + 1)], True), mat, HC, col), off)
+    m = o.modifiers.new("thick", "SOLIDIFY")
+    m.thickness, m.offset = thick_, -1
+    return o
+
+
+def wrapped(name, polys, R, mat, HC, col, z0=0.0):
+    """Flat convex motifs [(u, z)…] rolled on a drum of radius R (a robot's face)"""
+    verts, faces = [], []
+    for poly in polys:
+        n = len(verts)
+        c = (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))
+        verts += [(R * math.sin(u / R), -R * math.cos(u / R), z + z0) for u, z in [c] + list(poly)]
+        faces += [(n, n + 1 + k, n + 1 + (k + 1) % len(poly)) for k in range(len(poly))]
+    return facing(head_mesh(name, verts, faces, mat, HC, col), (0, 0, 0))
+
+
+def oval(x, z, rx, rz, seg=14):
+    seg = eco(seg, 8)
+    return [(x + rx * math.cos(2 * math.pi * k / seg), z + rz * math.sin(2 * math.pi * k / seg)) for k in range(seg)]
+
+
+def ears(M, x, y, z, k=1.0, inner="line"):
+    """Both ears on the head's sides"""
+    for s in (-1, 1):
+        o = [mesh_obj("ear", sphere(0.041 * k, 10, 8, fine=not ECO), M["skin"], col, loc=HC + Vector((s * x, y, z)), rot=(0.12, s * 0.12, s * -0.35), scale=(0.42, 0.78, 1.2)),
+             mesh_obj("earIn", sphere(0.024 * k, 8, 6, fine=not ECO), M[inner], col, loc=HC + Vector((s * (x + 0.013 * k), y - 0.012 * k, z + 0.004)), rot=(0.12, s * 0.12, s * -0.35), scale=(0.34, 0.7, 1.2))]
+        for e in o:
+            e["bone"] = "head"
