@@ -16,7 +16,7 @@ import { GARAGE_KEEPER, VILLAGE_FOLK } from "./village-folk";
 import { ISLAND_FOLK } from "./hub-village";
 import { Compass, FIELD_GARAGES, ZONE_FOLK } from "./zone-folk";
 
-import { SITE_RANGE } from "../hub.service";
+import { SITE_RANGE, launchSpots } from "../challenges/challenge-starts";
 const DIR = "src/assets/hub/island1/";
 let fs: { readFileSync(path: string, encoding?: string): string | Uint8Array };
 const json = <T>(name: string) =>
@@ -185,7 +185,7 @@ describe("les habitants des zones", () => {
       ),
     });
     const driven = drivenPoints();
-    const starts = CHALLENGES.flatMap((c) => (c.start ? [c.start] : []));
+    const starts = launchSpots(CHALLENGES, island.info.sites);
     for (const folk of ZONE_FOLK) {
       const { x, y } = folk;
       expect(zoneBiomes(folk.zone), folk.id).toContain(

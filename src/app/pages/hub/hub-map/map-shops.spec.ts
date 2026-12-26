@@ -1,3 +1,4 @@
+import { ZONE_MERCHANTS } from "../../../engine/hub/village/zone-merchants";
 import { miniPois } from "./mini-pois";
 import { shopPois } from "./map-shops";
 
@@ -6,14 +7,14 @@ describe("les marchands sur la carte", () => {
     const shops = shopPois(false);
     expect(shops).toHaveLength(13);
     expect(new Set(shops.map(({ id }) => id)).size).toBe(13);
-    expect(shops.find(({ id }) => id === "shop-marchand-sakura")).toMatchObject(
-      {
+    for (const { id, name, x, y } of ZONE_MERCHANTS) {
+      expect(shops.find((shop) => shop.id === `shop-${id}`)).toMatchObject({
         kind: "shop",
-        name: "Suzu Tirelire",
-        x: 6252,
-        y: 4128,
-      }
-    );
+        name,
+        x,
+        y,
+      });
+    }
     expect(shopPois(true).map(({ name }) => name)).toContain(
       "Clémence the mechanic"
     );

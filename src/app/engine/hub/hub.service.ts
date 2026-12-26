@@ -1,3 +1,4 @@
+import { SITE_RANGE } from "./challenges/challenge-starts";
 import { PilotTags, PilotTagsHost } from "../../shared/pilot-tags/pilot-tags";
 import { version } from "../../../../package.json";
 import { capPixelRatio } from "../render/pixel-ratio";
@@ -998,8 +999,6 @@ const REMOTE_ON_GROUND = 3;
 const LEVEL: Tilt = { pitch: 0, roll: 0 };
 /** The camera's rise and fall with the waves (ms) */
 const WAVE_CAMERA_SMOOTHING = 380;
-/** A site's name shows within this distance (map px) */
-export const SITE_RANGE = 420;
 /** Out of a boss's arena's middle by this much (px): its fight can be called again */
 const BOSS_LEAVE = 60;
 /** A boss's arena made for the debug where the kart is (px: its radius) */

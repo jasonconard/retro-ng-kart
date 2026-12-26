@@ -6,7 +6,8 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { HubService, SITE_RANGE } from "../hub.service";
+import { HubService } from "../hub.service";
+import { movedStarts } from "./challenge-starts";
 import { CarnetService } from "../carnet/carnet.service";
 import { NoticeService } from "../notices/notice.service";
 import { CoinGain, addGain } from "../notices/coin-gain";
@@ -81,12 +82,6 @@ export const EXAM_RADIUS = 20;
 
 /** A challenge's start: the kart within this distance of it (map px) */
 export const START_RADIUS = 130;
-/**
- * A start this close to a race's, an arena's or the village's entrance (map px) moved
- * away from it this far: Enter there is the entrance's
- */
-export const SITE_CLEAR = SITE_RANGE + 60;
-const SITE_SHIFT = SITE_RANGE + 160;
 /** The countdown before a run (s) */
 const COUNTDOWN = 3;
 /** A time trial given up past its bronze time this many times */
@@ -389,7 +384,7 @@ export class ChallengeService {
     permitLevels(this.medals(), this.school.grants())
   );
   /** The starts where the kart really goes (moved off the entrances, taken there) */
-  private readonly starts = new Map<string, { x: number; y: number }>();
+  private starts = new Map<string, { x: number; y: number }>();
   private startsReady = false;
   private frame = 0;
   private last = 0;
@@ -712,35 +707,13 @@ export class ChallengeService {
     return this.starts.get(courseIdOf(challenge)) ?? challenge.start;
   }
 
-  /**
-   * The starts moved off the entrances, once the island is known (a theme's stays on its
-   * course's line, beside its giver: it goes before the entrance, hub-page.component.ts)
-   */
+  /** The starts moved off the entrances, once the island is known (challenge-starts.ts) */
   private placeStarts() {
     const sites = this.hub.islandInfo()?.sites;
     if (!sites) {
       return;
     }
-    for (const challenge of CHALLENGES) {
-      const start = challenge.start;
-      if (!start || challenge.theme) {
-        continue;
-      }
-      const site = sites.find(
-        (s) =>
-          s.kind !== "place" &&
-          Math.hypot(s.x - start.x, s.y - start.y) < SITE_CLEAR
-      );
-      if (site) {
-        const dx = start.x - site.x;
-        const dy = start.y - site.y;
-        const length = Math.hypot(dx, dy) || 1;
-        this.starts.set(challenge.id, {
-          x: site.x + ((dx || length) / length) * SITE_SHIFT,
-          y: site.y + (dy / length) * SITE_SHIFT,
-        });
-      }
-    }
+    this.starts = movedStarts(CHALLENGES, sites);
     this.startsReady = true;
     this.markStarts(this.medals());
   }

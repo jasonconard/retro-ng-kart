@@ -253,9 +253,9 @@ export const ZONE_FOLK: readonly ZoneFolk[] = [
     zone: "volcan",
     role: "indice",
     name: "Zélie Cendrée",
-    x: 24_371,
-    y: 9351,
-    rotation: 90,
+    x: 24_570,
+    y: 9267,
+    rotation: 295,
     look: look("#5a5a64", "#42424a", "#e0622a"),
     says: [
       {

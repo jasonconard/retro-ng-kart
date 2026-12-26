@@ -103,7 +103,7 @@ export const ZONE_MERCHANTS: readonly ZoneMerchant[] = [
   // (la route de Frost Peak)
   merchant(
     "montagne",
-    ["Gaston Meule", 15_940, 5055, 236],
+    ["Gaston Meule", 15_441, 5410, 45],
     ["#d9b45a", "#a3833c"],
     [
       "Ma peinture a des trous, mon fromage aussi. Ne les mélange pas : j'ai essayé.",

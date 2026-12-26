@@ -1,4 +1,4 @@
-import { SITE_RANGE } from "../hub.service";
+import { SITE_RANGE, launchSpots } from "../challenges/challenge-starts";
 import { CARNET_REGIONS } from "../carnet/carnet-catalog";
 import { decodeBossArenas } from "../boss/boss-catalog";
 import { CHALLENGES } from "../challenges/challenge-catalog";
@@ -111,7 +111,7 @@ describe("les marchands de zone", () => {
         ...allThemes().map((t) => t.npc),
         ...(island.info.npcs ?? []),
       ].map(at);
-      const starts = CHALLENGES.flatMap((c) => (c.start ? [at(c.start)] : []));
+      const starts = launchSpots(CHALLENGES, island.info.sites).map(at);
       const checks = [
         [apart("un parcours", drivenPoints(), spot), 50],
         [apart("un départ", starts, spot), 200],

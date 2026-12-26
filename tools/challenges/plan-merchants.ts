@@ -21,6 +21,10 @@ import {
 } from "../../src/app/engine/hub/carnet/carnet-catalog";
 import { CHALLENGES } from "../../src/app/engine/hub/challenges/challenge-catalog";
 import { clearDisk } from "../../src/app/engine/hub/challenges/course-planner";
+import {
+  SITE_RANGE,
+  launchSpots,
+} from "../../src/app/engine/hub/challenges/challenge-starts";
 import { drivenPoints } from "../../src/app/engine/hub/challenges/testing/driven-points";
 import { allThemes } from "../../src/app/engine/hub/challenges/theme-courses";
 import { zoneBiomes } from "../../src/app/engine/hub/challenges/zone-biomes";
@@ -70,11 +74,15 @@ const talkers = [
 /** Ce qu'il faut tenir à distance, et de combien (px) */
 const APART: [readonly Point[], number, string][] = [
   [talkers, 280, "habitant"],
-  [CHALLENGES.flatMap((c) => (c.start ? [at(c.start)] : [])), 260, "départ"],
+  [launchSpots(CHALLENGES, island.info.sites).map(at), 260, "départ"],
   [island.info.sites.map(at), 330, "lieu"],
-  // (l'entrée d'une course ou d'une arène, dans ses 420 px (SITE_RANGE de hub.service.ts),
+  // (l'entrée d'une course ou d'une arène, dans ses 420 px (SITE_RANGE),
   // passerait devant sa boutique : un kart en plus)
-  [island.info.sites.filter((s) => s.kind !== "place").map(at), 560, "entrée"],
+  [
+    island.info.sites.filter((s) => s.kind !== "place").map(at),
+    SITE_RANGE + 140,
+    "entrée",
+  ],
   [drivenPoints(), 60, "parcours"],
   [Object.values(QUEST_SPOTS), 160, "quête"],
 ];

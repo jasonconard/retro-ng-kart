@@ -23,6 +23,10 @@ import {
   planWay,
   trialStarts,
 } from "../../src/app/engine/hub/challenges/course-planner";
+import {
+  SITE_RANGE,
+  launchSpots,
+} from "../../src/app/engine/hub/challenges/challenge-starts";
 import { drivenPoints } from "../../src/app/engine/hub/challenges/testing/driven-points";
 import { allThemes } from "../../src/app/engine/hub/challenges/theme-courses";
 import { zoneBiomes } from "../../src/app/engine/hub/challenges/zone-biomes";
@@ -36,11 +40,11 @@ type Point = [number, number];
 
 const { island, ground } = await loadGround();
 const driven = drivenPoints();
-const starts = CHALLENGES.flatMap((c): Point[] =>
-  c.start ? [[c.start.x, c.start.y]] : []
+const starts = launchSpots(CHALLENGES, island.info.sites).map(
+  ({ x, y }): Point => [x, y]
 );
-/** L'entrée d'une course ou d'une arène (SITE_RANGE de hub.service.ts), un kart en plus */
-const ENTRANCE = 420 + 140;
+/** L'entrée d'une course ou d'une arène, un kart en plus */
+const ENTRANCE = SITE_RANGE + 140;
 const entrances = island.info.sites
   .filter((site) => site.kind !== "place")
   .map((site): Point => [site.x, site.y]);
