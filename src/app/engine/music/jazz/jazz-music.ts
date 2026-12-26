@@ -66,7 +66,7 @@ export class JazzMusic {
     player.hush(BREATH);
     for (const bar of this.conductor.win(player.now + BREATH, this.state)) {
       player.play(bar);
-      this.fanfare = bar.time + 4 * bar.beat;
+      this.fanfare = bar.end;
     }
     return true;
   }

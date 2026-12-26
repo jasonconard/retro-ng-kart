@@ -6,9 +6,16 @@ import {
   familyOf,
   fifthOf,
   nearest,
-  transpose,
 } from "./theory";
-import { Instrument, Lead, MelodyNote, Tune, TuneBar } from "./tunes";
+import {
+  Feel,
+  Instrument,
+  Lead,
+  MelodyNote,
+  Tune,
+  TuneBar,
+  beatsOf,
+} from "./tunes";
 
 /** Un coup de batterie (assets/music/instruments.json, « batterie ») */
 export type Hit =
@@ -44,8 +51,6 @@ export interface BarPlan {
   bar: TuneBar;
   /** L'accord de la mesure suivante : la basse y va */
   next: Chord;
-  /** Demi-tons ajoutés au morceau */
-  shift: number;
   /** Le rang de la mesure dans sa partie (huit mesures) */
   index: number;
   /** 0 le jour, 1 la nuit */
@@ -70,9 +75,24 @@ export const WALKS = 0.22;
 export const RIDES = 0.4;
 const ROARS = 0.78;
 
+/** Une note de l'air si longue (temps) : l'accompagnement en tient compte */
+const HELD = 0.9;
+
+/**
+ * Une note de l'accord un demi-ton sous l'air (une neuvième mineure), ou juste au-dessus
+ * de la fondamentale quand l'air la tient : les deux frottent
+ */
+export function rubs(voice: number, melody: number, root: number): boolean {
+  const gap = (((melody - voice) % 12) + 12) % 12;
+  return gap === 1 || (gap === 11 && (melody - root) % 12 === 0);
+}
+
+/** Un écho : tout bas */
+const ECHO = 0.5;
+
 /** Un temps écrit (0 à 4), là où il tombe vraiment */
-export function swung(beat: number, feel: Tune["feel"]): number {
-  if (feel === "droit") {
+export function swung(beat: number, feel: Feel): number {
+  if (feel === "droit" || feel === "bossa") {
     return beat;
   }
   const whole = Math.floor(beat);
@@ -86,7 +106,7 @@ export function swung(beat: number, feel: Tune["feel"]): number {
 }
 
 /** Où chaque soliste est à l'aise (MIDI) */
-const RANGES: Partial<Record<Instrument, readonly [number, number]>> = {
+export const RANGES: Partial<Record<Instrument, readonly [number, number]>> = {
   vibraphone: [55, 89],
   trompette: [55, 82],
   sourdine: [58, 81],
@@ -222,6 +242,43 @@ const COMPS: readonly (readonly (readonly [number, number])[])[] = [
   ],
 ];
 
+/** La bossa : le piano à côté du temps, sur deux mesures qui se répondent */
+const BOSSA: readonly (readonly (readonly [number, number])[])[] = [
+  [
+    [0, 0.9],
+    [1.5, 0.4],
+    [3, 0.4],
+  ],
+  [
+    [0.5, 0.4],
+    [2, 0.4],
+    [3.5, 0.4],
+  ],
+];
+/** La valse : la basse sur un, le piano sur deux et trois, ou entre les deux */
+const VALSE: readonly (readonly (readonly [number, number])[])[] = [
+  [
+    [1, 0.5],
+    [2, 0.4],
+  ],
+  [
+    [1, 0.4],
+    [2.5, 0.4],
+  ],
+];
+/** La marche : le piano répond à la basse, un petit pas de plus de temps en temps */
+const MARCHE: readonly (readonly (readonly [number, number])[])[] = [
+  [
+    [1, 0.35],
+    [3, 0.35],
+  ],
+  [
+    [1, 0.35],
+    [2.5, 0.3],
+    [3, 0.35],
+  ],
+];
+
 /**
  * Une mesure de l'orchestre : qui joue quoi, selon l'accord, l'heure et l'élan. Sans son
  * et sans horloge ; la basse garde sa dernière note pour marcher sans sauter.
@@ -235,13 +292,12 @@ export class Arranger {
 
   arrange(plan: BarPlan): JazzNote[] {
     const notes: JazzNote[] = [];
-    const chords = plan.bar.chords.map((c) => transpose(c, plan.shift));
-    const next = transpose(plan.next, plan.shift);
+    const { chords } = plan.bar;
     if (plan.final) {
       this.finish(notes, plan, chords[0]);
       return notes;
     }
-    this.bassLine(notes, plan, chords, next);
+    this.bassLine(notes, plan, chords);
     if (!plan.bare) {
       this.comping(notes, plan, chords);
       this.drums(notes, plan);
@@ -268,17 +324,18 @@ export class Arranger {
     return Math.max(0, at + (this.random() - 0.5) * 2 * by);
   }
 
-  private bassLine(
-    notes: JazzNote[],
-    plan: BarPlan,
-    chords: readonly Chord[],
-    next: Chord
-  ) {
-    const span = 4 / chords.length;
+  private bassLine(notes: JazzNote[], plan: BarPlan, chords: readonly Chord[]) {
+    const { feel } = plan.tune;
+    const beats = beatsOf(feel);
+    const span = beats / chords.length;
+    const moves = plan.energy >= WALKS;
     const walks =
-      plan.energy >= WALKS &&
-      plan.tune.feel === "swing" &&
-      !(plan.night >= NIGHT_LEADS && plan.energy < 0.6);
+      feel === "marche"
+        ? // (la fin de chaque phrase : la basse monte vers la suivante)
+          moves && plan.index % 4 === 3
+        : feel === "swing" &&
+          moves &&
+          !(plan.night >= NIGHT_LEADS && plan.energy < 0.6);
     const say = (at: number, midi: number, length: number, velocity = 1) => {
       notes.push({
         instrument: "basse",
@@ -292,21 +349,41 @@ export class Arranger {
     chords.forEach((chord, n) => {
       const start = n * span;
       const root = nearest(chord.root, this.bass, 28, 50);
-      const target = nearest((chords[n + 1] ?? next).root, root, 28, 50);
+      const target = nearest((chords[n + 1] ?? plan.next).root, root, 28, 50);
       const fifth = nearest(
         chord.root + fifthOf(chord.kind),
         root + (target >= root ? 7 : -5),
         28,
         52
       );
-      if (!walks) {
-        say(start, root, span === 4 ? 1.8 : 1.7);
-        if (span === 4) {
-          say(2, fifth, 1.7, 0.85);
+      const approach = (from: number) => target + (from > target ? 1 : -1);
+      if (feel === "valse" && span === beats) {
+        // (à l'arrêt, une seule note tenue ; en route, un pas vers la mesure qui vient)
+        say(0, root, moves ? 1.8 : 2.7);
+        if (moves) {
+          say(2, plan.index % 2 ? approach(fifth) : fifth, 0.85, 0.75);
         }
         return;
       }
-      const approach = (from: number) => target + (from > target ? 1 : -1);
+      if (feel === "bossa" && moves) {
+        // (longue, brève : le balancement vient d'elle)
+        const low = span === 4 ? fifth : root;
+        say(start, root, 1.35);
+        say(start + 1.5, low, 0.45, 0.72);
+        if (span === 4) {
+          say(2, fifth, 1.35, 0.92);
+          say(3.5, nearest(plan.next.root, fifth, 28, 52), 0.45, 0.72);
+        }
+        return;
+      }
+      if (!walks) {
+        const held = feel === "marche" && moves ? 0.8 : 1.7;
+        say(start, root, span === 4 ? Math.min(1.8, held + 0.1) : held);
+        if (span === 4) {
+          say(2, fifth, held, 0.85);
+        }
+        return;
+      }
       if (span < 4) {
         say(start, root, 0.95);
         say(start + 1, approach(root), 0.9, 0.9);
@@ -327,11 +404,32 @@ export class Arranger {
 
   private comping(notes: JazzNote[], plan: BarPlan, chords: readonly Chord[]) {
     const { tune, energy, night } = plan;
-    const span = 4 / chords.length;
-    const voicing = (chord: Chord, count: number, low: number, high: number) =>
+    const beats = beatsOf(tune.feel);
+    const span = beats / chords.length;
+    const { lead, bar } = plan;
+    const sung = lead === "theme" || lead === "reponse" ? bar.melody : [];
+    /** L'accord tenu de `from` à `to` (temps), sans la note qui frotterait sous l'air */
+    const voicing = (
+      chord: Chord,
+      count: number,
+      low: number,
+      high: number,
+      from: number,
+      to: number
+    ) =>
       [
         ...new Set(
           VOICINGS[chord.kind]
+            .filter(
+              (step) =>
+                !sung.some(
+                  ({ beat, midi, length }) =>
+                    length >= HELD &&
+                    beat < to &&
+                    beat + length > from &&
+                    rubs(chord.root + step, midi, chord.root)
+                )
+            )
             .slice(0, count)
             .map((step) =>
               nearest(chord.root + step, (low + high) / 2, low, high)
@@ -343,7 +441,7 @@ export class Arranger {
       chords.forEach((chord, n) => {
         const up = [
           nearest(chord.root, 50, 45, 57),
-          ...voicing(chord, 4, 57, 74),
+          ...voicing(chord, 4, 57, 74, n * span, (n + 1) * span),
         ];
         const step = energy >= RIDES ? 0.5 : 0.75;
         up.forEach((midi, k) => {
@@ -361,24 +459,28 @@ export class Arranger {
       });
       return;
     }
-    const held = night >= NIGHT_LEADS && energy < 0.6;
+    // (la nuit, des accords tenus ; la bossa et la marche gardent leur pas)
+    const steps = tune.feel === "bossa" || tune.feel === "marche";
+    const held = night >= NIGHT_LEADS && energy < 0.6 && !steps;
     // (le soliste au piano : la main gauche se fait discrète)
     const alone = this.leader(plan).instrument === "piano" ? 0.75 : 1;
     const rhythm = held
       ? chords.map((_, n) => [n * span, span - 0.3] as const)
       : energy < WALKS
         ? COMPS[0]
-        : COMPS[1 + ((plan.index + Math.floor(this.random() * 2)) % 4)];
+        : this.rhythm(tune.feel, plan.index);
     for (const [beat, length] of rhythm) {
       // (une croche avant la barre annonce l'accord qui vient)
       const chord =
-        beat >= 3.5
-          ? transpose(plan.next, plan.shift)
+        beat >= beats - 0.5
+          ? plan.next
           : chords[
               Math.min(chords.length - 1, Math.floor((beat + 0.5) / span))
             ];
       const at = swung(beat, tune.feel);
-      voicing(chord, held ? 4 : 3, 53, 70).forEach((midi, k) =>
+      // (l'accord qui vient n'a pas encore d'air au-dessus de lui)
+      const until = beat >= beats - 0.5 ? beat : beat + length;
+      voicing(chord, held ? 4 : 3, 53, 70, beat, until).forEach((midi, k) =>
         notes.push({
           instrument: "piano",
           pitch: midi,
@@ -389,6 +491,21 @@ export class Arranger {
           ),
         })
       );
+    }
+  }
+
+  /** Le rythme du piano, en route */
+  private rhythm(feel: Feel, index: number) {
+    const more = Math.floor(this.random() * 2);
+    switch (feel) {
+      case "bossa":
+        return BOSSA[index % 2];
+      case "valse":
+        return VALSE[index % 2 && more];
+      case "marche":
+        return MARCHE[index % 2 && more];
+      default:
+        return COMPS[1 + ((index + more) % 4)];
     }
   }
 
@@ -403,50 +520,109 @@ export class Arranger {
         velocity: this.touch(velocity, 0.16),
       });
     const soft = 1 - 0.4 * night;
-    if (tune.feel === "droit") {
+    const shake = (force: number) => {
       for (let n = 0; n < 8; n++) {
         const shaker = (["shaker1", "shaker2", "shaker3"] as const)[n % 3];
-        hit(shaker, n / 2, (n % 2 ? 0.09 : 0.15) * soft);
+        hit(shaker, n / 2, (n % 2 ? 0.6 : 1) * force * soft);
       }
-      if (energy >= RIDES) {
-        hit("kick", 0, 0.3 * soft);
-        hit("tap", 2.5, 0.12 * soft);
+    };
+    switch (tune.feel) {
+      case "droit": {
+        shake(0.15);
+        if (energy >= RIDES) {
+          hit("kick", 0, 0.3 * soft);
+          hit("tap", 2.5, 0.12 * soft);
+        }
+
+        break;
       }
-    } else {
-      // (à l'arrêt, pas de batterie : la basse et le piano suffisent)
-      const rides = energy >= RIDES && !(night >= NIGHT_LEADS && energy < 0.7);
-      if (energy >= WALKS) {
-        hit("pied", 1, 0.3 * soft);
-        hit("pied", 3, 0.3 * soft);
+      case "bossa": {
+        shake(0.12);
+        if (energy >= WALKS) {
+          // (les petits coups de la caisse claire répondent au piano)
+          for (const at of plan.index % 2 ? [1, 2.5] : [0, 1.5, 3]) {
+            hit("tap", at, 0.13 * soft);
+          }
+          hit("kick", 0, 0.24 * soft);
+          hit("kick", 2, 0.2 * soft);
+        }
+        if (energy >= RIDES) {
+          hit("pied", 1, 0.2 * soft);
+          hit("pied", 3, 0.2 * soft);
+        }
+
+        break;
       }
-      if (rides) {
-        const force = 0.36 + 0.2 * Math.max(0, energy - RIDES);
-        for (let beat = 0; beat < 4; beat++) {
-          hit("ride", this.loose(beat, 0.006), force * (beat % 2 ? 1 : 0.8));
-          if (beat % 2) {
-            hit("ride2", swung(beat + 0.5, "swing"), force * 0.7);
+      case "valse": {
+        if (energy >= WALKS) {
+          hit("pied", 1, 0.24 * soft);
+          hit("pied", 2, 0.16 * soft);
+        }
+        if (energy >= RIDES) {
+          hit("kick", 0, 0.22 * soft);
+          hit("ride", this.loose(0, 0.006), 0.32 * soft);
+          hit("ride", this.loose(1, 0.006), 0.26 * soft);
+          hit("ride2", swung(1.5, "valse"), 0.2 * soft);
+          hit("ride", this.loose(2, 0.006), 0.26 * soft);
+        }
+
+        break;
+      }
+      case "marche": {
+        if (energy >= WALKS) {
+          hit("kick", 0, 0.26 * soft);
+          hit("kick", 2, 0.22 * soft);
+          hit("pied", 1, 0.26 * soft);
+          hit("pied", 3, 0.26 * soft);
+        }
+        if (energy >= RIDES) {
+          // (la caisse claire marche au pas, un roulement discret avant la barre)
+          hit("tap", 1, 0.16 * soft);
+          hit("tap", 3, 0.16 * soft);
+          hit("tap", swung(1.5, "marche"), 0.08 * soft);
+          hit("tap2", swung(3.5, "marche"), 0.1 * soft);
+        }
+
+        break;
+      }
+      default: {
+        // (à l'arrêt, pas de batterie : la basse et le piano suffisent)
+        const rides =
+          energy >= RIDES && !(night >= NIGHT_LEADS && energy < 0.7);
+        if (energy >= WALKS) {
+          hit("pied", 1, 0.3 * soft);
+          hit("pied", 3, 0.3 * soft);
+        }
+        if (rides) {
+          const force = 0.36 + 0.2 * Math.max(0, energy - RIDES);
+          for (let beat = 0; beat < 4; beat++) {
+            hit("ride", this.loose(beat, 0.006), force * (beat % 2 ? 1 : 0.8));
+            if (beat % 2) {
+              hit("ride2", swung(beat + 0.5, "swing"), force * 0.7);
+            }
+          }
+          hit("kick", 0, 0.24);
+          if (this.random() < 0.55) {
+            hit(
+              "tap",
+              swung(1 + 2 * Math.round(this.random()) - 0.5, "swing"),
+              0.14
+            );
           }
         }
-        hit("kick", 0, 0.24);
-        if (this.random() < 0.55) {
-          hit(
-            "tap",
-            swung(1 + 2 * Math.round(this.random()) - 0.5, "swing"),
-            0.14
-          );
+        if (energy >= ROARS) {
+          hit("tap2", 1, 0.2);
+          hit("tap2", 3, 0.22);
+          hit("kick", 2, 0.2);
         }
-      }
-      if (energy >= ROARS) {
-        hit("tap2", 1, 0.2);
-        hit("tap2", 3, 0.22);
-        hit("kick", 2, 0.2);
       }
     }
     if (plan.fill && energy >= WALKS) {
       const force = 0.5 + 0.5 * energy;
-      hit("tap", swung(2.5, tune.feel), 0.2 * force * soft);
-      hit("tap2", 3, 0.26 * force * soft);
-      hit("claque", swung(3.5, tune.feel), 0.3 * force * soft);
+      const last = beatsOf(tune.feel) - 1;
+      hit("tap", swung(last - 0.5, tune.feel), 0.2 * force * soft);
+      hit("tap2", last, 0.26 * force * soft);
+      hit("claque", swung(last + 0.5, tune.feel), 0.3 * force * soft);
     }
   }
 
@@ -469,8 +645,8 @@ export class Arranger {
       this.solo = midi;
     };
     if (plan.lead === "improvise") {
+      const span = beatsOf(feel) / chords.length;
       chords.forEach((chord, n) => {
-        const span = 4 / chords.length;
         const list = LICKS[familyOf(chord.kind)];
         // (jamais deux fois la même tournure de suite)
         let pick = Math.floor(this.random() * list.length);
@@ -497,10 +673,10 @@ export class Arranger {
     if (melody.length === 0) {
       return;
     }
-    const octave =
-      12 * lead.octave + phraseOctave(instrument, melody, plan.shift);
-    for (const { beat, midi, length } of melody) {
-      say(beat, within(instrument, midi + plan.shift + octave), length);
+    const own = 12 * lead.octave;
+    const octave = own + phraseOctave(instrument, melody, own);
+    for (const { beat, midi, length, soft } of melody) {
+      say(beat, within(instrument, midi + octave), length, soft ? ECHO : 1);
     }
   }
 

@@ -63,6 +63,9 @@ const RINGS: Partial<Record<Instrument, number>> = {
   harpe: 1,
 };
 
+/** Un son qui n'a pas pu se charger : redemandé après (s) */
+const RETRY = 15;
+
 const FOLDER = "assets/music/";
 
 /**
@@ -97,6 +100,8 @@ export function attackOf(
 export class JazzPlayer {
   private cards: Promise<Record<string, Card>> | null = null;
   private readonly banks = new Map<Instrument, Bank | null>();
+  /** Quand redemander un instrument qui n'est pas venu (s) */
+  private readonly retryAt = new Map<Instrument, number>();
   /** L'ordre des derniers solistes entendus */
   private recent: Instrument[] = [];
   private readonly seats = new Map<Instrument, AudioNode>();
@@ -154,11 +159,15 @@ export class JazzPlayer {
     return all;
   }
 
-  /** Un instrument chargé ? Sinon son chargement part (une fois) */
+  /** Un instrument chargé ? Sinon son chargement part (et repart s'il a échoué) */
   has(name: Instrument): boolean {
     const bank = this.banks.get(name);
-    if (bank === undefined) {
+    if (
+      bank === undefined ||
+      (!bank && this.now >= (this.retryAt.get(name) ?? Infinity))
+    ) {
       this.banks.set(name, null);
+      this.retryAt.delete(name);
       void this.load(name);
     }
     return !!bank;
@@ -331,6 +340,8 @@ export class JazzPlayer {
       this.banks.set(name, { buffer, gain: card.gain, slices });
     } catch {
       // (sans réseau, sans décodeur : l'instrument se tait, l'île continue)
+      this.cards = null;
+      this.retryAt.set(name, this.ctx.currentTime + RETRY);
       console.warn(`Musique : ${name} n'a pas pu se charger`);
     }
   }

@@ -42,8 +42,7 @@
     @if (style() === "jazz") {
       @if (jazzNow(); as j) {
         <p class="scale">
-          {{ j.tune
-          }}{{ j.lent ? " (prêté : cette zone n'a pas le sien)" : "" }}
+          {{ j.tune }}
         </p>
         <div class="bar"><i [style.width.%]="j.energy * 100"></i></div>
         <dl>
