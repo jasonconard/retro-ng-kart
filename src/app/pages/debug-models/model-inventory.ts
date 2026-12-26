@@ -347,11 +347,14 @@ export function buildInventory(): ModelEntry[] {
       )
     ),
     ...withModel(TYRES).map((part) =>
-      kartEntry(
-        `wheel-${part.model}`,
-        part.name,
-        "Roues",
-        kartLook({ wheel: part.model })
+      withDetails(
+        kartEntry(
+          `wheel-${part.model}`,
+          part.name,
+          "Roues",
+          kartLook({ wheel: part.model })
+        ),
+        LIGHT_PARTS.has(`wheel-${part.model}`)
       )
     ),
     ...withModel([...KART_GADGETS, ...COMBAT_GADGETS]).map((part) =>

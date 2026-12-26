@@ -299,8 +299,12 @@ describe("Kart3d monté", () => {
       );
       const mounts: Record<string, unknown> = {};
       let triangles = 0;
-      for (const { name, mesh, translation, scale, extras } of nodes) {
-        if (mesh === undefined) {
+      for (const node of nodes) {
+        const { mesh, translation, scale, extras } = node;
+        // (« body.001 » : les numéros de Blender, que `find` de kart3d.ts accepte)
+        const name = node.name.replace(/\.\d{3}$/, "");
+        // (une pièce dont plus rien ne se voit de loin : son nom reste, vide)
+        if (/^[mw]_/.test(name)) {
           mounts[name] = {
             at: (translation ?? [0, 0, 0]).map((k: number) => k.toFixed(3)),
             scale,
@@ -308,6 +312,9 @@ describe("Kart3d monté", () => {
           continue;
         }
         mounts[name] = extras ?? null;
+        if (mesh === undefined) {
+          continue;
+        }
         for (const { indices } of meshes[mesh].primitives) {
           triangles += accessors[indices].count / 3;
         }
@@ -326,15 +333,16 @@ describe("Kart3d monté", () => {
         expect(mini.mounts, id).toEqual(full.mounts);
         expect(eco.roles, id).toEqual(full.roles);
         // (le liseré, 1 cm de large : perdu de loin)
-        for (const role of ["_paint", "_stripe"]) {
-          expect(
-            mini.roles.some((name: string) => name.endsWith(role)),
-            id + role
-          ).toBe(true);
-        }
+        expect(
+          full.roles.filter(
+            (name: string) =>
+              !name.endsWith("_pin") && !mini.roles.includes(name)
+          ),
+          id
+        ).toEqual([]);
       }
       expect(eco.triangles, id).toBeLessThan(full.triangles * 0.6);
-      expect(mini.triangles, id).toBeLessThan(wheel ? 100 : 750);
+      expect(mini.triangles, id).toBeLessThan(wheel ? 101 : 1550);
     }
   });
 

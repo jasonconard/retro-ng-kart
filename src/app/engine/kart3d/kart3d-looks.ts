@@ -148,6 +148,21 @@ export const LIGHT_PILOTS: ReadonlySet<string> = new Set([
  * design/vehicles/blender/build_light_vehicles.py)
  */
 export const LIGHT_PARTS: ReadonlySet<string> = new Set([
+  "carotte",
+  "carpe",
+  "drakkar",
+  "kaminari",
   "kart",
+  "monoplace",
+  "moto-neon",
+  "rover",
+  "tracteur",
+  "traineau",
+  "tsubame",
   "wheel-classique",
+  "wheel-flancs-blancs",
+  "wheel-pleine",
+  "wheel-rayons",
+  "wheel-slick",
+  "wheel-tout-terrain",
 ]);
