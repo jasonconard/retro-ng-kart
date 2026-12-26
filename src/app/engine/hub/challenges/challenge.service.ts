@@ -713,14 +713,9 @@ export class ChallengeService {
   }
 
   /**
-   * D'où part le kart : la ligne du parcours, pour un défi thématique, même quand le
-   * cercle où on le lance (`startOf`) a été écarté d'une entrée (placeStarts)
+   * The starts moved off the entrances, once the island is known (a theme's stays on its
+   * course's line, beside its giver: it goes before the entrance, hub-page.component.ts)
    */
-  private lineOf(challenge: Challenge): { x: number; y: number } | null {
-    return challenge.theme ? challenge.start : this.startOf(challenge);
-  }
-
-  /** The starts moved off the entrances, once the island is known */
   private placeStarts() {
     const sites = this.hub.islandInfo()?.sites;
     if (!sites) {
@@ -728,7 +723,7 @@ export class ChallengeService {
     }
     for (const challenge of CHALLENGES) {
       const start = challenge.start;
-      if (!start) {
+      if (!start || challenge.theme) {
         continue;
       }
       const site = sites.find(
@@ -909,7 +904,7 @@ export class ChallengeService {
         : null,
     });
     // (on its start line, facing its course)
-    const start = this.lineOf(challenge);
+    const start = this.startOf(challenge);
     if (start) {
       void this.hub.moveWithin(start.x, start.y, challenge.rotation);
     }
@@ -1437,7 +1432,7 @@ export class ChallengeService {
       return;
     }
     this.jump?.reset();
-    const start = this.lineOf(challenge);
+    const start = this.startOf(challenge);
     if (start) {
       void this.hub.moveWithin(start.x, start.y, challenge.rotation);
     }

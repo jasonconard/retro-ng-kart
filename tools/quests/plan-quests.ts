@@ -39,6 +39,11 @@ const driven = drivenPoints();
 const starts = CHALLENGES.flatMap((c): Point[] =>
   c.start ? [[c.start.x, c.start.y]] : []
 );
+/** L'entrée d'une course ou d'une arène (SITE_RANGE de hub.service.ts), un kart en plus */
+const ENTRANCE = 420 + 140;
+const entrances = island.info.sites
+  .filter((site) => site.kind !== "place")
+  .map((site): Point => [site.x, site.y]);
 const folk: Point[] = [
   ...villageNpcs(),
   ...allThemes().map((t) => t.npc),
@@ -55,6 +60,19 @@ function free(x: number, y: number, r: number): boolean {
     if (ground.road(x + Math.cos(a) * r, y + Math.sin(a) * r)) return false;
   }
   return !ground.road(x, y) && !ground.reserved(x, y);
+}
+
+/** La route la plus proche, vers où regarder (px, degrés) ; null : plus loin que `reach` */
+function road(x: number, y: number, reach: number): [number, number] | null {
+  for (let r = 20; r <= reach; r += 10) {
+    for (let turn = 0; turn < 360; turn += 5) {
+      const a = (turn * Math.PI) / 180;
+      if (ground.road(x + Math.sin(a) * r, y + Math.cos(a) * r)) {
+        return [r, turn];
+      }
+    }
+  }
+  return null;
 }
 
 /** Les façades (leur modèle dépasse de loin leur obstacle) */
@@ -118,15 +136,23 @@ if (asked) {
   // (l'habitant déjà là : c'est lui qu'on déplace)
   const others = folk.filter(([a, b]) => Math.hypot(a - x, b - y) > 5);
   let n = 0;
-  for (const [px, py] of rings(x, y, ay ? 0 : 120, 900)) {
+  for (const [px, py] of rings(x, y, ay ? 0 : 120, 1400)) {
     if (
       free(px, py, 16) &&
       zoneBiomes(zone).includes(island.biomeAt(px, py)?.id ?? "") &&
       near(driven, px, py) > 60 &&
+      // (l'entrée d'une course ou d'une arène passerait devant lui)
+      near(entrances, px, py) > ENTRANCE &&
       near(starts, px, py) > 220 &&
       near(others, px, py) > 240
     ) {
-      console.log(px, py, `à ${Math.round(Math.hypot(px - x, py - y))} px`);
+      // (on le voit de la route)
+      const way = road(px, py, 160);
+      if (!way) continue;
+      console.log(
+        `${px} ${py} à ${Math.round(Math.hypot(px - x, py - y))} px,`,
+        `la route à ${way[0]} px (rotation ${way[1]})`
+      );
       if (++n >= 6) break;
     }
   }

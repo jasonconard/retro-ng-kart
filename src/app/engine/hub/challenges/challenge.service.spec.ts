@@ -8,6 +8,7 @@ import {
   CHALLENGES_STORAGE_KEY,
   ChallengeMarks,
   ChallengeService,
+  START_RADIUS,
 } from "./challenge.service";
 import {
   BASE_KINDS,
@@ -438,13 +439,17 @@ describe("ChallengeService", () => {
     expect(hub.giverLines?.("chase-desert")).toBeNull();
   });
 
-  it("un duel près d'une entrée de circuit : lancé à l'écart, couru depuis sa ligne", () => {
+  it("un duel près d'une entrée de circuit : à côté de son donneur, couru depuis sa ligne", () => {
     const duel = CHALLENGES.find((c) => c.id === "duel-ville")!;
     const { x, y } = duel.start!;
-    sites.push({ kind: "race", x: x - 300, y });
+    // (l'entrée de Retro City)
+    sites.push({ kind: "race", x: 3230, y: 12_440 });
     service.tick(0.05);
-    // (le cercle : écarté de l'entrée)
-    expect(service.startOf(duel)!.x).toBeGreaterThan(x + 50);
+    const circle = service.startOf(duel)!;
+    const { npc } = duel.theme!.course;
+    expect(Math.hypot(circle.x - npc.x, circle.y - npc.y)).toBeLessThan(
+      START_RADIUS
+    );
     service.begin(duel);
     expect(hub.moveWithin).toHaveBeenLastCalledWith(x, y, duel.rotation);
     service.cancel();
