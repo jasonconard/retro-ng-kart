@@ -7,13 +7,14 @@ ses rides et sa couronne de cheveux restent.
 ID, NAME = "dark-bald", "DarkBald"
 col = fresh(NAME)
 M = colours(ID, {
-    "shineSkin": "#c8c6cc", "eye": "#1c1420", "white": "#ffffff", "mouth": "#6a3a44", "line": "#8a8692",
+    "shineSkin": "#c8c6cc", "eye": "#1c1420", "white": "#ffffff", "mouth": "#5a2030", "teeth": "#f4f2ee", "line": "#8a8692",
     "hair": "#ffffff", "red": "#c81818", "armor": "#24242c", "robe": "#54306a", "robeDark": "#3c2150",
     "shawl": "#231a2e", "lining": "#c22038", "gold": "#eab840", "pyjama": "#b9bfd2", "pyjamaLine": "#8790ae",
     "slipper": "#c22038", "fluff": "#f6ecf0", "mask": "#2a2140", "cup": "#fff8ea", "coffee": "#5a3018", "steam": "#f4f6ff",
 })
 M["shine"] = M["skin"] = M["shineSkin"]
 V, E, J = humanoid(w=1.12, h=1.08, belly=0.95, chest=1.12)
+short_neck(V, J, 0.66, 0.082)
 body = skin_body(NAME, V, E, col, sub=2, decimate=0.34)
 half = lambda y: 0.02 + 0.36 * max(0, y - 0.29)
 
@@ -80,7 +81,7 @@ for p in cape.data.polygons:
 # ---- la tête d'origine
 original("dark_bald.py", "# ---- the head: bald", "finish(NAME")
 # le masque de nuit, relevé sur le front : l'élastique, le masque, ses yeux clos brodés
-hp("elastic", torus(r * 0.97, 0.012, 20, 4), M["lining"], (0, 0.008, 0.1), rot=(-0.2, 0, 0), scale=(1.0, 0.97, 1.25))
+hp("elastic", torus(r * 0.97, 0.012, 20, 4), M["lining"], (0, 0.034, 0.112), rot=(-0.2, 0, 0), scale=(0.86, 0.86, 1.25))
 
 
 def sleep_mask(bm):
@@ -94,8 +95,8 @@ def sleep_mask(bm):
             top = 0.068 - 0.016 * abs(u) ** 2
             low = -0.03 - 0.026 * math.sin(math.pi * min(1, abs(u) * 1.15)) + 0.03 * abs(u) ** 4
             z = low + (top - low) * v
-            rr = math.sqrt(max(0.004, (r * 1.02) ** 2 - ((z + 0.128) / 1.08) ** 2)) + 0.012 + 0.012 * math.sin(math.pi * v) * (1 - u ** 4)
-            row.append(bm.verts.new((math.sin(a) * rr, -math.cos(a) * rr, z + 0.128)))
+            d = Vector((math.sin(a), -math.cos(a), (z + 0.15) / 0.135)).normalized()  # (moulé sur le front)
+            row.append(bm.verts.new(Vector(SHAPE.radial([d])[0]) + d * (0.006 + 0.012 * math.sin(math.pi * v) * (1 - u ** 4))))
         rows.append(row)
     for p, q in zip(rows, rows[1:]):
         for i in range(16):
@@ -111,12 +112,12 @@ for s in (-1, 1):
     for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
         m, d = Vector(((x0 + x1) / 2, (z0 + z1) / 2)), Vector((x1 - x0, z1 - z0))
         t = math.atan2(d.y, d.x)
-        decal(om, [(-d.length * 0.55, -0.0042), (d.length * 0.55, -0.0042), (d.length * 0.55, 0.0042), (-d.length * 0.55, 0.0042)][::-1], HC + Vector((s * 0.072 + m.x, -r, 0.138 + m.y)), (s * 0.35, -1, 0.35), M["cup"], lift=0.004, turn=t, bone="head")
+        decal(om, [(-d.length * 0.55, -0.0042), (d.length * 0.55, -0.0042), (d.length * 0.55, 0.0042), (-d.length * 0.55, 0.0042)][::-1], HC + Vector((s * 0.072 + m.x, -r, 0.153 + m.y)), (s * 0.35, -1, 0.35), M["cup"], lift=0.004, turn=t, bone="head")
     for k in (-1, 0, 1):
-        decal(om, [(-0.0035, -0.016), (0.0035, -0.016), (0.0035, 0.004), (-0.0035, 0.004)][::-1], HC + Vector((s * 0.072 + k * 0.022, -r, 0.119 + abs(k) * 0.007)), (s * 0.35, -1, 0.35), M["cup"], lift=0.004, turn=k * 0.4, bone="head")
+        decal(om, [(-0.0035, -0.016), (0.0035, -0.016), (0.0035, 0.004), (-0.0035, 0.004)][::-1], HC + Vector((s * 0.072 + k * 0.022, -r, 0.134 + abs(k) * 0.007)), (s * 0.35, -1, 0.35), M["cup"], lift=0.004, turn=k * 0.4, bone="head")
 
 # ---- la tasse fumante, en équilibre sur le crâne : soucoupe, anse, trois volutes
-T = Vector((0.012, 0.045, r * 1.07))
+T = Vector((0.012, 0.045, 0.2))
 tip, K = (0.1, 0.07, 0), 1.28
 up_ = lambda *p: T + Vector(p) * K
 hp("saucer", rev([(0.0, 0.0), (0.05, -0.004), (0.088, 0.014), (0.084, 0.02), (0.045, 0.008), (0.0, 0.01)], 16), M["cup"], T, rot=tip, scale=(K, K, K))

@@ -7,11 +7,12 @@ ID, NAME = "turbo-tina", "TurboTina"
 col = fresh(NAME)
 M = colours(ID, {
     "skin": "#f6cfb0", "hair": "#8a5230", "tie": "#e0322c", "eye": "#1c1420", "cheek": "#f4a0a0",
-    "mouth": "#a8405a", "white": "#ffffff", "leather": "#9a4f22", "seam": "#6e3414", "cap": "#7d3f1b",
+    "mouth": "#a83848", "iris": "#8a4a22", "tongue": "#ee7f86", "white": "#ffffff", "leather": "#9a4f22", "seam": "#6e3414", "cap": "#7d3f1b",
     "wool": "#fff0d2", "breech": "#e2c68e", "boot": "#4a2814", "glove": "#5a3018", "gold": "#e8b440",
     "glass": "#7fdcf5", "scarf": "#fbfbff", "patch": "#e0322c", "navy": "#24407c",
 })
 V, E, J = humanoid(w=0.95, h=1.0, belly=0.95, chest=0.98)
+short_neck(V, J, 0.595, 0.068)
 body = skin_body(NAME, V, E, col, sub=2, decimate=0.36)
 
 
@@ -76,18 +77,8 @@ original("turbo_tina.py", "# ---- the head", "# the open-face helmet")
 R = r * 1.13
 
 
-def cap(bm):
-    bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=13, radius=R)
-    kill = []
-    for f in bm.faces:
-        d = f.calc_center_median().normalized()
-        ear = abs(d.x) > 0.62 and d.y < 0.5
-        if d.z < (-0.72 if ear else -0.66) or (-d.y > 0.33 and d.z < 0.42 and abs(d.x) < 0.8) or (ear and -d.y > 0.45 and d.z < 0.42):
-            kill.append(f)
-    bmesh.ops.delete(bm, geom=kill, context="FACES")
-
-
-leather = hp("cap", cap, M["cap"], (0, 0.012, 0.012), scale=(1.02, 1.02, 1.05))
+leather, _ = opening_shell("cap", M["cap"], HC, col, R, (1.02, 1.02, 1.05), (0, -1, -0.16),
+                           lambda a: 0.88 if math.sin(a) > 0 else 0.88 + 0.2 * math.sin(a) ** 2, -0.12, rows=7, seg=30, off=(0, 0.012, 0.012))
 thick(leather, 0.016)
 for x in (0, -0.085, 0.085):  # les coutures, du front à la nuque
     pts = []
