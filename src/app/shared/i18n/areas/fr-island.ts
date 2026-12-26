@@ -105,6 +105,7 @@ export const FR_ISLAND = {
   "island.map.filter.sky": "Ciel",
   "island.map.filter.deep": "Fonds marins",
   "island.map.filter.museum": "Musée",
+  "island.map.filter.shop": "Marchands",
   "island.map.filter.friend": "Amis",
   // Le cadre du carnet (hub-carnet) ; le contenu des fiches reste en français
   "island.carnet.eyebrow": "Carnet de l'île n°1",

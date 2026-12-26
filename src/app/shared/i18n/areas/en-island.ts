@@ -105,6 +105,7 @@ export const EN_ISLAND: Record<keyof typeof FR_ISLAND, string> = {
   "island.map.filter.sky": "Sky",
   "island.map.filter.deep": "Undersea",
   "island.map.filter.museum": "Museum",
+  "island.map.filter.shop": "Merchants",
   "island.map.filter.friend": "Friends",
   // Le cadre du carnet (hub-carnet) ; le contenu des fiches reste en français
   "island.carnet.eyebrow": "Island #1 notebook",
