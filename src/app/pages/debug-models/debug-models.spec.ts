@@ -1,5 +1,6 @@
 import { routes } from "../../app.routes";
 import { DEFAULT_SETTINGS } from "../../shared/services/settings.service";
+import { OUTFITS } from "../../menu/outfits";
 import { SPLIT_VARIANTS, propTypeNames } from "../../engine/hub/hub-props";
 import {
   CATEGORIES,
@@ -57,6 +58,15 @@ describe("/debug/models", () => {
       "faune"
     );
     expect(inventory.find((entry) => entry.key === "castle")?.far).toBe(true);
+  });
+
+  it("has every driver's outfit, on its driver", () => {
+    const outfits = buildInventory().filter((e) => e.group === "Tenues");
+    expect(outfits).toHaveLength(OUTFITS.length);
+    for (const { look, tools } of outfits) {
+      expect(look?.outfit).toBe(`${look?.driver}-tenue`);
+      expect(tools).toContain(`assets/models/${look?.outfit}.glb`);
+    }
   });
 
   it("finds a model by its name, without accents nor case", () => {

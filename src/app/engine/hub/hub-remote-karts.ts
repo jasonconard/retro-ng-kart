@@ -99,7 +99,7 @@ interface RemoteKart {
 }
 
 function lookKey(look: KartLook): string {
-  return `${look.driver}/${look.vehicle}/${look.tyres}/${look.gadget}/${look.effects ?? ""}`;
+  return `${look.driver}/${look.vehicle}/${look.tyres}/${look.gadget}/${look.effects ?? ""}/${look.outfit ?? ""}`;
 }
 
 /** The label: a dark pill, the pseudo (a crown first for the host), its colour's edge */
