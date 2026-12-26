@@ -16,6 +16,7 @@ import { GARAGE_KEEPER, VILLAGE_FOLK } from "./village-folk";
 import { ISLAND_FOLK } from "./hub-village";
 import { Compass, FIELD_GARAGES, ZONE_FOLK } from "./zone-folk";
 
+import { SITE_RANGE } from "../hub.service";
 const DIR = "src/assets/hub/island1/";
 let fs: { readFileSync(path: string, encoding?: string): string | Uint8Array };
 const json = <T>(name: string) =>
@@ -217,6 +218,13 @@ describe("les habitants des zones", () => {
         near(starts.map((s): Point => [s.x, s.y])),
         `${folk.id} : près d'un départ`
       ).toBeGreaterThan(200);
+      // (l'entrée d'une course ou d'une arène, dans ses 420 px, passe devant lui : sa carte
+      // de quête, sa boutique ne s'afficheraient jamais)
+      const entrances = island.info.sites.filter((s) => s.kind !== "place");
+      expect(
+        near(entrances.map((s): Point => [s.x, s.y])),
+        `${folk.id} : à une entrée`
+      ).toBeGreaterThan(SITE_RANGE + 80);
       const others: Point[] = [
         ...ISLAND_FOLK.filter((f) => f !== folk),
         ...allThemes().map((t) => t.npc),

@@ -737,12 +737,16 @@ export class ChallengeService {
           Math.hypot(s.x - start.x, s.y - start.y) < SITE_CLEAR
       );
       if (site) {
-        const dx = start.x - site.x;
-        const dy = start.y - site.y;
+        // (un défi thématique : le cercle derrière son donneur, au bord de l'entrée, pour
+        // que sa bulle et ses boutons aillent ensemble)
+        const npc = challenge.theme?.course.npc;
+        const shift = npc ? SITE_CLEAR : SITE_SHIFT;
+        const dx = (npc ?? start).x - site.x;
+        const dy = (npc ?? start).y - site.y;
         const length = Math.hypot(dx, dy) || 1;
         this.starts.set(challenge.id, {
-          x: site.x + ((dx || length) / length) * SITE_SHIFT,
-          y: site.y + (dy / length) * SITE_SHIFT,
+          x: site.x + ((dx || length) / length) * shift,
+          y: site.y + (dy / length) * shift,
         });
       }
     }

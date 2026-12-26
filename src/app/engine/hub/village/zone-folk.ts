@@ -104,9 +104,10 @@ export const ZONE_FOLK: readonly ZoneFolk[] = [
     zone: "ville",
     role: "commerce",
     name: "Gigi Jante",
-    x: 2826,
-    y: 9389,
-    rotation: 315,
+    // (hors des 420 px de l'entrée de la course : elle passerait devant sa boutique)
+    x: 3025,
+    y: 9563,
+    rotation: 200,
     look: look("#2f7f8a", "#225c64", "#e67e22"),
     says: [
       {
@@ -400,9 +401,9 @@ export const ZONE_FOLK: readonly ZoneFolk[] = [
     zone: "sakura",
     role: "quete",
     name: "Hana Râteau",
-    x: 5285,
-    y: 6018,
-    rotation: 65,
+    x: 5021,
+    y: 6010,
+    rotation: 0,
     gesture: "work",
     look: look("#f2a8c4", "#c87a9c", "#8a5a3a"),
     says: [
