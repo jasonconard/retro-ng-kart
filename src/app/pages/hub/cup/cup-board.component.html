@@ -13,7 +13,11 @@
     </p>
   }
   @if (board().final?.record) {
-    <p class="summary">{{ "cup.board.record" | t }}</p>
+    <p class="summary">
+      {{
+        (board().final?.custom ? "cup.board.recordOwn" : "cup.board.record") | t
+      }}
+    </p>
   }
 </header>
 

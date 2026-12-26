@@ -1,4 +1,5 @@
 import { ADULT, type VillageFolk } from "../village/village-folk";
+import { CUSTOM_CUP } from "./custom-cup";
 
 /**
  * Les COMMISSAIRES DE COUPE : un par circuit de chaque coupe, au bord de sa grille de
@@ -379,9 +380,46 @@ export const CUP_HOSTS: readonly CupHost[] = [
   },
 ];
 
+/**
+ * L'ORGANISATEUR, au bord de la place du village de départ, devant son tableau
+ * (cup-stand.ts) : chez lui on compose sa coupe, et on la reprend
+ */
+export const CUP_ORGANISER: VillageFolk & { cup: string } = {
+  id: "coupe-organisateur",
+  cup: CUSTOM_CUP,
+  name: "Barnabé Programme",
+  nameEn: "Barnaby Bracket",
+  x: 10_879,
+  y: 11_794,
+  rotation: 157,
+  scale: ADULT,
+  look: {
+    tunic: "#ffc83d",
+    tunicDark: "#b8860b",
+    hat: "#1d2a44",
+    hatDark: "#ffc83d",
+  },
+  gesture: "call",
+  lines: [
+    "Tu choisis les circuits, je m'occupe du reste ! Le reste, c'est surtout agiter les bras.",
+    "Huit fois le même circuit ? Le règlement l'autorise. Je l'ai écrit ce matin, en pyjama.",
+    "Mon tableau montre la dernière coupe. La craie est offerte, l'éponge a été volée.",
+  ],
+  linesEn: [
+    "You pick the tracks, I handle the rest! The rest is mostly waving my arms.",
+    "The same track eight times? The rules allow it. I wrote them this morning, in pyjamas.",
+    "My board shows the last cup. The chalk is free, the sponge was stolen.",
+  ],
+};
+
+const EVERY_HOST: readonly (VillageFolk & { cup: string })[] = [
+  ...CUP_HOSTS,
+  CUP_ORGANISER,
+];
+
 /** La coupe de cet habitant (null : un autre habitant) */
 export function cupOfHost(id: string | null | undefined): string | null {
-  return CUP_HOSTS.find((host) => host.id === id)?.cup ?? null;
+  return EVERY_HOST.find((host) => host.id === id)?.cup ?? null;
 }
 
 /**
@@ -394,7 +432,7 @@ export function cupHostAt(
   h: number,
   ground: (x: number, y: number) => number
 ): string | null {
-  for (const host of CUP_HOSTS) {
+  for (const host of EVERY_HOST) {
     if (
       Math.hypot(host.x - x, host.y - y) < CUP_HOST_REACH &&
       Math.abs((host.h ?? ground(host.x, host.y)) - h) < REACH_UP

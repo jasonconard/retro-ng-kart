@@ -1,4 +1,4 @@
-import { CUP_HOSTS } from "../cup/cup-hosts";
+import { CUP_HOSTS, CUP_ORGANISER } from "../cup/cup-hosts";
 import { Mesh, MeshBasicMaterial, Object3D } from "three";
 import type { FixedCaster } from "../hub-shadows";
 import { LowPolyBuilder } from "../../world/lowpoly";
@@ -20,6 +20,7 @@ export const ISLAND_FOLK: readonly VillageFolk[] = [
   ...ZONE_FOLK,
   ...ZONE_MERCHANTS,
   ...CUP_HOSTS,
+  CUP_ORGANISER,
 ];
 
 /**

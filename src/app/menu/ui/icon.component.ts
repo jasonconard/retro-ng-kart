@@ -161,6 +161,11 @@ import {
   LucideLuggage,
   LucideClover,
   LucideMapPinned,
+  LucideSave,
+  LucideDices,
+  LucidePencil,
+  LucideFolderOpen,
+  LucideGripVertical,
 } from "@lucide/angular";
 
 /** The icons of the menus, by the names used in the catalog and templates */
@@ -320,6 +325,11 @@ const ICONS: Record<string, LucideIcon> = {
   luggage: LucideLuggage,
   clover: LucideClover,
   "map-pinned": LucideMapPinned,
+  "grip-vertical": LucideGripVertical,
+  "folder-open": LucideFolderOpen,
+  pencil: LucidePencil,
+  dices: LucideDices,
+  save: LucideSave,
 };
 
 /** A Lucide icon by name: `<app-icon name="flag" />`, sized by the font size. */

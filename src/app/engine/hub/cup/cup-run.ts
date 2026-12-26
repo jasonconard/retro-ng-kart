@@ -1,5 +1,6 @@
 import { CUP_POINTS } from "../../../menu/catalog";
 import type { Standing } from "../../models/raceResult";
+import type { CupDraft } from "./custom-cup";
 
 /**
  * Une COUPE courue sur l'île, en données pures : ses circuits l'un après l'autre, les
@@ -37,6 +38,8 @@ export interface CupRun {
   done: number;
   /** Vide avant la première arrivée */
   entries: CupEntry[];
+  /** Une coupe composée (custom-cup.ts), telle qu'elle est partie */
+  custom?: CupDraft;
 }
 
 /** Une ligne du classement de la coupe */

@@ -528,7 +528,9 @@
         <span class="eyebrow">{{
           cup.resume
             ? ("cup.resume" | t: cup.resume)
-            : ("cup.eyebrow" | t: { n: 4 })
+            : cup.own
+              ? ("cup.own.eyebrow" | t)
+              : ("cup.eyebrow" | t: { n: 4 })
         }}</span>
         <b>{{ cup.name }}</b>
       </span>
@@ -536,7 +538,9 @@
         @if (padActive()) {
           <app-pad-button glyph="A" />
         }
-        {{ (cup.resume ? "cup.goOn" : "cup.go") | t }}
+        {{
+          (cup.resume ? "cup.goOn" : cup.own ? "cup.own.open" : "cup.go") | t
+        }}
       </button>
       @if (cup.resume) {
         <button
@@ -548,7 +552,7 @@
           @if (padActive()) {
             <app-pad-button glyph="Y" />
           }
-          {{ "cup.again" | t }}
+          {{ (cup.own ? "cup.own.open" : "cup.again") | t }}
         </button>
       }
     </div>
@@ -866,6 +870,13 @@
     <app-hub-race-choice
       [course]="course"
       (launched)="launchRace()"
+      (closed)="closeRace()"
+    />
+  }
+  @if (composing()) {
+    <app-cup-composer
+      [instead]="runningCup()"
+      (launched)="launchOwnCup($event)"
       (closed)="closeRace()"
     />
   }

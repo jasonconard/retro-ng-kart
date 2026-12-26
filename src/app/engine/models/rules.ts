@@ -42,6 +42,8 @@ export interface Rules {
   aiSkill?: number;
   /** Replaces the circuit's weather (a storm), null: dry */
   weather?: CircuitWeather | null;
+  /** L'île le temps de la course : son heure, sa météo (null : les siennes) */
+  sky?: { hour: number | null; weather: string | null };
   /** A challenge: stars, coins, gates */
   challenge?: ChallengeRules;
   /** Item boxes on the circuit, their objects (races and cups) */

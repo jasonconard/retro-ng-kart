@@ -22,7 +22,8 @@ import { Difficulty, GameMode, Rules } from "../../engine/models/rules";
 import { BossService } from "../../engine/hub/boss/boss.service";
 import { HubRaceHud } from "../../engine/hub/race/hub-race";
 import { RaceResult } from "../../engine/models/raceResult";
-import { CUP_HOSTS } from "../../engine/hub/cup/cup-hosts";
+import { CUP_HOSTS, CUP_ORGANISER } from "../../engine/hub/cup/cup-hosts";
+import type { CustomCupService } from "../../engine/hub/cup/custom-cup.service";
 import { IslandSite } from "../../engine/hub/island";
 import { HubTalkShown } from "../../engine/hub/hub-talk";
 import { VehicleShopService } from "../../menu/vehicle-shop.service";
@@ -927,6 +928,38 @@ describe("HubPageComponent: the pause menu", () => {
       page.startHere();
       await settled();
       expect(hub.startRace.mock.calls[1][0]).toBe("harbour");
+    });
+
+    it("la coupe à composer : chez l'organisateur, ses règles à chaque course", async () => {
+      const page = fixture.componentInstance;
+      const { customs } = page.cups as never as { customs: CustomCupService };
+      hub.cupHost.set(CUP_ORGANISER.id);
+      await fixture.whenStable();
+      expect(page.atCup()).toMatchObject({ own: true, resume: null });
+      page.startHere();
+      await fixture.whenStable();
+      expect(element.querySelector("app-cup-composer")).not.toBeNull();
+      expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
+      customs.add("tina");
+      customs.add("gala");
+      customs.set({ length: "short", opponents: 2, hour: "night" });
+      await fixture.whenStable();
+      element.querySelector<HTMLButtonElement>("app-cup-composer .go")!.click();
+      await new Promise((done) => setTimeout(done, 350));
+      await fixture.whenStable();
+      expect(element.querySelector("app-cup-composer")).toBeNull();
+      expect(hub.startRace.mock.calls[0][0]).toBe("tina");
+      expect(hub.startRace.mock.calls[0][1]).toMatchObject({
+        laps: 2,
+        opponents: 2,
+        sky: { hour: 23, weather: null },
+      });
+      page.leaveRace();
+      await fixture.whenStable();
+      expect(page.atCup()).toMatchObject({
+        name: customs.last()?.name,
+        resume: { n: 1, total: 2 },
+      });
     });
   });
 

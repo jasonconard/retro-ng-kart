@@ -447,6 +447,8 @@ import { AerieView } from "./boss/aerie-view";
 import type { SwampFlood } from "./boss/swamp-flood";
 import { EYE_WAIT, IsletGround, IsletSecret, secretAt } from "./islets/islets";
 import { cupHostAt } from "./cup/cup-hosts";
+import { cupStandBlocks } from "./cup/cup-stand";
+import { CustomCupService } from "./cup/custom-cup.service";
 import { FISHERMAN, isletNpcs } from "./islets/islet-folk";
 import {
   WAVE_RACE,
@@ -1151,6 +1153,7 @@ export class HubService implements HubDebugHost {
   private audio = inject(AudioService);
   private settings = inject(SettingsService);
   private readonly i18n = inject(I18nService);
+  private readonly customCups = inject(CustomCupService);
   readonly clock = inject(HubClockService);
   /** The kart's abilities: lent for a race that needs one, taken back after it */
   private readonly abilities = inject(AbilityService);
@@ -1945,6 +1948,9 @@ export class HubService implements HubDebugHost {
           )
       );
       this.challengeCourses.openRelays = this.openRelays;
+      this.challengeCourses.cupStand.news = this.customCups.last;
+      this.challengeCourses.cupStand.inEnglish = () =>
+        this.i18n.language() === "en";
       // (ce qu'on transporte est accroché au kart tel qu'il est dessiné)
       this.challengeCourses.kartFrame = (out) => this.kart3d.frame(out);
       // (the challenges' starts: their circles, the prelude's columns; compiled with
@@ -2157,6 +2163,7 @@ export class HubService implements HubDebugHost {
         this.toriis.blocks(racer, x, y) ||
         this.relay.blocks(racer, x, y) ||
         this.treasures.blocks(racer, x, y) ||
+        cupStandBlocks(racer, x, y) ||
         (this.ghostShip !== null &&
           shipBlocks(
             CAPITAINE_ARENA,
@@ -11617,6 +11624,7 @@ export class HubService implements HubDebugHost {
           this.chunks.update(player.x, player.y, LOAD_BUILD_BUDGET);
         }
         this.props.update(player.x, player.y, true);
+        this.raceSky(rules);
         if (intro) {
           this.arriveFar();
         }
@@ -11995,6 +12003,34 @@ export class HubService implements HubDebugHost {
     } finally {
       this.raceStarting = false;
       this.raceComing.set(false);
+      if (!this.race) {
+        this.islandSky();
+      }
+    }
+  }
+
+  /** Le ciel d'avant une course qui a le sien (null : il n'a pas changé) */
+  private skyBefore: { hour: number | null; weather: string | null } | null =
+    null;
+
+  /** L'heure et la météo voulues par une course (une coupe composée) */
+  private raceSky({ sky }: Rules) {
+    if (!sky || (sky.hour === null && sky.weather === null)) {
+      return;
+    }
+    const { clock } = this;
+    this.skyBefore ??= { hour: clock.forced(), weather: clock.weather() };
+    clock.force(sky.hour ?? this.skyBefore.hour);
+    clock.weather.set(sky.weather ?? this.skyBefore.weather);
+  }
+
+  /** La course rangée : l'heure et la météo de l'île reviennent */
+  private islandSky() {
+    const kept = this.skyBefore;
+    if (kept) {
+      this.skyBefore = null;
+      this.clock.force(kept.hour);
+      this.clock.weather.set(kept.weather);
     }
   }
 
@@ -12279,6 +12315,7 @@ export class HubService implements HubDebugHost {
   private clearRace() {
     const race = this.race;
     this.race = null;
+    this.islandSky();
     if (race instanceof HubBossFight) {
       race.release();
     }

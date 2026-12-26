@@ -33,7 +33,7 @@ import {
   SettingsService,
 } from "../../shared/services/settings.service";
 import { MenuStateService } from "../../menu/menu-state.service";
-import { ARENAS, CIRCUITS, CUPS, DIFFICULTIES } from "../../menu/catalog";
+import { ARENAS, CIRCUITS, CUPS } from "../../menu/catalog";
 import { HubMinimapComponent } from "./hub-minimap.component";
 import { DeepHudComponent } from "./deep/deep-hud.component";
 import { DiveHudComponent } from "./deep/dive-hud.component";
@@ -99,10 +99,17 @@ import { ArchipelService } from "../../engine/hub/archipel/archipel.service";
 import { HOME, landing } from "../../engine/hub/archipel/ferry";
 import { PLOTS, isPlot } from "../../engine/hub/archipel/plot";
 import { HubRaceChoiceComponent } from "./hub-race-choice/hub-race-choice.component";
+import { CupComposerComponent } from "./cup-composer/cup-composer.component";
 import { CupBoardComponent } from "./cup/cup-board.component";
 import { CupVeilComponent } from "./cup/cup-veil.component";
 import { cupOfHost } from "../../engine/hub/cup/cup-hosts";
 import { CupService } from "../../engine/hub/cup/cup.service";
+import {
+  CUSTOM_CUP,
+  CustomCup,
+  cupRules,
+  cupShare,
+} from "../../engine/hub/cup/custom-cup";
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
 import { BossHudComponent } from "./boss-hud/boss-hud.component";
 import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
@@ -231,6 +238,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     HubArenaChoiceComponent,
     HubRaceChoiceComponent,
     CupBoardComponent,
+    CupComposerComponent,
     CupVeilComponent,
     HubRaceHudComponent,
     BossHudComponent,
@@ -381,7 +389,9 @@ export class HubPageComponent implements OnDestroy {
     const run = this.cups.run();
     return {
       id: cup,
-      name: this.cupName(cup),
+      own: cup === CUSTOM_CUP,
+      // (chez l'organisateur : le nom de la sienne, si elle l'attend)
+      name: (run?.cup === cup && run.custom?.name) || this.cupName(cup),
       // (commencée, puis quittée : sa prochaine course)
       resume:
         run?.cup === cup ? { n: run.done + 1, total: run.races.length } : null,
@@ -394,6 +404,14 @@ export class HubPageComponent implements OnDestroy {
     races: string[];
     instead: string | null;
   } | null>(null);
+  /** Chez l'organisateur : la coupe à composer, l'île arrêtée */
+  readonly composing = signal(false);
+  private readonly composer = viewChild(CupComposerComponent);
+  /** La coupe en cours, qu'une autre remplacerait */
+  readonly runningCup = computed(() => {
+    const run = this.cups.run();
+    return run && (run.custom?.name ?? this.cupName(run.cup));
+  });
   /** La course de coupe qui se prépare, puis son titre sur le plan de caméra */
   readonly cupVeil = signal<{
     cup: string;
@@ -464,7 +482,11 @@ export class HubPageComponent implements OnDestroy {
   private readonly raceView = viewChild(HubRaceChoiceComponent);
   /** Un de ces deux panneaux ouvert */
   private readonly choosing = computed(
-    () => !!this.arenaChoice() || !!this.raceChoice() || !!this.cupChoice()
+    () =>
+      !!this.arenaChoice() ||
+      !!this.raceChoice() ||
+      !!this.cupChoice() ||
+      this.composing()
   );
   /** The pilots' tags' layer (a race, a battle on the island): placed by the hub */
   private readonly tagsView = viewChild(PilotTagsComponent);
@@ -802,6 +824,10 @@ export class HubPageComponent implements OnDestroy {
       }
       return;
     }
+    if (this.composing()) {
+      this.composer()?.onKey(event);
+      return;
+    }
     if (this.raceChoice() || this.cupChoice()) {
       this.raceView()?.onKey(event);
       return;
@@ -901,18 +927,27 @@ export class HubPageComponent implements OnDestroy {
         // ses temps non plus, les siens sont rangés sous le même nom)
         const own = !!hud && isPlot(hud.id);
         const timed = !own || this.archipel.host() === null;
-        const coins = own ? 0 : raceCoins(result.position);
+        // (une coupe composée : des courses plus ou moins longues, plus ou moins de
+        // rivaux ; pièces, exploits et records selon ses réglages)
+        const settings = this.cups.racing()
+          ? this.cups.run()?.custom?.settings
+          : undefined;
+        const share = settings ? cupShare(settings) : 1;
+        const usual = !settings || settings.length === "normal";
+        const coins = own ? 0 : Math.round(raceCoins(result.position) * share);
         this.challenges.earn(this.cups.score(result.standings));
         if (!own) {
           this.challenges.earn(coins);
-          this.shop.raceDone(hud?.id ?? "", result.position);
+          if (!settings || (settings.opponents === 7 && share >= 1)) {
+            this.shop.raceDone(hud?.id ?? "", result.position);
+          }
         }
         this.raceScores.set({
           course: hud?.name ?? "",
           laps: hud?.laps ?? times.length,
           coins,
           records:
-            hud?.id && timed
+            hud?.id && timed && usual
               ? recordRace(
                   hud.id,
                   result.raceTime,
@@ -922,7 +957,7 @@ export class HubPageComponent implements OnDestroy {
                     : undefined
                 )
               : null,
-          next: own ? null : nextTier(result.position),
+          next: own || share !== 1 ? null : nextTier(result.position),
         });
       });
     });
@@ -1517,9 +1552,10 @@ export class HubPageComponent implements OnDestroy {
   }
 
   closeRace() {
-    if (this.raceChoice() || this.cupChoice()) {
+    if (this.raceChoice() || this.cupChoice() || this.composing()) {
       this.raceChoice.set(null);
       this.cupChoice.set(null);
+      this.composing.set(false);
       this.hub.setPaused(false);
     }
   }
@@ -1591,6 +1627,11 @@ export class HubPageComponent implements OnDestroy {
       void this.cupRace();
       return;
     }
+    if (here.own) {
+      this.composing.set(true);
+      this.hub.setPaused(true, true);
+      return;
+    }
     const races = CUPS.find((cup) => cup.id === here.id)?.races ?? [];
     const other = this.cups.run();
     this.cupChoice.set({
@@ -1599,7 +1640,7 @@ export class HubPageComponent implements OnDestroy {
       races: races
         .filter((race) => typeof race === "string")
         .map((race) => this.courseName(race)),
-      instead: other && other.cup !== here.id ? this.cupName(other.cup) : null,
+      instead: other && other.cup !== here.id ? this.runningCup() : null,
     });
     this.hub.setPaused(true, true);
   }
@@ -1616,6 +1657,14 @@ export class HubPageComponent implements OnDestroy {
     }
   }
 
+  /** La coupe composée : elle commence */
+  launchOwnCup(cup: CustomCup) {
+    this.closeRace();
+    if (this.cups.startCustom(cup)) {
+      void this.cupRace();
+    }
+  }
+
   /**
    * La prochaine course de la coupe, d'où que soit le kart : l'écran plein pendant que
    * son circuit se prépare, son plan de caméra, puis le départ
@@ -1627,7 +1676,7 @@ export class HubPageComponent implements OnDestroy {
       return;
     }
     this.launching = true;
-    const cup = this.cupName(run.cup);
+    const cup = run.custom?.name ?? this.cupName(run.cup);
     this.cupTitle.set(cup);
     this.cupVeil.set({
       cup,
@@ -1643,16 +1692,12 @@ export class HubPageComponent implements OnDestroy {
       await new Promise((done) => setTimeout(done, CUP_VEIL));
       this.cups.board.set(null);
       this.cupBoardOpen.set(false);
-      const rules: Rules = {
-        ...RACE_RULES,
-        difficulty:
-          DIFFICULTIES.find((one) => one.id === run.cc)?.value ??
-          RACE_RULES.difficulty,
-        laps:
-          CIRCUITS.find((circuit) => circuit.id === id)?.laps ??
-          RACE_RULES.laps,
-        opponentIds: this.cups.rivals() ?? undefined,
-      };
+      const rules = cupRules(
+        id,
+        run.cc,
+        this.cups.rivals(),
+        run.custom?.settings
+      );
       this.cups.racing.set(true);
       started = this.hub.racing()
         ? await this.hub.nextRace(id, rules)

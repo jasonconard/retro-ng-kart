@@ -17,6 +17,14 @@ import {
   newCup,
   scoreRace,
 } from "./cup-run";
+import {
+  CUSTOM_CUP,
+  CupDraft,
+  MIN_RACES,
+  cleanCustom,
+  customCoins,
+} from "./custom-cup";
+import { CustomCupService } from "./custom-cup.service";
 
 const STORAGE_KEY = "retro-ng-kart.cup-run.v1";
 /** La cylindrée des résultats d'essai (hubDebug.coupes) */
@@ -41,6 +49,8 @@ export interface CupFinal {
   trophy: boolean;
   /** La peinture gagnée à l'instant (menu/paints.ts) */
   paint: string | null;
+  /** Une coupe composée : ni trophée ni peinture */
+  custom?: boolean;
 }
 
 /**
@@ -51,6 +61,7 @@ export interface CupFinal {
 export class CupService {
   private readonly progress = inject(CupProgressService);
   private readonly style = inject(StyleRewardsService);
+  private readonly customs = inject(CustomCupService);
   private readonly saved = signal<CupRun | null>(CupService.load());
 
   /** La coupe commencée et pas finie */
@@ -128,6 +139,17 @@ export class CupService {
     return true;
   }
 
+  /** La coupe composée ; celle en cours est oubliée */
+  startCustom({ id, name, races, settings }: CupDraft): boolean {
+    if (races.length < MIN_RACES) {
+      return false;
+    }
+    const custom = { id, name, races, settings };
+    this.keep({ ...newCup(CUSTOM_CUP, settings.cc, races), custom });
+    this.customs.started(custom);
+    return true;
+  }
+
   /** Les adversaires de la coupe (null : pas encore tirés) */
   rivals(): string[] | null {
     const run = this.run();
@@ -148,6 +170,16 @@ export class CupService {
       this.keep(run);
       this.board.set({ ...board, final: null });
       return 0;
+    }
+    const { custom } = run;
+    if (custom) {
+      const place = mine.position;
+      const coins = customCoins(place, run.races.length, custom.settings);
+      const record = this.customs.finished(custom, place);
+      const final = { place, coins, record, trophy: false, paint: null };
+      this.board.set({ ...board, final: { ...final, custom: true } });
+      this.keep(null);
+      return coins;
     }
     const coins = cupCoins(mine.position);
     const best = this.progress.bestPlace(run.cup) || PODIUM + 1;
@@ -185,7 +217,7 @@ export class CupService {
 
   import(data: unknown) {
     this.leave();
-    this.keep(cleanCup(data));
+    this.keep(CupService.clean(data));
   }
 
   reset() {
@@ -205,9 +237,23 @@ export class CupService {
     }
   }
 
+  /** (une coupe composée, ses courses changées par une version d'après : abandonnée) */
+  private static clean(data: unknown): CupRun | null {
+    const run = cleanCup(data);
+    if (run?.cup !== CUSTOM_CUP) {
+      return run;
+    }
+    const custom = cleanCustom(run.custom);
+    return custom && custom.races.join() === run.races.join()
+      ? { ...run, cc: custom.settings.cc, custom }
+      : null;
+  }
+
   private static load(): CupRun | null {
     try {
-      return cleanCup(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null"));
+      return CupService.clean(
+        JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null")
+      );
     } catch {
       return null;
     }

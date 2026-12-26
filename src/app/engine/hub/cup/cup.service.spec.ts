@@ -1,4 +1,5 @@
 import { TestBed } from "@angular/core/testing";
+import { AudioService } from "../../services/audio.service";
 import { CupProgressService } from "../../../menu/cup-progress.service";
 import { CUPS, CIRCUITS } from "../../../menu/catalog";
 import { ISLAND_FOLK } from "../village/hub-village";
@@ -15,11 +16,18 @@ const finish = (mine: number) =>
     time: null,
   }));
 
+const AUDIO = { setVolumes: () => undefined, playFile: () => undefined };
+const provideAudio = () =>
+  TestBed.configureTestingModule({
+    providers: [{ provide: AudioService, useValue: AUDIO }],
+  });
+
 describe("CupService", () => {
   let cups: CupService;
 
   beforeEach(() => {
     localStorage.clear();
+    provideAudio();
     cups = TestBed.inject(CupService);
   });
 
@@ -56,6 +64,7 @@ describe("CupService", () => {
     cups.score(finish(3));
     cups.leave();
     TestBed.resetTestingModule();
+    provideAudio();
     const again = TestBed.inject(CupService);
     expect(again.next()).toBe("harbour");
     expect(again.racing()).toBe(false);

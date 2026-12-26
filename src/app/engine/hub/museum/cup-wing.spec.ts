@@ -6,6 +6,7 @@ import { paintOfCup } from "../../../menu/paints";
 import { StyleRewardsService } from "../../../menu/style-rewards.service";
 import { MoveAction, RotateDirection } from "../../models/racer";
 import { Difficulty } from "../../models/rules";
+import { AudioService } from "../../services/audio.service";
 import { gridRacer } from "../../race/starting-grid";
 import { wayTo } from "../aloft/testing/sky-pilot";
 import { CupService } from "../cup/cup.service";
@@ -189,7 +190,14 @@ describe("l'aile des coupes, sur la vraie île", () => {
 });
 
 describe("l'or d'une coupe", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AudioService, useValue: { setVolumes: () => undefined } },
+      ],
+    });
+  });
 
   it("la peinture à la première place seulement, dans n'importe quelle cylindrée", () => {
     const progress = TestBed.inject(CupProgressService);
