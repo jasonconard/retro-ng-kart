@@ -1,11 +1,4 @@
-import {
-  Box3,
-  Matrix4,
-  Mesh,
-  Object3D,
-  Quaternion,
-  Vector3,
-} from "three";
+import { Box3, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from "three";
 
 /**
  * The pilot's hands on the wheel's rim (or on a motorbike's bar): where the wrist goes and
