@@ -22,6 +22,7 @@ for asked in sys.argv[sys.argv.index("--") + 1:]:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     run("pilot_kit.py")
     run("head_kit.py")
+    run("body_kit.py")
     run(asked.replace("-", "_") + ".py")
     with open(os.path.join(HERE, "export_pilot.py")) as f:
         text = f.read().split("if __name__")[0].replace("os.path.dirname(bpy.data.filepath)", "HERE")

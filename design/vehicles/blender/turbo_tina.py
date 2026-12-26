@@ -16,40 +16,55 @@ M = palette(ID, {
 })
 V, E, J = humanoid(w=0.95, h=1.0, belly=0.95, chest=0.98)
 short_neck(V, J, 0.595, 0.068)
-body = skin_body(NAME, V, E, col, sub=2, decimate=0.4)
+M["lit"] = M["white"]
+
+# ---- the body: a fitted racing suit, a white band down the front, a belt
+T = Torso([
+    (-0.058, 0.0, 0.05, 0.05, 0.05), (-0.045, 0.0, 0.115, 0.098, 0.108), (0.01, 0.0, 0.15, 0.122, 0.132), (0.085, 0.0, 0.151, 0.122, 0.13),
+    (0.175, 0.004, 0.126, 0.104, 0.106), (0.25, 0.008, 0.129, 0.108, 0.104), (0.35, 0.01, 0.149, 0.12, 0.11), (0.42, 0.004, 0.153, 0.112, 0.11),
+    (0.475, 0.0, 0.13, 0.09, 0.096), (0.52, 0.004, 0.085, 0.068, 0.072), (0.56, 0.01, 0.064, 0.06, 0.062), (0.64, 0.02, 0.06, 0.058, 0.06),
+], J, stripe=0.036)
 
 
-def zone(x, y, z):
-    arm = y > 0.24 and (abs(x) > 0.17 or (z > 0.12 and abs(x) > 0.035 and (z > 0.24 or abs(x) > 0.06)))
-    if arm:
-        if z > 0.28:
-            return "glove"
-        if z > 0.25:
-            return "white"
-        return "suit"
-    if y > 0.58:
+def zone(y, a):
+    if y > 0.575:
         return "skin"
-    if y < 0.06 and z > 0.33:
-        return "boot"
-    if 0.15 < y < 0.2 and z > -0.2:
-        return "belt"
-    # the front stripe; the side panels only on the torso's flanks (not under the arms)
-    if y > 0.15 and abs(x) < 0.045 and z > 0:
-        return "white"
-    if 0.21 < y < 0.36 and abs(x) > 0.165 and abs(z) < 0.07:
+    if 0.19 < y < 0.53 and min(a, 360 - a) < T.angle(y, 0.037):
         return "white"
     return "suit"
 
 
-# each cut only where its zone is (fewer triangles elsewhere)
-cuts(body, ys=(0.06, 0.15, 0.2, 0.21, 0.36, 0.58))
-cuts(body, xs=(-0.045, 0.045), where=lambda x, y, z: y > 0.14 and z > 0 and abs(x) < 0.09)  # the front stripe
-cuts(body, xs=(-0.165, 0.165), zs=(-0.07, 0.07), where=lambda x, y, z: 0.2 < y < 0.37 and abs(x) > 0.12)  # the side panels
-cuts(body, zs=(0.25, 0.28), where=lambda x, y, z: y > 0.22 and z > 0.18)  # cuffs and gloves
-paint(body, {k: M[k] for k in ("suit", "white", "belt", "glove", "boot", "skin")}, zone)
+body = T.build(NAME, col, {k: M[k] for k in ("suit", "white", "skin")}, zone,
+               (-0.058, -0.045, -0.015, 0.03, 0.085, 0.135, 0.19, 0.25, 0.31, 0.36, 0.41, 0.45, 0.485, 0.53, 0.575, 0.64))
+torso_panel(T, "belt", M["belt"], col, 0, 360, 0.15, 0.192, 0.008, na=24, ny=4)
+torso_patch(T, "buckle", M["tie"], col, [[(-0.022, -0.016), (0.022, -0.016), (0.022, 0.016), (-0.022, 0.016)]], 0, 0.171, lift=0.012)
+torso_patch(T, "buckleIn", M["belt"], col, [[(-0.012, -0.007), (0.012, -0.007), (0.012, 0.007), (-0.012, 0.007)]], 0, 0.171, lift=0.0145)
+# her sign: a yellow bolt on the heart, a big one in the back; the zip in the white band
+torso_patch(T, "bolt", M["tie"], col, BOLT, 34, 0.405, lift=0.004, size=0.62)
+torso_patch(T, "bolt", M["tie"], col, BOLT, 180, 0.34, lift=0.004, size=1.7)
+torso_patch(T, "zip", M["navy"], col, [[(-0.0028, 0.2 + 0.045 * k - 0.36), (0.0028, 0.2 + 0.045 * k - 0.36), (0.0028, 0.245 + 0.045 * k - 0.36), (-0.0028, 0.245 + 0.045 * k - 0.36)] for k in range(7)], 0, 0.36, lift=0.003)
+
+for s in (-1, 1):
+    # sleeves with a white band edged in navy, gloves with a flared cuff
+    def sleeve(t, a):
+        return "white" if 0.42 < t < 0.6 else "navy" if 0.36 < t < 0.66 else "belt" if 1.52 < t < 1.6 else "glove" if t > 1.52 else "suit"
+    arm(s, J, col, {k: M[k] for k in ("suit", "white", "navy", "belt", "glove")},
+        [(-0.6, 0.045), (-0.2, 0.066), (0.1, 0.069), (0.5, 0.056), (1.0, 0.049), (1.5, 0.04), (1.516, 0.04), (1.524, 0.052), (1.6, 0.049), (2.0, 0.031), (2.1, 0.026)],
+        ring_steps(1.52, extra=(-0.6, -0.3, -0.1, 0.1, 0.36, 0.42, 0.6, 0.66, 0.85, 1.0, 1.15, 1.6, 2.0, 2.1)), sleeve)
+    hand(s, J, col, M["glove"], k=0.92)
+
+    # trousers with a white side band, knee pads, boots with a folded top
+    def trouser(t, a):
+        return "boot" if t > 1.5 else "white" if 60 < a < 120 and t > -0.2 else "suit"
+    leg(s, J, col, {k: M[k] for k in ("suit", "white", "boot")},
+        [(-0.5, 0.06), (0.0, 0.081), (0.5, 0.075), (1.0, 0.063), (1.496, 0.05), (1.504, 0.06), (1.6, 0.057), (1.8, 0.047), (2.05, 0.045)],
+        ring_steps(1.5, extra=(-0.5, -0.2, 0.1, 0.5, 0.85, 1.0, 1.15, 1.7, 2.05)), trouser)
+    k0 = J["knee"]
+    pad("kneePad", M["navy"], col, Vector((k0.x * s, k0.y - 0.018, k0.z + 0.034)), (0.042, 0.05, 0.034), "shin.L" if s > 0 else "shin.R", rot=(0.45, 0, 0))
+    shoe(s, J, col, M["boot"], M["white"], cap=M["suit"])
 
 # the racing suit's stand-up collar
-collar = mesh_obj("collar", lambda bm: bmesh.ops.create_cone(bm, cap_ends=False, segments=20, radius1=0.1, radius2=0.086, depth=0.095), M["suit"], col, loc=g(0, 0.548, 0.005))
+collar = mesh_obj("collar", lambda bm: bmesh.ops.create_cone(bm, cap_ends=False, segments=20, radius1=0.088, radius2=0.084, depth=0.065), M["suit"], col, loc=g(0, 0.555, 0.01))
 collar.modifiers.new("thick", "SOLIDIFY").thickness = 0.014
 collar["bone"] = "chest"
 
@@ -78,7 +93,7 @@ head_shell("fringe", M["hair"], HC, col, -64, 64, lambda a: float(np.interp(a, *
 
 # the open-face helmet: the face cut out along a clean curve, stripes, a dark padded rim
 R = r * 1.16
-helm, rim = opening_shell("helmet", M["helmet"], HC, col, R, (1, 1.02, 1.03), (0, -1, -0.16),
+helm, rim = opening_shell("helmet", M["helmet"], HC, col, R + 0.012, (1, 1.02, 1.03), (0, -1, -0.16),
                           lambda a: 0.86 - 0.02 * math.sin(a) if math.sin(a) > 0 else 0.86 + 0.24 * math.sin(a) ** 2, -0.118, off=(0, 0.014, 0.012), rows=7, seg=30)
 cuts(helm, xs=(-0.062, -0.045, -0.028, 0.028, 0.045, 0.062), where=lambda x, y, z: abs(x) < 0.12)
 helm.data.materials.append(M["suit"])
@@ -87,9 +102,6 @@ for p in helm.data.polygons:
     x = abs(p.center.x)
     if p.center.z > -0.02 or p.center.y > 0:
         p.material_index = 1 if x < 0.028 else 2 if 0.045 < x < 0.062 else 0
-so = helm.modifiers.new("thick", "SOLIDIFY")
-so.thickness = 0.014
-so.offset = 1
 ring_ = [p for p in rim if p.z > -0.125]
 k0 = next(i for i, p in enumerate(rim) if p.z > -0.125 and rim[i - 1].z <= -0.125)
 ring_ = [rim[(k0 + i) % len(rim)] for i in range(len(ring_))]
@@ -102,7 +114,7 @@ def pad(bm):
         t = (ring_[min(i + 1, len(ring_) - 1)] - ring_[max(i - 1, 0)]).normalized()
         n = (p - Vector((0, 0.014, 0.012))).normalized()
         b = t.cross(n).normalized()
-        rows.append([bm.verts.new(p + n * 0.004 + (n * math.cos(q) + b * math.sin(q)) * 0.0125) for q in (2 * math.pi * k / 6 for k in range(6))])
+        rows.append([bm.verts.new(p + n * -0.004 + (n * math.cos(q) + b * math.sin(q)) * 0.0125) for q in (2 * math.pi * k / 6 for k in range(6))])
     for u, w in zip(rows, rows[1:]):
         for k in range(6):
             bm.faces.new((u[k], u[(k + 1) % 6], w[(k + 1) % 6], w[k]))
@@ -150,4 +162,4 @@ for s in (-1, 1):
     pig["bone"] = "head"
     hp("tie", torus(0.035, 0.012, 12, 6), M["tie"], (s * 0.165, 0.125, -0.04), rot=(0.4, s * 0.9, 0))
 
-finish(NAME, col, body, J)
+finish(NAME, col, body, J, ready=True)

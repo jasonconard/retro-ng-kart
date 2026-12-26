@@ -196,9 +196,9 @@ def eye(s, at, r, scale, HC, col, M, iris, open_=(0.86, 0.72, 0.62), slant=None,
         disc_(glint, M["white"], 1.065, (-s * 0.32 * size, 0.42 * size), 8)
         disc_(glint * 0.45, M["white"], 1.065, (s * 0.36 * size, -0.42 * size), 6)
     # the eyelids: a skin shell over the eyeball, open on the look
-    A = [2 * math.pi * j / 28 for j in range(28)]
+    A = [2 * math.pi * j / 22 for j in range(22)]
     rows = []
-    for f, k in ((0, 1.05), (0.0, 1.12), (0.35, 1.13), (0.7, 1.12), (1, 1.08)):
+    for f, k in ((0, 1.05), (0.0, 1.12), (0.45, 1.13), (1, 1.08)):
         row = []
         for a in A:
             rho = limit(a)
@@ -336,6 +336,12 @@ def opening_shell(name, mat, HC, col, R, scale, axis, border, floor, rows=9, seg
     bm = bmesh.new()
     bm.from_mesh(o.data)
     bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, floor), plane_no=(0, 0, 1), clear_inner=True)
+    # (its lower edge turns in, under the head)
+    hem = [e for e in bm.edges if e.is_boundary and all(abs(v.co.z - floor) < 1e-4 for v in e.verts)]
+    for v in (v for v in bmesh.ops.extrude_edge_only(bm, edges=hem)["geom"] if isinstance(v, bmesh.types.BMVert)):
+        v.co = Vector((v.co.x * 0.84, v.co.y * 0.84, v.co.z + 0.006))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(o.data)
     bm.free()
+    facing(o, off)
     return o, [p for p in rs[0]]

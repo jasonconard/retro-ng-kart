@@ -16,48 +16,80 @@ M = palette(ID, {
 M["skin"] = M["shine"]  # the bald head shines (a third light step)
 V, E, J = humanoid(w=1.12, h=1.08, belly=0.95, chest=1.12)
 short_neck(V, J, 0.66, 0.082)
-body = skin_body(NAME, V, E, col, sub=2, decimate=0.4)
 
-
-def zone(x, y, z):
-    arm = y > 0.26 and (abs(x) > 0.19 or (z > 0.13 and abs(x) > 0.035 and (z > 0.26 or abs(x) > 0.07)))
-    if arm:
-        return "glove" if z > 0.29 else "armor"
-    if y > 0.6:
-        return "shine"
-    if y < 0.06 and z > 0.36:
-        return "boot"
-    if 0.17 < y < 0.22:
-        return "plate"  # the belt
-    if 0.32 < y < 0.52 and abs(x) < 0.13 and z > 0:
-        return "plate"  # the chest plate
-    return "armor"
-
-
-cuts(body, xs=(-0.13, 0.13), ys=(0.06, 0.17, 0.22, 0.32, 0.52, 0.6), zs=(0.29,))
-paint(body, {k: M[k] for k in ("armor", "plate", "glove", "boot", "shine")}, zone)
-# the belt's gem
-mesh_obj("gem", sphere(0.026, 8, 6), M["red"], col, loc=g(0, 0.195, 0.2), scale=(1, 0.6, 1.2))["bone"] = "spine"
-# the high collar, open in front
-def collar(bm):
-    bmesh.ops.create_cone(bm, cap_ends=False, segments=20, radius1=0.1, radius2=0.15, depth=0.13)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().y < -0.07], context="FACES")
-c = mesh_obj("collar", collar, M["armor"], col, loc=g(0, 0.6, 0.0))
-c.data.materials.append(M["lining"])
-c.modifiers.new("thick", "SOLIDIFY").thickness = 0.015
-c["bone"] = "chest"
-# pauldrons
+# ---- the body: broad shoulders, a narrow waist, a segmented armour
+T = Torso([
+    (-0.062, 0.0, 0.06, 0.06, 0.06), (-0.048, 0.0, 0.13, 0.11, 0.122), (0.01, 0.0, 0.168, 0.135, 0.148), (0.095, 0.0, 0.166, 0.135, 0.144),
+    (0.195, 0.004, 0.142, 0.118, 0.118), (0.28, 0.008, 0.152, 0.124, 0.12), (0.39, 0.012, 0.19, 0.142, 0.13), (0.455, 0.004, 0.194, 0.132, 0.13),
+    (0.515, 0.0, 0.16, 0.104, 0.115), (0.56, 0.004, 0.104, 0.084, 0.092), (0.61, 0.012, 0.077, 0.074, 0.076), (0.72, 0.02, 0.072, 0.07, 0.072),
+], J, power=2.5)
+body = T.build(NAME, col, {k: M[k] for k in ("armor", "shine")}, lambda y, a: "shine" if y > 0.585 else "armor",
+               (-0.062, -0.048, -0.015, 0.03, 0.095, 0.145, 0.195, 0.24, 0.29, 0.34, 0.39, 0.43, 0.47, 0.51, 0.55, 0.585, 0.64, 0.72))
 for s in (-1, 1):
-    def dome(bm):
-        bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=8, radius=0.1)
-        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.01], context="VERTS")
-    p = mesh_obj("pauldron", dome, M["plate"], col, loc=g(s * 0.24, 0.53, 0.0), rot=(0, s * 0.45, 0), scale=(1.1, 1.0, 0.75))
-    p.modifiers.new("thick", "SOLIDIFY").thickness = 0.015
-    p["bone"] = "chest"
+    span = lambda a, b: (min(s * a, s * b), max(s * a, s * b))
+    # the breastplate in two halves, the bands of the belly, the shoulder blades
+    torso_panel(T, "breast", M["plate"], col, *span(2.5, 66), lambda a: 0.372 + 0.05 * (abs(a) / 66) ** 2, lambda a: 0.522 - 0.05 * (abs(a) / 66) ** 1.5, 0.014, na=8, ny=6)
+    for k in range(3):
+        torso_panel(T, "abs", M["plate"], col, *span(3, 34 - 3 * k), 0.322 - 0.047 * k, 0.362 - 0.047 * k, 0.009, na=5, ny=4)
+    torso_panel(T, "blade", M["plate"], col, *span(118, 174), 0.33, 0.49, 0.01, na=6, ny=5)
+# the belt and its red gem, set in a buckle
+torso_panel(T, "belt", M["plate"], col, 0, 360, 0.166, 0.214, 0.011, na=24, ny=4)
+at_ = T.at(0.19, 0, 0.012)
+mesh_obj("buckle", cyl(0.036, 0.032, 0.018, 8), M["armor"], col, loc=at_, rot=(math.pi / 2, 0, 0))["bone"] = "spine"
+mesh_obj("gem", sphere(0.021, 8, 6), M["red"], col, loc=at_ + Vector((0, -0.01, 0)), scale=(1, 0.6, 1.15))["bone"] = "spine"
+
+
+# the high collar, open in front, its lining red
+def collar(bm):
+    bmesh.ops.create_cone(bm, cap_ends=False, segments=24, radius1=0.1, radius2=0.155, depth=0.14)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().y < -0.085], context="FACES")
+    for v in bm.verts:  # higher behind, two points in front
+        if v.co.z > 0:
+            v.co.z += 0.022 * max(0, v.co.y / 0.155) + 0.012 * max(0, -v.co.y / 0.155)
+
+
+c = mesh_obj("collar", collar, M["armor"], col, loc=g(0, 0.605, 0.0))
+c.data.materials.append(M["lining"])
+so = c.modifiers.new("thick", "SOLIDIFY")
+so.thickness = 0.013
+so.material_offset = 1
+so.material_offset_rim = 0
+c["bone"] = "chest"
+
+
+def dome(bm):
+    bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=0.1)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.01], context="VERTS")
+
+
+for s in (-1, 1):
+    # pauldrons: two shells one under the other
+    for (x, y), size, tilt, bone in (((0.238, 0.525), 1.0, 0.45, "chest"), ((0.262, 0.488), 0.86, 0.75, "upperarm.L" if s > 0 else "upperarm.R")):
+        p = mesh_obj("pauldron", dome, M["plate"], col, loc=g(s * x, y, 0.005), rot=(0, s * tilt, 0), scale=(1.08 * size, 1.0 * size, 0.78 * size))
+        p.modifiers.new("thick", "SOLIDIFY").thickness = 0.014
+        p["bone"] = bone
+
+    # sleeves, gauntlets flared at the elbow, gloves
+    def sleeve(t, a):
+        return "plate" if 1.24 < t < 1.86 else "glove" if t > 1.24 else "armor"
+    arm(s, J, col, {k: M[k] for k in ("armor", "plate", "glove")},
+        [(-0.6, 0.05), (-0.2, 0.077), (0.1, 0.082), (0.5, 0.068), (1.0, 0.058), (1.236, 0.052), (1.244, 0.071), (1.4, 0.064), (1.856, 0.047), (1.864, 0.038), (2.1, 0.033)],
+        ring_steps(1.24, 1.86, extra=(-0.6, -0.3, -0.1, 0.1, 0.5, 0.85, 1.0, 1.12, 1.45, 2.0, 2.1)), sleeve)
+    hand(s, J, col, M["glove"], k=1.1)
+
+    # legs: greaves, knee pads, boots
+    def trouser(t, a):
+        return "boot" if t > 1.42 else "armor"
+    leg(s, J, col, {k: M[k] for k in ("armor", "boot")},
+        [(-0.5, 0.07), (0.0, 0.094), (0.5, 0.087), (1.0, 0.072), (1.416, 0.058), (1.424, 0.07), (1.55, 0.067), (1.8, 0.055), (2.05, 0.052)],
+        ring_steps(1.42, extra=(-0.5, -0.2, 0.1, 0.5, 0.85, 1.0, 1.15, 1.7, 2.05)), trouser)
+    k0 = J["knee"]
+    pad("kneePad", M["plate"], col, Vector((k0.x * s, k0.y - 0.02, k0.z + 0.04)), (0.052, 0.062, 0.042), "shin.L" if s > 0 else "shin.R", rot=(0.45, 0, 0))
+    shoe(s, J, col, M["boot"], M["plate"], k=1.12, cap=M["plate"])
 
 # the cape, from the shoulders back over the seat, flying a little
-spine = [g(0, 0.56, -0.14), g(0, 0.4, -0.3), g(0, 0.32, -0.48), g(0, 0.32, -0.66), g(0, 0.36, -0.82)]
-cape = chain_strip("cape", spine, [0.22, 0.27, 0.31, 0.34, 0.36], col, mats=[M["cape"], M["lining"]], nu=10, thick=0.012)
+spine = [g(0, 0.565, -0.1), g(0, 0.42, -0.27), g(0, 0.32, -0.48), g(0, 0.32, -0.66), g(0, 0.36, -0.82)]
+cape = chain_strip("cape", spine, [0.22, 0.27, 0.31, 0.34, 0.36], col, mats=[M["cape"], M["lining"]], nu=8, thick=0.012)
 outward(cape, M["cape"], M["lining"], Vector((0, 0.7, 0.7)))
 
 # ---- the head: bald and long, a heavy brow, a hooked nose, a strong chin
@@ -74,7 +106,7 @@ head, hp = sculpt_head(col, HC, M["shine"], [
     *both(ball, (0.02, -0.168, -0.052), (0.014, 0.018, 0.012), 0.014),
 ], subs=[
     *both(ball, (0.06, -0.158, 0.012), (0.042, 0.034, 0.03), 0.02),  # the sockets
-], budget=1700)
+], budget=1300)
 for s in (-1, 1):
     eye(s, (0.06, -0.112, 0.01), 0.046, (0.98, 0.78, 0.86), HC, col, M, M["red"], open_=(0.9, 0.62, 0.56), slant=(0.34, 0.42), yaw=0.3,
         look=(-0.05, 0.0), size=0.5, pupil=0.42, lash=0.15, glint=0.13)
@@ -95,6 +127,6 @@ for zz, w in ((0.118, 0.062), (0.138, 0.054), (0.157, 0.04)):
     skin_line([(-w, zz - 0.004), (-w * 0.4, zz + 0.002), (0, zz + 0.001), (w * 0.4, zz + 0.002), (w, zz - 0.004)], M["line"], HC, col, w=0.0026, n=11)
 # a crown of white hair from one temple round the back to the other; the top stays bald
 tuft = lambda a: abs(math.sin(math.radians(a * 4.5)))
-head_shell("crown", M["hair"], HC, col, 82, 278, lambda a: -26 - 14 * math.sin(math.radians((a - 82) / 196 * 180)) + 4 * tuft(a), lambda a: 17 + 5 * tuft(a + 11), lambda a, f: 0.014 + 0.009 * tuft(a + 40 * f), na=44, ne=5, fade=0.25)
+head_shell("crown", M["hair"], HC, col, 82, 278, lambda a: -26 - 14 * math.sin(math.radians((a - 82) / 196 * 180)) + 4 * tuft(a), lambda a: 17 + 5 * tuft(a + 11), lambda a, f: 0.014 + 0.009 * tuft(a + 40 * f), na=34, ne=5, fade=0.25)
 
-finish(NAME, col, body, J, extra=chain_bones(spine))
+finish(NAME, col, body, J, extra=chain_bones(spine), ready=True)

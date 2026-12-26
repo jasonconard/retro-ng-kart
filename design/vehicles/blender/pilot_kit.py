@@ -421,13 +421,18 @@ def toon_face(hp, r, M, brow, eye=1.0, lashes=False, nose=1.0, ears=True, brow_t
         hp("nose", sphere(0.026 * nose * r / 0.15, 10, 8), M["skin"], (0, fr - 0.02, -0.2 * r), scale=(1, 0.9, 0.95))
 
 
-def finish(name, col, body, J, extra=()):
+def finish(name, col, body, J, extra=(), ready=False):
     """Skeleton (standard + extra bones), automatic weights for the body, the tagged
-    pieces rigid on their bone, one mesh. Strips with cape_* groups are joined too."""
+    pieces rigid on their bone, one mesh. Strips with cape_* groups are joined too.
+    ready: the body and its pieces already carry their weights (body_kit.py)"""
     bones = standard_bones(J) + list(extra)
     rig = build_rig(name + "_rig", bones, col)
     auto = [b[0] for b in bones if not b[0].startswith(("cape_", "ear.", "x_"))]
-    skin_to(body, rig, auto)
+    if ready:
+        select([body, rig], rig)
+        bpy.ops.object.parent_set(type="ARMATURE")
+    else:
+        skin_to(body, rig, auto)
     parts = []
     for o in list(col.objects):
         if o.type != "MESH" or o == body:
@@ -436,6 +441,10 @@ def finish(name, col, body, J, extra=()):
         if "bone" in o:
             rigid(o, o["bone"])
         parts.append(o)
+    heavy = {}
+    for o in parts + [body]:
+        heavy[o.name.split(".")[0]] = heavy.get(o.name.split(".")[0], 0) + tris(o)
+    print("  parts", ", ".join(f"{k} {n}" for k, n in sorted(heavy.items(), key=lambda kv: -kv[1])[:16]))
     join_into(parts, body)
     body.name = body.data.name = name
     bad = sum(1 for v in body.data.vertices if not any(x.weight > 1e-3 for x in v.groups))
