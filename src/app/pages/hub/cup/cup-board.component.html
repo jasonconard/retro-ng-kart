@@ -60,6 +60,24 @@
           <b>+{{ final.coins }}</b>
         </span>
       </div>
+      @if (final.trophy) {
+        <div class="reward museum">
+          <span class="badge"><app-icon name="trophy" /></span>
+          <span class="reward-texts">
+            <small>{{ "cup.board.trophy" | t }}</small>
+            <b>{{ metal() }}</b>
+          </span>
+        </div>
+      }
+      @if (paint(); as won) {
+        <div class="reward painted">
+          <img class="badge" [src]="won.thumb" alt="" />
+          <span class="reward-texts">
+            <small>{{ "cup.board.paint" | t }}</small>
+            <b>{{ won.name }}</b>
+          </span>
+        </div>
+      }
     </div>
   } @else {
     <div class="lap">

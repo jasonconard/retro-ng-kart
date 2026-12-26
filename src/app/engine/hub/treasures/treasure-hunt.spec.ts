@@ -1,5 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import { MUSEUM, PLINTHS } from "../museum/museum-layout";
+import { CupWingService } from "../museum/cup-wing.service";
 import { HubTreasures, type TreasuresHost } from "./hub-treasures";
 import { TreasureHunt, clueNear } from "./treasure-hunt";
 import { TreasureService } from "./treasure.service";
@@ -71,6 +72,7 @@ describe("la chasse aux trésors", () => {
     const told: string[] = [];
     const host: TreasuresHost = {
       save,
+      wing: TestBed.inject(CupWingService),
       lit: () => false,
       tell: (event) => told.push(event.kind),
       collected: (coins) => told.push(`fête ${coins}`),

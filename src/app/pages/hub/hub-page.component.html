@@ -7,7 +7,7 @@
   [class.map-off]="!showMinimap()"
   [style.--touch-scale]="buttonScale()"
   [style.--touch-row.px]="touchRow()"
-  [class.stele-open]="!!steles.card() || !!treasures.card()"
+  [class.stele-open]="!!steles.card() || !!treasures.card() || !!cupWing.card()"
   [class.archipel]="archipel.building()"
   [class.cup-intro]="!!cupVeil() && !pauseOpen()"
 >
@@ -300,6 +300,8 @@
     <app-stele-card class="stele-card" [class.large]="!isTouchScreen" />
     <!-- Un indice de trésor légendaire, un socle du musée (treasures/) -->
     <app-treasure-card class="stele-card" [class.large]="!isTouchScreen" />
+    <!-- Un socle de l'aile des coupes (museum/cup-wing.ts) -->
+    <app-cup-wing-card class="stele-card" [class.large]="!isTouchScreen" />
   }
   <app-carnet-pointer />
   @if (

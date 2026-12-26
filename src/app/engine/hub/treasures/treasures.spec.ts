@@ -476,6 +476,7 @@ describe("les trésors légendaires", () => {
       "entree",
       "salle",
       "sortie",
+      "coupes",
     ]);
   });
 });

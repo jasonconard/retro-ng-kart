@@ -1,6 +1,8 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
 import { CUPS } from "../../../menu/catalog";
 import { CupProgressService } from "../../../menu/cup-progress.service";
+import { paintOfCup } from "../../../menu/paints";
+import { StyleRewardsService } from "../../../menu/style-rewards.service";
 import type { Standing } from "../../models/raceResult";
 import {
   ME,
@@ -16,6 +18,8 @@ import {
 } from "./cup-run";
 
 const STORAGE_KEY = "retro-ng-kart.cup-run.v1";
+/** Un trophée jusqu'à cette place */
+const PODIUM = 3;
 
 /** Ce que montre le classement, entre deux courses ou à la fin */
 export interface CupBoard {
@@ -23,7 +27,17 @@ export interface CupBoard {
   done: number;
   total: number;
   /** Finie : la place du joueur, ses pièces, sa meilleure place battue */
-  final: { place: number; coins: number; record: boolean } | null;
+  final: CupFinal | null;
+}
+
+export interface CupFinal {
+  place: number;
+  coins: number;
+  record: boolean;
+  /** Un trophée de plus au musée, ou d'un plus beau métal */
+  trophy: boolean;
+  /** La peinture gagnée à l'instant (menu/paints.ts) */
+  paint: string | null;
 }
 
 /**
@@ -33,6 +47,7 @@ export interface CupBoard {
 @Injectable({ providedIn: "root" })
 export class CupService {
   private readonly progress = inject(CupProgressService);
+  private readonly style = inject(StyleRewardsService);
   private readonly saved = signal<CupRun | null>(CupService.load());
 
   /** La coupe commencée et pas finie */
@@ -46,6 +61,27 @@ export class CupService {
     const run = this.run();
     return run ? (run.races[run.done] ?? null) : null;
   });
+
+  constructor() {
+    this.grant();
+  }
+
+  /** Les peintures des coupes gagnées, celles d'avant comprises ; la nouvelle de `cup` */
+  grant(cup?: string): string | null {
+    let fresh: string | null = null;
+    for (const { id } of CUPS) {
+      const paint = paintOfCup(id);
+      if (
+        paint &&
+        this.progress.bestPlace(id) === 1 &&
+        this.style.award(paint.id) &&
+        id === cup
+      ) {
+        fresh = paint.id;
+      }
+    }
+    return fresh;
+  }
 
   /** Une coupe neuve ; celle en cours est oubliée */
   start(cup: string, cc: string): boolean {
@@ -81,6 +117,7 @@ export class CupService {
       return 0;
     }
     const coins = cupCoins(mine.position);
+    const best = this.progress.bestPlace(run.cup) || PODIUM + 1;
     const record = this.progress.record(run.cup, run.cc, {
       place: mine.position,
       points: mine.points,
@@ -89,7 +126,13 @@ export class CupService {
     });
     this.board.set({
       ...board,
-      final: { place: mine.position, coins, record },
+      final: {
+        place: mine.position,
+        coins,
+        record,
+        trophy: mine.position < Math.min(best, PODIUM + 1),
+        paint: this.grant(run.cup),
+      },
     });
     this.keep(null);
     return coins;

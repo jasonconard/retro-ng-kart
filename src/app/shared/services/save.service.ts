@@ -182,6 +182,8 @@ export class SaveService {
         this.climbs.import(save["climbs"]);
         this.nooks.import(save["nooks"]);
         this.style.import(save["style"]);
+        // (une sauvegarde d'avant les peintures des coupes)
+        this.cupRun.grant();
         this.quests.import(save["quests"]);
         this.lava.import(save["lava"]);
         this.ghosts.import(save["lantern"]);

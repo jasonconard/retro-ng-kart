@@ -37,7 +37,13 @@ describe("CupService", () => {
       expect(cups.score(finish(1))).toBe(0);
       expect(cups.board()?.done).toBe(i + 1);
     }
-    expect(cups.board()?.final).toEqual({ place: 1, coins: 300, record: true });
+    expect(cups.board()?.final).toEqual({
+      place: 1,
+      coins: 300,
+      record: true,
+      trophy: true,
+      paint: "coupe-neon",
+    });
     expect(cups.run()).toBeNull();
     expect(
       TestBed.inject(CupProgressService).best("neon", "cc100")

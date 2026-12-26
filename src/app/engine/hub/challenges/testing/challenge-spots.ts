@@ -8,6 +8,7 @@ import { BEACH } from "../../beach/beach-layout";
 import { PIT } from "../../frogs/frogs-layout";
 import { DISC, IXCALUNE } from "../../ixcalune/ixcalune-layout";
 import { MUSEUM, MUSEUM_CLEARING } from "../../museum/museum-layout";
+import { WING_CLEARING } from "../../museum/cup-wing";
 import { PILLARS } from "../../treasures/hideouts";
 import { TREASURES } from "../../treasures/treasures";
 import { climbNpcs } from "../../progression/climb-folk";
@@ -95,6 +96,7 @@ export function takenSpots(arenas: {
       what: "L'Allée des Mille Toriis",
     })),
     { ...MUSEUM_CLEARING, what: MUSEUM.name },
+    { ...WING_CLEARING, what: "L'aile des coupes" },
     ...TREASURES.map(({ x, y, name }) => ({ x, y, r: 60, what: name })),
     ...PILLARS.map(({ x, y, r, id }) => ({
       x,

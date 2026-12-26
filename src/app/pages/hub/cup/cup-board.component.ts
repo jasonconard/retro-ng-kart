@@ -12,6 +12,7 @@ import type { CupBoard } from "../../../engine/hub/cup/cup.service";
 import { pilotLook, portraitUrl } from "../../../engine/kart3d/kart3d-looks";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { GamepadService, PAD } from "../../../engine/services/gamepad.service";
+import { paintById, paintThumb } from "../../../menu/paints";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import {
   I18nService,
@@ -79,6 +80,20 @@ export class CupBoardComponent {
   readonly medal = computed(() => {
     const place = this.board().final?.place;
     return place ? (MEDALS[place - 1] ?? null) : null;
+  });
+  readonly metal = computed(() => {
+    const medal = this.medal();
+    return medal ? this.i18n.t(`cup.board.${medal}.short` as TextKey) : "";
+  });
+  /** La peinture gagnée à l'instant */
+  readonly paint = computed(() => {
+    const paint = paintById(this.board().final?.paint);
+    return (
+      paint && {
+        name: this.i18n.language() === "en" ? paint.nameEn : paint.name,
+        thumb: paintThumb(paint),
+      }
+    );
   });
   readonly title = computed(() => {
     const final = this.board().final;

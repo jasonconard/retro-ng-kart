@@ -3,6 +3,7 @@ import { SANCTUARY_CLEARINGS } from "../sanctuary/sanctuary";
 import { TINY_CLEARINGS } from "../tiny/tiny-ground";
 import { FROST_CLEARINGS } from "../progression/frost-runs";
 import { MUSEUM_CLEARING } from "../museum/museum-layout";
+import { WING_CLEARING } from "../museum/cup-wing";
 import { TREASURE_CLEARINGS } from "../treasures/treasures";
 import type { BossArena } from "./boss-catalog";
 
@@ -48,6 +49,7 @@ export function islandClearings(id: string): readonly Clearing[] {
         ...SANCTUARY_CLEARINGS,
         ...TREASURE_CLEARINGS,
         MUSEUM_CLEARING,
+        WING_CLEARING,
       ]
     : [];
 }

@@ -17,6 +17,24 @@
   }
 }
 
+.rewards {
+  flex-wrap: wrap;
+}
+
+.reward.painted {
+  --c: #d79bff;
+}
+
+// (à trois : la place va au nom de la peinture)
+.rewards:has(.painted) .reward:not(.painted) {
+  flex: 0 0 auto;
+  padding-right: calc(var(--k) * 10px);
+}
+
+img.badge {
+  object-fit: cover;
+}
+
 .title {
   max-width: 48vw;
 }

@@ -59,6 +59,11 @@ export const PAINT_HUES: Readonly<Record<string, [string, string, string]>> = {
   "champion-sud": ["#b6e02a", "#c4ccd4", "#2f3a34"],
   "champion-cote": ["#1f4f8f", "#f3f8fb", "#d8342f"],
   "quetes-ile": ["#cda26a", "#fbf3df", "#c8432f"],
+  // (l'or d'une coupe)
+  "coupe-neon": ["#14101f", "#ff2fa0", "#25e6ff"],
+  "coupe-sauvage": ["#ff8a1f", "#2a1c14", "#5fd13a"],
+  "coupe-galaxie": ["#3a2a9c", "#ffd23f", "#f4f0ff"],
+  "coupe-mystere": ["#0b6f66", "#d79bff", "#ffe9a8"],
   // (chez un seul marchand : les spécialités des zones)
   "zone-ville-metro": ["#f4f2ec", "#1f7ad8", "#20222a"],
   "zone-campagne-vichy": ["#fdf8ee", "#d8342f", "#f4c430"],

@@ -610,6 +610,8 @@ import { CARILLON } from "./torii/torii-layout";
 import { HubToriis } from "./torii/hub-toriis";
 import { HubRelay } from "./relay/hub-relay";
 import { MUSEUM_GRASSLESS, inMuseum } from "./museum/museum-layout";
+import { WING_GRASSLESS } from "./museum/cup-wing";
+import { CupWingService } from "./museum/cup-wing.service";
 import {
   HIDEOUT_STARTS,
   HubTreasures,
@@ -3584,6 +3586,7 @@ export class HubService implements HubDebugHost {
               ...FAIR_GRASSLESS,
               ...RELAY_GRASSLESS,
               ...MUSEUM_GRASSLESS,
+              ...WING_GRASSLESS,
               ...TREASURE_GRASSLESS,
               ...IXCALUNE_GRASSLESS,
               ...cargoGrassless(),
@@ -5159,6 +5162,7 @@ export class HubService implements HubDebugHost {
   /** Les trésors légendaires (treasures/) et leur musée (museum/) */
   readonly treasures = new HubTreasures({
     save: inject(TreasureService),
+    wing: inject(CupWingService),
     lit: () => this.lantern.lit,
     tell: (event, last) => this.treasureNews(event, last),
     collected: (coins) => {
@@ -7549,6 +7553,7 @@ export class HubService implements HubDebugHost {
           (this.toriis.inside ? this.i18n.t("hud.place.toriis") : null) ??
           (this.relay.inside ? this.i18n.t("hud.place.relay") : null) ??
           (this.treasures.inside ? this.i18n.t("hud.place.museum") : null) ??
+          (this.treasures.inCupWing ? this.i18n.t("hud.place.cups") : null) ??
           this.zoneName(island, x, y),
         fps: Math.round(this.fps),
         compiles: watched.sync,

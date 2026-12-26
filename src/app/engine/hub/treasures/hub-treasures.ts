@@ -11,6 +11,16 @@ import {
   plinthNear,
 } from "../museum/museum-layout";
 import { MuseumView } from "../museum/museum-view";
+import {
+  WING,
+  inWing,
+  keepWingCamera,
+  onWing,
+  wingBlocks,
+  wingStand,
+} from "../museum/cup-wing";
+import type { CupWingService } from "../museum/cup-wing.service";
+import { CupWingView } from "../museum/cup-wing-view";
 import type { WildSpot } from "../oldtree/wild-places";
 import { type HuntEvent, TreasureHunt, clueNear } from "./treasure-hunt";
 import type { TreasureService } from "./treasure.service";
@@ -30,6 +40,8 @@ import { TreasuresView } from "./treasures-view";
 
 export interface TreasuresHost {
   save: TreasureService;
+  /** L'aile des coupes, contre le musée */
+  wing: Pick<CupWingService, "card" | "place">;
   /** La lanterne spectrale brûle */
   lit(): boolean;
   /** Ce que la chasse raconte ; `last` : c'était le dernier */
@@ -45,6 +57,7 @@ export class HubTreasures {
   readonly hunt: TreasureHunt;
   private view: TreasuresView | null = null;
   private museum: MuseumView | null = null;
+  private wing: CupWingView | null = null;
   private readonly solids = new Solids(
     [],
     TREASURES.map(({ clue }) => ({
@@ -70,12 +83,16 @@ export class HubTreasures {
     const has = (id: string) => save.has(id);
     this.view = new TreasuresView(scene, farScene, reach, this.hunt);
     this.museum = new MuseumView(scene, farScene, reach, has, () => save.all());
+    this.wing = new CupWingView(scene, farScene, reach, (cup) =>
+      this.host.wing.place(cup)
+    );
   }
 
   hide() {
     this.view?.dispose();
     this.museum?.dispose();
-    this.view = this.museum = null;
+    this.wing?.dispose();
+    this.view = this.museum = this.wing = null;
     this.leave();
   }
 
@@ -83,18 +100,26 @@ export class HubTreasures {
   leave() {
     this.hunt.reset();
     this.card(null, false);
+    this.host.wing.card.set(null);
   }
 
   blocks(racer: Racer, x: number, y: number): boolean {
     return (
       this.view !== null &&
-      (museumBlocks(racer, x, y) || this.solids.blocks(racer, x, y))
+      (museumBlocks(racer, x, y) ||
+        wingBlocks(racer, x, y) ||
+        this.solids.blocks(racer, x, y))
     );
   }
 
   /** Le kart est dans la salle (le nom du lieu à l'écran) */
   get inside(): boolean {
     return this.view !== null && inMuseum(this.x, this.y, this.h);
+  }
+
+  /** Le kart est dans l'aile des coupes */
+  get inCupWing(): boolean {
+    return this.view !== null && inWing(this.x, this.y, this.h);
   }
 
   /** Un pas ; `free` : ni course ni défi */
@@ -118,6 +143,7 @@ export class HubTreasures {
         host.tell(event, event.kind === "found" && host.save.all());
       }
     }
+    host.wing.card.set(this.inCupWing ? wingStand(kart.x, kart.y) : null);
     if (this.inside) {
       const k = plinthNear(kart.x, kart.y);
       this.card(k < 0 ? null : TREASURES[k], true);
@@ -151,12 +177,14 @@ export class HubTreasures {
   ) {
     if (this.view) {
       keepMuseumCamera(kart, eye);
+      keepWingCamera(kart, eye);
     }
   }
 
   render(dt: number, cameraX: number, cameraY: number, facing: Quaternion) {
     this.view?.render(dt, cameraX, cameraY, facing, this.host.lit());
     this.museum?.render(dt, cameraX, cameraY, facing);
+    this.wing?.render(dt, cameraX, cameraY, facing);
   }
 
   /** Où poser le kart d'essai (hubDebug.lieu("musee", …)) */
@@ -169,7 +197,8 @@ export class HubTreasures {
     return {
       entree: at(-215, 0, 90),
       salle: at(-58, 0, 90),
-      sortie: at(190, 0, 270),
+      sortie: at(290, 0, 270),
+      coupes: { ...onWing(-46, 0), h: WING.floor, way: 90 },
     };
   }
 }
