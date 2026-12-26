@@ -1,5 +1,6 @@
 import {
   AdditiveBlending,
+  BufferAttribute,
   BufferGeometry,
   Color,
   DoubleSide,
@@ -10,6 +11,7 @@ import {
   PlaneGeometry,
   Texture,
   Vector2,
+  Vector4,
 } from "three";
 import { afterEach, describe, expect, it } from "vitest";
 import { HubMirror } from "../hub-mirror";
@@ -23,6 +25,7 @@ import {
   domeMaterial,
   faunaSeedMaterial,
   farHoleLit,
+  horizonLit,
   mirrorQuadMaterial,
   padColumnMaterial,
   safeDomeMaterial,
@@ -238,6 +241,33 @@ describe("the island's isolated materials in TSL", () => {
       const out = compileMaterial(material, new PlaneGeometry(2, 2), backend);
       expect(out.fragment).toContain("discard");
       expect(out.fragment).toMatch(/uHole/);
+    });
+
+    it("l'horizon : sorti du sol selon la distance, dans une seule des deux passes", () => {
+      for (const far of [false, true]) {
+        const material = new MeshBasicMaterial({ vertexColors: true });
+        hubLitMaterial(
+          material,
+          horizonLit(
+            {
+              uHorizonKart: { value: new Vector2() },
+              uHorizonEye: { value: new Vector2() },
+              uHorizonReach: { value: new Vector4(1, 2, 3, 4) },
+              uHorizonEdge: { value: 100 },
+            },
+            far
+          )
+        );
+        const plane = new PlaneGeometry(2, 2);
+        plane.setAttribute(
+          "hubRise",
+          new BufferAttribute(new Float32Array(8), 2)
+        );
+        const out = compileMaterial(material, plane, backend);
+        expect(out.vertex).toMatch(/uHorizonReach/);
+        expect(out.vertex).toMatch(/uHorizonEdge/);
+        expect(out.vertex).toMatch(/hubRise/);
+      }
     });
 
     it("the creatures' seed pixel (the same hash, flat, in the vertex stage)", () => {

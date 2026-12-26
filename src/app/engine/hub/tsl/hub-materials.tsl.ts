@@ -52,6 +52,7 @@ import {
   NodeMaterial,
 } from "three/webgpu";
 import type { Node } from "three/webgpu";
+import type { HorizonUniforms } from "../hub-horizon";
 import type {
   DomeUniforms,
   FarHoleUniforms,
@@ -481,6 +482,44 @@ export function farHoleLit(uniforms: FarHoleUniforms): HubLitExtra {
   };
 }
 
+// ---- hub-horizon.ts ----
+
+/** Sous le sol (px) : ce qui n'est pas sorti */
+const HORIZON_UNDER = 60;
+
+/**
+ * L'horizon : chaque élément sort du sol où les décors s'arrêtent, y rentre au bout de sa
+ * portée, et n'est que dans une des deux passes (la proche en deçà du bord des morceaux,
+ * la lointaine au-delà, sur le relief grossier). `hubRise` : la hauteur du sommet
+ * au-dessus de son pied, l'écart entre les deux sols
+ */
+export function horizonLit(
+  uniforms: HorizonUniforms,
+  far: boolean
+): HubLitExtra {
+  const kart = uniformOf<V2>("uHorizonKart", uniforms.uHorizonKart);
+  const eye = uniformOf<V2>("uHorizonEye", uniforms.uHorizonEye);
+  const reach = uniformOf<V4>("uHorizonReach", uniforms.uHorizonReach);
+  const edge = uniformOf<F>("uHorizonEdge", uniforms.uHorizonEdge);
+  return {
+    // (au-delà de la portée des ombres au sol)
+    shadow: "none",
+    vertex: ({ world }) => {
+      const rise = attribute("hubRise", "vec2") as unknown as V2;
+      const away = distance(world.xy, kart);
+      const beyond = step(edge, distance(world.xy, eye));
+      const out = smoothstep(reach.x, reach.y, away)
+        .mul(float(1).sub(smoothstep(reach.z, reach.w, away)))
+        .mul(far ? beyond : float(1).sub(beyond));
+      const sunk = float(1).sub(out);
+      const drop = rise.x.add(HORIZON_UNDER).mul(sunk).negate();
+      return {
+        offset: vec3(0, 0, far ? drop.add(rise.y) : drop) as unknown as V3,
+      };
+    },
+  };
+}
+
 // ---- hub-markers.ts (the pad) ----
 
 /** litByHub's extension for a pad: its glowing ring's waves, out from its middle */
@@ -547,6 +586,7 @@ export const HUB_NODE_MATERIALS: HubNodeMaterials = {
   wadeSprite,
   lit: hubLitMaterial,
   farHole: farHoleLit,
+  horizon: horizonLit,
   padLit,
   faunaSeed: faunaSeedMaterial,
   grass: grassMaterial,

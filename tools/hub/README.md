@@ -3069,6 +3069,19 @@ grandir vers l'est : le désert de cristaux avait la place.
 `.venv/bin/python tools/hub/crystal_mine.py [--view out.png]` : le contrôle de la
 course et, avec `--view`, le tracé.
 
+### L'horizon (`horizon.py`)
+
+Les arbres et les maisons de l'île au-delà de la portée des décors, en formes de quelques
+triangles. `horizon.py` relit l'île publiée (jamais un export complet) et écrit
+`horizon.json` (les sortes : forme, taille, couleurs) et `horizon.bin` (12 octets par
+élément : place, sol, sol du relief lointain, sorte, biome, rotation, échelle). À relancer
+après chaque export ou retouche des décors, après `far_terrain.py`. Le jeu
+(`hub-horizon.ts`) en fait une géométrie par secteur de 3 072 px, écrite une fois ; le
+shader les sort du sol où les décors s'arrêtent. Portée, part gardée et brume par
+appareil : `hub-profile.ts` (`horizonRange`, `horizonKeep`, `hazeRange`). Un modèle
+d'arbre ou de maison retouché : revoir sa ligne dans `MODELS` (`hub-horizon.spec.ts` le
+signale). Pour voir : `hubDebug.go("horizon")`, `hubDebug.horizon(false)` pour comparer.
+
 ### Retro City et la Visite Urbaine : les deux quartiers de la ville (`retro_city.py`, `visite_urbaine.py`)
 
 Le chantier 4.8 du backlog (cadrage du joueur du 2026-12-22) : la zone de la ville

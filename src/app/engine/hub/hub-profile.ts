@@ -28,6 +28,14 @@ export interface HubProfile {
   lowRange: number;
   /** The landmarks (hub-landmarks.ts) drawn beyond it within this distance (px; 0: none) */
   landmarkRange: number;
+  /**
+   * L'horizon (hub-horizon.ts) : les arbres et les maisons au-delà des décors, jusqu'à
+   * cette distance (px ; 0 : aucun), la part d'entre eux gardée (0 à 1)
+   */
+  horizonRange: number;
+  horizonKeep: number;
+  /** La brume par temps clair : tout s'y est fondu à cette distance (px) */
+  hazeRange: number;
   /** The grass grown around the kart: how far (px), how thick (clumps per 32 px square) */
   grassRadius: number;
   grassDensity: number;
@@ -141,6 +149,9 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     streetRange: 700,
     lowRange: 0.6,
     landmarkRange: 14_000,
+    horizonRange: 7000,
+    horizonKeep: 0.5,
+    hazeRange: 16_000,
     grassRadius: 220,
     grassDensity: 14,
     cropRadius: 240,
@@ -182,6 +193,9 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     streetRange: 900,
     lowRange: 0.8,
     landmarkRange: 22_000,
+    horizonRange: 10_000,
+    horizonKeep: 0.7,
+    hazeRange: 22_000,
     grassRadius: 300,
     grassDensity: 20,
     cropRadius: 320,
@@ -224,6 +238,9 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     streetRange: 1200,
     lowRange: 1,
     landmarkRange: 30_000,
+    horizonRange: 14_000,
+    horizonKeep: 1,
+    hazeRange: 30_000,
     grassRadius: 420,
     grassDensity: 28,
     cropRadius: 440,
@@ -265,6 +282,9 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     streetRange: 1700,
     lowRange: 1,
     landmarkRange: 40_000,
+    horizonRange: 18_000,
+    horizonKeep: 1,
+    hazeRange: 30_000,
     grassRadius: 520,
     grassDensity: 32,
     cropRadius: 540,
@@ -344,6 +364,8 @@ export function withDistances(
     result.fineRings = Math.min(profile.fineRings, from.viewRings);
     result.propRange = from.propRange;
     result.landmarkRange = from.landmarkRange;
+    result.horizonRange = from.horizonRange;
+    result.hazeRange = from.hazeRange;
   }
   if (far !== "profile") {
     result.farScale = FAR_MODEL_SCALE[far];
