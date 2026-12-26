@@ -15,6 +15,20 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.70",
+    date: "2026-12-26",
+    notes: [
+      "Quatre coupes t'attendent sur l'île : Néon, Sauvage, Galaxie et Mystère. Un commissaire t'accueille à côté de chaque circuit.",
+      "Chaque coupe gagnée met un trophée dans la nouvelle aile du musée. L'or donne une peinture exclusive pour ton kart.",
+      "Compose ta propre coupe chez Barnabé Programme, au village : deux à huit circuits, l'heure, la météo, les objets et les adversaires. Tu peux en garder cinq.",
+      "Les quatorze pilotes et leurs tenues ont été entièrement refaits : nouveaux visages, nouvelles silhouettes, et les mains tiennent vraiment le volant.",
+      "Les portraits du garage, de la boutique et de la mini-carte montrent les nouveaux pilotes.",
+      "Les courses ont toutes leur musique rythmée. Le jazz reste pour la balade.",
+      "La grande carte montre maintenant tous les grands lieux de l'île.",
+      "Les pilotes et les karts lointains sont plus légers à afficher.",
+    ],
+  },
+  {
     version: "0.1.69",
     date: "2026-12-26",
     notes: [
