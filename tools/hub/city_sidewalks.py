@@ -72,8 +72,9 @@ KERB_CLEAR = 2.0
 #: px : entre deux passages piétons d'un boulevard, avant le carrefour
 AVENUE_ZEBRAS, BEFORE_CROSSING = 300.0, 26.0
 #: Les couleurs des lignes (leur rang : `marks`)
-WHITE, YELLOW, DARK, DRAIN, JOINT = 0, 1, 2, 3, 4
-MARK_COLORS = (kit.LINE, kit.YELLOW, (34, 34, 40), kit.GUTTER, kit.SETT_JOINT)
+WHITE, YELLOW, DARK, DRAIN, JOINT, KERB = 0, 1, 2, 3, 4, 5
+MARK_COLORS = (kit.LINE, kit.YELLOW, (34, 34, 40), kit.GUTTER, kit.SETT_JOINT,
+               retro_city.KERB_RED)
 
 
 def rounded(a, b, r):
@@ -470,6 +471,7 @@ def build(fin, props, prop_types, buildings, roads, halves, styles, halls, cell)
         quarter_lines(marks, module, W, drops)
         start_lines(marks, module.Q)
     setts(marks, visite_urbaine)
+    kerb_marks(marks)
     drops = [d for d in drops if solid[int(round((d[1] + d[3] * 7 - F.y0) / STEP)),
                                        int(round((d[0] + d[2] * 7 - F.x0) / STEP))]]
 
@@ -770,6 +772,15 @@ def setts(marks, module):
                 du, dv = (size / 2, t) if sense == "h" else (t, size / 2)
                 if not bare(u + du, v + dv):
                     marks.add(q.x0 + u + du, q.y0 + v + dv, ahead, size, width, JOINT)
+
+
+def kerb_marks(marks):
+    """Les vibreurs rouges et blancs de la déviation de Retro City : des blocs nets, en
+    travers du bord, bout à bout dans les virages"""
+    q = retro_city.Q
+    for u, v, (dx, dy), long, red in retro_city.kerbs():
+        marks.add(q.x0 + u, q.y0 + v, math.degrees(math.atan2(dy, dx)), long + 0.4,
+                  retro_city.KERB_WIDE, KERB if red else WHITE, check=None)
 
 
 def start_lines(marks, q):

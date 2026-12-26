@@ -4,6 +4,7 @@ import {
   HubWeatherState,
   WEATHER_SLOT,
   fitsHour,
+  rainOf,
 } from "./hub-weather";
 
 const BIOMES = Object.keys(BIOME_WEATHERS);
@@ -57,5 +58,30 @@ describe("hub weather", () => {
     expect(state.here?.weather.id).toBe("snow");
     expect(state.local.snow).toBeCloseTo(HUB_WEATHERS["snow"].params.snow);
     expect(state.cover[snow]).toBeCloseTo(HUB_WEATHERS["snow"].params.cover);
+  });
+});
+
+describe("the rain seen coming", () => {
+  it("gathers its clouds before it falls, lets them go after, without a jump", () => {
+    const schedule = new HubWeatherSchedule(["plains"]);
+    schedule.pick = (_, slot) => HUB_WEATHERS[slot === 1 ? "rainy" : "sunny"];
+    const front = (hours: number) => schedule.at(0, hours).front;
+    expect(front(1)).toBe(0);
+    expect(front(2)).toBeGreaterThan(0.2);
+    expect(front(2.5)).toBeGreaterThan(0.7);
+    expect(schedule.at(0, 2.4).fade).toBe(0);
+    expect(front(4)).toBeGreaterThan(0.7);
+    expect(front(6.1)).toBeGreaterThan(0.1);
+    expect(front(7.1)).toBe(0);
+    for (let h = 0; h < 9; h += 0.01) {
+      expect(Math.abs(front(h + 0.01) - front(h))).toBeLessThan(0.04);
+    }
+  });
+
+  it("is a rain's only", () => {
+    expect(rainOf(HUB_WEATHERS["storm"].params)).toBeGreaterThan(0.9);
+    expect(rainOf(HUB_WEATHERS["drizzle"].params)).toBeGreaterThan(0.6);
+    expect(rainOf(HUB_WEATHERS["cloudy"].params)).toBe(0);
+    expect(rainOf(HUB_WEATHERS["sunny"].params)).toBe(0);
   });
 });

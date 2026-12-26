@@ -1,6 +1,7 @@
 import { Racer, RacerStatus } from "../models/racer";
 import { MAX_SPEED_BASE } from "../services/driver.service";
 import { itemVolume } from "../world/item-sounds";
+import { START_STALL_FROM } from "./start-gauge";
 
 /**
  * The engines, recorded (ElevenLabs, tools/sfx): three loops and the
@@ -80,6 +81,12 @@ export const ENGINE_RATE_CAP = 1.5;
 export const ENGINE_VOLUME_IDLE = 0.22;
 export const ENGINE_VOLUME_COAST = 0.3;
 export const ENGINE_VOLUME_LOAD = 0.45;
+/** Revved on the grid (the start gauge): its volume at the gauge's end */
+export const ENGINE_VOLUME_REV = 0.68;
+/** After GO the revs come back down to the kart's speed at this pace (per second) */
+export const ENGINE_REV_FALL = 2.5;
+/** In the gauge's red the engine hits its limiter: the rate flutters (±), so fast (rad/s) */
+export const ENGINE_LIMITER = { depth: 0.035, speed: 70 };
 /** How fast the load follows the pedal (per second) */
 export const ENGINE_LOAD_RATE = 6;
 
@@ -141,10 +148,14 @@ export function speedShare(racer: Racer): number {
 export class EngineRev {
   load = 0;
   private share: number | null = null;
+  /** The revs on the grid (Racer.rev), up at once, down in a moment */
+  private rev = 0;
+  private time = 0;
 
   reset() {
     this.load = 0;
     this.share = null;
+    this.rev = 0;
   }
 
   /** One frame (`dt` seconds) of the racer with this loop: the tone to play */
@@ -182,13 +193,27 @@ export class EngineRev {
       apply(ENGINE_WATER);
     }
 
+    this.time += dt;
+    this.rev = Math.max(racer.rev ?? 0, this.rev - ENGINE_REV_FALL * dt);
+    if ((racer.rev ?? 0) >= START_STALL_FROM) {
+      effect.rate *=
+        1 + ENGINE_LIMITER.depth * Math.sin(this.time * ENGINE_LIMITER.speed);
+    }
+
     const { idle, top } = ENGINE_RATES[tune.loop];
     return {
       rate: Math.min(
         ENGINE_RATE_CAP,
-        (idle + (top - idle) * share) * effect.rate
+        (idle + (top - idle) * Math.max(share, this.rev)) * effect.rate
       ),
-      volume: engineVolume(this.load, share, share < 0.02) * effect.volume,
+      volume:
+        Math.max(
+          engineVolume(this.load, share, share < 0.02),
+          this.rev > 0
+            ? ENGINE_VOLUME_IDLE +
+                (ENGINE_VOLUME_REV - ENGINE_VOLUME_IDLE) * this.rev
+            : 0
+        ) * effect.volume,
     };
   }
 }

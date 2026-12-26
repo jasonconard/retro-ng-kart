@@ -382,6 +382,8 @@ export class Racer {
    * Star sous les étoiles, un kart dans l'ombre de Dark Bald ; aucun : 1
    */
   aura?: number;
+  /** Son moteur emballé à l'arrêt, de 0 à 1 : la jauge du départ (race/start-gauge.ts) */
+  rev?: number;
 
   design: Design;
 

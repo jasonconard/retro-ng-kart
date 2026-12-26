@@ -15,6 +15,7 @@ import {
   greenCalm,
   applyStart,
   startResult,
+  startPace,
   startZone,
   stepStartGauge,
 } from "./start-gauge";
@@ -73,6 +74,40 @@ describe("start-gauge: the start's gauge at the countdown", () => {
     expect(level).toBe(0);
   });
 
+  it("goes faster and faster while held, gently by small taps", () => {
+    expect(startPace(0)).toBeLessThan(0.5);
+    expect(startPace(5000)).toBeGreaterThan(1.3);
+    const rise = (taps: number) => {
+      const gauge = new StartGauge();
+      for (let k = 0; k < taps; k++) {
+        for (let t = 0; t < 600 / taps; t++) {
+          gauge.step(true, 1);
+        }
+        gauge.step(false, 1);
+      }
+      return gauge.level;
+    };
+    // (the same time held: in one go, much further)
+    expect(rise(1)).toBeGreaterThan(rise(6) * 1.5);
+    // (one press from the start still reaches the green well before GO)
+    const gauge = new StartGauge();
+    let time = 0;
+    while (gauge.level < START_TURBO_FROM) {
+      gauge.step(true, TICK);
+      time += TICK;
+    }
+    expect(time).toBeGreaterThan(700);
+    expect(time).toBeLessThan(1300);
+    // (even taps hold it in place)
+    const level = gauge.level;
+    for (let k = 0; k < 10; k++) {
+      for (let t = 0; t < 6; t++) {
+        gauge.step(k % 2 === 1, TICK);
+      }
+    }
+    expect(Math.abs(gauge.level - level)).toBeLessThan(0.06);
+  });
+
   it("crosses the green slower than the rest", () => {
     const fast = stepStartGauge(0.5, true, 100) - 0.5;
     const slow = stepStartGauge(0.72, true, 100) - 0.72;
@@ -104,7 +139,7 @@ describe("start-gauge: the start's gauge at the countdown", () => {
 
   it("resolves the player's gauge once at GO, the label after it", () => {
     const gauge = new StartGauge();
-    for (let t = 0; t < 780; t += TICK) {
+    for (let t = 0; t < 900; t += TICK) {
       gauge.step(true, TICK);
     }
     expect(gauge.hud(0, true)?.level).toBeCloseTo(gauge.level);
@@ -155,7 +190,7 @@ describe("« Dans le tempo », le talent de DJ Néon", () => {
     const gauge = new StartGauge(greenCalm(driver));
     let ticks = 0;
     while (gauge.level < START_STALL_FROM) {
-      gauge.step(true, TICK);
+      gauge.step(true, 1);
       ticks += startZone(gauge.level) === "green" ? 1 : 0;
     }
     return ticks;

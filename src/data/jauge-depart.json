@@ -4,6 +4,9 @@
   "caleDes": 0.75,
   "monteeMs": 1200,
   "descenteMs": 1200,
+  "allureAppui": 0.3,
+  "allureMax": 1.6,
+  "allureMaxMs": 1200,
   "ralentiDansLeVert": 0.6,
   "caleMs": 1000
 }

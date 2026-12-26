@@ -674,6 +674,7 @@ export class HubRace {
       // (the countdown: the player's start gauge filled while it accelerates)
       if (this.rules.countdown && !this.waiting && now >= this.introUntil) {
         this.gauge.step(this.host.startThrottle?.() ?? false, 1000 / 60);
+        this.player.rev = this.gauge.level;
       }
       return;
     }
@@ -784,6 +785,7 @@ export class HubRace {
    */
   private giveStarts(now: number) {
     const result = this.gauge.resolve(now);
+    this.player.rev = 0;
     if (result === null) {
       return;
     }

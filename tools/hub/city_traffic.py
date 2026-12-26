@@ -134,6 +134,10 @@ def quarter_ways(modules):
     for sense, c, a, b in n.STREETS:
         if sense == "v" and c == n.CPW_U:
             continue
+        # (les bouts fermés par des barrières : personne n'y passe)
+        for axis, shut_from, shut_to in n.SHUT:
+            if sense == "v" and c == axis:
+                a, b = (shut_to, b) if shut_from <= a else (a, shut_from)
         ends = [(a, c), (b, c)] if sense == "h" else [(c, a), (c, b)]
         out.append(Way([q.P(*e) for e in ends], n.HALF, QUARTER, LANE_NEWYORK,
                        STOP_QUARTER))

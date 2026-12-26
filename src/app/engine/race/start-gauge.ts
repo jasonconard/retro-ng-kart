@@ -6,7 +6,8 @@ import { startBoost } from "./talents";
 /**
  * The start gauge (design/roam-riders.pen, « 6 · Jauge de départ »), the races' and
  * the island's races' countdown: held, the accelerator pushes a cursor from left to
- * right; let go, it comes back on its own. Where it stands at « GO » gives the
+ * right, slowly first, faster and faster the longer it is held; let go, it comes back
+ * on its own, the same way: short taps to place it, a long press to get there fast. Where it stands at « GO » gives the
  * start: grey a plain one, yellow a small boost (a level 1 drift's), green the
  * turbo (a level 2 drift's), red too much: the engine stalls, the kart held still as
  * if hit for a second. The AIs draw theirs by the cylinder class. Plain numbers, no
@@ -20,10 +21,21 @@ export const START_GOOD_FROM = START_GAUGE_DATA.goodFrom;
 export const START_TURBO_FROM = START_GAUGE_DATA.turboFrom;
 /** Where the red (a stall) begins, up to the end */
 export const START_STALL_FROM = START_GAUGE_DATA.stallFrom;
-/** Held, the cursor crosses the whole gauge in this (ms) */
+/** Its plain speed: the cursor crosses the whole gauge in this (ms) */
 export const START_RISE_TIME = START_GAUGE_DATA.riseTime;
-/** Let go, it comes back from the end to the start in this (ms) */
+/** Let go, its plain speed back: from the end to the start in this (ms) */
 export const START_FALL_TIME = START_GAUGE_DATA.fallTime;
+/** Just pressed (or let go), the cursor's share of its plain speed; the most, held on */
+export const START_PACE_FROM = START_GAUGE_DATA.paceFrom;
+export const START_PACE_TO = START_GAUGE_DATA.paceTo;
+/** Held this long (ms), it goes at its fastest */
+export const START_PACE_TIME = START_GAUGE_DATA.paceTime;
+
+/** The cursor's pace (a share of its plain speed), the accelerator held or let go for `since` ms */
+export function startPace(since: number): number {
+  const t = Math.min(1, Math.max(0, since / START_PACE_TIME));
+  return START_PACE_FROM + (START_PACE_TO - START_PACE_FROM) * t;
+}
 /** In the green (narrow) the cursor slows down to this share of its speed */
 export const START_GREEN_SLOW = START_GAUGE_DATA.greenSlow;
 /**
@@ -79,19 +91,21 @@ export const START_LABELS: Record<StartResult, string | null> = {
 
 /**
  * The cursor after `dt` ms, the accelerator `held` or not: up at 1 / RISE_TIME a ms
- * (slower in the green, `calm`: slower still, greenCalm), down at 1 / FALL_TIME, within 0..1
+ * (slower in the green, `calm`: slower still, greenCalm), down at 1 / FALL_TIME, both
+ * times `pace` (startPace), within 0..1
  */
 export function stepStartGauge(
   level: number,
   held: boolean,
   dt: number,
-  calm = 1
+  calm = 1,
+  pace = 1
 ) {
   if (held) {
     const slow = startZone(level) === "green" ? START_GREEN_SLOW * calm : 1;
-    return Math.min(1, level + (dt / START_RISE_TIME) * slow);
+    return Math.min(1, level + (dt / START_RISE_TIME) * slow * pace);
   }
-  return Math.max(0, level - dt / START_FALL_TIME);
+  return Math.max(0, level - (dt / START_FALL_TIME) * pace);
 }
 
 /**
@@ -168,6 +182,9 @@ export class StartGauge {
   result: StartResult | null = null;
   /** When it was resolved (GO, ms) */
   private goAt = -1;
+  /** The accelerator held (or let go) now, and for how long (ms) */
+  private held = false;
+  private since = 0;
 
   /** `calm`: its driver's talent (greenCalm) */
   constructor(private readonly calm = 1) {}
@@ -175,7 +192,15 @@ export class StartGauge {
   /** A tick before the start */
   step(held: boolean, dt: number) {
     if (this.result === null) {
-      this.level = stepStartGauge(this.level, held, dt, this.calm);
+      this.since = held === this.held ? this.since + dt : 0;
+      this.held = held;
+      this.level = stepStartGauge(
+        this.level,
+        held,
+        dt,
+        this.calm,
+        startPace(this.since)
+      );
     }
   }
 

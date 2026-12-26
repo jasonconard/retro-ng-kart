@@ -21,8 +21,11 @@ trouve au « GO » donne le départ : gris normal, jaune « Bon départ », vert
 | `bonDepartDes` | 0.6 | début du jaune (part de la jauge, 0 à 1) |
 | `turboDes` | 0.7 | début du vert |
 | `caleDes` | 0.75 | début du rouge, jusqu'au bout |
-| `monteeMs` | 1200 | accélérateur tenu : temps pour traverser toute la jauge (ms) |
-| `descenteMs` | 1200 | lâché : temps pour revenir du bout au début (ms) |
+| `monteeMs` | 1200 | accélérateur tenu : temps pour traverser toute la jauge à l'allure 1 (ms) |
+| `descenteMs` | 1200 | lâché : temps pour revenir du bout au début à l'allure 1 (ms) |
+| `allureAppui` | 0.3 | dès l'appui (ou le lâcher), le curseur part à cette part de sa vitesse |
+| `allureMax` | 1.6 | tenu longtemps, il finit à cette part de sa vitesse |
+| `allureMaxMs` | 1200 | il l'atteint après ce temps tenu (ms), peu à peu |
 | `ralentiDansLeVert` | 0.6 | dans le vert, le curseur monte à cette part de sa vitesse |
 | `caleMs` | 1000 | calé : le kart reste immobile ce temps après le GO (ms) |
 
