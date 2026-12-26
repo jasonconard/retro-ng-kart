@@ -31,6 +31,7 @@ import { HubRaceCourse, lineLevel, loadRaces } from "./hub-race-data";
  *   TALENTS_BENCH=<fichier>   une ligne JSON par course
  *   TALENTS_COURSES=tina,city les circuits ; TALENTS_BLOCKS=0,1,2 les blocs de 14 courses
  *   TALENTS_NIGHT=1           la nuit (Luna Star)
+ *   TALENTS_ARM=avec          sans rejouer les courses sans talents
  */
 interface NodeFs {
   readFileSync(path: string, encoding?: string): string | Uint8Array;
@@ -47,6 +48,7 @@ const OUT = env["TALENTS_BENCH"] ?? "";
 const COURSES = (env["TALENTS_COURSES"] ?? "tina").split(",");
 const BLOCKS = (env["TALENTS_BLOCKS"] ?? "0").split(",").map(Number);
 const NIGHT = env["TALENTS_NIGHT"] === "1";
+const ARMS = env["TALENTS_ARM"] === "avec" ? [true] : [true, false];
 
 const BASE = "src/assets/hub/island1/";
 const WALL = 0.05;
@@ -147,7 +149,7 @@ describe("Les talents des pilotes sur les courses de l'île", () => {
             { length: FIELD },
             (_, i) => order[(r + i * (1 + 2 * (block % 3))) % order.length]
           );
-          for (const talents of [true, false]) {
+          for (const talents of ARMS) {
             const result = await run(
               course,
               talents ? field : field.map((driver) => plain(driver)),
