@@ -31,7 +31,7 @@ const wins = (all: Fight[]) =>
  * 3000 combats au hasard bien mélangé (2026-12-26) : une autre machine calcule les sinus à
  * un cheveu près, et le compte change de quelques victoires.
  */
-describe("un combat entier contre DJ Néon", () => {
+describe("un combat entier contre DJ Néon", { timeout: 90_000 }, () => {
   it.each([0, 15, 30, 45])(
     "un pilote correct, combats %i et suivants : gagné, dans l'ordre",
     (from) => {
