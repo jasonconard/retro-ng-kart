@@ -2,7 +2,7 @@ import { Mesh, MeshBasicMaterial, Object3D } from "three";
 import { LowPolyBuilder } from "../../world/lowpoly";
 import type { IslandNpc } from "../island";
 import { QUEST_MODELS, RIDING_MODELS } from "./quest-models";
-import { QuestRides } from "./quest-ride";
+import { KartFrame, QuestRides } from "./quest-ride";
 import type { QuestThing } from "./quest-table";
 
 /**
@@ -80,6 +80,11 @@ export class HubQuests {
     at: 0,
   };
   private followed = false;
+
+  /** La pose du kart telle qu'elle est dessinée */
+  set kartFrame(frame: KartFrame) {
+    this.rides.kartFrame = frame;
+  }
 
   constructor(
     parent: Object3D,

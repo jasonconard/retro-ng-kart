@@ -4,6 +4,7 @@ import {
   Box3,
   DirectionalLight,
   Group,
+  Matrix4,
   Object3D,
   Scene,
   Vector3,
@@ -250,6 +251,19 @@ export class HubKart3d {
       more.fx,
       more.far
     );
+  }
+
+  /**
+   * Its pose as drawn, in the world: the slope, a drift, a jump, its size. Its left on x,
+   * up on y, its front on z, from the middle of its wheels' line; false: no model
+   */
+  frame(out: Matrix4): boolean {
+    if (!this.kart || !this.host) {
+      return false;
+    }
+    this.upright.updateWorldMatrix(true, false);
+    out.copy(this.upright.matrixWorld);
+    return true;
   }
 
   /** Hidden (the pilot's view: the camera in its helmet), or shown again */

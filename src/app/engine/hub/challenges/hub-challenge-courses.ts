@@ -36,6 +36,7 @@ import { HubRouteArrows } from "./hub-route-arrows";
 import { HubSchool, drawSchool, schoolPoints } from "../school/hub-school";
 import { HubPassers } from "../village/hub-passers";
 import { HubQuests, QuestMarks } from "../quests/hub-quests";
+import type { KartFrame } from "../quests/quest-ride";
 import { HubVillage } from "../village/hub-village";
 import { GUARDIAN_HOPS, HOP_LAUNCH } from "../prelude/prelude-ramps";
 
@@ -154,6 +155,10 @@ export class HubChallengeCourses {
   private readonly quests: HubQuests;
   /** Les relais ouverts (leurs zones : progression.ts) */
   openRelays: ReadonlySet<string> = new Set();
+  /** La pose du kart telle qu'elle est dessinée (hub-kart3d.ts) ; non : pas de modèle */
+  set kartFrame(frame: KartFrame) {
+    this.quests.kartFrame = frame;
+  }
   private frame = 0;
 
   constructor(

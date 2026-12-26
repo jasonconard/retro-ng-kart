@@ -281,6 +281,12 @@ function balloonSheep(b: LowPolyBuilder) {
 
 /** Ce qui change en route : le reste garde son modèle */
 export const RIDING_MODELS: Partial<Record<QuestThing, Draw>> = {
+  // (la bouée montée en roue : deux planches en croix tiennent l'essieu)
+  buoy: (b) => {
+    QUEST_MODELS.buoy(b);
+    b.box([0, 0, 1.6], 1.5, 0.7, 8.6, 0, "#b98a52", true);
+    b.box([0, 0, 5.15], 8.6, 0.7, 1.5, 0, "#b98a52", true);
+  },
   sheep: balloonSheep,
   // (le tapis déroulé, ses franges, et sa vague figée)
   carpet: (b) => {

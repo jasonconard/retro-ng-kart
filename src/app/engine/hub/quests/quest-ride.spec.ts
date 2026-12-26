@@ -1,4 +1,12 @@
-import { Mesh, MeshBasicMaterial, Object3D } from "three";
+import {
+  Euler,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+  Quaternion,
+  Vector3,
+} from "three";
 import { HubQuests, QuestMarks } from "./hub-quests";
 import { DEFLATES, RIDES, ROPE } from "./quest-ride";
 import type { QuestThing } from "./quest-table";
@@ -6,11 +14,11 @@ import type { QuestThing } from "./quest-table";
 /** Un kart qui roule vers l'est, puis s'arrête : ce qui le suit, image par image */
 describe("ce qu'on transporte", () => {
   const GROUND = 40;
-  const make = () => {
+  const make = (heightAt: (x: number, y: number) => number = () => GROUND) => {
     const view = new HubQuests(
       new Object3D(),
       new MeshBasicMaterial(),
-      () => GROUND,
+      heightAt,
       () => true
     );
     const kart = { x: 0, h: GROUND, turn: 90 };
@@ -101,15 +109,58 @@ describe("ce qu'on transporte", () => {
     expect(shown()).toEqual([]);
   });
 
-  it("le fromage roule autour de son centre, sans quitter le sol", () => {
-    const { ride } = make();
+  /** Le milieu de la roue (son modèle : à `size` de haut) et son point le plus bas */
+  const wheelOf = (mesh: Mesh, size: number) => {
+    mesh.updateMatrix();
+    const centre = new Vector3(0, 0, size).applyMatrix4(mesh.matrix);
+    return { centre, bottom: centre.z - size * mesh.scale.x };
+  };
+
+  it("le fromage est accroché au flanc du kart : il tourne, sans s'en éloigner", () => {
+    const { kart, ride } = make();
     ride("cheese", 0.5, 0);
-    const turns = new Set<number>();
+    const turns = new Set<string>();
     ride("cheese", 2, 300, (list) => {
-      const { rotation } = main(list);
-      turns.add(Math.floor(rotation.y));
+      const { centre, bottom } = wheelOf(main(list), RIDES.cheese.size!);
+      // (vers l'est : sa droite est au sud)
+      expect(centre.x - kart.x).toBeCloseTo(-0.5, 3);
+      expect(centre.y).toBeCloseTo(-3.7, 3);
+      // (posé sur la route telle qu'elle est dessinée)
+      expect(bottom).toBeCloseTo(GROUND + 1.2, 3);
+      turns.add(main(list).quaternion.y.toFixed(1));
     });
-    expect(turns.size).toBeGreaterThan(20);
+    expect(turns.size).toBeGreaterThan(8);
+  });
+
+  it("dans un dévers, le sol qui monte le soulève : il ne s'y enfonce pas", () => {
+    // (le sol monte vers le sud, du côté de la roue)
+    const slope = 0.4;
+    const { ride } = make((_, y) => GROUND + y * slope);
+    ride("cheese", 1, 0);
+    ride("cheese", 2, 300, (list) => {
+      const { centre, bottom } = wheelOf(main(list), RIDES.cheese.size!);
+      expect(bottom).toBeGreaterThan(GROUND + 1.2 - centre.y * slope - 0.05);
+    });
+  });
+
+  it("il a la pose du kart dessiné : sa pente, son dérapage, sa taille", () => {
+    const { view, ride } = make();
+    const pose = new Matrix4().compose(
+      new Vector3(500, -200, 77),
+      new Quaternion().setFromEuler(new Euler(1.2, 0.3, 0.8)),
+      new Vector3(0.1, 0.1, 0.1)
+    );
+    view.kartFrame = (out) => {
+      out.copy(pose);
+      return true;
+    };
+    ride("cheese", 1, 0, (list) => {
+      const { centre } = wheelOf(main(list), RIDES.cheese.size!);
+      const local = centre.applyMatrix4(pose.clone().invert());
+      expect(local.x).toBeCloseTo(-3.7, 2);
+      expect(local.z).toBeCloseTo(-0.5, 2);
+      expect(main(list).scale.x).toBeCloseTo(0.033, 3);
+    });
   });
 
   it("la gourde est un mirage : elle s'en va, et revient de l'autre côté", () => {

@@ -1940,6 +1940,8 @@ export class HubService implements HubDebugHost {
           )
       );
       this.challengeCourses.openRelays = this.openRelays;
+      // (ce qu'on transporte est accroché au kart tel qu'il est dessiné)
+      this.challengeCourses.kartFrame = (out) => this.kart3d.frame(out);
       // (the challenges' starts: their circles, the prelude's columns; compiled with
       // the rest, a witness triangle in each scene)
       this.challengeStarts = new HubChallengeStarts(
