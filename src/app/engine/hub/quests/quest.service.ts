@@ -106,6 +106,7 @@ export class QuestService {
     x: 0,
     y: 0,
     follows: false,
+    turn: 0,
     sign: null,
   };
 
@@ -282,7 +283,11 @@ export class QuestService {
     this.saying = { npc, text: this.say(quest.thanks) };
     const done = [...this.save().done, quest.id];
     this.save.set({ active: null, done });
-    this.challenges.award(this.say(quest.name), quest.reward);
+    this.challenges.award(
+      this.say(quest.name),
+      quest.reward,
+      this.i18n.t("quest.done")
+    );
     if (done.length === QUESTS.length && this.style.award(ALL_QUESTS_PAINT)) {
       this.notices.push({
         kind: "success",
@@ -351,6 +356,7 @@ export class QuestService {
       }
     }
     this.guide(busy ? null : goal, distance);
+    this.marks.turn = kart.rotation;
     this.draw(kart.x, kart.y);
     this.ticks++;
   }

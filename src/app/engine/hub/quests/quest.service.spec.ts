@@ -21,7 +21,7 @@ const npcOf = (id: string): IslandNpc =>
   [...villageNpcs(), ...themeNpcs()].find((npc) => npc.id === id)!;
 
 describe("les petites quêtes : leur déroulé", () => {
-  const kart = { x: 0, y: 0, h: 0, airborne: false };
+  const kart = { x: 0, y: 0, h: 0, rotation: 0, airborne: false };
   let racing = false;
   const talk = signal<HubTalkShown | null>(null);
   const hub = {
@@ -147,7 +147,11 @@ describe("les petites quêtes : leur déroulé", () => {
     expect(quests.got()).toBe(true);
     expect(notices.push).toHaveBeenCalledTimes(1);
     expect(near(quest.giver)).toBe(quest.thanks[0]);
-    expect(challenges.award).toHaveBeenCalledWith(quest.name[0], quest.reward);
+    expect(challenges.award).toHaveBeenCalledWith(
+      quest.name[0],
+      quest.reward,
+      "Quête réussie"
+    );
     expect(challenges.award).toHaveBeenCalledTimes(1);
     expect(quests.done()).toEqual([quest.id]);
     expect(quests.active()).toBeNull();

@@ -261,6 +261,7 @@ export const FR = {
   "quest.drop": "Laisser tomber",
   "quest.instead": "à la place de « {name} »",
   "quest.reward": "{n} pièces",
+  "quest.done": "Quête réussie",
   "quest.search": "C'est par ici : ouvre l'œil !",
   "quest.back": "{name} · {d}",
   "quest.got.find": "Trouvé ! Rapporte-le : {name}",

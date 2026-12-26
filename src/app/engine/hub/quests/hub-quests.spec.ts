@@ -17,6 +17,7 @@ describe("les petites quêtes : ce qui se dessine", () => {
     x: 0,
     y: 0,
     follows: false,
+    turn: 0,
     sign: null,
   };
   const shown = () =>
@@ -55,15 +56,23 @@ describe("les petites quêtes : ce qui se dessine", () => {
     expect(shown()).toEqual([]);
   });
 
-  it("le mouton suit le kart à courte distance, même s'il se téléporte", () => {
+  it("le mouton trotte à côté du kart, même s'il se téléporte", () => {
     const marks: QuestMarks = { ...none, thing: "sheep", follows: true };
     for (const x of [0, 30, 90, 200, 5000]) {
       view.update(x, x, 0, marks);
       const [sheep] = shown();
       const d = Math.hypot(sheep.position.x - x, sheep.position.y);
-      expect(d, `${x}`).toBeLessThan(35);
+      expect(d, `${x}`).toBeLessThan(50);
       expect(d, `${x}`).toBeGreaterThan(10);
     }
+    // (arrêté : sur son flanc, tourné comme lui)
+    for (let k = 1; k < 60; k++) {
+      view.update(5000 + k * 50, 5000, 0, { ...marks, turn: 90 });
+    }
+    const [sheep] = shown();
+    expect(sheep.position.x).toBeCloseTo(5020, 0);
+    expect(sheep.position.y).toBeCloseTo(-22, 0);
+    expect(sheep.rotation.z).toBeCloseTo(Math.PI * 1.5, 5);
   });
 
   it("signale l'habitant qui attend, au-dessus de sa tête", () => {

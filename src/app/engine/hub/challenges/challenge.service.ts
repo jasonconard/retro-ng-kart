@@ -1524,12 +1524,12 @@ export class ChallengeService {
 
   /**
    * A success won elsewhere (a boss beaten the first time: boss.service.ts): its coins
-   * added, its card in the pile
+   * added, its card in the pile (`eyebrow`: what it is, « Quête réussie »)
    */
-  award(name: string, coins: number) {
+  award(name: string, coins: number, eyebrow?: string) {
     const save = this.save();
     this.save.set({ ...save, coins: save.coins + coins });
-    this.toast(name, coins);
+    this.toast(name, coins, eyebrow);
   }
 
   /** Coins won elsewhere (a race's place: the scores show them): added to the purse */
@@ -1540,12 +1540,14 @@ export class ChallengeService {
   }
 
   /** A notebook's medal won: its success in the pile, its coins counted up */
-  private toast(name: string, coins: number) {
+  private toast(name: string, coins: number, eyebrow?: string) {
     this.notices.push({
       kind: "success",
-      eyebrow: this.i18n.t("hud.ch.successEyebrow"),
+      eyebrow: eyebrow ?? this.i18n.t("hud.ch.successEyebrow"),
       name,
-      waiting: this.i18n.t("hud.ch.successWaiting", { name }),
+      waiting: eyebrow
+        ? `${eyebrow} : ${name}`
+        : this.i18n.t("hud.ch.successWaiting", { name }),
       gain: coins,
     });
     this.coinGain.set(

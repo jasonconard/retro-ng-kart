@@ -258,6 +258,7 @@ export const EN: Record<TextKey, string> = {
   "quest.drop": "Give it up",
   "quest.instead": "instead of “{name}”",
   "quest.reward": "{n} coins",
+  "quest.done": "Quest complete",
   "quest.search": "It's around here: keep your eyes open!",
   "quest.back": "{name} · {d}",
   "quest.got.find": "Found it! Take it back: {name}",

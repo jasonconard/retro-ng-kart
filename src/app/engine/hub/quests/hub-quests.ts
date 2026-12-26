@@ -22,14 +22,19 @@ export interface QuestMarks {
   y: number;
   /** Il suit le kart (le mouton retrouvé) */
   follows: boolean;
+  /** Le cap du kart (degrés, 0 au sud, 90 à l'est) : il trotte à son côté */
+  turn: number;
   /** L'habitant sous le « ! » */
   sign: IslandNpc | null;
 }
 
 /** Montrés en deçà de (px du kart) */
 const SEEN = 1500;
-/** Le mouton suit à cette distance (px) ; plus loin que `LOST`, il rattrape d'un bond */
-const LEASH = 34;
+/** Le mouton trotte à côté du kart (px : sur son flanc, un peu devant la caméra) */
+const FLANK = 22;
+const AHEAD = 20;
+/** Il traîne d'autant au plus (px) ; plus loin que `LOST`, il est là d'un bond */
+const LAG = 8;
 const LOST = 500;
 const GOLD = "#ffcf3a";
 
@@ -146,7 +151,7 @@ export class HubQuests {
   private readonly things = new Map<QuestThing, Mesh>();
   private readonly sign: Mesh;
   private readonly finger: Mesh;
-  private readonly sheep = { x: 0, y: 0, at: false };
+  private readonly sheep = { x: 0, y: 0, now: 0, at: false };
 
   constructor(
     parent: Object3D,
@@ -188,7 +193,7 @@ export class HubQuests {
     }
     const mesh = marks.thing ? this.things.get(marks.thing)! : null;
     if (mesh && marks.follows) {
-      this.follow(now, mesh, kartX, kartY);
+      this.follow(now, mesh, marks.turn, kartX, kartY);
     } else if (mesh) {
       this.sheep.at = false;
       this.place(now, mesh, marks, kartX, kartY);
@@ -236,24 +241,45 @@ export class HubQuests {
     this.finger.visible = true;
   }
 
-  /** Le mouton derrière le kart, à petits bonds */
-  private follow(now: number, mesh: Mesh, kartX: number, kartY: number) {
+  /** Le mouton à côté du kart, à petits bonds, un peu en retard */
+  private follow(
+    now: number,
+    mesh: Mesh,
+    turn: number,
+    kartX: number,
+    kartY: number
+  ) {
     const sheep = this.sheep;
-    const dx = kartX - sheep.x;
-    const dy = kartY - sheep.y;
+    const heading = (turn * Math.PI) / 180;
+    const sin = Math.sin(heading);
+    const cos = Math.cos(heading);
+    const toX = kartX + sin * AHEAD - cos * FLANK;
+    const toY = kartY + cos * AHEAD + sin * FLANK;
+    const dt = Math.min(0.1, Math.max(0, (now - sheep.now) / 1000));
+    sheep.now = now;
+    const dx = toX - sheep.x;
+    const dy = toY - sheep.y;
     const d = Math.hypot(dx, dy);
-    if (!sheep.at || d > LOST) {
-      sheep.x = kartX;
-      sheep.y = kartY + LEASH;
+    const lost = !sheep.at || d > LOST;
+    if (lost) {
+      sheep.x = toX;
+      sheep.y = toY;
       sheep.at = true;
-    } else if (d > LEASH) {
-      const k = 1 - LEASH / d;
+    } else {
+      const k = Math.max(1 - Math.exp(-dt * 5), d > LAG ? 1 - LAG / d : 0);
       sheep.x += dx * k;
       sheep.y += dy * k;
-      mesh.rotation.z = Math.atan2(-dy, dx) - Math.PI / 2;
     }
-    const hop = d > LEASH + 0.2 ? Math.abs(Math.sin(now / 110)) * 3 : 0;
-    mesh.position.set(sheep.x, -sheep.y, this.heightAt(sheep.x, sheep.y) + hop);
+    const trots = !lost && d > 2;
+    mesh.rotation.z = trots
+      ? Math.atan2(-dy, dx) - Math.PI / 2
+      : heading + Math.PI;
+    mesh.position.set(
+      sheep.x,
+      -sheep.y,
+      this.heightAt(sheep.x, sheep.y) +
+        (trots ? Math.abs(Math.sin(now / 110)) * 3 : 0)
+    );
   }
 
   dispose() {
