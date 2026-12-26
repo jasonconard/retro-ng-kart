@@ -50,7 +50,7 @@ import {
   createRenderer,
 } from "../../engine/render/renderer-factory";
 import type { Settings } from "../../shared/services/settings.service";
-import { KITS, ModelEntry } from "./model-inventory";
+import { KITS, ModelEntry, PILOT_DETAILS } from "./model-inventory";
 import { ISLAND_BIOMES } from "./models-index";
 import { DisplayOptions, outlinesOn, profileOf } from "./display-options";
 
@@ -355,7 +355,7 @@ export class ModelViewer {
         return this.buildKit(entry.key);
       }
       case "kart": {
-        return entry.look ? this.buildKart(entry.look) : null;
+        return entry.look ? this.buildKart(entry.look, item.variant) : null;
       }
       case "boss": {
         return this.buildBoss(entry.key);
@@ -418,9 +418,13 @@ export class ModelViewer {
     };
   }
 
-  /** Un kart (véhicule, pilote, roues, accessoire), tourné z en haut comme sur l'île */
-  private async buildKart(look: ModelEntry["look"] & object): Promise<Shown> {
-    const kart = await Kart3d.create(look);
+  /** Un kart (véhicule, pilote, roues, accessoire), tourné z en haut comme sur l'île ;
+   * `variant` : le modèle de son pilote (PILOT_DETAILS) */
+  private async buildKart(
+    look: ModelEntry["look"] & object,
+    variant: number
+  ): Promise<Shown> {
+    const kart = await Kart3d.create(look, PILOT_DETAILS[variant]);
     if (!kart) {
       throw new Error(`véhicule ${look.vehicle} introuvable`);
     }
@@ -774,9 +778,10 @@ function boxOf(object: Object3D): Box3 {
 }
 
 /** Les triangles d'un groupe de maillages */
+/** Les triangles dessinés (le modèle de loin d'un pilote, caché, ne compte pas) */
 function trianglesOf(root: Object3D): number {
   let count = 0;
-  root.traverse((child) => {
+  root.traverseVisible((child) => {
     const mesh = child as Mesh;
     if (mesh.isMesh && mesh.geometry) {
       count += triangleCount(mesh.geometry);
