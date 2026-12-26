@@ -175,26 +175,125 @@ def towers():
     return out
 
 
-def detour_edge(step):
-    """Le bord intérieur de la déviation dans le parc (u, v, direction) : le côté droit
-    de la course, entre elle et Central Park West fermé (des séparateurs de béton)"""
-    line = cq.track_line(Q)
+#: Un vibreur de la déviation : la longueur d'un bloc, sa largeur (px)
+KERB_BLOCK, KERB_WIDE = 8.0, 5.5
+
+
+def detour_side(side, out):
+    """Le bord de la déviation à `out` px de son axe (side 1 : à droite de la course, 0
+    au milieu) : ses points (u, v) tous les pixels, le long du bord lui-même"""
+    from scipy.ndimage import gaussian_filter1d
+    line = np.asarray(cq.track_line(Q), float) - [Q.x0, Q.y0]
     s = cq.along(line)
+    at = np.arange(0, s[-1], 1.0)
+    line = np.stack([np.interp(at, s, line[:, k]) for k in (0, 1)], 1)
+    keep = (line[:, 1] > DETOUR_V0 - 90) & (line[:, 1] < DETOUR_V1 + 90) & \
+        (line[:, 0] < DETOUR_U + HALF)
+    line = line[keep]
+    line = np.stack([gaussian_filter1d(line[:, k], 6, mode="nearest")
+                     for k in (0, 1)], 1)
+    d = np.gradient(line, axis=0)
+    d /= np.hypot(*d.T)[:, None]
+    edge = line + np.stack([-d[:, 1], d[:, 0]], 1) * side * out
+    s = cq.along(edge)
+    at = np.arange(0, s[-1], 1.0)
+    return np.stack([np.interp(at, s, edge[:, k]) for k in (0, 1)], 1)
+
+
+def runs_of(edge, keep, size):
+    """`edge` (un point par px) coupé là où `keep` est faux, puis en morceaux égaux
+    d'environ `size` px, bout à bout : (u, v du milieu, direction, longueur)"""
     out = []
-    for t in np.arange(0, s[-1], step):
-        x, y = np.interp(t, s, line[:, 0]), np.interp(t, s, line[:, 1])
-        u, v = x - Q.x0, y - Q.y0
-        if not (DETOUR_V0 - 70 < v < DETOUR_V1 + 70) or u < CPW_U + 4:
+    on = np.flatnonzero(keep)
+    for part in np.split(on, np.flatnonzero(np.diff(on) > 1) + 1):
+        if len(part) < size:
             continue
-        k = min(len(line) - 2, int(np.searchsorted(s, t)))
-        d = line[k + 1] - line[k]
-        d = d / (np.hypot(*d) or 1)
-        right = np.array([-d[1], d[0]])
-        eu, ev = u + right[0] * (HALF + 5), v + right[1] * (HALF + 5)
-        if eu < CPW_U + HALF + 8:
-            continue
-        out.append((eu, ev, tuple(d)))
+        run = edge[part]
+        n = max(1, int(round((len(run) - 1) / size)))
+        ends = run[np.round(np.linspace(0, len(run) - 1, n + 1)).astype(int)]
+        for a, b in zip(ends[:-1], ends[1:]):
+            d = b - a
+            out.append((*((a + b) / 2), tuple(d / np.hypot(*d)), float(np.hypot(*d))))
     return out
+
+
+def detour_edge(step):
+    """Le bord intérieur de la déviation dans le parc (u, v, direction, longueur) : le
+    côté droit de la course, entre elle et Central Park West fermé (des séparateurs de
+    béton bout à bout, dans les virages aussi)"""
+    edge = detour_side(1, HALF + 5)
+    v = edge[:, 1]
+    keep = (edge[:, 0] >= CPW_U + HALF + SIDEWALK) & (v > DETOUR_V0) & (v < DETOUR_V1)
+    return runs_of(edge, keep, step)
+
+
+def kerbs():
+    """Les vibreurs des deux bords de la déviation : (u, v, direction, longueur, rouge),
+    hors de la chaussée des avenues"""
+    out = []
+    for side in (-1, 1):
+        edge = detour_side(side, HALF + 1.5 - KERB_WIDE / 2)
+        blocks = runs_of(edge, edge[:, 0] > CPW_U + HALF + SIDEWALK, KERB_BLOCK)
+        out += [(*b, k % 2 == 0) for k, b in enumerate(blocks)]
+    return out
+
+
+#: Les virages des avenues : (u, v du coin, d'où l'on vient, vers où l'on part, la
+#: distance des panneaux au coin : sur le trottoir d'en face, derrière une rue fermée)
+BENDS = [(CPW_U, N_V, (-1, 0), (0, 1), HALF + 12),
+         (CPW_U, DETOUR_V0 - 40, (0, 1), (1, 0), HALF + 40),
+         (CPW_U, DETOUR_V1 + 30, (-1, 0), (0, 1), HALF + 12),
+         (CPW_U, CPS_V, (0, 1), (1, 0), HALF + 12),
+         (MADISON_U, CPS_V, (1, 0), (0, -1), HALF + 12),
+         (MADISON_U, CROSS_V, (0, -1), (-1, 0), HALF + 13),
+         (FIFTH_U, CROSS_V, (-1, 0), (0, -1), HALF + 7),
+         (FIFTH_U, N_V, (0, -1), (-1, 0), HALF + 12)]
+#: Les panneaux de flèches (night_marks.py, `raceedge`) : leur échelle, leur
+#: demi-écart ; ce qui leur laisse la place (px)
+BOARD_SCALE, BOARD_APART, BOARD_ROOM = 150, 23.0, 24.0
+ARROW_LEFT, ARROW_RIGHT = 4, 8
+
+
+def boards():
+    """Deux panneaux de flèches au bout de chaque ligne droite, face à la course (u, v,
+    vers où ils regardent, variante) ; dans le parc, au dehors des deux virages ; de part
+    et d'autre de l'entrée du quartier, en face du dernier virage"""
+    out = []
+    for u, v, (du, dv), (eu, ev), ahead in BENDS:
+        turn = ARROW_RIGHT if du * ev - dv * eu > 0 else ARROW_LEFT
+        for side in (-1, 1):
+            out.append((u + du * ahead - dv * side * BOARD_APART,
+                        v + dv * ahead + du * side * BOARD_APART, (-du, -dv), turn))
+    edge = detour_side(-1, HALF + 11)
+    for v in (DETOUR_V0 + 50, DETOUR_V1 - 50):
+        apex = int(np.argmin(np.hypot(edge[:, 0] - DETOUR_U - HALF, edge[:, 1] - v)))
+        for k in (apex - 44, apex + 14):
+            d = edge[k + 1] - edge[k - 1]
+            d /= np.hypot(*d)
+            # (au dehors, à gauche de la course : tournés vers elle et vers qui arrive)
+            out.append((*edge[k], (-d[0] * 0.75 - d[1] * 0.65,
+                                   -d[1] * 0.75 + d[0] * 0.65), ARROW_RIGHT))
+    for side in (-1, 1):
+        out.append((FIFTH_U + HALF + 26, N_V + side * (HALF + 2), (-0.6, 0.8),
+                    ARROW_LEFT))
+    return out
+
+
+#: Les bouts de rue fermés aux deux bouches (closures) : (axe u, de v, à v) ; la
+#: circulation n'y passe pas (city_traffic.py)
+SHUT = [(FIFTH_U, CROSS_V, CPS_V), (MADISON_U, N_V, CROSS_V)]
+
+
+def closures():
+    """Les rues hors du tracé fermées à leur bouche, d'un trottoir à l'autre, au ras de la
+    course (u du milieu, v, demi-largeur) : la 5e Avenue entre la transversale et
+    Central Park South, Madison Avenue entre la transversale et la rue du nord, Central
+    Park West aux deux bouts de ses travaux"""
+    mouth = HALF + 5
+    return [(FIFTH_U, CROSS_V + mouth, HALF), (FIFTH_U, CPS_V - mouth, HALF),
+            (MADISON_U, CROSS_V - mouth, HALF), (MADISON_U, N_V + mouth, HALF),
+            (CPW_U + SIDEWALK / 2, DETOUR_V0 + 32, HALF + SIDEWALK / 2),
+            (CPW_U + SIDEWALK / 2, DETOUR_V1 - 34, HALF + SIDEWALK / 2)]
 
 
 def pieces(prop_types, rng):
@@ -236,8 +335,8 @@ def pieces(prop_types, rng):
               100 * seg / RAIL_PX, cq.turned(x1_ - x0_, y1_ - y0_))
     # (les séparateurs de béton au bord intérieur de la déviation : on ne coupe pas
     # par la pelouse)
-    for u, v, d in detour_edge(JERSEY_PX):
-        p.add("villeprop", JERSEY, u, v, 100, cq.turned(*d))
+    for u, v, d, long in detour_edge(JERSEY_PX):
+        p.add("villeprop", JERSEY, u, v, 100 * (long + 0.6) / JERSEY_PX, cq.turned(*d))
     # --- Les arbres du parc (hors des allées, du lac, de la déviation) ; le kiosque,
     # la fontaine, des bancs et des lampadaires
     paths = park_paths()
@@ -278,14 +377,16 @@ def pieces(prop_types, rng):
     p.add("tinastand", 4, sx + 90, PARK[1] + 26, 80, 180)
     p.add("tinaprop", 4, sx - 4, N_V + HALF + 6, 100, 0)
     p.add("tinaprop", 4, sx - 4, N_V - HALF - 6, 100, 0)
-    # --- Les barrières de chantier qui ferment les rues hors du tracé (la 5e Avenue
-    # au sud de la transversale, Madison Avenue au nord, Central Park West aux deux
-    # bouts des travaux), une rangée le long des travaux
-    for c in np.arange(-HALF + WORKS_PX / 2, HALF, WORKS_PX):
-        p.add("villeprop", WORKS, FIFTH_U + c, CROSS_V + HALF + 30, 100, 0)
-        p.add("villeprop", WORKS, MADISON_U + c, CROSS_V - HALF - 30, 100, 0)
-        p.add("villeprop", WORKS, CPW_U + c - 14, DETOUR_V0 + 40, 100, 0)
-        p.add("villeprop", WORKS, CPW_U + c - 14, DETOUR_V1 - 40, 100, 0)
+    # --- Les barrières de chantier qui ferment les rues hors du tracé (closures), les
+    # panneaux de flèches des virages
+    for u, v, half in closures():
+        n = int(round(2 * half / WORKS_PX))
+        for k in range(n):
+            p.add("villeprop", WORKS, u + ((k + 0.5) / n * 2 - 1) * half, v,
+                  100 * 2 * half / n / WORKS_PX, 0)
+    signs = boards()
+    for u, v, front, variant in signs:
+        p.add("raceedge", variant, u, v, BOARD_SCALE, front)
     # --- Les plots devant les passages entre les tours (le long du tracé) ; des
     # bouches de métro, des kiosques, des lampadaires et des feux aux carrefours
     for u in np.arange(CPW_U + 70, W - 40, 118):
@@ -323,7 +424,16 @@ def pieces(prop_types, rng):
     for u, v, rot in ((MADISON_U + 18, 380, 0), (MADISON_U - 18, 470, 180),
                       (FIFTH_U + 18, 820, 0), (FIFTH_U - 18, 760, 180)):
         p.add("villeprop", TAXI, u, v, 100, rot)
-    return p.out
+    # (rien dans les panneaux : ni arbre, ni plot, ni lampadaire)
+    thin = {prop_types.index(t) for t in ("oak", "birch", "pine", "trafficlight")}
+    ville = prop_types.index("villeprop")
+
+    def hides(piece):
+        return (piece[0] in thin or piece[0] == ville and piece[5] in (BOLLARDS, LAMP)) \
+            and any(math.hypot(piece[1] - Q.x0 - u, piece[2] - Q.y0 - v) < BOARD_ROOM
+                    for u, v, _, _ in signs)
+
+    return [piece for piece in p.out if not hides(piece)]
 
 
 #: Le kiosque à musique et la fontaine dans le parc (u, v)
@@ -483,10 +593,14 @@ def decals():
     if len(seg):
         dd, _ = cKDTree(cq.densify(seg, 6) - [Q.x0, Q.y0]).query(pts)
         dd = dd.reshape(res, res)
-        det = (dd <= HALF) & ~road
+        det = (dd <= HALF - 0.5) & ~road
         rgb = np.where(det[..., None], col(DETOUR), rgb)
-        kerb = (dd > HALF - 4) & (dd <= HALF) & det
-        red = np.mod(U + V, 16) < 8
+        # (au milieu des blocs nets de city_sidewalks.py, vus jusqu'à la portée des rues :
+        # ses texels n'en dépassent pas)
+        kerb = (dd > HALF - 2.8) & det & (U > u0)
+        blocks = kerbs()
+        _, near = cKDTree([k[:2] for k in blocks]).query(pts)
+        red = np.array([k[4] for k in blocks])[near].reshape(res, res)
         rgb = np.where(kerb[..., None], np.where(red[..., None], col(KERB_RED),
                                                  col(LANE)), rgb)
     works = (np.abs(U - CPW_U) <= HALF) & (V > DETOUR_V0 + 20) & (V < DETOUR_V1 - 20)
