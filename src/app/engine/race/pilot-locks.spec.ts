@@ -51,7 +51,7 @@ describe("chaque pilote est complet", () => {
       const { id } = driver;
       for (const path of [
         `models/${id}.glb`,
-        `img/portraits/${id}.png`,
+        `img/portraits/${id}.webp`,
         `img/emblems/${id}.png`,
         `players/${id}/sprite.png`,
         `players/${id}/head.png`,

@@ -117,9 +117,9 @@ export function pilotLook(id: string): PilotLook {
   );
 }
 
-/** The manga portrait of a driver (PixelLab, 128 px) */
+/** The portrait of a driver: a bust of its 3D model (256 px, tenues/vues.py --bustes) */
 export function portraitUrl(id: string): string {
-  return `assets/img/portraits/${id}.png`;
+  return `assets/img/portraits/${id}.webp`;
 }
 
 /**
