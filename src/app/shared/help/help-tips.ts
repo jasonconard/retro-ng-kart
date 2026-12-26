@@ -73,7 +73,7 @@ export const HELP_TIPS: HelpTip[] = [
     level: "beginner",
     isNew: true,
     steps: [
-      "Pendant le décompte, maintiens l'accélération : le curseur avance.",
+      "Pendant le décompte, maintiens l'accélération : le curseur avance, de plus en plus vite.",
       "Lâche pour le faire reculer, réappuie pour le relancer.",
       "Au « GO », s'il est dans le vert : départ turbo !",
     ],
@@ -88,7 +88,7 @@ export const HELP_TIPS: HelpTip[] = [
       ],
     },
     tips: [
-      "Le vert est étroit, mais le curseur y ralentit : vise son début.",
+      "De petits appuis font avancer le curseur doucement : parfait pour viser le vert.",
       "Trop tard dans le rouge ? Lâche vite, il redescend tout seul.",
     ],
     illustration: {

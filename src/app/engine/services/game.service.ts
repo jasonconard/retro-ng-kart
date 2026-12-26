@@ -1114,6 +1114,7 @@ export class GameService {
    */
   private giveStarts(now: number) {
     const result = this.gauge.resolve(now);
+    this.race.player.rev = 0;
     if (result === null) {
       return;
     }
@@ -1181,6 +1182,7 @@ export class GameService {
     if (now < this.startTime) {
       if (this.gauged) {
         this.gauge.step(this.controlsService.startThrottle(), 1000 / 60);
+        race.player.rev = this.gauge.level;
       }
       this.defineDriverSound();
       return;

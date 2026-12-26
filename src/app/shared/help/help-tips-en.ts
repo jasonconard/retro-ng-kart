@@ -34,7 +34,7 @@ export const EN_HELP_TIPS: Record<string, HelpTipTexts> = {
     title: "Turbo start",
     summary: "During the countdown, keep the gauge's cursor in the green.",
     steps: [
-      "During the countdown, hold the accelerator: the cursor moves up.",
+      "During the countdown, hold the accelerator: the cursor moves up, faster and faster.",
       "Let go to bring it back, press again to push it on.",
       "At “GO”, if it's in the green: turbo start!",
     ],
@@ -48,7 +48,7 @@ export const EN_HELP_TIPS: Record<string, HelpTipTexts> = {
       ],
     },
     tips: [
-      "The green is narrow, but the cursor slows down in it: aim for its start.",
+      "Small taps move the cursor gently: perfect to aim for the green.",
       "Too late, in the red? Let go fast, it comes back down by itself.",
     ],
     caption: "Here, the cursor is in the yellow: small boost",

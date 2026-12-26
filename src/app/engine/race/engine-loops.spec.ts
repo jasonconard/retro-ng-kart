@@ -53,6 +53,27 @@ describe("engine loops", () => {
     expect(last).toBeGreaterThan(ENGINE_RATES.kart.idle);
   });
 
+  it("roars more and more on the grid with the start gauge, then settles", () => {
+    const rev = new EngineRev();
+    const kart = ENGINE_TUNES["kart"];
+    let last = rev.step(racer(0), 1 / 60, kart);
+    const idle = last;
+    for (let level = 0.1; level < 0.75; level += 0.1) {
+      const tone = rev.step(racer(0, { rev: level }), 1 / 60, kart);
+      expect(tone.rate).toBeGreaterThan(last.rate);
+      expect(tone.volume).toBeGreaterThan(last.volume);
+      last = tone;
+    }
+    // (GO: down in a moment, not at once)
+    expect(rev.step(racer(0, { rev: 0 }), 1 / 60, kart).rate).toBeGreaterThan(
+      idle.rate * 1.2
+    );
+    for (let k = 0; k < 60; k++) {
+      last = rev.step(racer(0, { rev: 0 }), 1 / 60, kart);
+    }
+    expect(last.rate).toBeCloseTo(idle.rate);
+  });
+
   it("a boost and the air raise it, never past the cap", () => {
     const top = new EngineRev().step(
       racer(MAX_SPEED_BASE),

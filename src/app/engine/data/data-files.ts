@@ -56,6 +56,9 @@ export interface StartGaugeData {
   riseTime: number;
   fallTime: number;
   greenSlow: number;
+  paceFrom: number;
+  paceTo: number;
+  paceTime: number;
   stallTime: number;
 }
 
@@ -78,6 +81,9 @@ export function readStartGauge(raw: unknown): StartGaugeData {
     riseTime: dataNumber(f, raw, "monteeMs", 1200, 50, 60_000),
     fallTime: dataNumber(f, raw, "descenteMs", 1200, 50, 60_000),
     greenSlow: dataNumber(f, raw, "ralentiDansLeVert", 0.6, 0.05, 1),
+    paceFrom: dataNumber(f, raw, "allureAppui", 0.3, 0.05, 1),
+    paceTo: dataNumber(f, raw, "allureMax", 1.6, 1, 5),
+    paceTime: dataNumber(f, raw, "allureMaxMs", 1200, 50, 10_000),
     stallTime: dataNumber(f, raw, "caleMs", 1000, 0, 10_000),
   };
 }
