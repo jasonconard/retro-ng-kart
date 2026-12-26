@@ -203,6 +203,7 @@ describe("ChallengeService", () => {
     miniTurbos: 0,
     bonus: 1,
   };
+  const sites: { kind: string; x: number; y: number }[] = [];
   const hub = {
     kart: () => kart,
     loading: signal(false),
@@ -210,7 +211,7 @@ describe("ChallengeService", () => {
     racing: () => false,
     inDeep: signal(false),
     canClimb: vi.fn(() => false),
-    islandInfo: () => ({ sites: [] }),
+    islandInfo: () => ({ sites }),
     setPaused: vi.fn(),
     teleport: vi.fn(async (x: number, y: number) => ({ x, y })),
     moveWithin: vi.fn(async (x: number, y: number) => ({ x, y })),
@@ -435,6 +436,19 @@ describe("ChallengeService", () => {
     expect(hub.challengeWon).toHaveBeenCalledTimes(1);
     // (les autres donneurs gardent leurs répliques)
     expect(hub.giverLines?.("chase-desert")).toBeNull();
+  });
+
+  it("un duel près d'une entrée de circuit : lancé à l'écart, couru depuis sa ligne", () => {
+    const duel = CHALLENGES.find((c) => c.id === "duel-ville")!;
+    const { x, y } = duel.start!;
+    sites.push({ kind: "race", x: x - 300, y });
+    service.tick(0.05);
+    // (le cercle : écarté de l'entrée)
+    expect(service.startOf(duel)!.x).toBeGreaterThan(x + 50);
+    service.begin(duel);
+    expect(hub.moveWithin).toHaveBeenLastCalledWith(x, y, duel.rotation);
+    service.cancel();
+    sites.length = 0;
   });
 
   it("calls the fog for a fog course, gives the weather back after it", () => {
