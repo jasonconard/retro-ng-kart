@@ -41,6 +41,7 @@
         <button
           type="button"
           class="tile"
+          [class.portrait]="one.kind === 'outfit'"
           [class.on]="one.id === picked()"
           [class.locked]="!!one.lock"
           [attr.aria-pressed]="one.id === picked()"
@@ -130,7 +131,9 @@
           @if (bought() === shown.id) {
             <span class="done"
               ><app-icon name="sparkles" />{{
-                "garage2.shop.worn" | t: { name: shown.over }
+                shown.kind === "outfit"
+                  ? ("garage2.shop.worn" | t: { name: shown.over })
+                  : ("garage2.paint.worn" | t)
               }}</span
             >
           } @else if (shown.way) {
@@ -188,14 +191,19 @@
       }
       @case ("undress") {
         <em class="mine"
-          ><app-icon name="check" />{{ "garage2.shop.wearing" | t }}</em
+          ><app-icon name="check" />{{
+            (one.kind === "outfit"
+              ? "garage2.shop.wearing"
+              : "garage2.shop.taken"
+            ) | t
+          }}</em
         >
         <button
           type="button"
           class="take"
           (click)="$event.stopPropagation(); press(one.id)"
         >
-          {{ "garage2.shop.undress" | t }}
+          {{ actText("undress", one.kind) | t }}
         </button>
       }
       @default {

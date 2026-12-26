@@ -6,10 +6,13 @@ import { AudioService } from "../engine/services/audio.service";
 import { DriverService } from "../engine/services/driver.service";
 import { BOSSES_STORAGE_KEY } from "../engine/hub/boss/boss-catalog";
 import { SettingsService } from "../shared/services/settings.service";
+import { CARNET_REGIONS } from "../engine/hub/carnet/carnet-catalog";
 import { MenuStateService } from "./menu-state.service";
+import { PAINTS, isPrize } from "./paints";
 import { ShopAislesService } from "./shop-aisles.service";
 import { ShopItem, firstShown, priced } from "./shop-items";
 import { SHOP_STORAGE_KEY, ShopStoreService } from "./shop-store.service";
+import { StyleRewardsService } from "./style-rewards.service";
 import { VehicleShopService } from "./vehicle-shop.service";
 
 describe("les articles de la boutique", () => {
@@ -140,6 +143,40 @@ describe("ShopAislesService", () => {
     expect(state.driver().id).toBe("dj-neon");
   });
 
+  it("une peinture : achetée, posée, enlevée ; celles des champions se gagnent", async () => {
+    const { stock, state, coins } = await create();
+    coins.earn(5000);
+    expect(stock.preview("damier")).toEqual({ paint: "damier" });
+    expect(stock.buy("damier")).toBe(true);
+    expect(coins.coins()).toBe(4650);
+    expect(state.paint()?.id).toBe("damier");
+    expect(stock.find("damier")?.taken).toBe(true);
+    stock.undress("damier");
+    expect(state.paint()).toBeNull();
+    expect(stock.find("damier")?.state).toBe("owned");
+    const prize = () => stock.find("champion-ville")!;
+    expect(prize()).toMatchObject({
+      state: "prize",
+      way: "À gagner contre Ampère",
+    });
+    expect(stock.find("quetes-ile")).toMatchObject({
+      state: "prize",
+      way: "Fais toutes les quêtes des habitants",
+    });
+    expect(stock.buy("champion-ville")).toBe(false);
+    stock.take("champion-ville");
+    expect(state.paint()).toBeNull();
+    expect(coins.coins()).toBe(4650);
+    TestBed.inject(StyleRewardsService).award("champion-ville");
+    expect(prize()).toMatchObject({ state: "owned", way: "", lock: "" });
+    stock.take("champion-ville");
+    expect(state.paint()?.id).toBe("champion-ville");
+    // (celles d'un seul marchand : ici une fois à soi seulement)
+    expect(stock.find("zone-sakura-koi")).toBeUndefined();
+    TestBed.inject(ShopStoreService).grant("zone-sakura-koi");
+    expect(stock.find("zone-sakura-koi")?.state).toBe("owned");
+  });
+
   it("chaque rayon a ses articles, d'identifiants tous différents, dans les deux langues", async () => {
     const { stock } = await create();
     const texts = () =>
@@ -157,6 +194,28 @@ describe("ShopAislesService", () => {
     expect(texts()).toEqual(ids);
     for (const id of ids) {
       expect(stock.aisles().map((a) => a.id)).toContain(stock.aisleOf(id));
+    }
+  });
+});
+
+describe("le catalogue des peintures", () => {
+  it("dix en vente partout, une par champion, celle des quêtes, une par marchand de zone", () => {
+    const zones = CARNET_REGIONS.map((region) => region.id);
+    expect(PAINTS.filter((p) => p.price && !p.zone)).toHaveLength(10);
+    expect(PAINTS.filter((p) => p.champion).map((p) => p.id)).toEqual(
+      expect.arrayContaining(zones.map((zone) => `champion-${zone}`))
+    );
+    expect(PAINTS.filter((p) => p.champion)).toHaveLength(zones.length);
+    expect(PAINTS.filter((p) => p.quest).map((p) => p.id)).toEqual([
+      "quetes-ile",
+    ]);
+    for (const paint of PAINTS) {
+      // (en vente ou à gagner, jamais les deux ; un identifiant envoyé en ligne)
+      expect(paint.price > 0, paint.id).toBe(!isPrize(paint));
+      expect(paint.id.length).toBeLessThanOrEqual(40);
+      if (paint.zone) {
+        expect(paint.id).toMatch(new RegExp(`^zone-${paint.zone}-`));
+      }
     }
   });
 });

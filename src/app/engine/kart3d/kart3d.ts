@@ -51,6 +51,13 @@ import { buildObsidian, setObsidian } from "./kart-obsidian";
 import { buildRuneGlow, buildRunes, setRuneGlow } from "./kart-runes";
 import { buildLantern, Lantern, setLantern } from "./kart-lantern";
 import { mergeSkinned, mergeStatic } from "./kart3d-merge";
+import {
+  PAINT_HUES,
+  dropPaint,
+  isPaint,
+  paintBody,
+  takePaint,
+} from "./kart-paint";
 
 const MODELS = "assets/models/";
 const EMBLEMS = "assets/img/emblems/";
@@ -86,6 +93,8 @@ export interface Kart3dLook {
   sticker?: string;
   /** La livrée légendaire à la place de celle du pilote (kart3d-looks.ts) */
   legend?: boolean;
+  /** Sa peinture (kart-paint.ts), à la place de la livrée du pilote */
+  paint?: string;
   /** Les roues runiques (kart-runes.ts) */
   runes?: boolean;
   /** Le modèle de sa tenue (menu/outfits.ts), à la place de celui du pilote */
@@ -247,6 +256,8 @@ interface Vehicle {
    * are bare pivots (nothing drawn, whatever the tyres), its body never raised
    */
   skis: number;
+  /** La carrosserie au motif de sa peinture (sa géométrie à elle : à rendre) */
+  painted: Mesh | null;
 }
 
 function buildVehicle(
@@ -256,7 +267,8 @@ function buildVehicle(
   colors: [string, string, string],
   accent: string,
   emblem: Texture | null,
-  accessory: string | null
+  accessory: string | null,
+  coat: Texture | null = null
 ): Vehicle {
   const model = gltf.scene.clone(true);
   const ex = find(model, "body")?.userData ?? {};
@@ -318,6 +330,9 @@ function buildVehicle(
   // the steering wheel: turned about its own z
   const steer = find(model, "steer") ?? new Object3D();
   steer.userData["base"] = steer.rotation.x;
+  const painted = coat
+    ? paintBody(model, body, [steer], coat, ramps().cloth)
+    : null;
 
   // the wheels; the front ones in a pivot that steers; the outer side out
   const wheels: Vehicle["wheels"] = [];
@@ -358,6 +373,7 @@ function buildVehicle(
     straddle: ex.straddle ?? 0,
     lean: ex.lean ?? 0,
     skis,
+    painted,
   };
 }
 
@@ -831,7 +847,9 @@ export class Kart3d {
     /** Its pieces merged (kart3d-merge.ts): their geometries its own */
     private readonly merged: Mesh[] = [],
     /** Les lueurs des roues runiques (aucune : il ne les porte pas) */
-    private readonly runes: readonly Mesh[] = []
+    private readonly runes: readonly Mesh[] = [],
+    /** Sa peinture, comptée comme portée jusqu'à `dispose` (kart-paint.ts) */
+    private paint: string | null = null
   ) {}
 
   private frames = 0;
@@ -844,26 +862,34 @@ export class Kart3d {
 
   /** Loads what the look needs (cached) and builds it; null if the vehicle is missing */
   static async create(look: Kart3dLook): Promise<Kart3d | null> {
-    const [veh, wheel, acc, pilot, emblem] = await Promise.all([
+    const paint = isPaint(look.paint) ? look.paint : null;
+    const [veh, wheel, acc, pilot, emblem, coat] = await Promise.all([
       loadModel(look.vehicle),
       loadModel("wheel-" + look.wheel),
       look.accessory ? loadModel("acc-" + look.accessory) : null,
       loadPilot(look),
       loadEmblem(look.sticker ? "rares/" + look.sticker : look.driver),
+      paint ? takePaint(paint) : null,
     ]);
     const wheelGltf = wheel ?? (await loadModel("wheel-classique"));
     if (!veh || !wheelGltf) {
+      if (paint) {
+        dropPaint(paint);
+      }
       return null;
     }
     const pl = pilotLook(look.driver);
+    // (sa planche absente : la livrée du pilote)
+    const hues = coat ? PAINT_HUES[paint] : pl.livery;
     const v = buildVehicle(
       veh,
       wheelGltf,
       wheel ? look.wheel : "classique",
-      look.legend ? LEGEND_LIVERY : pl.livery,
+      look.legend ? LEGEND_LIVERY : hues,
       pl.color,
       emblem,
-      acc ? look.accessory : null
+      acc ? look.accessory : null,
+      look.legend ? null : coat
     );
     let rig: PilotRig | null = null;
     if (pilot) {
@@ -1000,6 +1026,7 @@ export class Kart3d {
     // (its pieces moving together, alike but for their colour: one mesh each, ~60
     // drawn down to ~8; kart3d-merge.ts)
     const merged: Mesh[] = [
+      ...(v.painted ? [v.painted] : []),
       ...mergeStatic(v.root, [
         v.body,
         v.steer,
@@ -1044,7 +1071,8 @@ export class Kart3d {
       obsidian,
       lantern,
       merged,
-      runes
+      runes,
+      paint
     );
     kart.group.add(group);
     group.scale.setScalar(GABARIT_SCALE[pl.gabarit]);
@@ -1249,5 +1277,9 @@ export class Kart3d {
         m?.dispose();
       }
     });
+    if (this.paint) {
+      dropPaint(this.paint);
+      this.paint = null;
+    }
   }
 }

@@ -55,7 +55,7 @@ import { PadGlyph } from "../../shared/pad-key/pad-key.component";
 import { StaggerDirective } from "../../shared/motion/stagger.directive";
 import { ShopAislesService } from "../../menu/shop-aisles.service";
 import { VehicleShopService } from "../../menu/vehicle-shop.service";
-import { VehicleShopComponent, actOf } from "./vehicle-shop.component";
+import { VehicleShopComponent, actOf, actText } from "./vehicle-shop.component";
 
 /** A key's help under the board (the pause's or the workshop's footer) */
 export interface GarageHint {
@@ -274,13 +274,20 @@ export class GarageBoardComponent {
         { key: "Échap", pad: ["B"], label: t("cancel") },
       ];
     }
-    const act = actOf(this.stock.find(this.shopPick()));
+    const item = this.stock.find(this.shopPick());
+    const act = actOf(item);
     const tiles = this.shopView()?.aisle().tiles;
     return [
       { key: tiles ? "← → ↑ ↓" : "↑ ↓", pad: cross, label: t("hint.pick") },
       { key: "Tab", pad: ["LB", "RB"], label: t("hint.aisle") },
       ...(act
-        ? [{ key: "↵", pad: ["A"], label: t(act) } satisfies GarageHint]
+        ? [
+            {
+              key: "↵",
+              pad: ["A"],
+              label: this.i18n.t(actText(act, item!.kind)),
+            } satisfies GarageHint,
+          ]
         : []),
       { key: "Échap", pad: ["B"], label: t("close") },
     ];
@@ -619,6 +626,7 @@ export class GarageBoardComponent {
   toggleLegend() {
     if (this.legendWon()) {
       this.state.setLoadout({ legend: !this.legend() || undefined });
+      // (sa peinture reste choisie dessous : elle revient avec les couleurs du pilote)
     }
   }
 

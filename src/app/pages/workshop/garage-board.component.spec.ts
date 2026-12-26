@@ -378,7 +378,11 @@ describe("GarageBoardComponent", () => {
     expect(el.querySelector(".sheet")!.textContent).toContain("Bats DJ Néon");
     key("Enter");
     expect(state.driver().id).toBe("tooney");
-    // (en boucle : des tenues aux effets, puis aux véhicules, et retour)
+    // (en boucle : des tenues aux peintures, aux effets, puis aux véhicules)
+    key("Tab");
+    await fixture.whenStable();
+    expect(el.querySelectorAll(".tile").length).toBeGreaterThan(20);
+    expect(board.podiumLook().paint).toBe(board.shopPick());
     key("Tab");
     key("Tab");
     await fixture.whenStable();

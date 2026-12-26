@@ -19,6 +19,8 @@ import { GaragePart, VEHICLES } from "./catalog";
 import { PARTS_EN } from "./catalog-en";
 import { MenuStateService } from "./menu-state.service";
 import { offerOf, shopParts, wonByMedals, wonByRace } from "./vehicle-shop";
+import { PAINTS, isPrize } from "./paints";
+import { StyleRewardsService } from "./style-rewards.service";
 import { VehicleStoreService } from "./vehicle-store.service";
 
 /** Une couleur d'effets à vendre : à soi, à portée, ou des pièces manquent */
@@ -36,6 +38,7 @@ export interface ColorOffer {
  */
 @Injectable({ providedIn: "root" })
 export class VehicleShopService {
+  private readonly rewards = inject(StyleRewardsService);
   private readonly challenges = inject(ChallengeService);
   private readonly state = inject(MenuStateService);
   private readonly store = inject(VehicleStoreService);
@@ -89,6 +92,20 @@ export class VehicleShopService {
     addHubDebug("pieces", (n = 1000) => {
       this.challenges.earn(n);
       return `${this.coins()} pièces`;
+    });
+    // (les peintures à gagner : « champion-ville », « quetes-ile » ; « tout », « rien »)
+    addHubDebug("style", (id?: string) => {
+      const prizes = PAINTS.filter((paint) => isPrize(paint)).map((p) => p.id);
+      if (id === "rien") {
+        this.rewards.reset();
+      } else if (id === "tout" || prizes.includes(id ?? "")) {
+        (id === "tout" ? prizes : [id!]).forEach((one) =>
+          this.rewards.award(one)
+        );
+      } else {
+        return `À gagner : ${prizes.join(", ")} (ou « tout », « rien »)`;
+      }
+      return `Gagnées : ${this.rewards.won().join(", ") || "aucune"}`;
     });
   }
 

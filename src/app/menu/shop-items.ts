@@ -10,12 +10,15 @@ import type { OfferState } from "./vehicle-shop";
  */
 
 /** Les rayons, dans l'ordre des onglets */
-export type AisleId = "vehicles" | "outfits" | "effects";
+export type AisleId = "vehicles" | "outfits" | "paints" | "effects";
 
-export type ItemKind = "vehicle" | "outfit" | "color";
+export type ItemKind = "vehicle" | "outfit" | "paint" | "color";
 
-/** En plus d'une offre de véhicule : une tenue dont le pilote reste à gagner */
-export type ItemState = OfferState | "pilot";
+/**
+ * En plus d'une offre de véhicule : une tenue dont le pilote reste à gagner, une peinture
+ * qui se gagne sans se vendre
+ */
+export type ItemState = OfferState | "pilot" | "prize";
 
 export interface StatChip {
   key: StatKey;
@@ -31,7 +34,7 @@ export interface ShopItem {
   description: string;
   chips: readonly StatChip[];
   icon: string;
-  /** Son image (une tenue : son portrait), sinon son icône */
+  /** Son image (une tenue : son portrait ; une peinture : son motif), sinon son icône */
   image: string | null;
   /** Une couleur d'effets : sa pastille */
   color: string | null;
@@ -76,9 +79,9 @@ export function partText(
   };
 }
 
-/** Le nom et le texte d'une tenue dans la langue du jeu */
-export function outfitText(
-  outfit: Outfit,
+/** Le nom et le texte d'une tenue ou d'une peinture dans la langue du jeu */
+export function styleText(
+  outfit: Pick<Outfit, "name" | "nameEn" | "description" | "descriptionEn">,
   language: Language
 ): Pick<ShopItem, "name" | "description"> {
   return language === "en"

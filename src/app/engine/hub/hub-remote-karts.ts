@@ -98,8 +98,16 @@ interface RemoteKart {
   size: number;
 }
 
-function lookKey(look: KartLook): string {
-  return `${look.driver}/${look.vehicle}/${look.tyres}/${look.gadget}/${look.effects ?? ""}/${look.outfit ?? ""}`;
+/**
+ * What the kart is rebuilt for when it changes: all that is seen of it. A new field of
+ * the look counts by itself; one missing or put out reads the same.
+ */
+export function lookKey(look: KartLook): string {
+  return JSON.stringify(
+    Object.entries(look)
+      .filter(([, value]) => value !== undefined && value !== false)
+      .sort(([a], [b]) => a.localeCompare(b))
+  );
 }
 
 /** The label: a dark pill, the pseudo (a crown first for the host), its colour's edge */

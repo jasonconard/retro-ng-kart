@@ -5,13 +5,14 @@ import { DriverService } from "../engine/services/driver.service";
 import { I18nService } from "../shared/i18n/i18n.service";
 import { LookChange, MenuStateService } from "./menu-state.service";
 import { OUTFITS, Outfit, outfitPortrait } from "./outfits";
+import { PAINTS, Paint, isPrize, paintThumb } from "./paints";
 import {
   AisleId,
   ShopItem,
   firstShown,
-  outfitText,
   partText,
   priced,
+  styleText,
 } from "./shop-items";
 import { ShopStoreService } from "./shop-store.service";
 import { VehicleShopService } from "./vehicle-shop.service";
@@ -47,6 +48,7 @@ export class ShopAislesService {
       items: this.vehicles(),
     },
     { id: "outfits", icon: "shirt", tiles: true, items: this.outfits() },
+    { id: "paints", icon: "paint-roller", tiles: true, items: this.paints() },
     { id: "effects", icon: "sparkles", tiles: false, items: this.colors() },
   ]);
 
@@ -93,6 +95,8 @@ export class ShopAislesService {
         return { vehicle: id };
       case "outfit":
         return { driver: outfitById(id)?.driverId, outfit: id };
+      case "paint":
+        return { paint: id };
       case "color": {
         // (tous les effets allumés à cette couleur, sur le kart du joueur)
         const lit = { on: true, color: item.color! };
@@ -109,7 +113,7 @@ export class ShopAislesService {
     if (item?.state !== "buy") {
       return false;
     }
-    if (item.kind !== "outfit") {
+    if (item.kind === "vehicle" || item.kind === "color") {
       return this.shop.buy(id);
     }
     if (!this.wallet.spend(item.price)) {
@@ -129,6 +133,9 @@ export class ShopAislesService {
     if (item.kind === "vehicle") {
       this.state.setLoadout({ vehicle: id });
     }
+    if (item.kind === "paint") {
+      this.state.wearPaint(id);
+    }
     const outfit = item.kind === "outfit" ? outfitById(id) : undefined;
     if (outfit) {
       this.state.wearOutfit(outfit.driverId, id);
@@ -139,8 +146,11 @@ export class ShopAislesService {
     }
   }
 
-  /** La tenue d'origine remise */
+  /** La tenue d'origine remise, les couleurs du pilote retrouvées */
   undress(id: string) {
+    if (this.find(id)?.kind === "paint") {
+      this.state.wearPaint(null);
+    }
     const outfit = outfitById(id);
     if (outfit) {
       this.state.wearOutfit(outfit.driverId, null);
@@ -183,7 +193,7 @@ export class ShopAislesService {
       const offer = priced(outfit.price, this.store.has(outfit.id), coins);
       const hint = PILOT_LOCKS[outfit.driverId]?.hint[language] ?? "";
       return {
-        ...outfitText(outfit, language),
+        ...styleText(outfit, language),
         ...offer,
         id: outfit.id,
         kind: "outfit",
@@ -198,6 +208,38 @@ export class ShopAislesService {
         way: open ? "" : hint,
       };
     });
+  }
+
+  /** Celles en vente partout, celles des zones déjà achetées, puis celles à gagner */
+  private paints(): ShopItem[] {
+    return PAINTS.filter(
+      (paint) => !paint.zone || this.state.ownsPaint(paint)
+    ).map((paint) => this.paintItem(paint));
+  }
+
+  private paintItem(paint: Paint): ShopItem {
+    const prize = isPrize(paint);
+    const owned = this.state.ownsPaint(paint);
+    const locked = prize && !owned;
+    const offer = priced(paint.price, owned, this.wallet.coins());
+    const wayText = paint.champion
+      ? this.i18n.t("garage2.paint.champion", { name: paint.champion })
+      : this.i18n.t("garage2.paint.quests");
+    return {
+      ...styleText(paint, this.i18n.language()),
+      ...offer,
+      id: paint.id,
+      kind: "paint",
+      over: paint.champion ?? "",
+      chips: [],
+      icon: "paint-roller",
+      image: paintThumb(paint),
+      color: null,
+      state: locked ? "prize" : offer.state,
+      taken: this.state.paint()?.id === paint.id,
+      lock: locked ? this.i18n.t("garage2.paint.locked") : "",
+      way: locked ? wayText : "",
+    };
   }
 
   private colors(): ShopItem[] {

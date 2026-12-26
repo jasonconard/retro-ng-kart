@@ -17,7 +17,9 @@ import type { KartLook } from "../engine/multi/multi-protocol";
 import { ProgressService } from "./progress.service";
 import { VehicleStoreService } from "./vehicle-store.service";
 import { ShopStoreService } from "./shop-store.service";
+import { StyleRewardsService } from "./style-rewards.service";
 import { Outfit, outfitOf } from "./outfits";
+import { Paint, isPrize, paintById } from "./paints";
 import {
   ARENAS,
   ARENA_DURATIONS,
@@ -65,6 +67,8 @@ export interface Loadout {
   legend?: boolean;
   /** Les roues runiques (le sanctuaire des Quatre Sceaux) */
   runes?: boolean;
+  /** Une peinture (paints.ts), à la place des couleurs du pilote */
+  paint?: string;
 }
 
 /** Ce qu'un aperçu change : des pièces, un autre pilote, une tenue (null : l'original) */
@@ -113,6 +117,8 @@ export function kart3dLookOf(look: KartLook): Kart3dLook {
   const part = (parts: GaragePart[], id: string) =>
     parts.find((p) => p.id === id);
   const outfit = outfitOf(look.driver, look.outfit);
+  // (une peinture d'une version plus récente : les couleurs de son pilote)
+  const paint = look.legend ? undefined : paintById(look.paint);
   return {
     driver: look.driver,
     vehicle: part(VEHICLES, look.vehicle)?.model ?? VEHICLES[0].model,
@@ -124,6 +130,7 @@ export function kart3dLookOf(look: KartLook): Kart3dLook {
     ...(look.legend ? { legend: true } : {}),
     ...(look.runes ? { runes: true } : {}),
     ...(outfit ? { outfit: outfit.model } : {}),
+    ...(paint ? { paint: paint.id } : {}),
   };
 }
 
@@ -256,6 +263,7 @@ function cleanLoadout(saved: unknown): Loadout | null {
     ...(isSticker(value.sticker) ? { sticker: value.sticker } : {}),
     ...(value.legend === true ? { legend: true } : {}),
     ...(value.runes === true ? { runes: true } : {}),
+    ...(paintById(value.paint) ? { paint: value.paint } : {}),
   };
 }
 
@@ -278,6 +286,7 @@ export class MenuStateService {
   private progress = inject(ProgressService);
   private vehicles = inject(VehicleStoreService);
   private bought = inject(ShopStoreService);
+  private rewards = inject(StyleRewardsService);
 
   private readonly saved = loadPlayer();
   readonly mode = signal<GameMode>(GameMode.race);
@@ -339,6 +348,15 @@ export class MenuStateService {
       ) ?? VEHICLES[0]
   );
   readonly effects = computed(() => this.loadout().effects);
+  /**
+   * The paint on the kart (null: the driver's colours): one no longer the player's, not
+   * shown until it is again; the legendary livery goes over it
+   */
+  readonly paint = computed(() => {
+    const { paint, legend } = this.loadout();
+    const worn = legend ? undefined : paintById(paint);
+    return worn && this.ownsPaint(worn) ? worn : null;
+  });
   /** The outfit the chosen driver wears (null: the original) */
   readonly outfit = computed(() => this.outfitWorn(this.driver()?.id));
   readonly deltas = computed(() =>
@@ -433,8 +451,8 @@ export class MenuStateService {
 
   /**
    * The 3D look of the chosen driver with the loadout, changed by `change` (a locked
-   * vehicle too: the garage shows it before it is won; an outfit not bought yet, on
-   * any driver)
+   * vehicle too: the garage shows it before it is won; an outfit or a paint not bought
+   * yet, on any driver)
    */
   lookWith(change: LookChange): Kart3dLook {
     const loadout = {
@@ -449,6 +467,7 @@ export class MenuStateService {
       change.outfit === undefined
         ? this.outfitWorn(driver)
         : outfitOf(driver, change.outfit);
+    const paint = "paint" in change ? paintById(change.paint) : this.paint();
     return {
       driver,
       vehicle: part(VEHICLES, loadout.vehicle)?.model ?? VEHICLES[0].model,
@@ -456,9 +475,11 @@ export class MenuStateService {
       accessory: part(this.gadgets(), loadout.gadget)?.model ?? null,
       effects: loadout.effects,
       ...(loadout.sticker ? { sticker: loadout.sticker } : {}),
-      ...(loadout.legend ? { legend: true } : {}),
+      // (a paint tried on: over the legendary livery too)
+      ...(loadout.legend && !("paint" in change) ? { legend: true } : {}),
       ...(loadout.runes ? { runes: true } : {}),
       ...(outfit ? { outfit: outfit.model } : {}),
+      ...(paint ? { paint: paint.id } : {}),
     };
   }
 
@@ -500,6 +521,21 @@ export class MenuStateService {
       const next = { ...worn };
       delete next[driverId];
       return id === null ? next : { ...next, [driverId]: id };
+    });
+  }
+
+  /** Bought, or won (a champion's, the quests') */
+  ownsPaint(paint: Paint): boolean {
+    return isPrize(paint)
+      ? this.rewards.has(paint.id)
+      : this.bought.has(paint.id);
+  }
+
+  /** The kart in this paint (null: the driver's colours again), the legendary livery off */
+  wearPaint(id: string | null) {
+    this.setLoadout({
+      paint: paintById(id)?.id,
+      legend: undefined,
     });
   }
 

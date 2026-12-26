@@ -13,7 +13,7 @@ import {
 import { NgTemplateOutlet } from "@angular/common";
 import { IconComponent } from "../../menu/ui/icon.component";
 import { ShopAislesService } from "../../menu/shop-aisles.service";
-import { AisleId, ShopItem, StatChip } from "../../menu/shop-items";
+import { AisleId, ItemKind, ShopItem, StatChip } from "../../menu/shop-items";
 import { VehicleShopService } from "../../menu/vehicle-shop.service";
 import {
   I18nService,
@@ -35,14 +35,24 @@ export function actOf(item: ShopItem | undefined): ShopAct | null {
   if (item.kind === "outfit") {
     return item.taken ? "undress" : "wear";
   }
+  if (item.kind === "paint") {
+    return item.taken ? "undress" : "take";
+  }
   return item.taken ? null : "take";
+}
+
+/** Ce que dit le bouton (et l'aide des touches) pour ce geste */
+export function actText(act: ShopAct, kind: ItemKind): TextKey {
+  return act === "undress" && kind === "paint"
+    ? "garage2.paint.undress"
+    : `garage2.shop.${act}`;
 }
 
 /**
  * La boutique, sur le côté du garage : ses rayons en onglets (shop-aisles.service.ts),
  * l'article choisi montré sur le podium. Un rayon est une liste (véhicules, couleurs) ou
- * une grille de vignettes avec la fiche de celle choisie au pied (tenues). Les flèches
- * choisissent, Tab (LB / RB) change de rayon, Entrée achète (une question d'abord),
+ * une grille de vignettes avec la fiche de celle choisie au pied (tenues, peintures).
+ * Les flèches choisissent, Tab (LB / RB) change de rayon, Entrée achète (une question d'abord),
  * prend, porte ou enlève, Échap ferme.
  */
 @Component({
@@ -102,6 +112,7 @@ export class VehicleShopComponent {
   readonly item = computed(() => this.aisle().items[this.index()]);
   readonly act = computed(() => actOf(this.item()));
   readonly actOf = actOf;
+  readonly actText = actText;
 
   number(n: number): string {
     return n.toLocaleString(this.i18n.language() === "en" ? "en-GB" : "fr-FR");
