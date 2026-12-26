@@ -1212,6 +1212,37 @@ export const KART_GADGETS: GaragePart[] = [
     unlock: "Bats le Serpent des sables",
     unlockKey: "boss:sand-serpent",
   },
+  // (à la boutique : différentes, jamais meilleures : un point pris, un point rendu)
+  {
+    id: "wind-up-key",
+    name: "Clé à remonter",
+    icon: "key-round",
+    description: "Trois tours de clé et ça repart, moins vite au bout",
+    deltas: { acceleration: 1, speed: -1 },
+    unlock: "À la boutique du garage",
+    price: 450,
+    model: "cle",
+  },
+  {
+    id: "travel-trunk",
+    name: "Malle de voyage",
+    icon: "luggage",
+    description: "Bien chargée : on ne te pousse plus, tu glisses davantage",
+    deltas: { weight: 1, traction: -1 },
+    unlock: "À la boutique du garage",
+    price: 400,
+    model: "malle",
+  },
+  {
+    id: "horseshoe",
+    name: "Fer à cheval",
+    icon: "clover",
+    description: "La chance devant, un peu de fer à traîner",
+    deltas: { luck: 1, acceleration: -1 },
+    unlock: "À la boutique du garage",
+    price: 350,
+    model: "fer",
+  },
 ];
 
 /** Combat gadgets (arena) */
@@ -1281,6 +1312,37 @@ export const TYRES: GaragePart[] = [
     description: "À l'aise hors piste",
     deltas: { handling: 1, acceleration: -1 },
     model: "tout-terrain",
+  },
+  // (à la boutique : différentes, jamais meilleures : un point pris, un point rendu)
+  {
+    id: "white-walls",
+    name: "Flancs blancs",
+    icon: "disc-3",
+    description: "L'élégance des boulevards : souples, pas pressées",
+    deltas: { handling: 1, speed: -1 },
+    unlock: "À la boutique du garage",
+    price: 300,
+    model: "flancs-blancs",
+  },
+  {
+    id: "solid-discs",
+    name: "Pleines",
+    icon: "circle-dot",
+    description: "Un disque sans un trou : filent bien, démarrent moins bien",
+    deltas: { speed: 1, acceleration: -1 },
+    unlock: "À la boutique du garage",
+    price: 600,
+    model: "pleine",
+  },
+  {
+    id: "wire-wheels",
+    name: "À rayons",
+    icon: "sun",
+    description: "Fines et hautes : vives au volant, elles décrochent plus tôt",
+    deltas: { handling: 1, traction: -1 },
+    unlock: "À la boutique du garage",
+    price: 500,
+    model: "rayons",
   },
 ];
 

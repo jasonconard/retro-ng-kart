@@ -32,20 +32,18 @@ export function actOf(item: ShopItem | undefined): ShopAct | null {
   if (item?.state !== "owned" || item.kind === "color") {
     return null;
   }
-  if (item.kind === "outfit") {
-    return item.taken ? "undress" : "wear";
+  if (item.taken) {
+    return item.kind === "vehicle" ? null : "undress";
   }
-  if (item.kind === "paint") {
-    return item.taken ? "undress" : "take";
-  }
-  return item.taken ? null : "take";
+  return item.kind === "outfit" ? "wear" : "take";
 }
 
 /** Ce que dit le bouton (et l'aide des touches) pour ce geste */
 export function actText(act: ShopAct, kind: ItemKind): TextKey {
-  return act === "undress" && kind === "paint"
-    ? "garage2.paint.undress"
-    : `garage2.shop.${act}`;
+  if (act === "undress" && kind !== "outfit") {
+    return kind === "paint" ? "garage2.paint.undress" : "garage2.part.undress";
+  }
+  return `garage2.shop.${act}`;
 }
 
 /**

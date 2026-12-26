@@ -10,9 +10,10 @@ import type { OfferState } from "./vehicle-shop";
  */
 
 /** Les rayons, dans l'ordre des onglets */
-export type AisleId = "vehicles" | "outfits" | "paints" | "effects";
+export type AisleId = "vehicles" | "outfits" | "paints" | "parts" | "effects";
 
-export type ItemKind = "vehicle" | "outfit" | "paint" | "color";
+export type ItemKind =
+  "vehicle" | "outfit" | "paint" | "tyres" | "gadget" | "color";
 
 /**
  * En plus d'une offre de véhicule : une tenue dont le pilote reste à gagner, une peinture

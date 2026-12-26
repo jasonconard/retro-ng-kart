@@ -67,6 +67,9 @@ const WHEEL_RADIUS: Record<string, number> = {
   slick: 0.2,
   classique: 0.22,
   "tout-terrain": 0.27,
+  "flancs-blancs": 0.22,
+  pleine: 0.21,
+  rayons: 0.25,
 };
 const BASE_WHEEL_R = 0.22;
 /** The accessories' mount points (the exhaust: one on each exhaust mount) */
@@ -74,7 +77,12 @@ const ACC_MOUNT: Record<string, string> = {
   aileron: "wing",
   "pare-choc": "bumper",
   antenne: "antenna",
+  cle: "wing",
+  malle: "wing",
+  fer: "bumper",
 };
+/** Ceux qui prennent la place de l'aileron d'origine d'un véhicule */
+const NO_STOCK_WING = new Set(["aileron", "malle", "cle"]);
 /** A touch smaller than modelled, to sit in the vehicles */
 const PILOT_SCALE = 0.88;
 const PILOT_METALS = /steel|gold|shine/;
@@ -320,7 +328,7 @@ function buildVehicle(
   // (a rear wing of its own: the same)
   const wing = find(model, "wing_stock");
   if (wing) {
-    wing.visible = accessory !== "aileron";
+    wing.visible = !NO_STOCK_WING.has(accessory);
   }
   // the planks over the wheels (the drakkar) rise with bigger wheels
   const cover = find(model, "wheel_cover");
@@ -344,7 +352,7 @@ function buildVehicle(
     const w = new Group();
     if (!skis) {
       const m = wheelGltf.scene.clone(true);
-      toonify(m, { rim: STEEL }, null);
+      toonify(m, { rim: STEEL, accent }, null);
       m.scale.set(wm.x < 0 ? -wm.width : wm.width, wr / r, wr / r);
       w.add(m);
     }

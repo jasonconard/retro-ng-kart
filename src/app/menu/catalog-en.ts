@@ -78,6 +78,31 @@ export const PARTS_EN: Record<string, { name: string; description: string }> = {
   slicks: { name: "Slick", description: "Fast on dry ground" },
   rain: { name: "Rain", description: "Grip on wet ground" },
   offroad: { name: "Off-road", description: "At ease off the track" },
+  // (à la boutique)
+  "wind-up-key": {
+    name: "Wind-up key",
+    description: "Three turns and off it goes, a little slower at the top",
+  },
+  "travel-trunk": {
+    name: "Travel trunk",
+    description: "Fully loaded: hard to push around, but it slides more",
+  },
+  horseshoe: {
+    name: "Horseshoe",
+    description: "Luck up front, and a bit of iron to drag along",
+  },
+  "white-walls": {
+    name: "White walls",
+    description: "Boulevard elegance: supple, and in no hurry",
+  },
+  "solid-discs": {
+    name: "Solid discs",
+    description: "Not a single hole: they fly, once they get going",
+  },
+  "wire-wheels": {
+    name: "Wire wheels",
+    description: "Tall and thin: quick to steer, quicker to let go",
+  },
 };
 
 /** The vehicle's effects, by id */

@@ -30,6 +30,7 @@ export const FR_GARAGE = {
   "garage2.aisle.vehicles": "Véhicules",
   "garage2.aisle.outfits": "Tenues",
   "garage2.aisle.paints": "Peintures",
+  "garage2.aisle.parts": "Pièces",
   "garage2.aisle.effects": "Effets",
   "garage2.shop.wear": "Porter",
   "garage2.shop.wearing": "Portée",
@@ -41,4 +42,5 @@ export const FR_GARAGE = {
   "garage2.paint.quests": "Fais toutes les quêtes des habitants",
   "garage2.paint.undress": "Couleurs du pilote",
   "garage2.paint.worn": "C'est sec : ton kart la porte !",
+  "garage2.part.undress": "Démonter",
 } as const;

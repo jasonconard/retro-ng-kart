@@ -32,6 +32,7 @@ export const EN_GARAGE: Record<keyof typeof FR_GARAGE, string> = {
   "garage2.aisle.vehicles": "Vehicles",
   "garage2.aisle.outfits": "Outfits",
   "garage2.aisle.paints": "Paints",
+  "garage2.aisle.parts": "Parts",
   "garage2.aisle.effects": "Effects",
   "garage2.shop.wear": "Wear",
   "garage2.shop.wearing": "Worn",
@@ -43,4 +44,5 @@ export const EN_GARAGE: Record<keyof typeof FR_GARAGE, string> = {
   "garage2.paint.quests": "Finish every villager's quest",
   "garage2.paint.undress": "Driver's colours",
   "garage2.paint.worn": "All dry: your kart is wearing it!",
+  "garage2.part.undress": "Take off",
 };

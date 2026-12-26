@@ -7,9 +7,12 @@
   <header>
     <h3>{{ "garage2.shop.title" | t }}</h3>
     <span class="balance"
-      ><app-icon name="coins" />{{
+      ><app-icon name="coins" /><span class="long">{{
         "garage2.shop.balance" | t: { n: number(shop.coins()) }
       }}</span
+      ><span class="short" aria-hidden="true">{{
+        number(shop.coins())
+      }}</span></span
     >
     <button
       type="button"

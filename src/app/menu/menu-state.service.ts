@@ -334,11 +334,15 @@ export class MenuStateService {
   );
   readonly gadget = computed(
     () =>
-      this.gadgets().find((part) => part.id === this.loadout().gadget) ??
-      NO_PART
+      this.gadgets().find(
+        (part) => part.id === this.loadout().gadget && this.isHeld(part)
+      ) ?? NO_PART
   );
   readonly tyres = computed(
-    () => TYRES.find((part) => part.id === this.loadout().tyres) ?? TYRES[0]
+    () =>
+      TYRES.find(
+        (part) => part.id === this.loadout().tyres && this.isHeld(part)
+      ) ?? TYRES[0]
   );
   /** (a locked one, its save erased meanwhile: the kart) */
   readonly vehicle = computed(
@@ -449,6 +453,11 @@ export class MenuStateService {
     );
   }
 
+  /** A part of the shop's: bought, still the player's (the others: as they were chosen) */
+  private isHeld(part: GaragePart): boolean {
+    return !part.price || !this.isLocked(part);
+  }
+
   /**
    * The 3D look of the chosen driver with the loadout, changed by `change` (a locked
    * vehicle too: the garage shows it before it is won; an outfit or a paint not bought
@@ -458,6 +467,8 @@ export class MenuStateService {
     const loadout = {
       ...this.loadout(),
       vehicle: this.vehicle().id,
+      tyres: this.tyres().id,
+      gadget: this.gadget().id,
       ...change,
     };
     const part = (parts: GaragePart[], id: string) =>
