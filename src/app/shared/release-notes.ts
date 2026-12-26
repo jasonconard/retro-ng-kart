@@ -15,6 +15,20 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.69",
+    date: "2026-12-26",
+    notes: [
+      "L'île a sa musique jazz : chaque zone a son air, qui change la nuit et accélère en course. L'ancienne musique reste au choix dans les paramètres, avec le style « Discrète ».",
+      "Les habitants te confient vingt-neuf petites quêtes : un mouton à ramener, une meule de fromage à livrer, un balai qui se sauve…",
+      "Treize champions t'attendent, un par zone. Gagne leur revanche pour repartir avec leur peinture.",
+      "Chaque pilote a maintenant son propre talent, à découvrir dans le garage.",
+      "La boutique vend des tenues pour tes pilotes, des peintures et des pièces pour ton kart. Chaque zone a aussi son marchand et ses spécialités.",
+      "Le Capitaine fantôme laisse mieux voir ses attaques, et il faut vraiment esquiver pour battre DJ Néon.",
+      "Le casque de Loki et l'armure de Captain Bolt sont de nouveau bien visibles.",
+      "Tes îles, tes quêtes et tes récompenses sont maintenant dans ton fichier de sauvegarde.",
+    ],
+  },
+  {
     version: "0.1.68",
     date: "2026-12-26",
     notes: [
