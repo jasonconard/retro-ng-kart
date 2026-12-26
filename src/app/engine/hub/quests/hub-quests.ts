@@ -142,8 +142,26 @@ const THINGS: Record<QuestThing, (b: LowPolyBuilder) => void> = {
 
 /** Le « ! » : une goutte et son point */
 function exclamation(b: LowPolyBuilder) {
-  b.prism([0, 0, 4], [0, 0, 11], 0.9, 1.9, 6, GOLD, GOLD, true);
-  b.blob([0, 0, 1.4], 1.4, 1.4, GOLD, 0.04, true);
+  const ring = (z: number, r: number): [number, number, number][] =>
+    Array.from({ length: 6 }, (_, k) => {
+      const a = (k / 6) * Math.PI * 2;
+      return [Math.cos(a) * r, Math.sin(a) * r, z];
+    });
+  // (il brille de lui-même, comme son point : on le voit de loin, la nuit aussi)
+  const rings = [ring(2.8, 0.6), ring(6.2, 1.3), ring(7.2, 0.9)];
+  for (let r = 0; r < 2; r++) {
+    for (let k = 0; k < 6; k++) {
+      const [a, c] = [rings[r][k], rings[r][(k + 1) % 6]];
+      const [d, e] = [rings[r + 1][k], rings[r + 1][(k + 1) % 6]];
+      b.tri(a, c, e, GOLD, false, true);
+      b.tri(a, e, d, GOLD, false, true);
+    }
+  }
+  for (let k = 1; k < 5; k++) {
+    b.tri(rings[2][0], rings[2][k], rings[2][k + 1], GOLD, false, true);
+    b.tri(rings[0][0], rings[0][k + 1], rings[0][k], GOLD, false, true);
+  }
+  b.blob([0, 0, 1], 1, 1, GOLD, 0.04, true);
 }
 
 export class HubQuests {
