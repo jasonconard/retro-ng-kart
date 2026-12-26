@@ -1,6 +1,8 @@
 import {
   AdaptiveResolution,
+  FarModels,
   HUB_PROFILES,
+  HubProfileId,
   detectProfile,
   hubProfile,
   qualityLevel,
@@ -234,5 +236,17 @@ describe("Le niveau de qualité (compteur FPS)", () => {
     expect(near.fineRings).toBeLessThanOrEqual(near.viewRings);
     expect(near.farScale).toBeLessThan(1);
     expect(near.lighterFar).toBe(true);
+  });
+});
+
+describe("les pilotes selon le profil", () => {
+  it("économiques sur téléphone et tablette ; « Tôt » : un cran de moins", () => {
+    const pilots = (id: HubProfileId, far: FarModels) =>
+      withDistances(HUB_PROFILES[id], "profile", far).pilots;
+    expect(pilots("phone", "profile")).toBe("eco");
+    expect(pilots("tablet", "normal")).toBe("eco");
+    expect(pilots("desktop", "profile")).toBe("full");
+    expect(pilots("phone", "near")).toBe("mini");
+    expect(pilots("desktop", "near")).toBe("eco");
   });
 });

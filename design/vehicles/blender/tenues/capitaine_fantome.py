@@ -11,52 +11,47 @@ M = colours(ID, {
     "sailor": "#f6f4ea", "boot": "#24406e", "bootTop": "#e8e2d0", "gold": "#e0aa3a", "red": "#d8342c",
     "white": "#fdf8ea", "beam": "#fff2a0", "sea": "#2f78b8",
 })
-original("capitaine_fantome.py", "V, E, J = humanoid", "body = skin_body")
-body = skin_body(NAME, V, E, col, sub=2, decimate=0.26)
+original("capitaine_fantome.py", "V, E, J = humanoid", "# ses couleurs")
 half = lambda y: 0.02 + 0.5 * max(0, y - 0.42)
 
 
 def zone(x, y, z):
-    if is_arm(x, y, z, 1.2):
-        t = arm_at(x, y, z)[0]
-        return "bone" if t > 1.95 else "oilDark" if t > 1.68 else "oil"
-    if y > 0.6 and abs(x) < 0.085 and abs(z) < 0.12:
+    if y > 0.6:
         return "shade"  # le cou
-    if y < 0.13 and z > 0.27:
-        return "bootTop" if z < 0.31 else "boot"
-    if y < 0.17:
-        return "oilDark" if z > 0.22 else "oil"
     if z > 0 and y > 0.42 and abs(x) < half(y):
         return "navy" if int(y / 0.025) % 2 else "sailor"
     return "oil"
 
 
-cuts(body, ys=(0.6,))
-cuts(body, zs=(0.22, 0.27, 0.31), where=lambda x, y, z: y < 0.18)
-cuts(body, planes=[((s * 0.02, 0, 0.42), (s, 0, -0.5)) for s in (-1, 1)], where=lambda x, y, z: z > 0 and y > 0.4 and not is_arm(x, y, z, 1.2))
+body = T.build(NAME, col, {"oil": M["oil"]}, lambda y, a: "oil", YS)
+cuts(body, planes=[((s * 0.02, 0, 0.42), (s, 0, -0.5)) for s in (-1, 1)], where=lambda x, y, z: z > 0 and 0.42 < y < 0.6)
 cuts(body, ys=(0.45, 0.475, 0.5, 0.525, 0.55, 0.575), where=lambda x, y, z: z > 0 and abs(x) < half(y))
-arm_cuts(body, (1.68, 1.95), 1.2)
-paint(body, {k: M[k] for k in ("oil", "oilDark", "sailor", "navy", "bone", "shade", "boot", "bootTop")}, zone)
+paint(body, {k: M[k] for k in ("oil", "sailor", "navy", "shade")}, zone)
+torso_panel(T, "skirt", M["oil"], col, 7, 353, 0.05, 0.2, 0.018, na=24, ny=4, edge=0.1)
+torso_panel(T, "skirtEdge", M["oilDark"], col, 7, 353, 0.04, 0.065, 0.021, na=24, ny=2)
 on = tree(body)
 # la patte, les brandebourgs de corde, le col, l'ourlet des manches
 decal(on, [(-0.012, -0.13), (0.012, -0.13), (0.012, 0.12), (-0.012, 0.12)][::-1], g(0, 0.31, 0.22), (0, -1, 0), M["oilDark"], lift=0.005)
 for k in range(2):
-    y, z = 0.3 + k * 0.08, 0.2 - k * 0.004
-    cp("toggle", sphere(0.016, 8, 5), M["rope"], g(0, y, z), "chest", scale=(2.2, 0.8, 0.8))
+    at_ = T.at(0.285 + k * 0.075, 0, 0.012)
+    cp("toggle", sphere(0.016, 8, 5), M["rope"], at_, "chest", scale=(2.2, 0.8, 0.8))
     for s in (-1, 1):
-        cp("loop", box, M["navy"], g(s * 0.052, y, z - 0.008), "chest", rot=(0, 0, s * 0.25), scale=(0.055, 0.014, 0.014), smooth=False)
+        cp("loop", box, M["navy"], at_ + Vector((s * 0.05, 0.006, 0)), "chest", rot=(0, 0, s * 0.25), scale=(0.055, 0.014, 0.014), smooth=False)
 for s in (-1, 1):
-    cp("collar", plate([(0, 0), (s * 0.12, 0.05), (s * 0.15, -0.035), (s * 0.06, -0.14)], 0.018), M["navy"], g(s * 0.045, 0.59, 0.125), rot=(-0.45, 0, s * 0.5), smooth=False)
-    cp("yoke", sphere(0.105, 12, 7), M["oil"], joint("shoulder", s) + Vector((s * -0.012, 0, 0.018)), scale=(1.1, 0.95, 0.68))
-    h = joint("hand", s)
-    for k in range(3):
-        cp("knuckle", sphere(0.017, 7, 5), M["bone"], h + Vector((s * (0.026 - k * 0.026), -0.012, 0.03)), "hand." + side(s))
-    on_arm("cuff", cyl(0.07, 0.062, 0.045, 12), M["oilDark"], 1.7, s)
-cp("collarBack", rev([(0.1, 0.03), (0.135, 0.0), (0.175, -0.05)], 12, 65, 295), M["navy"], g(0, 0.615, -0.005))
-cp("belt", torus(0.185, 0.024, 20, 5), M["navy"], g(0, 0.215, 0.015), "spine", scale=(1.03, 0.9, 1.2))
-cp("buckle", box, M["gold"], g(0, 0.215, 0.197), "spine", scale=(0.07, 0.02, 0.06), smooth=False)
+    cp("collar", plate([(0, 0), (s * 0.12, 0.05), (s * 0.15, -0.035), (s * 0.06, -0.14)], 0.018), M["navy"], g(s * 0.04, 0.575, 0.118), rot=(-0.45, 0, s * 0.5), smooth=False)
+    arm(s, J, col, {k: M[k] for k in ("oil", "oilDark", "bone")},
+        [(-0.6, 0.052), (-0.2, 0.08), (0.1, 0.087), (0.5, 0.076), (1.0, 0.067), (1.506, 0.06), (1.514, 0.071), (1.75, 0.077), (1.756, 0.03), (2.1, 0.024)],
+        ring_steps(1.51, 1.753, extra=(-0.6, -0.3, -0.1, 0.1, 0.5, 0.85, 1.0, 1.15, 2.1)), lambda t, a: "oil" if t < 1.51 else "oilDark" if t < 1.753 else "bone")
+    hand(s, J, col, M["bone"], k=1.12)
+    leg(s, J, col, {k: M[k] for k in ("oil", "bootTop", "boot")},
+        [(-0.5, 0.072), (0.0, 0.096), (0.5, 0.09), (1.0, 0.075), (1.176, 0.069), (1.184, 0.083), (1.32, 0.082), (1.326, 0.072), (1.8, 0.062), (2.05, 0.056)],
+        ring_steps(1.18, 1.323, extra=(-0.5, -0.2, 0.1, 0.5, 0.85, 1.0, 1.7, 2.05)), lambda t, a: "oil" if t < 1.18 else "bootTop" if t < 1.323 else "boot")
+    shoe(s, J, col, M["boot"], M["bootTop"], k=1.2)
+cp("collarBack", rev([(0.1, 0.03), (0.135, 0.0), (0.175, -0.05)], 12, 65, 295), M["navy"], g(0, 0.6, -0.008))
+torso_panel(T, "belt", M["navy"], col, 0, 360, 0.185, 0.235, 0.022, na=24, ny=3)
+cp("buckle", box, M["gold"], T.at(0.21, 0, 0.026), "spine", scale=(0.07, 0.02, 0.06), smooth=False)
 # la lanterne, à la ceinture, sur la hanche gauche (vue de dos aussi)
-L = g(0.262, 0.27, -0.075)
+L = g(0.242, 0.27, -0.075)
 cp("lampFoot", cyl(0.05, 0.046, 0.022, 8), M["gold"], L + Vector((0, 0, -0.07)), "spine", smooth=False)
 cp("lamp", cyl(0.039, 0.039, 0.1, 8), M["glow"], L + Vector((0, 0, -0.012)), "spine")
 cp("lampCore", sphere(0.023, 8, 6), M["core"], L + Vector((0, 0, -0.012)), "spine", scale=(1.8, 1.8, 1.3))
@@ -65,11 +60,11 @@ cp("lampRing", torus(0.022, 0.006, 10, 4), M["dark"], L + Vector((0, 0, 0.088)),
 for k in range(4):
     a = math.pi / 4 + k * math.pi / 2
     cp("lampBar", box, M["dark"], L + Vector((math.cos(a) * 0.043, math.sin(a) * 0.043, -0.008)), "spine", rot=(0, 0, a), scale=(0.009, 0.009, 0.108), smooth=False)
-cp("lampHook", tube([g(0.2, 0.225, -0.06), g(0.235, 0.3, -0.07), L + Vector((0, 0, 0.1))], 0.0085, 4), M["dark"], bone="spine")
+cp("lampHook", tube([g(0.17, 0.215, -0.05), g(0.215, 0.3, -0.066), L + Vector((0, 0, 0.1))], 0.0085, 4), M["dark"], bone="spine")
 # le phare, peint dans le dos : la tour rayée, sa lampe, ses rayons, la mer
-B, OUT = g(0, 0.445, -0.17), (0, 1, 0.05)
+B, OUT = g(0, 0.41, -0.17), (0, 1, 0.05)
 for s in (-1, 1):
-    decal(on, [(s * 0.012, 0.004), (s * 0.115, 0.034), (s * 0.115, -0.018)][::-s], B + Vector((0, 0, 0.085)), OUT, M["beam"], lift=0.006)
+    decal(on, [(s * 0.012, 0.004), (s * 0.115, 0.034), (s * 0.115, -0.018)][::-s], B + Vector((0, 0, 0.085)), OUT, M["beam"], lift=0.011)
 wide = lambda v: 0.034 - 0.014 * (v + 0.1) / 0.16
 for i in range(5):
     v0, v1 = -0.1 + 0.032 * i, -0.1 + 0.032 * (i + 1)
@@ -106,4 +101,4 @@ spine = [g(0, 0.29, -0.145), g(0, 0.325, -0.27), g(0, 0.31, -0.4), g(0, 0.31, -0
 tail = ribbon("cape", spine, [0.17, 0.2, 0.225, 0.235], [M["oil"], M["navy"]], nu=6, along=2, sway=3, droop=0.18, t=0.016)
 outward(tail, M["oil"], M["navy"], Vector((0, 0.5, 1)))
 
-finish_tenue(chain_bones(spine))
+finish_tenue(chain_bones(spine), ready=True)

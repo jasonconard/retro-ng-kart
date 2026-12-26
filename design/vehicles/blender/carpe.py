@@ -77,8 +77,9 @@ def scales(items):
             da = size / hw * 0.5
             c = bm.verts.new(gv(tuple(skin(z + 0.03, a, 0.012))))
             rim = []
-            for i in range(8):
-                t = math.pi * i / 7
+            n = eco(8, 4)
+            for i in range(n):
+                t = math.pi * i / (n - 1)
                 rim.append(bm.verts.new(gv(tuple(skin(z - math.sin(t) * size * 0.78, a + math.cos(t) * da, 0.012 + 0.022 * math.sin(t))))))
             for u, v in zip(rim, rim[1:]):
                 bm.faces.new((c, u, v))

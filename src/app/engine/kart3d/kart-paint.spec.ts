@@ -138,7 +138,7 @@ describe("un kart peint", () => {
     }))!;
   const drawn = (kart: Kart3d) => {
     const meshes: Mesh[] = [];
-    kart.group.traverse((o) => {
+    kart.group.traverseVisible((o) => {
       const mesh = o as Mesh;
       if (mesh.isMesh && (mesh.material as MeshToonMaterial).visible) {
         meshes.push(mesh);

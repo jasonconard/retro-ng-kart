@@ -111,7 +111,7 @@ export const EN_SUBS: Partial<Record<SettingRow["key"], string>> = {
   viewDistance:
     "How far the island, its scenery and its landmarks are drawn (the island reloads)",
   farModels:
-    "At what distance the scenery switches to its lighter version (the island reloads)",
+    "At what distance the scenery switches to its lighter version; early: simpler drivers too (the island reloads)",
   quality: "Low: smoother on phones and old computers",
   antialias: "Smoothed edges (the island reloads when changed)",
   maxSharpness:

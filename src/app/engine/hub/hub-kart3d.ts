@@ -12,7 +12,7 @@ import {
 import { CRATER_SUN, craterAt, craterTint } from "./hub-crater";
 import { HUB_LIGHT } from "./hub-light";
 import { hubNodes } from "./hub-node-materials";
-import { Kart3d, Kart3dLook } from "../kart3d/kart3d";
+import { Kart3d, Kart3dLook, PilotDetail } from "../kart3d/kart3d";
 import { DriftFx } from "../kart3d/drift-fx";
 import { Racer } from "../models/racer";
 import { shrunkHeight } from "./progression/kart-shrink";
@@ -45,6 +45,12 @@ let lanternGlows: readonly LanternGlow[] = [];
 /** The island's places lit by lanterns (island.json's; none: off) */
 export function setLanternGlows(glows: readonly LanternGlow[]) {
   lanternGlows = glows;
+}
+
+/** Le modèle des pilotes des karts à venir (le profil : hub-profile.ts) */
+let pilotDetail: PilotDetail = "full";
+export function setPilotDetail(detail: PilotDetail) {
+  pilotDetail = detail;
 }
 
 /** 0..1: the lanterns' light at world (x, y) now (the night's share) */
@@ -126,10 +132,16 @@ export class HubKart3d {
     } satisfies KartShade;
   }
 
-  /** Builds the look for this racer (a newer call wins); false: kept the sprite */
-  async show(racer: Racer, look: Kart3dLook): Promise<boolean> {
+  /**
+   * Builds the look for this racer (a newer call wins); false: kept the sprite. `own`:
+   * the player's, always near: never in the far model
+   */
+  async show(racer: Racer, look: Kart3dLook, own = false): Promise<boolean> {
     const id = ++this.building;
-    const kart = await Kart3d.create(look);
+    const kart = await Kart3d.create(
+      look,
+      own && pilotDetail === "mini" ? "eco" : pilotDetail
+    );
     if (id !== this.building || !kart || !racer.design) {
       kart?.dispose();
       return false;

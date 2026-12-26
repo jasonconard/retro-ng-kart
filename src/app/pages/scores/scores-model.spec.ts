@@ -114,7 +114,7 @@ describe("scores' data", () => {
         name: "Loki (toi)",
         isPlayer: true,
         time: "2:37.84",
-        portrait: "assets/img/portraits/loki.png",
+        portrait: "assets/img/portraits/loki.webp",
         delay: 7 * ROW_STEP,
       })
     );

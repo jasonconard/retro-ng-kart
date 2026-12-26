@@ -15,29 +15,33 @@ M = palette(ID, {
     "disc": "#1d1934", "cyan": "#4be9ff", "pink": "#ff5fb4", "gold": "#ffd84a", "sole": "#ff5fb4",
 })
 V, E, J = humanoid(w=1.04, h=1.08, belly=0.92, chest=1.05)
-body = skin_body(NAME, V, E, col, sub=2, decimate=0.38)
+short_neck(V, J, 0.655, 0.066)
+
+# ---- le corps : mince, une longue veste ouverte
+T = Torso([
+    (-0.06, 0.0, 0.06, 0.055, 0.055), (-0.047, 0.0, 0.12, 0.102, 0.112), (0.01, 0.0, 0.153, 0.127, 0.136), (0.09, 0.0, 0.152, 0.127, 0.132),
+    (0.185, 0.004, 0.13, 0.108, 0.108), (0.27, 0.008, 0.142, 0.117, 0.108), (0.38, 0.01, 0.166, 0.129, 0.116), (0.455, 0.004, 0.17, 0.118, 0.116),
+    (0.515, 0.0, 0.142, 0.095, 0.102), (0.56, 0.004, 0.092, 0.074, 0.078), (0.6, 0.01, 0.067, 0.063, 0.065), (0.7, 0.02, 0.062, 0.06, 0.062),
+], J)
+YS = (-0.06, -0.047, -0.015, 0.03, 0.09, 0.14, 0.185, 0.23, 0.28, 0.33, 0.385, 0.43, 0.47, 0.51, 0.55, 0.59, 0.7)
+half = lambda y: 0.044 + 0.13 * (y - 0.14)
 
 
+# ses couleurs
 def zone(x, y, z):
-    arm = y > 0.26 and (abs(x) > 0.185 or (z > 0.13 and abs(x) > 0.04))
-    if arm:
-        return "glove" if z > 0.3 else "coat"
-    if y > 0.58:
+    if y > 0.575:
         return "shirt"
-    if z > 0.34 and y < 0.1:
-        return "sole" if y < -0.045 else "boot"
-    if y < 0.17:
+    if y < 0.14:
         return "trouser"
-    if z > 0 and abs(x) < 0.05 + 0.16 * (y - 0.17):
-        return "shirt"
-    if z > 0 and abs(x) < 0.085 + 0.2 * (y - 0.17):
-        return "lapel"
-    return "coat"
+    return "shirt" if z > 0 and abs(x) < half(y) else "coat"
 
 
-cuts(body, ys=(0.17, 0.58), zs=(0.3, 0.34),
-     planes=[((s * 0.05, 0, 0.17), (s, 0, -0.16)) for s in (-1, 1)] + [((s * 0.085, 0, 0.17), (s, 0, -0.2)) for s in (-1, 1)])
-paint(body, {k: M[k] for k in ("coat", "lapel", "shirt", "trouser", "boot", "glove", "sole")}, zone)
+body = T.build(NAME, col, {"coat": M["coat"]}, lambda y, a: "coat", YS)
+cuts(body, planes=[((s * 0.044, 0, 0.14), (1, 0, -s * 0.13)) for s in (-1, 1)], where=lambda x, y, z: z > 0 and 0.14 < y < 0.56)
+paint(body, {k: M[k] for k in ("coat", "shirt", "trouser")}, zone)
+torso_panel(T, "hem", M["coat"], col, 24, 336, 0.095, 0.17, 0.014, na=22, ny=4, edge=0.1)
+for s in (-1, 1):
+    torso_strip(T, "lapel", M["lapel"], col, [(s * (half(y) + 0.012 + 0.03 * (y > 0.4)), y) for y in (0.12, 0.2, 0.28, 0.36, 0.43, 0.49)], 0.018, 0.012)
 
 cube = lambda bm: bmesh.ops.create_cube(bm, size=1)
 
@@ -49,8 +53,9 @@ def cp(name, build, mat, at, bone="chest", **k):
 
 
 # les trois barres du tee-shirt
-for x, h, m in ((-0.04, 0.05, "cyan"), (0, 0.095, "gold"), (0.04, 0.065, "cyan")):
-    cp("bar", cube, M[m], g(x, 0.3 + h / 2, 0.17), scale=(0.028, 0.016, h), smooth=False)
+for x, h, m in ((-0.034, 0.055, "cyan"), (0, 0.1, "gold"), (0.034, 0.07, "cyan")):
+    n = 3
+    torso_patch(T, "bar", M[m], col, [[(x - 0.012, h * k / n), (x + 0.012, h * k / n), (x + 0.012, h * (k + 1) / n), (x - 0.012, h * (k + 1) / n)] for k in range(n)], 0, 0.29, lift=0.006)
 
 
 # le grand col : deux pans qui montent derrière les joues
@@ -69,24 +74,26 @@ for s in (-1, 1):
     for k in range(3):
         at = Vector((J["shoulder"].x * s, J["shoulder"].y, J["shoulder"].z))
         cp("stud", cube, M["pink"], at + Vector((s * (0.0 + k * 0.026), 0, 0.071 - k * 0.012)), rot=(0, s * 0.5, 0), scale=(0.013, 0.085, 0.012), smooth=False)
-    side = "L" if s > 0 else "R"
-    w = Vector((J["wrist"].x * s, J["wrist"].y, J["wrist"].z))
-    e = Vector((J["elbow"].x * s, J["elbow"].y, J["elbow"].z))
-    for t, r0, m in ((0.24, 0.066, "cyan" if s > 0 else "pink"), (0.4, 0.06, "coat")):
-        o = cp("cuff", cyl(r0, r0 * 1.06, 0.045, 12), M[m], w.lerp(e, t), "forearm." + side)
-        o.rotation_mode = "QUATERNION"
-        o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference((e - w).normalized())
+    neon = "cyan" if s > 0 else "pink"
+    arm(s, J, col, {k: M[k] for k in ("coat", neon, "glove")},
+        [(-0.6, 0.047), (-0.2, 0.069), (0.1, 0.075), (0.5, 0.066), (1.0, 0.06), (1.446, 0.055), (1.454, 0.064), (1.55, 0.068), (1.596, 0.068), (1.604, 0.073), (1.77, 0.073), (1.776, 0.036), (2.1, 0.028)],
+        ring_steps(1.45, 1.6, 1.773, extra=(-0.6, -0.3, -0.1, 0.1, 0.5, 0.85, 1.0, 1.15, 2.1)), lambda t, a: "coat" if t < 1.6 else neon if t < 1.773 else "glove")
+    hand(s, J, col, M["glove"], k=1.05)
+    # le pantalon à bande lumineuse, de grosses baskets
+    leg(s, J, col, {k: M[k] for k in ("trouser", neon, "boot")},
+        [(-0.5, 0.06), (0.0, 0.083), (0.5, 0.077), (1.0, 0.065), (1.426, 0.056), (1.434, 0.07), (1.54, 0.071), (1.8, 0.06), (2.05, 0.058)],
+        ring_steps(1.43, extra=(-0.5, -0.2, 0.1, 0.5, 0.85, 1.0, 1.15, 1.56, 1.8, 2.05)), lambda t, a: "boot" if t > 1.43 else neon if 72 < a < 108 and t > -0.2 else "trouser")
+    shoe(s, J, col, M["boot"], M["sole"], k=1.2, cap=M["shell"])
 
 # ---- la tête : un casque lisse, plus large en haut, une visière noire
 r = 0.185
-HC = g(0, 0.8, 0.025)
-head = mesh_obj("head", lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=r), M["helmet"], col, loc=HC)
+HC = g(0, 0.79, 0.025)
+head = mesh_obj("head", lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=eco(24, 16), v_segments=eco(14, 10), radius=r), M["helmet"], col, loc=HC)
 head["bone"] = "head"
-head.data.materials.append(M["face"])
-for p in head.data.polygons:
-    c = p.center
-    if c.y < -r * 0.4 and -0.075 < c.z < 0.085:
-        p.material_index = 1
+SHAPE = Shape([ball((0, 0, 0), r)], ())
+# la visière noire, bombée, et son reflet
+head_shell("visor", M["face"], HC, col, -76, 76, lambda a: -24 + 8 * (abs(a) / 76) ** 3, lambda a: 29 - 8 * (abs(a) / 76) ** 3, 0.007, na=20, ne=7, fade=0.12)
+head_shell("shine", M["cup"], HC, col, 26, 60, lambda a: 17 - 5 * ((a - 43) / 17) ** 2, lambda a: 23 - 9 * ((a - 43) / 17) ** 2, 0.0095, na=6, ne=3, fade=0.1)
 
 
 def hp(name, build, mat, off, rot=(0, 0, 0), scale=(1, 1, 1), smooth=True):
@@ -98,7 +105,7 @@ def hp(name, build, mat, off, rot=(0, 0, 0), scale=(1, 1, 1), smooth=True):
 def on_face(x, z, out=0.004):
     """Un point du casque, devant, et l'angle qui le suit"""
     y = math.sqrt(max(0, r * r - x * x - z * z))
-    return (x, -y - out, z), (-math.asin(z / r) * 0.8, 0, math.asin(x / r))
+    return (x, -y - out - 0.006, z), (-math.asin(z / r) * 0.8, 0, math.asin(x / r))
 
 
 # les yeux : des pixels, le regard fâché (la rangée du bas ne garde que l'intérieur)
@@ -174,4 +181,4 @@ spine = [g(0, 0.42, -0.15), g(0, 0.32, -0.24), g(0, 0.23, -0.35), g(0, 0.17, -0.
 tail = chain_strip("cape", spine, [0.12, 0.16, 0.17, 0.13], col, [M["coat"], M["lapel"]], nu=6, hem=False)
 outward(tail, M["coat"], M["lapel"], Vector((0, 1, 1)))
 
-finish(NAME, col, body, J, extra=chain_bones(spine))
+finish(NAME, col, body, J, extra=chain_bones(spine), ready=True)

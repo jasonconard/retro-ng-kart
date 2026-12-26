@@ -15,26 +15,25 @@ M = palette(ID, {
     "glow": "#46f0a0", "core": "#d8ffe8", "boot": "#2a2430", "flag": "#d0342c",
 })
 V, E, J = humanoid(w=1.2, h=1.12, belly=0.9, chest=1.12)
-body = skin_body(NAME, V, E, col, sub=2, decimate=0.3)
+short_neck(V, J, 0.7, 0.056)
+
+# ---- le corps : de larges épaules, une taille mince, la redingote ouverte sur les côtes
+T = Torso([
+    (-0.062, 0.0, 0.07, 0.06, 0.06), (-0.05, 0.0, 0.135, 0.112, 0.122), (0.01, 0.0, 0.172, 0.138, 0.15), (0.1, 0.0, 0.17, 0.138, 0.146),
+    (0.2, 0.004, 0.148, 0.12, 0.12), (0.29, 0.008, 0.162, 0.13, 0.122), (0.4, 0.012, 0.195, 0.146, 0.134), (0.475, 0.004, 0.2, 0.136, 0.134),
+    (0.535, 0.0, 0.166, 0.106, 0.118), (0.58, 0.004, 0.106, 0.086, 0.094), (0.625, 0.01, 0.062, 0.06, 0.062), (0.74, 0.02, 0.05, 0.05, 0.052),
+], J, stripe=0.045)
+YS = (-0.062, -0.05, -0.015, 0.035, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.445, 0.49, 0.53, 0.57, 0.61, 0.74)
 
 
-def zone(x, y, z):
-    arm = y > 0.27 and (abs(x) > 0.2 or (z > 0.14 and abs(x) > 0.04))
-    if arm:
-        return "bone" if z > 0.36 else "lapel" if z > 0.3 else "coat"
-    if y > 0.6 and abs(x) < 0.085 and abs(z) < 0.12:
-        return "shade"  # le cou
-    if y < 0.12 and z > 0.27:
-        return "boot"
-    if y > 0.16 and z > 0 and abs(x) < 0.05:
-        return "bone"
-    if y > 0.22 and z > 0 and abs(x) < 0.105:
-        return "lapel"
-    return "coat"
+# ses couleurs
+def zone(y, a):
+    if y > 0.61:
+        return "shade"
+    return "bone" if 0.2 < y < 0.57 and min(a, 360 - a) < T.angle(y, 0.046) else "coat"
 
 
-cuts(body, xs=(-0.105, -0.05, 0.05, 0.105), ys=(0.12, 0.6), zs=(0.3, 0.36), where=lambda x, y, z: z > 0)
-paint(body, {k: M[k] for k in ("coat", "lapel", "bone", "shade", "boot")}, zone)
+body = T.build(NAME, col, {k: M[k] for k in ("coat", "bone", "shade")}, zone, YS)
 
 
 def cp(name, build, mat, at, bone="chest", **k):
@@ -44,15 +43,20 @@ def cp(name, build, mat, at, bone="chest", **k):
 
 
 cube = lambda bm: bmesh.ops.create_cube(bm, size=1)
-# les côtes dans l'ouverture, les boutons, la ceinture et sa boucle
-for k in range(3):
-    cp("rib", cube, M["dark"], g(0, 0.31 + k * 0.055, 0.176 - k * 0.012), scale=(0.075, 0.02, 0.014))
+# les creux entre les côtes, les revers, les boutons, la ceinture et sa boucle
+for k in range(5):
+    y = 0.265 + k * 0.048
+    for s in (-1, 1):
+        torso_patch(T, "rib", M["dark"], col, [[(s * 0.007, -0.004), (s * 0.036, 0.004), (s * 0.034, 0.015), (s * 0.007, 0.009)][::s]], 0, y, lift=0.003)
 for s in (-1, 1):
+    torso_strip(T, "lapel", M["lapel"], col, [(s * 0.062, 0.205), (s * 0.064, 0.28), (s * 0.072, 0.35), (s * 0.086, 0.42), (s * 0.094, 0.48), (s * 0.08, 0.54)], 0.025, 0.012)
     for k in range(3):
-        cp("button", sphere(0.015, 8, 6), M["gold"], g(s * 0.085, 0.27 + k * 0.075, 0.186 - k * 0.012), scale=(1, 0.5, 1))
-cp("belt", torus(0.185, 0.026, 20, 6), M["dark"], g(0, 0.17, 0.015), "spine", scale=(1.02, 0.88, 1.2))
-cp("buckle", cube, M["gold"], g(0, 0.17, 0.192), "spine", scale=(0.07, 0.02, 0.06))
-cp("buckleIn", cube, M["dark"], g(0, 0.17, 0.2), "spine", scale=(0.038, 0.016, 0.03))
+        pad("button", M["gold"], col, T.at(0.265 + k * 0.075, math.degrees(math.atan2(s * 0.112, 0.13)), 0.006), (0.015, 0.012, 0.015), "chest", seg=8)
+torso_panel(T, "belt", M["dark"], col, 0, 360, 0.17, 0.22, 0.012, na=24, ny=4)
+at_ = T.at(0.195, 0, 0.014)
+cp("buckle", soft_box((0.072, 0.016, 0.06), 0.005), M["gold"], at_, "spine")
+cp("buckleIn", cube, M["dark"], at_ + Vector((0, -0.007, 0)), "spine", scale=(0.038, 0.006, 0.03))
+torso_panel(T, "hem", M["coat"], col, 24, 336, 0.075, 0.172, 0.016, na=22, ny=4, edge=0.1)
 # les épaulettes : un plateau d'or, sa frange
 for s in (-1, 1):
     at = Vector((J["shoulder"].x * s, J["shoulder"].y, J["shoulder"].z))
@@ -60,33 +64,29 @@ for s in (-1, 1):
     for k in range(6):
         a = (k / 5 - 0.5) * 2.6 + (0 if s > 0 else math.pi)
         cp("fringe", cyl(0.014, 0.01, 0.06, 5), M["gold"], at + Vector((s * 0.01 + math.cos(a) * 0.088, math.sin(a) * 0.078, 0.015)))
-    # le revers des manches
-    w = Vector((J["wrist"].x * s, J["wrist"].y, J["wrist"].z))
-    e = Vector((J["elbow"].x * s, J["elbow"].y, J["elbow"].z))
-    o = cp("cuff", cyl(0.062, 0.074, 0.05, 12), M["lapel"], w.lerp(e, 0.3), "forearm." + ("L" if s > 0 else "R"))
-    o.rotation_mode = "QUATERNION"
-    o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference((e - w).normalized())
-    # la main d'os : trois doigts marqués
-    h = Vector((J["hand"].x * s, J["hand"].y, J["hand"].z))
-    for k in range(3):
-        cp("knuckle", sphere(0.017, 8, 6), M["bone"], h + Vector((s * (0.026 - k * 0.026), -0.012, 0.03)), "hand." + ("L" if s > 0 else "R"))
+    # les manches à grands revers bordés d'or, les mains d'os, les bottes à rabat
+    arm(s, J, col, {k: M[k] for k in ("coat", "lapel", "gold", "bone")},
+        [(-0.6, 0.05), (-0.2, 0.075), (0.1, 0.08), (0.5, 0.069), (1.0, 0.06), (1.426, 0.055), (1.434, 0.072), (1.48, 0.075), (1.76, 0.079), (1.768, 0.03), (2.1, 0.024)],
+        ring_steps(1.43, 1.48, 1.764, extra=(-0.6, -0.3, -0.1, 0.1, 0.5, 0.85, 1.0, 1.15, 2.1)), lambda t, a: "coat" if t < 1.43 else "gold" if t < 1.48 else "lapel" if t < 1.764 else "bone")
+    hand(s, J, col, M["bone"], k=1.12)
+    leg(s, J, col, {k: M[k] for k in ("coat", "boot", "shade")},
+        [(-0.5, 0.07), (0.0, 0.094), (0.5, 0.086), (1.0, 0.07), (1.216, 0.062), (1.224, 0.082), (1.4, 0.078), (1.406, 0.064), (1.8, 0.056), (2.05, 0.054)],
+        ring_steps(1.22, 1.403, extra=(-0.5, -0.2, 0.1, 0.5, 0.85, 1.0, 1.7, 2.05)), lambda t, a: "coat" if t < 1.22 else "shade" if t < 1.4 else "boot")
+    shoe(s, J, col, M["boot"], M["dark"], k=1.2)
 # le col relevé
-collar = cp("collar", torus(0.115, 0.03, 18, 6), M["coat"], g(0, 0.595, -0.005), scale=(1.1, 0.95, 1.5))
+turned("collar", [(0.088, -0.05), (0.118, -0.045), (0.134, 0.0), (0.146, 0.05), (0.136, 0.054), (0.108, 0.0)], {k: M[k] for k in ("coat", "lapel")}, col, g(0, 0.6, -0.012), "chest",
+       key=lambda i: "coat" if i < 3 else "lapel", seg=18, scale=(1, 0.88, 1))
 
 # ---- la tête : un crâne, large du haut, étroit de la mâchoire
 r = 0.185
-HC = g(0, 0.83, 0.035)
-head = mesh_obj("head", lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=18, v_segments=13, radius=r), M["bone"], col, loc=HC)
-bm = bmesh.new()
-bm.from_mesh(head.data)
-for v in bm.verts:
-    if v.co.z < -0.2 * r:
-        k = min(1, (-0.2 * r - v.co.z) / (0.8 * r))
-        v.co.x *= 1 - 0.34 * k
-        v.co.y *= 1 - 0.16 * k
-bm.to_mesh(head.data)
-bm.free()
-head["bone"] = "head"
+HC = g(0, 0.815, 0.035)
+head, _ = sculpt_head(col, HC, M["bone"], [
+    ball((0, 0.02, 0.045), (0.168, 0.172, 0.15)),
+    ball((0, -0.05, -0.05), (0.108, 0.11, 0.08), 0.05),
+    *both(ball, (0.09, -0.098, -0.034), (0.036, 0.04, 0.024), 0.03),  # les pommettes
+    ball((0, -0.062, -0.12), (0.074, 0.086, 0.042), 0.03),  # la mâchoire
+    *both(ball, (0.06, -0.14, 0.07), (0.056, 0.03, 0.017), 0.025),  # les arcades
+], subs=[*both(ball, (0.068, -0.166, 0.012), (0.049, 0.062, 0.045), 0.012), ball((0, -0.172, -0.046), (0.014, 0.034, 0.021), 0.008)], budget=1100, hidden=lambda x, y, z: z > 0.12)
 
 
 def hp(name, build, mat, off, rot=(0, 0, 0), scale=(1, 1, 1), smooth=True):
@@ -95,17 +95,16 @@ def hp(name, build, mat, off, rot=(0, 0, 0), scale=(1, 1, 1), smooth=True):
     return o
 
 
-for s in (-1, 1):
-    hp("socket", sphere(0.056, 14, 9, fine=True), M["dark"], (s * 0.07, -r * 0.86, 0.012), rot=(0, s * 0.18, s * 0.3), scale=(1.05, 0.4, 1.0))
-    hp("eye", sphere(0.031, 12, 8, fine=True), M["glow"], (s * 0.068, -r * 0.965, 0.008), scale=(1, 0.45, 1.05))
-    hp("core", sphere(0.012, 8, 6), M["core"], (s * 0.062, -r * 1.035, 0.015), scale=(1, 0.5, 1))
-    # (l'arcade, froncée)
-    hp("browbone", sphere(0.045, 10, 7), M["bone"], (s * 0.068, -r * 0.94, 0.06), rot=(0, -s * 0.42, s * 0.25), scale=(1.25, 0.5, 0.38))
-    hp("cheek", sphere(0.036, 9, 7), M["bone"], (s * 0.098, -r * 0.78, -0.055), scale=(1, 0.7, 0.6))
-hp("nose", cyl(0.02, 0.002, 0.04, 3), M["dark"], (0, -r * 0.985, -0.04), rot=(0, 0, math.pi / 2), scale=(1, 0.35, 1))
+for s in (-1, 1):  # au fond des orbites, deux braises vertes sous des arcades froncées
+    hp("socket", sphere(0.052, 14, 9, fine=not ECO), M["dark"], (s * 0.067, -0.1, 0.012), scale=(1.0, 0.62, 0.92))
+    hp("eye", sphere(0.031, 12, 8, fine=not ECO), M["glow"], (s * 0.064, -0.128, 0.008), scale=(1, 0.6, 1.02))
+    hp("core", sphere(0.013, 8, 6), M["core"], (s * 0.058, -0.146, 0.015), scale=(1, 0.5, 1))
+    skin_patch("browbone", [(s * 0.014, 0.056), (s * 0.062, 0.088), (s * 0.118, 0.092)], [(s * 0.018, 0.034), (s * 0.064, 0.06), (s * 0.12, 0.07)], M["bone"], HC, col, lift=0.004, n=7, rows=4, puff=0.013)
+hp("nose", cyl(0.018, 0.003, 0.04, 6), M["dark"], (0, -0.142, -0.046), scale=(1, 0.5, 1))
+skin_patch("mouth", [(-0.06, -0.078), (0, -0.08), (0.06, -0.078)], [(-0.056, -0.112), (0, -0.118), (0.056, -0.112)], M["dark"], HC, col, lift=0.003, n=9, rows=3)
 for k in range(5):
-    hp("tooth", cube, M["bone"], ((k - 2) * 0.021, -r * 0.93 + abs(k - 2) * 0.006, -0.086), scale=(0.018, 0.022, 0.028), smooth=False)
-hp("mouth", cube, M["dark"], (0, -r * 0.88, -0.1), scale=(0.11, 0.03, 0.03))
+    x = (k - 2) * 0.0215
+    hp("tooth", soft_box((0.0185, 0.014, 0.026), 0.003), M["bone"], tuple(on_skin(x, -0.088, 0.006)), rot=(0, 0, x * 5))
 # la barbe : cinq cordages qui tombent sur le torse, noués de rouge
 for k in range(5):
     x = (k - 2) * 0.047
@@ -192,7 +191,7 @@ hp("lampFoot", cyl(0.028, 0.028, 0.012, 6), M["gold"], prow + Vector((0, 0, -0.1
 
 # ---- les basques de la redingote : elles battent au vent
 spine = [g(0, 0.44, -0.16), g(0, 0.33, -0.25), g(0, 0.23, -0.36), g(0, 0.16, -0.48)]
-tail = chain_strip("cape", spine, [0.13, 0.17, 0.19, 0.2], col, [M["coat"], M["lapel"]], nu=6)
+tail = chain_strip("cape", spine, [0.13, 0.17, 0.19, 0.2], col, [M["coat"], M["lapel"]], nu=6, hem=False)
 outward(tail, M["coat"], M["lapel"], Vector((0, 1, 1)))
 
-finish(NAME, col, body, J, extra=chain_bones(spine))
+finish(NAME, col, body, J, extra=chain_bones(spine), ready=True)

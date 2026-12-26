@@ -130,7 +130,8 @@ export class Minimap {
     ctx.fill();
     if (kart.head?.complete && kart.head.naturalWidth > 0) {
       ctx.clip();
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
       ctx.drawImage(kart.head, x - r, y - r, r * 2, r * 2);
     }
     ctx.restore();

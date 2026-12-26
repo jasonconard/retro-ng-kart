@@ -755,6 +755,7 @@ import {
   HubKartLights,
   SPRITE_BACK,
   setLanternGlows,
+  setPilotDetail,
 } from "./hub-kart3d";
 import {
   CAMERA_EDGE_DROP,
@@ -2183,7 +2184,7 @@ export class HubService implements HubDebugHost {
             this.wadeLine = wadeSprite(design.material);
             this.scene?.add(design.obj);
             if (this.look) {
-              kartModel = this.kart3d.show(this.player, this.look);
+              kartModel = this.kart3d.show(this.player, this.look, true);
             }
             resolve();
           },
@@ -2322,7 +2323,7 @@ export class HubService implements HubDebugHost {
     this.look = look;
     this.audio.setPlayerVehicle(look.vehicle);
     if (this.player?.design && this.running) {
-      void this.kart3d.show(this.player, look);
+      void this.kart3d.show(this.player, look, true);
     }
   }
 
@@ -2437,7 +2438,7 @@ export class HubService implements HubDebugHost {
     this.scene.add(design.obj);
     // (its hitbox, so its size, may have changed: built again)
     if (this.look) {
-      void this.kart3d.show(player, this.look);
+      void this.kart3d.show(player, this.look, true);
     }
     if (old && old !== design) {
       old.obj.removeFromParent();
@@ -3385,6 +3386,7 @@ export class HubService implements HubDebugHost {
     const { hubProfile: choice, viewDistance, farModels } = this.settings.value;
     const profile = withDistances(hubProfile(choice), viewDistance, farModels);
     this.profile = profile;
+    setPilotDetail(profile.pilots);
     this.resolution = this.adaptiveResolution(profile);
   }
 

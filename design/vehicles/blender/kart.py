@@ -20,6 +20,8 @@ M = palette("kart", {
     "rubber": "#2a2830",
 }, metals=("steel", "chrome", "engine"))
 parts = []
+# (the far model, build_light_vehicles.py: one plain stripe, no pin line)
+FAR = globals().get("LEVEL") == "-mini"
 
 # ---- the side pods: rounded, tapering to the front; two sport lines rising forward
 K = 0.12  # the lines' rise
@@ -29,7 +31,7 @@ def pod_zone(x, y, z):
     t = y - K * (z + 0.06)
     if 0.248 < t < 0.288:
         return "stripe"
-    if 0.222 < t < 0.236:
+    if 0.222 < t < 0.236 and not FAR:
         return "pin"
     return "paint"
 
@@ -37,7 +39,7 @@ def pod_zone(x, y, z):
 for s in (-1, 1):
     pod = taper_box((s * 0.42, 0.24, -0.06), 0.22, 0.17, 0.84, 0.82, 0.76, M["paint"], col, "pod", bevel=0.035, seg=3, smooth=True)
     planes = []
-    for c in (0.248, 0.288, 0.222, 0.236):
+    for c in (0.248, 0.288) if FAR else (0.248, 0.288, 0.222, 0.236):
         planes.append((gv((0, c + K * 0.06, 0)), Vector(g(0, 1, -K)).normalized()))
     cuts(pod, planes=planes)
     paint(pod, {k: M[k] for k in ("paint", "stripe", "pin")}, pod_zone)
@@ -49,7 +51,7 @@ for s in (-1, 1):
 # ---- the bonnet: lower at the front, two racing stripes and a pin line on top
 def bonnet_zone(x, y, z):
     if y > 0.29 or z > 0.84:
-        if 0.05 < abs(x) < 0.1:
+        if (0 if FAR else 0.05) <= abs(x) < 0.1:
             return "stripe"
         if abs(x) < 0.012:
             return "pin"
@@ -57,7 +59,7 @@ def bonnet_zone(x, y, z):
 
 
 bon = taper_box((0, 0.25, 0.6), 0.62, 0.2, 0.56, 0.56, 0.52, M["paint"], col, "bonnet", bevel=0.04, seg=3, smooth=True)
-cuts(bon, xs=(-0.1, -0.05, -0.012, 0.012, 0.05, 0.1))
+cuts(bon, xs=(-0.1, 0.1) if FAR else (-0.1, -0.05, -0.012, 0.012, 0.05, 0.1))
 paint(bon, {k: M[k] for k in ("paint", "stripe", "pin")}, bonnet_zone)
 parts.append(bon)
 # a little nose bumper in rubber
@@ -92,7 +94,7 @@ parts.append(taper_box((0, 0.18, -0.14), 0.42, 0.06, 0.36, 1, 1, M["seat"], col,
 
 
 def bucket(bm):
-    n, rows = 14, 4
+    n, rows = eco(14, 6, 0.5), eco(4, 2, 0.5)
     vs = []
     for j in range(rows + 1):
         h = j / rows
@@ -116,7 +118,7 @@ so.thickness = 0.04
 so.offset = 0
 sb = sh.modifiers.new("bevel", "BEVEL")
 sb.width = 0.012
-sb.segments = 2
+sb.segments = eco(2, 1)
 apply_all(sh)
 parts.append(sh)
 # quilting lines on the shell's inside
@@ -128,13 +130,14 @@ for k in range(3):
 # ---- the engine: a rounded block, finned cylinder head, red air filter, exhausts
 parts.append(taper_box((0, 0.26, -0.64), 0.3, 0.2, 0.26, 1, 1, M["engine"], col, "block", bevel=0.03, seg=2, smooth=True))
 parts.append(mesh_obj("head", cyl(0.09, 0.1, 0.16, 12), M["engine"], col, loc=gv((0, 0.44, -0.64))))
-for i in range(4):
-    parts.append(mesh_obj("fin", cyl(0.13, 0.13, 0.012, 14), M["steel"], col, loc=gv((0, 0.39 + i * 0.035, -0.64))))
+FINS = eco(4, 3)
+for i in range(FINS):
+    parts.append(mesh_obj("fin", cyl(0.13, 0.13, 0.012, 14), M["steel"], col, loc=gv((0, 0.39 + i * 0.105 / (FINS - 1), -0.64))))
 parts.append(mesh_obj("plug", cyl(0.02, 0.02, 0.06, 6), M["chrome"], col, loc=gv((0, 0.55, -0.64))))
 f = mesh_obj("filter", cyl(0.07, 0.07, 0.14, 12), M["filter"], col, loc=gv((-0.22, 0.32, -0.62)), rot=(0, math.pi / 2, 0))
 fb = f.modifiers.new("bevel", "BEVEL")
 fb.width = 0.015
-fb.segments = 2
+fb.segments = eco(2, 1)
 apply_all(f)
 parts.append(f)
 parts.append(rod("intake", (-0.15, 0.32, -0.62), (-0.08, 0.3, -0.62), 0.03, M["chrome"], col))

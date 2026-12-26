@@ -387,7 +387,8 @@ export function drawRaceMapKarts(
         ctx.fillStyle = "#1d1d2b";
         ctx.fill();
         ctx.clip();
-        ctx.imageSmoothingEnabled = false;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
         ctx.drawImage(head, x - r, y - r, r * 2, r * 2);
         ctx.restore();
       }

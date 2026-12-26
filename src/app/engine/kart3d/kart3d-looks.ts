@@ -117,7 +117,52 @@ export function pilotLook(id: string): PilotLook {
   );
 }
 
-/** The manga portrait of a driver (PixelLab, 128 px) */
+/** The portrait of a driver: a bust of its 3D model (256 px, tenues/vues.py --bustes) */
 export function portraitUrl(id: string): string {
-  return `assets/img/portraits/${id}.png`;
+  return `assets/img/portraits/${id}.webp`;
 }
+
+/**
+ * Les pilotes qui ont aussi un modèle économique (assets/models/<id>-eco.glb, et <id>-tenue-eco.glb ; moitié moins
+ * de triangles : design/vehicles/blender/build_pilots.py), pour les petits appareils
+ */
+export const LIGHT_PILOTS: ReadonlySet<string> = new Set([
+  "capitaine-fantome",
+  "captain-bolt",
+  "chef-pepper",
+  "dark-bald",
+  "dj-neon",
+  "hat-trick",
+  "loki",
+  "luna-star",
+  "ninja-drift",
+  "nonna-nitro",
+  "punk-fox",
+  "rex-rumble",
+  "tooney",
+  "turbo-tina",
+]);
+
+/**
+ * Les véhicules et les roues qui ont leurs modèles légers (<id>-eco.glb, <id>-mini.glb :
+ * design/vehicles/blender/build_light_vehicles.py)
+ */
+export const LIGHT_PARTS: ReadonlySet<string> = new Set([
+  "carotte",
+  "carpe",
+  "drakkar",
+  "kaminari",
+  "kart",
+  "monoplace",
+  "moto-neon",
+  "rover",
+  "tracteur",
+  "traineau",
+  "tsubame",
+  "wheel-classique",
+  "wheel-flancs-blancs",
+  "wheel-pleine",
+  "wheel-rayons",
+  "wheel-slick",
+  "wheel-tout-terrain",
+]);

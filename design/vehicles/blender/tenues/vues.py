@@ -7,6 +7,9 @@ blender --background --factory-startup --python vues.py -- SORTIE.png pilote… 
 … -- --poses SORTIE.png pilote… : la tenue dans les poses de kart3d.ts (arrêté, lancé dans
   un virage, un bras levé, les deux bras levés), de trois quarts et de dos
 … -- --portraits [pilote…] : src/assets/img/outfits/<pilote>.webp (256 px, fond transparent)
+… -- --bustes [pilote…] : src/assets/img/portraits/<pilote>.webp, le pilote sans tenue, en buste
+… -- --tetes [pilote…] : src/assets/players/<pilote>/head.png (128 px), son visage de près,
+  pour la carte et les listes
 """
 import bpy
 import math
@@ -18,7 +21,7 @@ from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODELS = os.path.join(HERE, "..", "..", "models")
-PORTRAITS = os.path.join(HERE, "..", "..", "..", "..", "src", "assets", "img", "outfits")
+IMAGES = os.path.join(HERE, "..", "..", "..", "..", "src", "assets", "img")
 ALL = ["loki", "punk-fox", "turbo-tina", "captain-bolt", "tooney", "ninja-drift", "hat-trick",
        "luna-star", "nonna-nitro", "rex-rumble", "chef-pepper", "dark-bald", "capitaine-fantome", "dj-neon"]
 args = sys.argv[sys.argv.index("--") + 1:]
@@ -62,7 +65,7 @@ def hexa(c):
     return "#" + "".join(f"{round((x * 12.92 if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055) * 255):02x}" for x in c[:3])
 
 
-def show(name, ink=0.006):
+def show(name, ink=0.006, glass=1):
     """Le .glb seul en scène, en deux tons, avec son contour"""
     for o in list(bpy.data.objects):
         if o not in (cam, sun):
@@ -75,7 +78,7 @@ def show(name, ink=0.006):
             b = next(n for n in slot.material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
             c, a = hexa(b.inputs["Base Color"].default_value), b.inputs["Alpha"].default_value
             plain = slot.material.name.split(".")[0]
-            slot.material = toon_glass("v_" + plain + c, c, a) if a < 0.99 else toon("v_" + plain + c, c, metal=bool(re.search("steel|gold|shine", plain)))
+            slot.material = toon_glass("v_" + plain + c, c, a * glass) if a < 0.99 else toon("v_" + plain + c, c, metal=bool(re.search("steel|gold|shine", plain)))
             if re.search("steel|gold|shine", plain) and a > 0.98:  # (la rampe des métaux de kart3d.ts)
                 ramp = next(n for n in slot.material.node_tree.nodes if n.type == "VALTORGB").color_ramp.elements
                 lit = lin(c)
@@ -127,18 +130,48 @@ def save(big, path):
     im.save()
 
 
-if args[0] == "--portraits":
-    os.makedirs(PORTRAITS, exist_ok=True)
+def bust(face=False):
+    """
+    Le cadre d'un buste : (largeur, point visé), du haut de la coiffe jusqu'à la poitrine ;
+    `face` : le visage seul, une coiffe haute ou large coupée
+    """
+    dg = bpy.context.evaluated_depsgraph_get()
+    rig = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+    neck = (rig.matrix_world @ rig.pose.bones["head"].matrix).translation
+    top, wide = neck.z, 0
+    for o in bpy.data.objects:
+        if o.type == "MESH" and not o.name.startswith("Icosphere"):
+            e = o.evaluated_get(dg)
+            for v in e.data.vertices:
+                q = e.matrix_world @ v.co
+                if q.z > neck.z + 0.05 and q.y < 0.3:
+                    top, wide = max(top, q.z), max(wide, abs(q.x))
+    low = neck.z - 0.11
+    size = max(top - low, wide * 2) * 1.1
+    if face:
+        low, size = neck.z - 0.05, min(size, 0.58)
+    return size, (0, neck.y, low + size / 2)
+
+
+if args[0] in ("--portraits", "--bustes", "--tetes"):
+    N = 128 if args[0] == "--tetes" else 256
+    folder = os.path.join(IMAGES, "outfits" if args[0] == "--portraits" else "portraits")
+    os.makedirs(folder, exist_ok=True)
     for pid in args[1:] or ALL:
-        show(pid + "-tenue", 0.007)
-        a = shoot(-24, 7, 512, 512, 1.5, (0.0, 0, 0.64))
+        if args[0] == "--portraits":
+            show(pid + "-tenue", 0.007)
+            a = shoot(-24, 7, 512, 512, 1.5, (0.0, 0, 0.64))
+        else:
+            show(pid, 0.009 if N == 128 else 0.005, 0.35)  # (le verre plus clair : on voit le visage de Luna)
+            size, look = bust(N == 128)
+            a = shoot(-24, 5, 512, 512, size, look)
         a[..., :3] *= a[..., 3:4]
-        a = a.reshape(256, 2, 256, 2, 4).mean(axis=(1, 3))
+        a = a.reshape(N, 512 // N, N, 512 // N, 4).mean(axis=(1, 3))
         a[..., :3] /= np.maximum(a[..., 3:4], 1e-4)
-        im = bpy.data.images.new("p", 256, 256, alpha=True)
+        im = bpy.data.images.new("p", N, N, alpha=True)
         im.pixels.foreach_set(np.clip(a, 0, 1).astype(np.float32).ravel())
-        im.file_format = "WEBP"
-        im.filepath_raw = os.path.join(PORTRAITS, pid + ".webp")
+        im.file_format = "PNG" if N == 128 else "WEBP"
+        im.filepath_raw = os.path.join(IMAGES, "..", "players", pid, "head.png") if N == 128 else os.path.join(folder, pid + ".webp")
         im.save(quality=82)
         print(pid, os.path.getsize(im.filepath_raw) // 1024, "Ko")
 elif args[0] == "--poses":

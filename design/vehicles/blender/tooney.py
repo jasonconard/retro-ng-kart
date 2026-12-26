@@ -1,114 +1,79 @@
 """
-Tooney (light gabarit): a cream bunny, white belly, cartoon gloves, a red knitted
-scarf whose tail flies back, aviator goggles on the brow, long floppy ears.
-Run in Blender after pilot_kit.py: exec(open(KIT).read()); exec(open(THIS).read())
+Tooney (light gabarit): a cream bunny, white belly, cartoon gloves, a red knitted scarf whose
+tail flies back, aviator goggles on the brow, big brown eyes, buck teeth, long floppy ears.
 """
 import math
 from mathutils import Vector
 
 ID, NAME = "tooney", "Tooney"
 col = fresh(NAME)
-
 M = palette(ID, {
-    "fur": "#f2dcb4", "belly": "#fffaf0", "glove": "#ffffff", "pink": "#f4a2b8", "cheek": "#f7b6c4",
+    "fur": "#f4dfb6", "belly": "#fffaf0", "glove": "#ffffff", "pink": "#f4a2b8", "cheek": "#f7aebf",
     "knit": "#d8352a", "stripe": "#f6d36a", "leather": "#7a4a26", "steel": "#b7c0ca", "glass": "#6cc8ec",
-    "eye": "#1c1420", "white": "#ffffff", "nose": "#e2849e",
+    "eye": "#1c1420", "white": "#ffffff", "nose": "#e8788f", "mouth": "#a8303c", "iris": "#7a4524",
 })
+M["skin"] = M["fur"]
+J = {
+    "spine0": g(0, 0.1, 0), "spine1": g(0, 0.3, 0), "chest1": g(0, 0.44, 0.01),
+    "head0": g(0, 0.46, 0.02), "head1": g(0, 0.8, 0.02),
+    "shoulder": g(0.15, 0.355, 0.01), "elbow": g(0.19, 0.27, 0.13), "wrist": g(0.12, 0.29, 0.24), "hand": g(0.095, 0.3, 0.34),
+    "hip": g(0.085, 0.07, 0.05), "knee": g(0.095, 0.08, 0.2), "ankle": g(0.1, 0.02, 0.29), "toe": g(0.105, -0.02, 0.47),
+}
 
 # ---- the body: a pear of fur, round thighs, long rabbit feet, gloved hands
-V = {
-    "pelvis": (g(0, 0.07, -0.01), 0.14, 0.12),
-    "belly": (g(0, 0.19, 0.02), 0.185, 0.17),
-    "chest": (g(0, 0.31, 0.01), 0.15, 0.13),
-    "neck": (g(0, 0.42, 0.02), 0.075, 0.07),
-    "neck2": (g(0, 0.47, 0.02), 0.07, 0.065),
-}
-E = [("pelvis", "belly"), ("belly", "chest"), ("chest", "neck"), ("neck", "neck2")]
-for s, n in ((-1, "R"), (1, "L")):
-    V.update({
-        "hip" + n: (g(s * 0.085, 0.07, 0.05), 0.085, 0.085),
-        "knee" + n: (g(s * 0.095, 0.08, 0.2), 0.065, 0.065),
-        "ankle" + n: (g(s * 0.1, 0.02, 0.29), 0.05, 0.05),
-        "heel" + n: (g(s * 0.1, -0.02, 0.29), 0.06, 0.045),
-        "toe" + n: (g(s * 0.105, -0.02, 0.47), 0.06, 0.035),
-        "clav" + n: (g(s * 0.08, 0.37, 0.0), 0.09, 0.08),
-        "shoulder" + n: (g(s * 0.15, 0.355, 0.01), 0.05, 0.05),
-        "elbow" + n: (g(s * 0.19, 0.27, 0.13), 0.04, 0.04),
-        "wrist" + n: (g(s * 0.12, 0.29, 0.24), 0.034, 0.034),
-        "hand" + n: (g(s * 0.1, 0.3, 0.29), 0.058, 0.048),
-        "fing" + n: (g(s * 0.095, 0.3, 0.34), 0.048, 0.038),
-        "thumb" + n: (g(s * 0.06, 0.33, 0.29), 0.02, 0.02),
-    })
-    E += [("pelvis", "hip" + n), ("hip" + n, "knee" + n), ("knee" + n, "ankle" + n), ("ankle" + n, "heel" + n), ("heel" + n, "toe" + n),
-          ("chest", "clav" + n), ("clav" + n, "shoulder" + n), ("shoulder" + n, "elbow" + n), ("elbow" + n, "wrist" + n),
-          ("wrist" + n, "hand" + n), ("hand" + n, "fing" + n), ("hand" + n, "thumb" + n)]
-body = skin_body(NAME, V, E, col, sub=2, decimate=0.4)
+T = Torso([
+    (-0.052, 0.0, 0.05, 0.05, 0.05), (-0.04, 0.0, 0.11, 0.094, 0.106), (0.005, 0.0, 0.144, 0.122, 0.132), (0.07, 0.0, 0.153, 0.134, 0.137),
+    (0.15, 0.006, 0.15, 0.141, 0.124), (0.23, 0.01, 0.14, 0.128, 0.113), (0.3, 0.006, 0.133, 0.11, 0.108), (0.345, 0.0, 0.122, 0.093, 0.1),
+    (0.385, 0.0, 0.093, 0.079, 0.085), (0.425, 0.01, 0.07, 0.066, 0.068), (0.5, 0.02, 0.064, 0.062, 0.064),
+], J)
+YS = (-0.052, -0.04, -0.01, 0.03, 0.075, 0.12, 0.165, 0.21, 0.255, 0.295, 0.335, 0.37, 0.4, 0.43, 0.5)
 
-
-def zone(x, y, z):
-    if y > 0.2 and (abs(x) > 0.15 or z > 0.1):  # arms
-        return "glove" if z > 0.22 else "fur"
-    if y < 0.1 and z > 0.38:  # toes
-        return "belly"
-    if z > 0.06 and 0.1 < y < 0.38 and abs(x) < 0.11:  # the belly patch
-        return "belly"
-    return "fur"
-
-
-paint(body, {k: M[k] for k in ("fur", "belly", "glove")}, zone)
-# glove cuffs, the pompom tail
+# its colours: the white belly
+body = T.build(NAME, col, {"fur": M["fur"]}, lambda y, a: "fur", YS)
+oval_ = lambda a: math.sqrt(max(0.0, 1 - (a / 45) ** 2))
+torso_panel(T, "belly", M["belly"], col, -45, 45, lambda a: 0.19 - 0.02 - 0.12 * oval_(a), lambda a: 0.19 + 0.02 + 0.13 * oval_(a), 0.007, na=10, ny=6, edge=0.08)
 for s in (-1, 1):
-    c = mesh_obj("cuff", torus(0.04, 0.014, 14, 6), M["glove"], col, loc=g(s * 0.125, 0.29, 0.235), rot=(math.radians(80), 0, s * 0.5))
-    c["bone"] = "forearm." + ("L" if s > 0 else "R")
+    arm(s, J, col, {k: M[k] for k in ("fur", "glove")},
+        [(-0.6, 0.038), (-0.2, 0.053), (0.1, 0.057), (0.5, 0.05), (1.0, 0.045), (1.616, 0.04), (1.624, 0.053), (1.7, 0.056), (1.8, 0.052), (1.806, 0.036), (2.1, 0.027)],
+        ring_steps(1.62, 1.803, extra=(-0.6, -0.3, -0.1, 0.1, 0.5, 0.85, 1.0, 1.15, 1.71, 2.1)), lambda t, a: "fur" if t < 1.62 else "glove")
+    hand(s, J, col, M["glove"], k=1.0)
+    leg(s, J, col, {"fur": M["fur"]}, [(-0.5, 0.062), (0.0, 0.086), (0.5, 0.083), (1.0, 0.067), (1.5, 0.055), (2.05, 0.05)], (-0.5, -0.2, 0.1, 0.5, 0.8, 1.0, 1.2, 1.55, 2.05), lambda t, a: "fur")
+    shoe(s, J, col, M["fur"], M["belly"], k=1.0, toe=1.25, cap=M["belly"])
 mesh_obj("tail", sphere(0.07, 10, 8), M["belly"], col, loc=g(0, 0.12, -0.17))["bone"] = "spine"
 
-# ---- the head: big and round, a muzzle, a pink nose, buck teeth, big eyes
-HC = g(0, 0.62, 0.02)
-head = mesh_obj("head", sphere(0.2, 24, 16), M["fur"], col, loc=HC)
-bm = bmesh.new()
-bm.from_mesh(head.data)
-for v in bm.verts:
-    x, y, z = v.co
-    v.co.z *= 0.94
-    if y > 0:
-        v.co.y *= 0.9
-    if z < 0:
-        v.co.x *= 1 + 0.08 * (-z / 0.2)  # chubby cheeks
-bm.to_mesh(head.data)
-bm.free()
-head["bone"] = "head"
-parts = [head]
-
-
-def hp(name, build, mat, off, rot=(0, 0, 0), scale=(1, 1, 1)):
-    o = mesh_obj(name, build, mat, col, loc=HC + Vector(off), rot=rot, scale=scale)
-    o["bone"] = "head"
-    parts.append(o)
-    return o
-
-
+# ---- the head: big and round, chubby cheeks, a muzzle
+HC = g(0, 0.612, 0.02)
+head, hp = sculpt_head(col, HC, M["fur"], [
+    ball((0, 0.012, 0.025), (0.17, 0.166, 0.16)),
+    ball((0, -0.012, -0.058), (0.172, 0.152, 0.11), 0.07),
+    *both(ball, (0.032, -0.155, -0.062), (0.042, 0.036, 0.032), 0.025),
+    ball((0, -0.14, -0.105), (0.036, 0.034, 0.024), 0.03),
+], subs=both(ball, (0.068, -0.172, 0.028), (0.046, 0.03, 0.054), 0.02), budget=1000)
 for s in (-1, 1):
-    hp("muzzle", sphere(0.06, 12, 8), M["belly"], (s * 0.045, -0.165, -0.06), scale=(1, 0.75, 0.8))
-    hp("cheek", sphere(0.03, 10, 6), M["cheek"], (s * 0.115, -0.145, -0.04), scale=(1, 0.35, 0.7))
-    hp("eyeW", sphere(0.05, 14, 10), M["white"], (s * 0.07, -0.168, 0.035), rot=(0, 0, s * 0.1), scale=(0.75, 0.4, 1.05))
-    hp("eyeP", sphere(0.034, 12, 8), M["eye"], (s * 0.066, -0.184, 0.028), scale=(0.72, 0.3, 1.0))
-    hp("eyeH", sphere(0.01, 8, 6), M["white"], (s * 0.056, -0.194, 0.05), scale=(1, 0.3, 1))
-    # buck teeth: two flat plates hanging under the muzzle, facing forward
-    tooth = hp("tooth", lambda bm: bmesh.ops.create_cube(bm, size=1), M["white"], (s * 0.0125, -0.192, -0.112), rot=(0.12, 0, 0), scale=(0.022, 0.012, 0.032))
-    tooth.data.polygons.foreach_set("use_smooth", [False] * len(tooth.data.polygons))
-hp("nose", sphere(0.022, 10, 8), M["nose"], (0, -0.205, -0.03), scale=(1.2, 0.8, 0.85))
+    eye(s, (0.068, -0.122, 0.028), 0.054, (0.88, 0.8, 1.12), HC, col, M, M["iris"], open_=(0.92, 0.88, 0.8), yaw=0.32,
+        look=(-0.1, 0.0), size=0.66, pupil=0.58, lash=0.12, glint=0.22, tip=0.08, soft=True)
+    skin_disc("muzzle", s * 0.03, -0.062, 0.044, 0.036, M["belly"], HC, col, lift=0.0055)
+    skin_disc("cheek", s * 0.118, -0.05, 0.024, 0.015, M["cheek"], HC, col)
+skin_disc("chin", 0, -0.092, 0.042, 0.032, M["belly"], HC, col, lift=0.0045)
+skin_patch("mouth", [(-0.036, -0.082), (0, -0.088), (0.036, -0.082)], [(-0.024, -0.105), (0, -0.117), (0.024, -0.105)], M["mouth"], HC, col, lift=0.0075, n=9, rows=4)
+skin_line([(-0.05, -0.074), (-0.026, -0.09), (0, -0.076), (0.026, -0.09), (0.05, -0.074)], M["eye"], HC, col, w=0.0042, lift=0.009, n=13, name="smile")
+hp("nose", sphere(0.021, 10, 8), M["nose"], (0, on_skin(0, -0.038, 0).y - 0.002, -0.036), scale=(1.25, 0.75, 0.8))
+for s in (-1, 1):  # the buck teeth
+    hp("tooth", soft_box((0.0185, 0.012, 0.028), 0.003), M["white"], (s * 0.0098, on_skin(0, -0.092, 0).y - 0.008, -0.1), rot=(0.12, 0, 0))
 # goggles on the brow: a leather strap, two steel rims, blue lenses
-# the strap runs through the goggles' centres (hidden behind them), lower at the back
-hp("strap", torus(0.208, 0.014, 28, 6), M["leather"], (0, 0.0, 0.04), rot=(-0.41, 0, 0), scale=(1.0, 0.94, 1))
+low = lambda a: 17 + 19 * math.cos(math.radians(a))
+head_shell("strap", M["leather"], HC, col, 0, 360, lambda a: low(a) - 4, lambda a: low(a) + 5, 0.012, na=30, ne=3, fade=0.25)
 for s in (-1, 1):
-    d = Vector((s * 0.32, -0.75, 0.58)).normalized()
+    d = Vector((s * 0.36, -0.75, 0.6)).normalized()
     q = Vector((0, 0, 1)).rotation_difference(d)
-    rim = hp("rim", cyl(0.055, 0.05, 0.05, 14), M["steel"], tuple(d * 0.205))
-    rim.rotation_mode = "QUATERNION"
-    rim.rotation_quaternion = q
-    lens = hp("lens", cyl(0.046, 0.046, 0.012, 14), M["glass"], tuple(d * 0.232))
-    lens.rotation_mode = "QUATERNION"
-    lens.rotation_quaternion = q
+    at_ = Vector(SHAPE.radial([tuple(d)])[0])
+    for name, prof, m, up in (("rim", [(0.05, -0.022), (0.056, -0.004), (0.056, 0.022), (0.046, 0.026), (0.044, 0.016)], "steel", 0.006), ("lens", [(0.046, 0.016), (0.03, 0.024), (0.0, 0.027)], "glass", 0.006)):
+        o = turned(name, prof, M[m], col, HC + at_ + d * up, "head", seg=18)
+        o.rotation_mode = "QUATERNION"
+        o.rotation_quaternion = q
+    o = hp("glint", cyl(0.01, 0.01, 0.003, 6), M["white"], tuple(at_ + d * 0.031 + Vector((-0.012, 0, 0.006))))
+    o.rotation_mode = "QUATERNION"
+    o.rotation_quaternion = q
 
 # ---- the ears: long, flat, pink inside, a little bent back; each on its bone
 for s, n in ((-1, "R"), (1, "L")):
@@ -118,36 +83,17 @@ for s, n in ((-1, "R"), (1, "L")):
         e["bone"] = "ear." + n
 
 # ---- the scarf: a knitted ring around the neck, its tail flying back
-mesh_obj("scarf", torus(0.095, 0.042, 20, 8), M["knit"], col, loc=g(0, 0.44, 0.01), scale=(1, 0.95, 1))["bone"] = "chest"
+mesh_obj("scarf", torus(0.088, 0.04, 20, 8), M["knit"], col, loc=g(0, 0.44, 0.01), scale=(1, 0.95, 1))["bone"] = "chest"
 mesh_obj("knot", sphere(0.045, 10, 8), M["knit"], col, loc=g(0.07, 0.42, 0.09))["bone"] = "chest"
 tail = chain_strip("scarfTail", [g(0.06, 0.43, -0.09), g(0.08, 0.42, -0.2), g(0.1, 0.43, -0.32), g(0.11, 0.45, -0.44)],
-                   [0.06, 0.058, 0.055, 0.05], col, mats=[M["knit"]], nu=4, thick=0.02)
+                   [0.06, 0.058, 0.055, 0.05], col, mats=[M["knit"]], nu=4, thick=0.02, hem=False)
 tail.data.materials.append(M["stripe"])
 for p in tail.data.polygons:  # yellow knitted stripes across the tail
     p.material_index = 1 if int((-p.center.y + 0.09) / 0.07) % 2 else 0
-print("body", tris(body), "parts", len(col.objects))
 
-# ---- the skeleton, the weights, one mesh
-J = {
-    "spine0": g(0, 0.1, 0), "spine1": g(0, 0.3, 0), "chest1": g(0, 0.44, 0.01),
-    "head0": g(0, 0.46, 0.02), "head1": g(0, 0.8, 0.02),
-    "shoulder": g(0.15, 0.355, 0.01), "elbow": g(0.19, 0.27, 0.13), "wrist": g(0.12, 0.29, 0.24), "hand": g(0.095, 0.3, 0.34),
-    "hip": g(0.085, 0.07, 0.05), "knee": g(0.095, 0.08, 0.2), "ankle": g(0.1, 0.02, 0.29), "toe": g(0.105, -0.02, 0.47),
-}
-bones = standard_bones(J)
+ears = []
 for s, n in ((-1, "R"), (1, "L")):
     b0 = HC + Vector((s * 0.08, 0.02, 0.13))
-    bones.append(("ear." + n, b0, b0 + Vector((s * 0.06, 0.04, 0.36)), "head", False))
+    ears.append(("ear." + n, b0, b0 + Vector((s * 0.06, 0.04, 0.36)), "head", False))
 spine = [g(0.06, 0.43, -0.09), g(0.08, 0.42, -0.2), g(0.1, 0.43, -0.32), g(0.11, 0.45, -0.44)]
-for k in range(3):
-    bones.append((f"cape_{k + 1}", spine[k], spine[k + 1], "chest" if k == 0 else f"cape_{k}", k > 0))
-rig = build_rig(NAME + "_rig", bones, col)
-auto = [b[0] for b in bones if not b[0].startswith(("cape_", "ear."))]
-skin_to(body, rig, auto)
-rigids = [o for o in col.objects if o.type == "MESH" and "bone" in o]
-for o in rigids:
-    apply_all(o)
-    rigid(o, o["bone"])
-join_into(rigids + [tail], body)
-body.name = body.data.name = NAME
-print("tris", tris(body), "unweighted", sum(1 for v in body.data.vertices if not any(x.weight > 1e-3 for x in v.groups)))
+finish(NAME, col, body, J, extra=ears + chain_bones(spine), ready=True)

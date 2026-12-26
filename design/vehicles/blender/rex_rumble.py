@@ -1,8 +1,8 @@
 """
-Rex Rumble (heavy): a green dinosaur in an orange racing suit with white bands,
-green clawed hands, dark boots, a pale throat; a long snout full of teeth, big
-eyes, brow ridges; a full orange helmet striped white, a dark peak jutting out over
-the eyes; a thick tail out behind the seat, curling to the side (it sways).
+Rex Rumble (heavy): a green dinosaur in an orange racing suit with white shoulders and stripes,
+clawed hands, dark boots, a pale throat; a long snout full of teeth, small fierce eyes under
+heavy brows; a full orange helmet striped white, a dark peak jutting out over the eyes; a thick
+tail out behind the seat, curling to the side (it sways).
 """
 import math
 from mathutils import Vector
@@ -10,87 +10,103 @@ from mathutils import Vector
 ID, NAME = "rex-rumble", "RexRumble"
 col = fresh(NAME)
 M = palette(ID, {
-    "suit": "#f07a1a", "white": "#fff6ec", "scales": "#5a9a34", "belly": "#d8d890", "boot": "#2a2830",
-    "helmet": "#f07a1a", "green": "#4aa830", "visor": "#3a4a5a", "tooth": "#fbfaf2", "eye": "#1c1420",
-    "nostril": "#1e2a14", "ridge": "#2e5a1a",
+    "suit": "#f07a1a", "white": "#fff6ec", "scales": "#5fae36", "belly": "#d8d890", "boot": "#34323c",
+    "helmet": "#f07a1a", "visor": "#3a4a5a", "tooth": "#fbfaf2", "eye": "#1c1420", "mouth": "#4a1c1e",
+    "nostril": "#1e2a14", "ridge": "#2f6e22", "iris": "#6a4a12",
 })
 M["skin"] = M["scales"]
 V, E, J = humanoid(w=1.22, h=1.08, belly=1.12, chest=1.08)
-body = skin_body(NAME, V, E, col, sub=2, decimate=0.4)
+short_neck(V, J, 0.69, 0.1)
 
+# ---- the body: heavy, a round belly
+T = Torso([
+    (-0.062, 0.0, 0.075, 0.068, 0.068), (-0.048, 0.0, 0.148, 0.125, 0.135), (0.01, 0.0, 0.188, 0.155, 0.162), (0.095, 0.0, 0.192, 0.168, 0.16),
+    (0.2, 0.006, 0.19, 0.178, 0.142), (0.3, 0.01, 0.19, 0.17, 0.136), (0.4, 0.01, 0.196, 0.155, 0.138), (0.47, 0.004, 0.196, 0.14, 0.134),
+    (0.53, 0.0, 0.164, 0.112, 0.118), (0.575, 0.004, 0.124, 0.1, 0.104), (0.62, 0.01, 0.104, 0.098, 0.102), (0.74, 0.02, 0.1, 0.096, 0.1),
+], J)
+YS = (-0.062, -0.048, -0.015, 0.035, 0.095, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.445, 0.49, 0.53, 0.57, 0.61, 0.74)
 
-def zone(x, y, z):
-    arm = y > 0.27 and (abs(x) > 0.215 or (z > 0.14 and abs(x) > 0.04 and (z > 0.28 or abs(x) > 0.08)))
-    if arm:
-        if z > 0.33:
-            return "scales"  # bare clawed hands
-        if z > 0.3:
-            return "white"
-        return "suit"
-    if y > 0.62:
-        return "belly" if z > 0.02 else "scales"
-    if y < 0.07 and z > 0.38:
-        return "boot"
-    if 0.17 < y < 0.22:
-        return "white"  # the belt band
-    if y > 0.22 and 0.035 < abs(x) < 0.07 and z > 0:
-        return "white"  # two white stripes down the front
-    return "suit"
-
-
-cuts(body, xs=(-0.07, -0.035, 0.035, 0.07), ys=(0.07, 0.17, 0.22, 0.62), zs=(0.02, 0.3, 0.33))
-paint(body, {k: M[k] for k in ("suit", "white", "scales", "belly", "boot")}, zone)
-# claws on the hands: out of the fist, along the hand's own direction
+# its colours
+body = T.build(NAME, col, {k: M[k] for k in ("suit", "scales", "belly")}, lambda y, a: "suit" if y < 0.6 else "belly" if a < 70 or a > 290 else "scales", YS)
 for s in (-1, 1):
-    w_ = Vector((J["wrist"].x * s, J["wrist"].y, J["wrist"].z))
-    h = Vector((J["hand"].x * s, J["hand"].y, J["hand"].z))
-    d = (h - w_).normalized()
-    side = d.cross(Vector((0, 0, 1))).normalized()
-    for i in range(3):
-        c = mesh_obj("claw", cyl(0.012, 0.0, 0.042, 5), M["tooth"], col, loc=h + d * 0.028 + side * ((i - 1) * 0.022) + Vector((0, 0, 0.008)))
-        c.rotation_mode = "QUATERNION"
-        c.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(d)
-        c["bone"] = "hand." + ("L" if s > 0 else "R")
+    torso_strip(T, "stripe", M["white"], col, [(s * 0.034, y) for y in (0.2, 0.28, 0.36, 0.44, 0.5, 0.545)], 0.014, 0.005)
+torso_strip(T, "zip", M["visor"], col, [(0, y) for y in (0.2, 0.28, 0.36, 0.44, 0.5, 0.56)], 0.006, 0.005)
+torso_panel(T, "belt", M["white"], col, 0, 360, 0.155, 0.205, 0.01, na=26, ny=4)
+mesh_obj("buckle", soft_box((0.066, 0.016, 0.044), 0.005), M["visor"], col, loc=T.at(0.18, 0, 0.012))["bone"] = "spine"
+turned("collar", [(0.115, -0.04), (0.136, -0.035), (0.13, 0.012), (0.122, 0.018), (0.108, 0.0)], M["suit"], col, g(0, 0.595, 0.008), "chest", seg=20)
+for s in (-1, 1):
+    arm(s, J, col, {k: M[k] for k in ("suit", "white", "scales")},
+        [(-0.6, 0.055), (-0.2, 0.084), (0.1, 0.09), (0.5, 0.079), (1.0, 0.07), (1.6, 0.06), (1.75, 0.062), (1.756, 0.048), (1.9, 0.042), (2.1, 0.034)],
+        ring_steps(0.32, 1.6, 1.753, extra=(-0.6, -0.3, -0.1, 0.1, 0.6, 0.85, 1.0, 1.15, 1.4, 1.9, 2.1)),
+        lambda t, a: "white" if 1.6 < t < 1.753 or (t < 0.32 and (a < 72 or a > 288)) else "suit" if t < 1.6 else "scales")
+    hand(s, J, col, M["scales"], k=1.18, tips=M["tooth"])
+    leg(s, J, col, {k: M[k] for k in ("suit", "white", "boot")},
+        [(-0.5, 0.072), (0.0, 0.097), (0.5, 0.09), (1.0, 0.076), (1.196, 0.069), (1.204, 0.081), (1.32, 0.08), (1.326, 0.074), (1.8, 0.064), (2.05, 0.06)],
+        ring_steps(1.2, 1.323, extra=(-0.5, -0.2, 0.1, 0.5, 0.85, 1.0, 1.7, 2.05)), lambda t, a: "suit" if t < 1.2 else "white" if t < 1.323 else "boot")
+    shoe(s, J, col, M["boot"], M["white"], k=1.25)
 
 # the tail, behind the seat, curling to the left
 spine = [g(0, 0.14, -0.08), g(-0.04, 0.12, -0.3), g(-0.18, 0.14, -0.46), g(-0.36, 0.2, -0.5)]  # from inside the hips
 tail = chain_tube("tail", spine, [0.12, 0.09, 0.06, 0.02], col, [M["scales"]])
 
-# ---- the head: a dino face, a long snout with teeth, the helmet
-r = 0.19
-HC = g(0, 0.84, 0.02)
-head, hp = human_head(col, HC, r, M["scales"])
-# a thick scaly neck down into the collar
-mesh_obj("neck", cyl(0.1, 0.12, 0.2, 14), M["scales"], col, loc=g(0, 0.66, 0.02))["bone"] = "head"
-toon_face(hp, r, M, None, eye=1.15, nose=0, ears=False)
-for s in (-1, 1):  # brow ridges
-    hp("ridge", sphere(0.05, 12, 6), M["ridge"], (s * 0.072, -r * 0.84, 0.09), rot=(0, s * -0.3, 0), scale=(1.5, 0.65, 0.5))
-# the snout: upper jaw and a lighter lower jaw, nostrils, a row of teeth
-hp("snout", sphere(0.1, 16, 10), M["scales"], (0, -r * 1.12, -0.045), scale=(0.95, 1.45, 0.62))
-hp("jaw", sphere(0.09, 14, 8), M["belly"], (0, -r * 1.05, -0.1), scale=(0.9, 1.4, 0.45))
+# ---- the head: a long snout full of teeth
+r = 0.185
+HC = g(0, 0.8, 0.02)
+JAW = -0.034, 0.17  # the mouth: z = JAW[0] + JAW[1] * y, a grin rising towards the cheeks
+head, hp = sculpt_head(col, HC, M["scales"], [
+    ball((0, 0.02, 0.04), (0.152, 0.158, 0.138)),
+    ball((0, 0.0, -0.06), (0.128, 0.128, 0.1), 0.05),
+    stick((0, -0.12, -0.028), (0, -0.236, -0.04), 0.086, 0.064, 0.045),
+    ball((0, -0.15, -0.098), (0.08, 0.126, 0.042), 0.025),
+    *both(ball, (0.03, -0.278, 0.0), (0.02, 0.022, 0.018), 0.02),
+    *both(ball, (0.074, -0.112, 0.074), (0.052, 0.046, 0.026), 0.03),
+], subs=both(ball, (0.08, -0.152, 0.036), (0.04, 0.03, 0.036), 0.016), budget=1300, hidden=lambda x, y, z: z > 0.125 or (y > 0.06 and z > -0.03))
+cuts(head, planes=[((0, 0, JAW[0] + d), (0, -JAW[1], 1)) for d in (0, -0.013)], where=lambda x, y, z: z > 0.02 and y < 0.0)
+cuts(head, zs=(0.02, 0.085), where=lambda x, y, z: y < -0.03)
+shaped_normals(head, SHAPE)
+for m in ("belly", "mouth"):
+    head.data.materials.append(M[m])
+for p in head.data.polygons:
+    p.use_smooth = True
+    d = p.center.z - JAW[0] - JAW[1] * p.center.y
+    if d < 0 and p.center.y < -0.02:
+        p.material_index = 2 if d > -0.013 and p.center.y < -0.085 else 1 if d < -0.013 else 0
+
+
+def beside(y, z):
+    """The skin's x at (y, z), on its left"""
+    x = np.linspace(0.2, 0.0, 120)
+    d = SHAPE.dist(np.stack([x, np.full(120, y), np.full(120, z)], axis=1))
+    return float(x[int(np.argmax(d < 0))])
+
+
+rim = lambda y: JAW[0] + JAW[1] * y
 for s in (-1, 1):
-    hp("nostril", sphere(0.012, 8, 6), M["nostril"], (s * 0.03, -r * 1.86, -0.02), scale=(1, 0.5, 0.7))
-    # teeth hanging from the upper jaw's rim: points on the snout's own ellipsoid
-    for i in range(4):
-        th = math.radians(22 + i * 17)
-        k = 0.866 * 0.93  # the rim, half way down the snout, a hair inside
-        pos = (s * 0.095 * k * math.sin(th), -r * 1.12 - 0.145 * k * math.cos(th), -0.045 - 0.031 - 0.012)
-        hp("tooth", cyl(0.011, 0.0, 0.03, 5), M["tooth"], pos, rot=(math.pi, 0, 0))
-# the helmet: a full rounded shell down to the jaw, open over the face, two white
-# stripes over the top, a dark peak jutting out over the eyes
-HS, HO, TOP = (1.12, 1.1, 1.08), (0, 0.03, 0.03), 0.42
-helm = hair_cap(col, HC, r, M["helmet"], front=-0.3, top=TOP, low=-0.45, thick=0.025, scale=HS, off=HO)
-helm.name = "helmet"
-cuts(helm, xs=(-0.042, -0.014, 0.014, 0.042))
+    hp("nostril", sphere(0.011, 8, 6), M["nostril"], (s * 0.03, -0.299, 0.003), scale=(1, 0.5, 0.75))
+    for i, y in enumerate((-0.11, -0.146, -0.182, -0.216, -0.248, -0.274)):  # the teeth, from the upper jaw
+        hp("tooth", cyl(0.0115, 0.0, 0.03, 5), M["tooth"], (s * (beside(y, rim(y)) - 0.001), y, rim(y) - 0.011), rot=(math.pi, 0, 0))
+    hp("tooth", cyl(0.0105, 0.0, 0.027, 5), M["tooth"], (s * 0.018, on_skin(0.018, rim(-0.3), 0).y + 0.001, rim(-0.3) - 0.01), rot=(math.pi, 0, 0))
+# the eyes, under heavy brows
+for s in (-1, 1):
+    eye(s, (0.076, -0.108, 0.036), 0.046, (0.94, 0.86, 1.02), HC, col, M, M["iris"], open_=(0.88, 0.7, 0.62), slant=(0.4, 0.42), yaw=0.42,
+        look=(-0.14, 0.0), size=0.52, pupil=0.6, lash=0.13, glint=0.18)
+    skin_patch("ridge", [(s * 0.024, 0.066), (s * 0.075, 0.098), (s * 0.125, 0.1)], [(s * 0.03, 0.044), (s * 0.078, 0.07), (s * 0.13, 0.078)], M["ridge"], HC, col, lift=0.004, n=8, rows=4, puff=0.011)
+# the helmet: a full rounded shell down to the jaw, open over the face, white stripes, a peak
+helm, _ = opening_shell("helmet", M["helmet"], HC, col, 0.196, (0.98, 1.04, 1.02), (0, -1, -0.22),
+                        lambda a: 0.94 - 0.04 * math.sin(a) if math.sin(a) > 0 else 0.94 + 0.3 * math.sin(a) ** 2, -0.1, off=(0, 0.026, 0.018), rows=7, seg=30)
+cuts(helm, xs=(-0.066, -0.04, -0.013, 0.013, 0.04, 0.066), where=lambda x, y, z: abs(x) < 0.12)
+cuts(helm, ys=(0.05,), where=lambda x, y, z: abs(x) < 0.07)
 helm.data.materials.append(M["white"])
 for p in helm.data.polygons:
-    if 0.014 < abs(p.center.x) < 0.042 and p.center.z > 0:
+    p.use_smooth = True
+    if p.center.z > 0.05 and (abs(p.center.x) < 0.013 or 0.04 < abs(p.center.x) < 0.066):
         p.material_index = 1
+helm.modifiers.new("thick", "SOLIDIFY").thickness = 0.012
 
 
 def peak(bm):
     """A curved brim round the helmet's front edge, drooping a little"""
-    R0, R1, n = 0.195, 0.28, 12
+    R0, R1, n = 0.19, 0.275, eco(12, 8)
     rows = []
     for R, dz in ((R0, 0.0), (R1, -0.025)):
         rows.append([bm.verts.new((math.sin(a) * R * (1.02 if R == R0 else 0.9), -math.cos(a) * R, dz))
@@ -99,8 +115,9 @@ def peak(bm):
         bm.faces.new((rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]))
 
 
-ez = TOP * r * 1.06 * HS[2] + HO[2]  # the height of the helmet's front edge
-vz = hp("visor", peak, M["visor"], (0, HO[1], ez - 0.004))
+vz = hp("visor", peak, M["visor"], (0, 0.026, 0.14), rot=(0.05, 0, 0))
 vz.modifiers.new("thick", "SOLIDIFY").thickness = 0.016
+for s in (-1, 1):
+    hp("rivet", cyl(0.024, 0.024, 0.02, 10), M["visor"], (s * 0.178, -0.05, 0.128), rot=(0, math.pi / 2, 0))
 
-finish(NAME, col, body, J, extra=chain_bones(spine, parent="spine"))
+finish(NAME, col, body, J, extra=chain_bones(spine, parent="spine"), ready=True)
