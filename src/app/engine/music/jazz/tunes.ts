@@ -801,9 +801,9 @@ const RESSORT: Tune = {
       ),
     ],
   },
-  day: { instrument: "sourdine", octave: 0 },
-  night: { instrument: "clarinette", octave: -1 },
-  reply: { instrument: "piano", octave: 0 },
+  day: { instrument: "piano", octave: 0 },
+  night: { instrument: "sourdine", octave: 0 },
+  reply: { instrument: "clarinette", octave: -1 },
   comp: "piano",
 };
 
