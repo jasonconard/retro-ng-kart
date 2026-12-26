@@ -1,7 +1,7 @@
 """
 The big map's image (M), the island painted as seen from the sky: its relief, biomes,
 waters, painted grounds, roads and its real props (trees, houses...: the game's own models,
-map_models.mjs) under one low sun from the north-west, their shadows on the ground.
+map_models.mjs) and the places it builds itself (map_places.ts) under one low sun from the north-west, their shadows on the ground.
 Reads the files exported by island1_map.py --export only: run it after, as far_terrain.py.
 
 usage: .venv/bin/python tools/hub/painted_map.py [--box x0 y0 x1 y1 --out file]
@@ -33,6 +33,8 @@ from map_zones import zones
 HERE = os.path.dirname(os.path.abspath(__file__))
 ISLAND = os.path.join(HERE, "../../src/assets/hub/island1/")
 MODELS = os.path.join(HERE, "out/map-models")
+PLACES = os.path.join(HERE, "out/map-places.bin")
+FLOOR = os.path.join(HERE, "out/map-ground.bin")
 CELL = 16
 P = 4  # map px per pixel painted
 LEVELS = (32, 16, 8, 4)  # map px per pixel of each level (the last: as painted)
@@ -165,8 +167,41 @@ def prepare():
         "offshore": nd.distance_transform_edt(sea).astype(np.float32),
         "groups": {k: (m, np.array(v, np.float32)) for k, (m, v) in groups.items()},
         "tris": np.fromfile(MODELS + ".bin", np.float32).reshape(-1, 12), "pages": pages,
+        "places": np.fromfile(PLACES, np.float32).reshape(-1, 12),
         "unknown": unknown,
     }
+
+
+def place_tops(tris, cx0, cy0, w, hh, floor, top, color, normal):
+    """The places' tops (map_places.ts), where they are: over the props under them"""
+    v = tris[:, :9].reshape(-1, 3, 3) * (1 / P, 1 / P, 1) - (cx0 * K, cy0 * K, 0)
+    low, high = v.min(1), v.max(1)
+    here = (high[:, 0] >= 0) & (high[:, 1] >= 0) & (low[:, 0] < w) & (low[:, 1] < hh)
+    v, ink = v[here], srgb(tris[here, 9:12]) * 255
+    if not len(v):
+        return
+    e1, e2 = v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]
+    # (the slopes in map px: x and y were brought to the image's)
+    n = np.cross(e1 * (P, -P, 1), e2 * (P, -P, 1))
+    n *= np.where(n[:, 2:] < 0, -1, 1)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    area = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) / 2
+    count = np.clip(np.ceil(area * 6), 3, 200000).astype(int)
+    k = np.repeat(np.arange(len(v)), count)
+    u = np.random.default_rng(7).random((len(k), 2))
+    u = np.where(u.sum(1, keepdims=True) > 1, 1 - u, u)
+    q = v[k, 0] + e1[k] * u[:, :1] + e2[k] * u[:, 1:]
+    ok = (q[:, 0] >= 0) & (q[:, 1] >= 0) & (q[:, 0] < w) & (q[:, 1] < hh)
+    q, k = q[ok], k[ok]
+    cell = q[:, 1].astype(np.int64) * w + q[:, 0].astype(np.int64)
+    over = q[:, 2] > np.maximum(top[cell], floor[cell] - 1)
+    q, k, cell = q[over], k[over], cell[over]
+    order = np.argsort(q[:, 2], kind="stable")
+    last = np.full(len(floor), -1, np.int64)
+    last[cell[order]] = order
+    js = np.nonzero(last >= 0)[0]
+    q, k = q[last[js]], k[last[js]]
+    top[js], color[js], normal[js] = q[:, 2], ink[k], n[k]
 
 
 def splat(tile, h, cx0, cy0, w, hh):
@@ -228,6 +263,7 @@ def splat(tile, h, cx0, cy0, w, hh):
             a, c, s = n[which[q]], co[who[q], 0], si[who[q], 0]
             normal[js] = np.stack([a[:, 0] * c - a[:, 1] * s,
                                    -(a[:, 0] * s + a[:, 1] * c), a[:, 2]], 1)
+    place_tops(tile["places"], cx0, cy0, w, hh, floor, top, color, normal)
     return top.reshape(hh, w), color.reshape(hh, w, 3), normal.reshape(hh, w, 3)
 
 
@@ -461,6 +497,8 @@ def main():
         old = json.load(open(os.path.join(folder, "index.json")))
         write_index(folder, old["levels"], info, biome)
         return
+    os.makedirs(os.path.dirname(FLOOR), exist_ok=True)
+    load()[1].astype(np.float32).tofile(FLOOR)
     subprocess.run(["node", os.path.join(HERE, "map_models.mjs")], check=True)
     SHARED.update(prepare())
     if SHARED["unknown"]:

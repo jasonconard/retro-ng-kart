@@ -6387,6 +6387,9 @@ Deterministic (SEED): rerun it to regenerate everything (preview included). Poin
 - `map/`: the big map (M), written by `painted_map.py` (not by the export; ~1.5 min): the
   island painted as seen from the sky, its relief, biomes, waters, decals, roads and its real
   props (the game's models, `map_models.mjs`: node, esbuild) under one sun, their shadows.
+  The places the game builds itself (the fair, the dam, Ixcalune...: `*-view.ts`, not props)
+  are raised there as in the game by `map_places.ts`: a new one goes in its `places` list, else
+  it is missing from the map.
   Cut in 512 px squares at 4 levels, 32, 16, 8 and 4 map px per pixel
   (`<level>/<column>-<row>.webp`, the plain sea's left out); `index.json`: the squares there
   are, and the zones (`map_zones.py`: the notebook's regions from the biomes, where their
