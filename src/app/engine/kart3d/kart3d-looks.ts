@@ -121,3 +121,12 @@ export function pilotLook(id: string): PilotLook {
 export function portraitUrl(id: string): string {
   return `assets/img/portraits/${id}.png`;
 }
+
+/**
+ * Les pilotes qui ont aussi un modèle économique (assets/models/<id>-eco.glb, moitié moins
+ * de triangles : design/vehicles/blender/build_pilots.py), pour les petits appareils
+ */
+export const LIGHT_PILOTS: ReadonlySet<string> = new Set([
+  "dark-bald",
+  "turbo-tina",
+]);

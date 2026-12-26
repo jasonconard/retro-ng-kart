@@ -109,15 +109,16 @@ ring_ = [rim[(k0 + i) % len(rim)] for i in range(len(ring_))]
 
 def pad(bm):
     """The padding along the opening"""
+    np_ = eco(6, 4)
     rows = []
     for i, p in enumerate(ring_):
         t = (ring_[min(i + 1, len(ring_) - 1)] - ring_[max(i - 1, 0)]).normalized()
         n = (p - Vector((0, 0.014, 0.012))).normalized()
         b = t.cross(n).normalized()
-        rows.append([bm.verts.new(p + n * -0.004 + (n * math.cos(q) + b * math.sin(q)) * 0.0125) for q in (2 * math.pi * k / 6 for k in range(6))])
+        rows.append([bm.verts.new(p + n * -0.004 + (n * math.cos(q) + b * math.sin(q)) * 0.0125) for q in (2 * math.pi * k / np_ for k in range(np_))])
     for u, w in zip(rows, rows[1:]):
-        for k in range(6):
-            bm.faces.new((u[k], u[(k + 1) % 6], w[(k + 1) % 6], w[k]))
+        for k in range(np_):
+            bm.faces.new((u[k], u[(k + 1) % np_], w[(k + 1) % np_], w[k]))
     bm.faces.new(rows[0])
     bm.faces.new(rows[-1])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -129,17 +130,18 @@ hp("pad", pad, M["pad"], (0, 0, 0))
 def visor(bm):
     """The raised visor: a band over the brow, its corners rounded, down to its two screws"""
     rows = []
-    for i in range(5):
+    nv, nw = eco(18, 10), 2 if ECO else 4
+    for i in range(nw + 1):
         row = []
-        for j in range(19):
-            a = math.radians(-84 + 168 * j / 18)
+        for j in range(nv + 1):
+            a = math.radians(-84 + 168 * j / nv)
             w = min(1, (1 - abs(a) / math.radians(84)) * 1.7 + 0.1) ** 0.7
-            e = math.radians(52 - 26 * (abs(a) / 1.47) ** 2 + (i / 4 - 0.5) * 40 * w)
+            e = math.radians(52 - 26 * (abs(a) / 1.47) ** 2 + (i / nw - 0.5) * 40 * w)
             d = Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e)))
             row.append(bm.verts.new(Vector((d.x, d.y * 1.02, d.z * 1.03)) * (R + 0.026) + Vector((0, 0.014, 0.012))))
         rows.append(row)
     for u, w in zip(rows, rows[1:]):
-        for j in range(18):
+        for j in range(nv):
             bm.faces.new((u[j], u[j + 1], w[j + 1], w[j]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 

@@ -47,6 +47,12 @@ export function setLanternGlows(glows: readonly LanternGlow[]) {
   lanternGlows = glows;
 }
 
+/** Les pilotes des karts à venir en modèle économique (le profil : hub-profile.ts) */
+let lightPilots = false;
+export function setLightPilots(on: boolean) {
+  lightPilots = on;
+}
+
 /** 0..1: the lanterns' light at world (x, y) now (the night's share) */
 export function lanternGlowAt(x: number, y: number): number {
   const night = HUB_LIGHT.uNight.value;
@@ -129,7 +135,7 @@ export class HubKart3d {
   /** Builds the look for this racer (a newer call wins); false: kept the sprite */
   async show(racer: Racer, look: Kart3dLook): Promise<boolean> {
     const id = ++this.building;
-    const kart = await Kart3d.create(look);
+    const kart = await Kart3d.create(look, lightPilots);
     if (id !== this.building || !kart || !racer.design) {
       kart?.dispose();
       return false;

@@ -58,7 +58,7 @@ c["bone"] = "chest"
 
 
 def dome(bm):
-    bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=0.1)
+    bmesh.ops.create_uvsphere(bm, u_segments=eco(12, 8), v_segments=eco(6, 6), radius=0.1)
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.01], context="VERTS")
 
 

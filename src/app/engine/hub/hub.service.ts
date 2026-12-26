@@ -749,6 +749,7 @@ import {
   HubKartLights,
   SPRITE_BACK,
   setLanternGlows,
+  setLightPilots,
 } from "./hub-kart3d";
 import {
   CAMERA_EDGE_DROP,
@@ -3373,6 +3374,7 @@ export class HubService implements HubDebugHost {
     const { hubProfile: choice, viewDistance, farModels } = this.settings.value;
     const profile = withDistances(hubProfile(choice), viewDistance, farModels);
     this.profile = profile;
+    setLightPilots(profile.lightPilots);
     this.resolution = this.adaptiveResolution(profile);
   }
 

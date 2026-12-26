@@ -99,6 +99,8 @@ def skin_body(name, V, edges, col, sub=2, decimate=0.35):
     o = link(bpy.data.objects.new(name, me), col)
     sk = o.modifiers.new("skin", "SKIN")
     sk.use_smooth_shade = True
+    if ECO:
+        sub, decimate = min(sub, 1), min(decimate, 0.6)
     for i, k in enumerate(keys):
         me.skin_vertices[0].data[i].radius = (V[k][1], V[k][2])
     me.skin_vertices[0].data[0].use_root = True
@@ -128,14 +130,22 @@ def mesh_obj(name, build, mat, col, loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1
 
 
 # ---- level of detail: small parts need few facets (toon shading hides them)
+ECO = globals().get("ECO", False)  # the economical model of a pilot (build_pilots.py --eco)
+
+
+def eco(n, least=3, k=0.55):
+    """A number of facets, fewer in the economical model"""
+    return max(least, int(round(n * k))) if ECO else n
+
+
 BODY_LOD = 0.6  # the bodies' decimate ratios are multiplied by this
 
 
 def lod(size, n, steps=((0.02, 6), (0.04, 8), (0.07, 10), (0.1, 12))):
     for lim, cap in steps:
         if size < lim:
-            return min(n, cap)
-    return n
+            return eco(min(n, cap), 4, 0.7)
+    return eco(n, 4, 0.7)
 
 
 def sphere(r, u=14, v=10, fine=False):
@@ -193,7 +203,8 @@ def chain_strip(name, spine, widths, col, mats=None, nu=8, thick=0.012, hem=True
     """A flapping strip (cape, scarf tail) along `spine` (Blender points), with
     vertex groups cape_1…n (n = len(spine) - 1)"""
     n = len(spine) - 1
-    nv = n * 4
+    nv = n * (2 if ECO else 4)
+    nu = eco(nu, 4)
 
     def at(v):
         f = v * n

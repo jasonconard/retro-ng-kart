@@ -42,7 +42,13 @@ import {
 } from "three";
 import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
-import { LEGEND_LIVERY, GABARIT_SCALE, pilotLook } from "./kart3d-looks";
+import {
+  LIGHT_PILOTS,
+  LEGEND_LIVERY,
+  GABARIT_SCALE,
+  pilotLook,
+} from "./kart3d-looks";
+import { Grip, gripOf, Hold, holdOf, wheelTurn } from "./kart-grip";
 import { DriftFx, driftFlame, setDriftFlame } from "./drift-fx";
 import { buildSail, setSail } from "./kart-sail";
 import { buildClaws, setClaws } from "./kart-claws";
@@ -133,7 +139,17 @@ function loadModel(name: string): Promise<GLTF | null> {
 }
 
 /** Le pilote dans sa tenue ; sans tenue, ou son fichier absent : l'original */
-async function loadPilot(look: Kart3dLook): Promise<GLTF | null> {
+async function loadPilot(
+  look: Kart3dLook,
+  light = false
+): Promise<GLTF | null> {
+  // (le modèle économique, s'il existe ; une tenue garde le sien)
+  if (light && !look.outfit && LIGHT_PILOTS.has(look.driver)) {
+    const poor = await loadModel(look.driver + "-eco");
+    if (poor) {
+      return poor;
+    }
+  }
   const dressed = look.outfit ? await loadModel(look.outfit) : null;
   return dressed ?? loadModel(look.driver);
 }
@@ -423,10 +439,21 @@ interface PilotRig {
   root: Group;
   spine: Bone;
   head: Bone;
-  arms: { upper: Bone; fore: Bone; hand: Bone; side: number }[];
+  arms: {
+    upper: Bone;
+    fore: Bone;
+    hand: Bone;
+    side: number;
+    /** Its hand at rest (the pilot's axes), its hold on the wheel */
+    rest: Quaternion;
+    hold: Hold;
+  }[];
+  grip: Grip;
   cape: Bone[];
   ears: Bone[];
   rest: Map<Bone, Quaternion>;
+  /** The shoulders at rest: moved forward to reach far (reach) */
+  shoulders: [Bone, Vector3][];
   steer: Vector3;
 }
 
@@ -440,7 +467,12 @@ function bone(root: Object3D, n: string): Bone | null {
  * A pilot sitting at the origin (the seat), hands for the wheel at `steer`; astride: its
  * thighs opened by `straddle` (rad)
  */
-function buildPilot(gltf: GLTF, steer: Vector3, straddle = 0): PilotRig {
+function buildPilot(
+  gltf: GLTF,
+  steer: Vector3,
+  grip: Grip,
+  straddle = 0
+): PilotRig {
   const r = ramps();
   const root = new Group();
   const model = SkeletonUtils.clone(gltf.scene);
@@ -487,21 +519,38 @@ function buildPilot(gltf: GLTF, steer: Vector3, straddle = 0): PilotRig {
       }
     }
   }
+  root.updateMatrixWorld(true);
+  const toRoot = root.getWorldQuaternion(new Quaternion()).invert();
   const rig: PilotRig = {
     root,
     spine: bone(model, "spine"),
     head: bone(model, "head"),
-    arms: (["L", "R"] as const).map((s) => ({
-      upper: bone(model, "upperarm." + s),
-      fore: bone(model, "forearm." + s),
-      hand: bone(model, "hand." + s),
-      side: s === "L" ? 1 : -1,
-    })),
+    arms: (["L", "R"] as const).map((s) => {
+      const hand = bone(model, "hand." + s);
+      const side = s === "L" ? 1 : -1;
+      return {
+        upper: bone(model, "upperarm." + s),
+        fore: bone(model, "forearm." + s),
+        hand,
+        side,
+        rest: toRoot
+          .clone()
+          .multiply(
+            hand?.getWorldQuaternion(new Quaternion()) ?? new Quaternion()
+          ),
+        hold: holdOf(grip, side, PILOT_SCALE),
+      };
+    }),
+    grip,
     cape: [1, 2, 3, 4].map((i) => bone(model, "cape_" + i)).filter(Boolean),
     ears: ["L", "R"].map((s) => bone(model, "ear." + s)).filter(Boolean),
     rest: new Map(all.map((b) => [b, b.quaternion.clone()])),
     steer: steer.clone(),
+    shoulders: [],
   };
+  rig.shoulders = rig.arms
+    .filter(({ upper }) => upper)
+    .map(({ upper }) => [upper, upper.position.clone()]);
   root.updateMatrixWorld(true);
   return rig;
 }
@@ -521,6 +570,9 @@ function pilotEuler(root: Object3D, x: number, y: number, z: number) {
   return rq.clone().multiply(e).multiply(rq.clone().invert());
 }
 
+/** How far a shoulder comes forward to reach (a share of the arm's length) */
+const SHOULDER = 0.2;
+
 /** Two-bone IK: the hand of `arm` onto `target` (world), the elbow kept on its side */
 function reach(arm: PilotRig["arms"][number], target: Vector3) {
   const { upper, fore, hand } = arm;
@@ -532,6 +584,19 @@ function reach(arm: PilotRig["arms"][number], target: Vector3) {
   const W = hand.getWorldPosition(new Vector3());
   const a = S.distanceTo(E);
   const b = E.distanceTo(W);
+  // (too far for the arm: the shoulder comes forward, a little)
+  const short = S.distanceTo(target) - (a + b) * 0.985;
+  if (short > 0) {
+    const step = target
+      .clone()
+      .sub(S)
+      .setLength(Math.min(short, (a + b) * SHOULDER));
+    S.add(step);
+    upper.parent.worldToLocal(upper.position.copy(S));
+    upper.updateMatrixWorld(true);
+    E.add(step);
+    W.add(step);
+  }
   const toT = target.clone().sub(S);
   const d = Math.min(
     Math.max(toT.length(), Math.abs(a - b) + 1e-3),
@@ -566,6 +631,31 @@ function reach(arm: PilotRig["arms"][number], target: Vector3) {
       T2.sub(E3).normalize()
     )
   );
+}
+
+const RIM_TURN = new Quaternion();
+const HAND_TURN = new Quaternion();
+const HAND_PARENT = new Quaternion();
+
+/** The hand turned to hold the wheel (`free` 0…1: raised, it follows its arm again) */
+function holdWheel(
+  root: Object3D,
+  arm: PilotRig["arms"][number],
+  turn: Quaternion,
+  free: number
+) {
+  if (!arm.hand || free >= 1) {
+    return;
+  }
+  // (root → the wheel → the hold → the hand at rest, back under its forearm)
+  root
+    .getWorldQuaternion(HAND_TURN)
+    .multiply(turn)
+    .multiply(arm.hold.turn)
+    .multiply(arm.rest);
+  arm.hand.parent.getWorldQuaternion(HAND_PARENT).invert();
+  arm.hand.quaternion.slerp(HAND_PARENT.multiply(HAND_TURN), 1 - free);
+  arm.hand.updateMatrixWorld(true);
 }
 
 /** Un bras levé, depuis l'épaule : sa part de côté, vers le haut, vers l'avant */
@@ -618,6 +708,9 @@ function posePilot(p: PilotRig, o: PilotPose) {
   for (const [b, q] of p.rest) {
     b.quaternion.copy(q);
   }
+  for (const [b, at] of p.shoulders) {
+    b.position.copy(at);
+  }
   const root = p.root;
   root.updateMatrixWorld(true);
   if (p.spine) {
@@ -626,18 +719,15 @@ function posePilot(p: PilotRig, o: PilotPose) {
   if (p.head) {
     turnWorld(p.head, pilotEuler(root, ...o.head));
   }
+  const turn = wheelTurn(p.grip, o.wheel, RIM_TURN);
   for (const arm of p.arms) {
-    const ang = o.wheel * 0.9;
-    const local = new Vector3(
-      arm.side * 0.15 * Math.cos(ang),
-      0.02 - arm.side * 0.15 * Math.sin(ang) * 0.5,
-      0.02
-    ).add(p.steer);
+    const local = arm.hold.wrist.clone().applyQuaternion(turn).add(p.steer);
     const up = Math.max(o.armsUp, arm.side > 0 ? (o.arm ?? 0) : 0);
     if (up > 0) {
       raised(root, arm, Math.sin(o.time * (o.armsUp > 0 ? 24 : 9)), local, up);
     }
     reach(arm, root.localToWorld(local));
+    holdWheel(root, arm, turn, up);
   }
   p.ears.forEach((b, i) =>
     turnWorld(
@@ -847,6 +937,10 @@ const SPARK_CARRY = 0.8;
 /** The puffs a little bigger than in the garage: seen from the chase camera */
 const PUFF_SIZE = 1.6;
 
+/** How far the wheel turns (rad), a motorbike's bar: as far as the arms follow */
+const WHEEL_LOCK = 1.3;
+const BAR_LOCK = 0.4;
+
 /** Seen from afar: its pilot posed one frame in this many */
 const FAR_POSE_EVERY = 4;
 
@@ -891,14 +985,17 @@ export class Kart3d {
   private readonly out = new Vector3();
   private readonly back = new Vector3();
 
-  /** Loads what the look needs (cached) and builds it; null if the vehicle is missing */
-  static async create(look: Kart3dLook): Promise<Kart3d | null> {
+  /**
+   * Loads what the look needs (cached) and builds it; null if the vehicle is missing.
+   * `light`: its pilot in the economical model (the small devices)
+   */
+  static async create(look: Kart3dLook, light = false): Promise<Kart3d | null> {
     const paint = isPaint(look.paint) ? look.paint : null;
     const [veh, wheel, acc, pilot, emblem, coat] = await Promise.all([
       loadModel(look.vehicle),
       loadModel("wheel-" + look.wheel),
       look.accessory ? loadModel("acc-" + look.accessory) : null,
-      loadPilot(look),
+      loadPilot(look, light),
       loadEmblem(look.sticker ? "rares/" + look.sticker : look.driver),
       paint ? takePaint(paint) : null,
     ]);
@@ -927,6 +1024,7 @@ export class Kart3d {
       rig = buildPilot(
         pilot,
         v.mounts.steer.clone().sub(v.mounts.seat),
+        gripOf(v.steer, v.straddle > 0),
         v.straddle
       );
       rig.root.position.copy(v.mounts.seat);
@@ -1170,7 +1268,8 @@ export class Kart3d {
     for (let k = 0; k < this.runes.length; k++) {
       setRuneGlow(this.runes[k], t, k, far);
     }
-    v.steer.rotation.set(v.steer.userData["base"] ?? 0, 0, -s.steer * 1.3);
+    const lock = v.straddle ? BAR_LOCK : WHEEL_LOCK;
+    v.steer.rotation.set(v.steer.userData["base"] ?? 0, 0, -s.steer * lock);
     v.body.rotation.x = -s.boost * 0.05;
     v.body.position.y = v.lift + (s.speed > 0 ? Math.sin(t * 17) * 0.007 : 0);
     if (v.skis) {
@@ -1187,7 +1286,7 @@ export class Kart3d {
         arm: s.arm ?? 0,
         time: t,
         speed: s.speed,
-        wheel: s.steer * 1.3,
+        wheel: s.steer * lock,
       });
     }
     if (this.flag) {

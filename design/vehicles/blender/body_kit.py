@@ -37,9 +37,30 @@ def spline(keys, x):
     return (2 * t ** 3 - 3 * t * t + 1) * Y[i] + (t ** 3 - 2 * t * t + t) * h * m0 + (3 * t * t - 2 * t ** 3) * Y[i + 1] + (t ** 3 - t * t) * h * m1
 
 
+def thinned(rows, rule, weights, tol=0.0085):
+    """The economical model: the rings that change neither the shape, the colours nor the
+    bending are left out"""
+    n = len(rows[0])
+    keep = [0]
+    for i in range(1, len(rows) - 1):
+        a, b = keep[-1], i + 1
+        k = (i - a) / (b - a)
+        off = max((rows[a][j].lerp(rows[b][j], k) - rows[i][j]).length for j in range(n))
+        wa, wi, wb = weights(a), weights(i), weights(b)
+        bend = max(abs(wa.get(m, 0) * (1 - k) + wb.get(m, 0) * k - wi.get(m, 0)) for m in {*wa, *wi, *wb})
+        if off > tol or bend > 0.2 or any(rule(i - 1, j) != rule(i, j) for j in range(n)):
+            keep.append(i)
+    keep.append(len(rows) - 1)
+    # (a face between two kept rings: the colour above the lower one)
+    return [rows[i] for i in keep], lambda i, j: rule(keep[i], j), lambda i: weights(keep[i])
+
+
 def weighted(name, rows, col, mats, rule, weights, caps=True, smooth_=True):
     """Rings of points joined one to the next. rule(i, j): the material's key of the face
     between the rings i and i + 1; weights(i): {bone: share} of a ring (or weights(i, j))"""
+    two = weights.__code__.co_argcount == 2
+    if ECO and not two:
+        rows, rule, weights = thinned(rows, rule, weights)
     n = len(rows[0])
     verts = [p for r_ in rows for p in r_]
     faces, keys, names = [], [], list(mats)
@@ -62,7 +83,6 @@ def weighted(name, rows, col, mats, rule, weights, caps=True, smooth_=True):
     bm.to_mesh(me)
     bm.free()
     o = link(bpy.data.objects.new(name, me), col)
-    two = weights.__code__.co_argcount == 2
     groups = {}
     for i in range(len(rows)):
         for j in range(n):
@@ -79,6 +99,7 @@ class Torso:
     the neck; stripe: the half width of a straight band down the front (two columns follow it)"""
 
     def __init__(self, keys, J, power=2.35, stripe=0.0, seg=24):
+        seg = 2 * eco(seg // 2, 7, 0.6)
         self.keys, self.power, self.stripe, self.seg = keys, power, stripe, seg
         self.bend, self.neck = J["spine1"].z, J["head0"].z
 
@@ -122,6 +143,7 @@ class Torso:
 def torso_panel(T, name, mat, col, a0, a1, y0, y1, thick_, na=8, ny=5, edge=0.16, round_=0.0):
     """A thickness laid on the torso between two angles and two heights (functions of the angle
     or numbers); bevelled edges sinking into it. 360 degrees: a belt"""
+    na, ny = eco(na, 4, 0.6), eco(ny, 3, 0.6)
     full = a1 - a0 >= 360
     f = lambda v, a: v(a) if callable(v) else v
     n = na if full else na + 1
@@ -209,6 +231,7 @@ def limb(name, joints, s, keys, ts, col, mats, zone, weights, seg=10, flat=None,
                 A, B = P[q].lerp(P[q - 1], 0.22), P[q].lerp(P[q + 1], 0.22)
                 a = A.lerp(P[q], v).lerp(P[q].lerp(B, v), v)
         return a
+    seg = eco(seg, 7, 0.7)
     R_ = lambda t: float(np.interp(t, [k[0] for k in keys], [k[1] for k in keys]))
     rows, out = [], Vector((s, 0, 0))
     for t in reversed(ts):  # (from the free end: the frame slides along without twisting)
@@ -250,7 +273,9 @@ def ring_steps(*marks, extra=()):
 
 
 def hand(s, J, col, mat, k=1.0, curl=1.0, tips=None):
-    """A hand closed on the wheel, k its size; tips: another material for the finger ends"""
+    """A hand closed round the wheel's rim, k its size; tips: another material for the finger
+    ends. At rest: the thumb up, the palm inwards, the rim GRIP ahead of the wrist and beside
+    the palm (kart3d.ts turns the hand onto the wheel, or onto a motorbike's bar)"""
     W, H = J["wrist"], J["hand"]
     W, H = Vector((W.x * s, W.y, W.z)), Vector((H.x * s, H.y, H.z))
     d = (H - W).normalized()
@@ -259,34 +284,38 @@ def hand(s, J, col, mat, k=1.0, curl=1.0, tips=None):
     up = side_.cross(d).normalized()
     up = up if up.z > 0 else -up
     bone = "hand.L" if s > 0 else "hand.R"
-    p = lambda a, b, c: W + (d * a + side_ * b + up * c) * k
+    p = lambda a, b, c: W + (d * a - up * b + side_ * c) * k  # along, from thumb to little finger, back of the hand
+    sp = eco(10, 6)
     # the palm: a rounded box, a little wider at the knuckles
     rows = []
     for a, w, h, c in ((-0.014, 0.022, 0.02, 0), (-0.004, 0.032, 0.027, 0), (0.02, 0.038, 0.028, 0.002), (0.042, 0.041, 0.024, 0.006), (0.053, 0.034, 0.014, 0.006)):
         row = []
-        for j in range(10):
-            q = 2 * math.pi * (j + 0.5) / 10
+        for j in range(sp):
+            q = 2 * math.pi * (j + 0.5) / sp
             m = (abs(math.cos(q)) ** 3 + abs(math.sin(q)) ** 3) ** (-1 / 3)
             row.append(p(a, w * math.cos(q) * m, c + h * math.sin(q) * m))
         rows.append(row)
     made = [weighted("palm", rows, col, {"m": mat}, lambda i, j: "m", lambda i: {bone: 1})]
 
-    def finger(pts, radii):
+    def finger(pts, radii, wide=1.0):
         P = [Vector(q) for q in pts]
         rs = []
         x = None
         for i, c in enumerate(P):
             t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
-            x = side_ - t * side_.dot(t) if x is None else x - t * x.dot(t)
+            x = up - t * up.dot(t) if x is None else x - t * x.dot(t)
             x.normalize()
             y = x.cross(t)
-            rs.append([c + (x * math.cos(q) + y * math.sin(q)) * radii[i] * k for q in (2 * math.pi * j / 5 for j in range(5))])
+            rs.append([c + (x * math.cos(q) * wide + y * math.sin(q)) * radii[i] * k for q in (2 * math.pi * (j + 0.5) / sf for j in range(sf))])
         made.append(weighted("finger", rs, col, {"m": mat, "t": tips or mat}, lambda i, j: "t" if i >= len(rs) - 3 else "m", lambda i: {bone: 1}))
-    for n, (b, long, r_) in enumerate(((-0.031, 0.94, 0.0122), (-0.0105, 1.06, 0.013), (0.0105, 1.0, 0.0127), (0.031, 0.84, 0.0112))):
-        q = lambda a, c: p(0.036 + a * long, b, c)
-        finger([q(0, 0.014), q(0.026, 0.017), q(0.043, 0.002), q(0.035, -0.024 * curl), q(0.012, -0.031 * curl)], [r_, r_ * 1.1, r_ * 1.08, r_, r_ * 0.6])
-    # the thumb, on the inner side
-    finger([p(0.004, -0.024, -0.002), p(0.02, -0.049, 0.004), p(0.044, -0.052, -0.001), p(0.06, -0.044, -0.008)], [0.015, 0.016, 0.0145, 0.006])
+    sf = 4 if ECO else 5
+    if ECO:  # the four fingers in one
+        finger([p(0.034, 0, -0.002), p(0.074, 0, -0.014), p(0.086, 0, -0.05), p(0.052, 0, -0.084)], [0.015, 0.0165, 0.015, 0.008], 3.0)
+    for n, (b, long, r_) in enumerate(() if ECO else ((-0.031, 0.94, 0.0122), (-0.0105, 1.06, 0.013), (0.0105, 1.0, 0.0127), (0.031, 0.84, 0.0112))):
+        q = lambda a, c: p(0.034 + a * long, b, c * (0.5 + 0.5 * long))
+        finger([q(0, 0.004), q(0.032, -0.002), q(0.051, -0.03 * curl), q(0.043, -0.066 * curl), q(0.016, -0.083 * curl)], [r_, r_ * 1.1, r_ * 1.08, r_, r_ * 0.6])
+    # the thumb, round the rim on the driver's side
+    finger([p(0.006, -0.022, -0.004), p(0.004, -0.043, -0.02), p(0.008, -0.044, -0.045), p(0.018, -0.034, -0.066)], [0.015, 0.016, 0.0145, 0.006])
     return made
 
 
@@ -300,17 +329,20 @@ def shoe(s, J, col, mat, sole, k=1.0, turn=0.12, toe=1.0, cap=None):
     def p(u, z, y):
         return g(A.x * s + (u * c + (z - 0.05 * k) * n_), base + y, back + z * c - u * n_)
     sections = [(0.0, 0.02, 0.05), (0.008, 0.034, 0.07), (0.04, 0.042, 0.096), (0.085, 0.045, 0.08), (0.125, 0.052, 0.063), (0.165, 0.055, 0.056), (0.195, 0.045, 0.045), (0.21, 0.02, 0.026)]
+    ss = eco(12, 8)
+    if ECO:
+        sections = [sections[i] for i in (0, 2, 4, 5, 7)]
     rows = []
     for z, w, h in sections:
         z = 0.085 + (z - 0.085) * toe if z > 0.085 else z
         row = []
-        for j in range(12):
-            q = 2 * math.pi * (j + 0.5) / 12
+        for j in range(ss):
+            q = 2 * math.pi * (j + 0.5) / ss
             m = (abs(math.cos(q)) ** 2.6 + abs(math.sin(q)) ** 2.6) ** (-1 / 2.6)
             y = math.sin(q) * m
             row.append(p(w * math.cos(q) * m * k, z * k, (0.01 + (h * y if y > 0 else 0.004 * y)) * k))
         rows.append(row)
-    shoe_ = weighted("shoe", rows, col, {"m": mat, "c": cap or mat}, lambda i, j: "c" if i >= 4 else "m", lambda i: {bone: 1})
+    shoe_ = weighted("shoe", rows, col, {"m": mat, "c": cap or mat}, lambda i, j: "c" if i >= (2 if ECO else 4) else "m", lambda i: {bone: 1})
     rows = []
     for y, grow in ((-0.008, 0.002), (0.012, 0.005)):
         loop_ = []
@@ -325,6 +357,6 @@ def shoe(s, J, col, mat, sole, k=1.0, turn=0.12, toe=1.0, cap=None):
 
 def pad(name, mat, col, at, r, bone, rot=(0, 0, 0), seg=8):
     """A rounded pad (a knee, an elbow)"""
-    o = mesh_obj(name, lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=6, radius=1), mat, col, loc=at, rot=rot, scale=r)
+    o = mesh_obj(name, lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=eco(seg, 6), v_segments=eco(6, 4), radius=1), mat, col, loc=at, rot=rot, scale=r)
     o["bone"] = bone
     return o

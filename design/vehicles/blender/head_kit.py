@@ -97,7 +97,7 @@ def sculpt_head(col, HC, skin, adds, subs=(), budget=1500, hidden=None):
     P = shape.radial([v.co for v in head.data.vertices])
     head.data.vertices.foreach_set("co", P.astype(np.float32).ravel())
     m = head.modifiers.new("dec", "DECIMATE")
-    m.ratio = budget / len(head.data.polygons)
+    m.ratio = eco(budget, 1, 0.36) / len(head.data.polygons)
     m.use_symmetry, m.symmetry_axis = True, "X"
     apply_all(head)
     for p in head.data.polygons:
@@ -180,13 +180,15 @@ def eye(s, at, r, scale, HC, col, M, iris, open_=(0.86, 0.72, 0.62), slant=None,
             rho = min(rho, slant[0] / (d - slant[1] * c))
         return rho
     made = []
+    ne_ = eco(18, 10)
     # the eyeball: only its front, up to under the lids
-    rows = [[pt(math.sin(t) * math.cos(a), math.sin(t) * math.sin(a), 1) for a in (2 * math.pi * j / 18 for j in range(18))] for t in (0.02, 0.5, 0.95, 1.3)]
+    rows = [[pt(math.sin(t) * math.cos(a), math.sin(t) * math.sin(a), 1) for a in (2 * math.pi * j / ne_ for j in range(ne_))] for t in ((0.02, 0.8, 1.3) if ECO else (0.02, 0.5, 0.95, 1.3))]
     made.append(head_mesh("eyeball", *grid(rows, True), M["white"], HC, col))
 
     def disc_(rad, mat, k, off=(0, 0), seg=16, sc=(1, 1)):
+        seg = eco(seg, 5, 0.7)
         u0, v0 = look[0] + off[0], look[1] + off[1]
-        rs = [[pt(u0 + rad * f * sc[0] * math.cos(a), v0 + rad * f * sc[1] * math.sin(a), k) for a in (2 * math.pi * j / seg for j in range(seg))] for f in (0.02, 0.6, 1)]
+        rs = [[pt(u0 + rad * f * sc[0] * math.cos(a), v0 + rad * f * sc[1] * math.sin(a), k) for a in (2 * math.pi * j / seg for j in range(seg))] for f in ((0.02, 1) if ECO else (0.02, 0.6, 1))]
         made.append(head_mesh("iris", *grid(rs, True), mat, HC, col))
     disc_(size, iris, 1.025, sc=iris_scale)
     if pupil:
@@ -194,11 +196,13 @@ def eye(s, at, r, scale, HC, col, M, iris, open_=(0.86, 0.72, 0.62), slant=None,
     if glint:
         # (the light comes from the same side on both eyes)
         disc_(glint, M["white"], 1.065, (-s * 0.32 * size, 0.42 * size), 8)
-        disc_(glint * 0.45, M["white"], 1.065, (s * 0.36 * size, -0.42 * size), 6)
+        if not ECO:
+            disc_(glint * 0.45, M["white"], 1.065, (s * 0.36 * size, -0.42 * size), 6)
     # the eyelids: a skin shell over the eyeball, open on the look
-    A = [2 * math.pi * j / 22 for j in range(22)]
+    na_ = eco(22, 14)
+    A = [2 * math.pi * j / na_ for j in range(na_)]
     rows = []
-    for f, k in ((0, 1.05), (0.0, 1.12), (0.45, 1.13), (1, 1.08)):
+    for f, k in ((0.0, 1.1), (1, 1.08)) if ECO else ((0, 1.05), (0.0, 1.12), (0.45, 1.13), (1, 1.08)):
         row = []
         for a in A:
             rho = limit(a)
@@ -212,7 +216,9 @@ def eye(s, at, r, scale, HC, col, M, iris, open_=(0.86, 0.72, 0.62), slant=None,
         made[-1]["soft"] = 1
     if lash:  # along the upper lid, thicker outside
         up, low = [], []
-        for i in range(13):
+        nl = 6 if ECO else 12
+        for i in range(nl + 1):
+            i = i * 12 / nl
             a = math.pi * (0.02 + 0.94 * i / 12)
             rho = limit(a)
             w = lash * (0.3 + 0.7 * math.sin(math.pi * min(1, (i + 4) / 16.5))) + tip * max(0, 1 - i / 3)
@@ -263,6 +269,7 @@ def curve(pts, n):
 
 def skin_patch(name, top, low, mat, HC, col, lift=0.0035, n=11, rows=4, puff=0.0):
     """A shape laid on the skin between two curves (a mouth, teeth, a brow); puff: its relief"""
+    n, rows = eco(n, 5, 0.6), 2 if ECO and not puff else min(rows, 3) if ECO else rows
     T, L = curve(top, n), curve(low, n)
     R_ = []
     for j in range(rows):
@@ -274,12 +281,14 @@ def skin_patch(name, top, low, mat, HC, col, lift=0.0035, n=11, rows=4, puff=0.0
 
 def skin_disc(name, x, z, rx, rz, mat, HC, col, lift=0.003, seg=14):
     """An oval laid on the skin (a cheek's blush)"""
+    seg = eco(seg, 8)
     rows = [[on_skin(x + rx * f * math.cos(a), z + rz * f * math.sin(a), lift) for a in (2 * math.pi * j / seg for j in range(seg))] for f in (0.05, 1)]
     return facing(head_mesh(name, *grid(rows, True), mat, HC, col), (0, 0.05, 0))
 
 
 def skin_line(pts, mat, HC, col, w=0.004, lift=0.002, n=9, name="line"):
     """A line drawn on the skin, its ends tapered"""
+    n = eco(n, 4, 0.5)
     P = curve(pts, n)
     a, b = [], []
     for i, p in enumerate(P):
@@ -296,6 +305,7 @@ def head_shell(name, mat, HC, col, a0, a1, lo, hi, thick_, na=24, ne=6, fade=0.2
     left), between the elevations lo(a) and hi(a) (degrees); its edges sink into the skin"""
     shape = shape or SHAPE
     full = a1 - a0 >= 360
+    na, ne = eco(na, 6, 0.6), eco(ne, 3, 0.6)
     rows = []
     for i in range(ne + 1):
         f = i / ne
@@ -318,6 +328,7 @@ def opening_shell(name, mat, HC, col, R, scale, axis, border, floor, rows=9, seg
     """A helmet: a ball open on the face along a clean curve. axis: the opening's direction;
     border(a): its half-angle in radians (a: 0 = its left, 90° = its top); floor: the height
     where it is cut flat for the neck. Returns the piece and the opening's edge"""
+    rows, seg = eco(rows, 4, 0.6), eco(seg, 14, 0.6)
     f = Vector(axis).normalized()
     x = Vector((1, 0, 0))
     z = x.cross(f).normalized()
