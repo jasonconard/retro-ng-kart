@@ -7,8 +7,8 @@ import type { MusicState } from "./music-mood";
 
 /**
  * La musique de l'île, dans le style choisi (Paramètres) : « jazz », un morceau par zone
- * qui s'emballe en course ; « discrete », quelques notes selon la conduite, en balade
- * seulement. Chacune n'est faite qu'à sa première image.
+ * qui s'emballe pendant un défi ; « discrete », quelques notes selon la conduite. En
+ * balade seulement. Chacune n'est faite qu'à sa première image.
  */
 export class IslandMusic {
   private jazz: JazzMusic | null = null;
@@ -19,12 +19,7 @@ export class IslandMusic {
     private readonly style: () => MusicStyle
   ) {}
 
-  /** Joue-t-elle aussi en course ? (sinon la course garde son morceau à elle) */
-  get races(): boolean {
-    return this.style() === "jazz";
-  }
-
-  /** `race` : une course ou un défi */
+  /** `race` : un défi en cours (les courses ont leur propre morceau : hub.service) */
   update(dt: number, state: MusicState, race: boolean) {
     if (this.style() === "jazz") {
       this.quietly?.hush();

@@ -31,12 +31,10 @@ describe("la musique de l'île", () => {
     music.update(0.1, RIDE, true);
     expect(jazz).toHaveBeenCalledWith(0.1, RIDE, true);
     expect(quiet).not.toHaveBeenCalled();
-    expect(music.races).toBe(true);
     style = "discrete";
     music.update(0.1, RIDE, false);
     expect(jazzHush).toHaveBeenCalled();
     expect(quiet).toHaveBeenCalledTimes(1);
-    expect(music.races).toBe(false);
   });
 
   it("sans le son : pas de leitmotiv de victoire, le son commun reste", () => {

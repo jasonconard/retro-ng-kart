@@ -335,7 +335,7 @@ export class HubPageComponent implements OnDestroy {
     // (un défi en cours, ou celui dont le donneur est là, passe devant une entrée : son
     // cercle est petit, l'entrée large)
     const site =
-      this.challenges.run() || this.challenges.nearby()
+      this.challenges.run() || this.challenges.nearby() || this.atCup()
         ? null
         : this.freeSite();
     return site && this.playable(site) ? site : null;
@@ -357,14 +357,15 @@ export class HubPageComponent implements OnDestroy {
   // ---- Les coupes (engine/hub/cup) ----
 
   readonly cups = inject(CupService);
-  /** Près d'un commissaire, rien d'autre à lancer ici : sa coupe (jamais en ligne) */
+  /**
+   * Tout près d'un commissaire : sa coupe (jamais en ligne), avant la course du circuit
+   * dont il garde le départ (son cercle est petit, l'entrée large)
+   */
   readonly atCup = computed(() => {
-    const talk = this.hub.talk();
-    const cup = talk?.on ? cupOfHost(talk.npc.id) : null;
+    const cup = cupOfHost(this.hub.cupHost());
     if (
       !cup ||
       this.hub.raceHud() ||
-      this.entrance() ||
       this.challenges.nearby() ||
       this.challenges.run() ||
       this.pauseOpen() ||

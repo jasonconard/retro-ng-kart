@@ -2,7 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { CupProgressService } from "../../../menu/cup-progress.service";
 import { CUPS, CIRCUITS } from "../../../menu/catalog";
 import { ISLAND_FOLK } from "../village/hub-village";
-import { CUP_HOSTS, cupOfHost } from "./cup-hosts";
+import { CUP_HOSTS, cupHostAt, cupOfHost } from "./cup-hosts";
 import { CupService } from "./cup.service";
 
 const finish = (mine: number) =>
@@ -66,6 +66,8 @@ describe("les commissaires", () => {
       expect(ISLAND_FOLK).toContain(host);
       const cup = CUPS.find(({ id }) => id === host.cup);
       expect(cup?.races).toHaveLength(4);
+      expect(cup?.races).toContain(host.circuit);
+      expect(cupHostAt(host.x + 40, host.y)).toBe(host.id);
       for (const race of cup!.races) {
         expect(CIRCUITS.some(({ id }) => id === race)).toBe(true);
       }
@@ -74,6 +76,8 @@ describe("les commissaires", () => {
         expect(line.length, line).toBeLessThanOrEqual(125);
       }
     }
+    expect(new Set(CUP_HOSTS.map((host) => host.circuit)).size).toBe(4);
     expect(cupOfHost("village-crier")).toBeNull();
+    expect(cupHostAt(0, 0)).toBeNull();
   });
 });

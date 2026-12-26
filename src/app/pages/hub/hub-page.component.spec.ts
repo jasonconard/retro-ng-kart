@@ -114,6 +114,7 @@ class FakeHub {
   deepSpot = () => null;
   /** A talking character's bubble (HubService.talk): none by default */
   talk = signal<HubTalkShown | null>(null);
+  cupHost = signal<string | null>(null);
   talkSlot: HTMLElement | null = null;
   // (an arena's game on the island: its marks' layer, placed by the hub)
   arenaView = { layer: null as HTMLElement | null, markers: signal([]) };
@@ -860,18 +861,16 @@ describe("HubPageComponent: the pause menu", () => {
     it("une coupe : du commissaire à la 2e course, puis quittée et reprise", async () => {
       const page = fixture.componentInstance;
       const ziggy = CUP_HOSTS[0];
-      const here = {
-        npc: { id: ziggy.id } as HubTalkShown["npc"],
-        line: "",
-        lineEn: "",
-        on: true,
-      };
       const settled = async () => {
         await new Promise((done) => setTimeout(done, 350));
         await fixture.whenStable();
       };
-      hub.hud.update((hud) => ({ ...hud, site: null }));
-      hub.talk.set(here);
+      // (dans le cercle de l'entrée du circuit : loin de lui, la course ; près, la coupe)
+      hub.hud.update((hud) => ({ ...hud, site: site as never }));
+      expect(page.entrance()?.id).toBe("soup-forest");
+      expect(page.atCup()).toBeNull();
+      hub.cupHost.set(ziggy.id);
+      expect(page.entrance()).toBeNull();
       await fixture.whenStable();
       expect(page.atCup()).toMatchObject({ id: "neon", resume: null });
       page.startHere();

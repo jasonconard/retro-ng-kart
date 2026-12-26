@@ -446,6 +446,7 @@ import { aerieCrags, aerieOf } from "./boss/aerie";
 import { AerieView } from "./boss/aerie-view";
 import type { SwampFlood } from "./boss/swamp-flood";
 import { EYE_WAIT, IsletGround, IsletSecret, secretAt } from "./islets/islets";
+import { cupHostAt } from "./cup/cup-hosts";
 import { FISHERMAN, isletNpcs } from "./islets/islet-folk";
 import {
   WAVE_RACE,
@@ -1217,6 +1218,8 @@ export class HubService implements HubDebugHost {
    * (hub-talk.ts; the hub's page shows it, pages/hub/hub-talk)
    */
   readonly talk = signal<HubTalkShown | null>(null);
+  /** Le commissaire de coupe tout près du kart (cup-hosts.ts ; null : aucun) */
+  readonly cupHost = signal<string | null>(null);
   /** The bubble's element, moved over the character's head each frame (aimTalk) */
   talkSlot: HTMLElement | null = null;
   private talker: HubTalk | null = null;
@@ -1654,8 +1657,6 @@ export class HubService implements HubDebugHost {
     () => this.audio.musicOutput(),
     () => this.settings.value.musicStyle
   );
-  /** La course joue son propre morceau ; sinon la musique de l'île s'emballe pour elle */
-  private ownTune = false;
   /** The animals' calls now and then */
   private readonly animalCalls = new AnimalCalls();
   private readonly skylarks = new Skylarks();
@@ -7839,6 +7840,7 @@ export class HubService implements HubDebugHost {
     if (!island) {
       return;
     }
+    this.cupHost.set(island.info.id === "island1" ? cupHostAt(x, y) : null);
     if (this.talkerIsland !== island) {
       this.talkerIsland = island;
       // (the island's characters, and the challenges' givers: theme-table.ts; the
@@ -8852,9 +8854,9 @@ export class HubService implements HubDebugHost {
     if (larks > 0) {
       targets.set("meadow", larks);
     }
-    // (un boss, une arène : leur propre musique)
+    // (une course, un boss, une arène : leur propre musique ; le jazz est à la balade)
     const race = this.race;
-    if ((race && this.ownTune) || this.silent || !this.player) {
+    if (race || this.silent || !this.player) {
       this.music.hush();
     } else {
       this.music.update(
@@ -8862,9 +8864,9 @@ export class HubService implements HubDebugHost {
         musicStateOf(
           this.player,
           { ...place, height: island.heightAt(x, y) },
-          (!race && this.remotes?.kartRacers()) || []
+          this.remotes?.kartRacers() || []
         ),
-        race ? !race.result : this.challengeMarks !== null
+        this.challengeMarks !== null
       );
     }
     if (!cave && !place.space) {
@@ -13240,13 +13242,7 @@ export class HubService implements HubDebugHost {
   private startRaceMusic(course: HubRaceCourse) {
     this.audio.stopSound(SoundKey.stageFailed);
     this.audio.stopSound(SoundKey.stageSuccess);
-    const race = this.race;
-    this.ownTune =
-      !this.music.races ||
-      race instanceof HubBossFight ||
-      race instanceof CityRace ||
-      !!race?.rules.battle;
-    if (!course.music || !this.ownTune) {
+    if (!course.music) {
       this.audio.stopSound(SoundKey.stageMusic);
       return;
     }
@@ -13393,10 +13389,7 @@ export class HubService implements HubDebugHost {
       if (beaten) {
         this.music.rest();
       }
-      // (le leitmotiv du jeu pour une victoire, sinon le son commun)
-      if (beaten || this.ownTune || !this.music.win()) {
-        this.playGame(beaten ? "course-defaite" : "course-victoire");
-      }
+      this.playGame(beaten ? "course-defaite" : "course-victoire");
       if (!race.rules.battle) {
         this.playGame("course-public");
       }

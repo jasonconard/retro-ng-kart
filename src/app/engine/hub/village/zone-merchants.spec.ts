@@ -13,7 +13,7 @@ import { allThemes } from "../challenges/theme-courses";
 import { zoneBiomes } from "../challenges/zone-biomes";
 import { Island } from "../island";
 import { QUEST_SPOTS } from "../quests/quest-spots.data";
-import { CUP_HOSTS } from "../cup/cup-hosts";
+import { CUP_HOSTS, CUP_HOST_REACH } from "../cup/cup-hosts";
 import { ISLAND_FOLK } from "./hub-village";
 import { SHOP_KEEPERS, ZONE_MERCHANTS, shopZone } from "./zone-merchants";
 
@@ -21,7 +21,8 @@ const DIR = "src/assets/hub/island1/";
 /** Ceux que l'on place par les mêmes règles : les marchands, les commissaires de coupe */
 const PLACED = [
   ...ZONE_MERCHANTS,
-  ...CUP_HOSTS.map((host) => ({ ...host, zone: "ville" as const })),
+  // (au bord de la grille de leur circuit : dans sa boîte, dans le cercle de son entrée)
+  ...CUP_HOSTS,
 ];
 type Point = readonly [number, number];
 
@@ -90,11 +91,14 @@ describe("les marchands de zone", () => {
     });
     for (const folk of PLACED) {
       const { id, x, y } = folk;
-      expect(zoneBiomes(folk.zone), id).toContain(island.biomeAt(x, y)?.id);
+      const host = "cup" in folk ? folk : null;
+      if ("zone" in folk) {
+        expect(zoneBiomes(folk.zone), id).toContain(island.biomeAt(x, y)?.id);
+      }
       expect(ground.inside(x, y), id).toBe(true);
-      expect(ground.reserved(x, y), id).toBe(false);
+      expect(ground.reserved(x, y), id).toBe(!!host);
       expect(gradeAt(ground, x, y), id).toBeLessThan(0.35);
-      for (const r of [0, 8, 14]) {
+      for (const r of host ? [0, 6, 11] : [0, 8, 14]) {
         for (let k = 0; k < 12; k++) {
           const a = (k / 12) * Math.PI * 2;
           const [px, py] = [x + Math.cos(a) * r, y + Math.sin(a) * r];
@@ -118,6 +122,17 @@ describe("les marchands de zone", () => {
         ...(island.info.npcs ?? []),
       ].map(at);
       const starts = launchSpots(CHALLENGES, island.info.sites).map(at);
+      if (host) {
+        // (à côté du départ, sans que la ligne elle-même soit à portée de sa touche)
+        const site = island.info.sites.find((one) => one.id === host.circuit)!;
+        const d = Math.hypot(site.x - x, site.y - y);
+        expect(d, id).toBeGreaterThan(CUP_HOST_REACH + 20);
+        expect(d, id).toBeLessThan(200);
+        expect(apart("", drivenPoints(), spot).d, id).toBeGreaterThan(30);
+        expect(apart("", starts, spot).d, id).toBeGreaterThan(200);
+        expect(apart("", others, spot).d, id).toBeGreaterThan(220);
+        continue;
+      }
       const checks = [
         [apart("un parcours", drivenPoints(), spot), 50],
         [apart("un départ", starts, spot), 200],
