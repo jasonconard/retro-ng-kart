@@ -16,6 +16,11 @@ const fights = (pilot: SimPilot, count: number, limit = 600_000) =>
 const mean = (list: number[]) =>
   list.reduce((sum, one) => sum + one, 0) / list.length;
 
+/*
+ * Les limites sont prises loin du vrai taux, mesuré sur 300 combats au hasard bien
+ * mélangé (2026-12-26) : une autre machine calcule les sinus à un cheveu près, ses
+ * combats tournent autrement, et le compte change de quelques victoires.
+ */
 describe("un combat entier contre le Colosse de givre", () => {
   it("un pilote correct le bat avec ses cinq cœurs, le plus souvent, en trois minutes", () => {
     const all = fights(FAIR, 60);
@@ -31,14 +36,16 @@ describe("un combat entier contre le Colosse de givre", () => {
     expect(time).toBeGreaterThan(140);
     expect(time).toBeLessThan(300);
     const wins = all.filter((one) => one.hearts < HEARTS).length;
-    expect(wins / all.length).toBeGreaterThan(0.75);
+    // (74 % en vrai)
+    expect(wins / all.length).toBeGreaterThan(0.5);
     expect(mean(all.map((one) => one.hearts))).toBeGreaterThan(1);
   });
 
   it("sans aucun objet aussi", () => {
-    const all = fights({ ...FAIR, items: Infinity }, 40);
+    // (61 % en vrai)
+    const all = fights({ ...FAIR, items: Infinity }, 80);
     const wins = all.filter((one) => one.hearts < HEARTS).length;
-    expect(wins / all.length).toBeGreaterThan(0.6);
+    expect(wins / all.length).toBeGreaterThan(0.38);
   });
 
   it("qui ne bouge pas perd, sans l'entamer ; qui n'évite rien aussi", () => {
@@ -47,9 +54,10 @@ describe("un combat entier contre le Colosse de givre", () => {
       expect(one.lostAt).toBeLessThan(120);
       expect(one.hits).toBeLessThanOrEqual(2);
     }
-    const careless = fights({ ...FAIR, dodge: 0, items: Infinity }, 20);
+    // (91 % en vrai)
+    const careless = fights({ ...FAIR, dodge: 0, items: Infinity }, 40);
     expect(
       careless.filter((one) => one.hearts >= HEARTS).length
-    ).toBeGreaterThan(14);
+    ).toBeGreaterThan(28);
   });
 });

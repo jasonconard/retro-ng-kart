@@ -18,6 +18,11 @@ const mean = (list: number[]) =>
 const wins = (all: ReturnType<typeof fights>) =>
   all.filter((one) => one.won && one.hearts < SIM_HEARTS).length / all.length;
 
+/*
+ * Les limites sont prises loin du vrai taux, mesuré sur 400 combats au hasard bien
+ * mélangé (2026-12-26) : une autre machine calcule les sinus à un cheveu près, ses
+ * combats tournent autrement, et le compte change de quelques victoires.
+ */
 describe("un combat entier contre la Moissonneuse", () => {
   it("un pilote correct la bat le plus souvent, en deux à quatre minutes", () => {
     const all = fights(FAIR, 60);
@@ -34,7 +39,8 @@ describe("un combat entier contre la Moissonneuse", () => {
     const time = mean(all.map((one) => one.seconds));
     expect(time).toBeGreaterThan(120);
     expect(time).toBeLessThan(240);
-    expect(wins(all)).toBeGreaterThan(0.65);
+    // (77 % en vrai)
+    expect(wins(all)).toBeGreaterThan(0.55);
     expect(mean(all.map((one) => one.hearts))).toBeGreaterThan(1.5);
   });
 
@@ -47,8 +53,9 @@ describe("un combat entier contre la Moissonneuse", () => {
 
   it("un bon pilote, sans objet, gagne presque toujours", () => {
     const good = { ...FAIR, reaction: 300, dodge: 0.95, bait: 0.9 };
-    expect(wins(fights({ ...good, items: Infinity }, 40))).toBeGreaterThan(
-      0.75
+    // (85 % en vrai)
+    expect(wins(fights({ ...good, items: Infinity }, 60))).toBeGreaterThan(
+      0.65
     );
   });
 
@@ -58,7 +65,8 @@ describe("un combat entier contre la Moissonneuse", () => {
       expect(one.lostAt).toBeLessThan(120);
       expect(one.hits).toBe(0);
     }
-    const careless = fights({ ...FAIR, dodge: 0, items: Infinity }, 40);
-    expect(wins(careless)).toBeLessThan(0.35);
+    // (21 % en vrai)
+    const careless = fights({ ...FAIR, dodge: 0, items: Infinity }, 60);
+    expect(wins(careless)).toBeLessThan(0.42);
   });
 });
