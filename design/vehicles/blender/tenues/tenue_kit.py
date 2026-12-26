@@ -94,6 +94,9 @@ def box(bm):
     bmesh.ops.create_cube(bm, size=1)
 
 
+cube = box  # (son nom dans les scripts d'origine)
+
+
 def rev(profile, seg=16, a0=0, a1=360, wave=None):
     """Un tour : profile = [(rayon, z)…], de l'angle a0 à a1 (0 : devant, + : vers x > 0).
     wave(angle, i) → (Δrayon, Δz) froisse le bord"""
@@ -132,9 +135,11 @@ def tube(pts, radii, seg=8, flat=1.0, caps=True):
         P = [Vector(p) for p in pts]
         rows = []
         up = Vector((0, 0, 1))
+        x = None
         for i, p in enumerate(P):
             d = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
-            x = d.cross(up)
+            # (rond : le repère suit la courbe sans se retourner ; écrasé : il reste à plat)
+            x = d.cross(up) if x is None or flat != 1.0 else x - d * x.dot(d)
             if x.length < 1e-3:
                 x = d.cross(Vector((0, 1, 0)))
             x.normalize()
