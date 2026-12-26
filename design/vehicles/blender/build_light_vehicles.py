@@ -27,7 +27,7 @@ ECO_SHARE, FAR_ALL = 0.48, 800
 #: ...plus pour ceux que leurs petites pièces font reconnaître (écailles, boucliers, aileron)
 FAR_MORE = {"carotte": 1150, "carpe": 1300, "drakkar": 1250, "kaminari": 1500}
 #: ...et les matières qui restent quoi qu'il arrive
-FAR_KEEP = {"carotte": ("leaf", "leafDark", "stem"), "carpe": ("stripe", "accent", "eye", "iris", "pupil", "white", "lip")}
+FAR_KEEP = {"carotte": ("leaf", "leafDark", "stem"), "carpe": ("throat", "stripe", "accent", "eye", "iris", "pupil", "white", "lip")}
 
 
 def run(name):
