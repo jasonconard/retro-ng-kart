@@ -325,7 +325,8 @@ export class HubPageComponent implements OnDestroy {
   );
   /** The race whose entrance the kart is at, if it can be played */
   readonly entrance = computed(() => {
-    const site = this.freeSite();
+    // (un défi en cours passe devant une entrée : rien n'y est proposé)
+    const site = this.challenges.run() ? null : this.freeSite();
     return site && this.playable(site) ? site : null;
   });
   /**
