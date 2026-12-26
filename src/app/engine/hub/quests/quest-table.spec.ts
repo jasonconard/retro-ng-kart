@@ -16,8 +16,9 @@ import { drivenPoints } from "../challenges/testing/driven-points";
 import { Island } from "../island";
 import { villageNpcs } from "../village/hub-village";
 import { Compass, ZONE_FOLK } from "../village/zone-folk";
-import { QUEST_SPOTS } from "./quest-spots.data";
+import { QUEST_FLIGHTS, QUEST_SPOTS } from "./quest-spots.data";
 import { QUESTS, QUEST_GIVERS, Quest } from "./quest-table";
+import { QUEST_FLEE } from "./quest.service";
 
 const DIR = "src/assets/hub/island1/";
 let fs: { readFileSync(path: string, encoding?: string): string | Uint8Array };
@@ -83,6 +84,11 @@ describe("les petites quêtes : la table", () => {
           expect(text.length, text).toBeLessThanOrEqual(125);
         }
       }
+      // (dans la pastille de la quête : deux lignes au plus)
+      for (const text of [quest.aside, ...(quest.flees ?? [])].flat()) {
+        expect(text.length, text).toBeGreaterThan(5);
+        expect(text.length, text).toBeLessThanOrEqual(62);
+      }
       for (const text of quest.name) {
         expect(text.length, text).toBeLessThanOrEqual(30);
       }
@@ -94,7 +100,8 @@ describe("les petites quêtes : la table", () => {
   it("cite un habitant, un lieu, une bête qui existent", () => {
     for (const quest of QUESTS) {
       const { id, kind } = quest;
-      expect(!!quest.thing, id).toBe(kind === "find");
+      expect(!!quest.thing, id).toBe(kind === "find" || kind === "carry");
+      expect(QUEST_FLIGHTS[id]?.length ?? 0, id).toBe(quest.flees?.length ?? 0);
       expect(!!quest.to, id).toBe(kind === "carry");
       expect(!!quest.species, id).toBe(kind === "spot");
       expect(id in QUEST_SPOTS, id).toBe(kind === "find" || kind === "spot");
@@ -186,6 +193,23 @@ describe("les petites quêtes : la table", () => {
           ...driven.map(([a, b]) => Math.hypot(a - x, b - y))
         );
         expect(near, quest.id).toBeGreaterThan(40);
+        // (un farceur se sauve là où un kart va aussi, assez près pour le suivre)
+        let from = spot;
+        for (const to of QUEST_FLIGHTS[quest.id] ?? []) {
+          expect(clearDisk(ground, to[0], to[1], 14, 0.35), quest.id).toBe(
+            true
+          );
+          expect(ground.road(to[0], to[1]), quest.id).toBe(false);
+          expect(ground.reserved(to[0], to[1]), quest.id).toBe(false);
+          const jump = Math.hypot(to[0] - from[0], to[1] - from[1]);
+          expect(jump, quest.id).toBeGreaterThan(QUEST_FLEE + 40);
+          expect(jump, quest.id).toBeLessThan(420);
+          expect(
+            planWay(ground, [from[0], from[1]], [to[0], to[1]]),
+            quest.id
+          ).toBeTruthy();
+          from = to;
+        }
         // (un chemin y mène depuis le lieu cité)
         const at = placeOf(quest.place!)!.points[0];
         expect(Math.hypot(at.x - x, at.y - y), quest.id).toBeLessThan(720);

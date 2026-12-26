@@ -22,3 +22,12 @@ export const QUEST_SPOTS: Readonly<Record<string, readonly [number, number]>> = 
   "pari-du-crabe": [2108, 6273],
   "bouee-en-fuite": [2406, 8937],
 };
+
+/** Où se sauve un farceur, l'une après l'autre (px de la carte) */
+export const QUEST_FLIGHTS: Readonly<
+  Record<string, readonly (readonly [number, number])[]>
+> = {
+  "balai-fugueur": [[4645, 13719], [4712, 13503]],
+  "tapis-voyageur": [[14775, 13643]],
+  "bouee-en-fuite": [[2336, 9047]],
+};

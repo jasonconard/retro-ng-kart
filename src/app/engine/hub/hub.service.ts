@@ -2850,6 +2850,13 @@ export class HubService implements HubDebugHost {
     this.playGame("course-piece");
   }
 
+  /** Ce qu'on entend d'une petite quête (quests/quest-voices.ts) */
+  playQuest(sound: { url: string; volume: number; rate: number }) {
+    if (!this.silent) {
+      this.audio.playFile(sound.url, sound.volume, sound.rate, "ambience");
+    }
+  }
+
   /** Un bruitage (sounds/game-sounds.ts) : sa part de volume, sa vitesse, dans `delay` s */
   private playGame(id: GameSoundId, volume = 1, rate = 1, delay = 0) {
     const sound = this.silent ? null : gameSound(id);

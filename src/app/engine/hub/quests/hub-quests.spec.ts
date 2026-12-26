@@ -1,6 +1,9 @@
 import { Mesh, MeshBasicMaterial, Object3D } from "three";
 import type { IslandNpc } from "../island";
+import { LowPolyBuilder } from "../../world/lowpoly";
 import { HubQuests, QuestMarks } from "./hub-quests";
+import { QUEST_MODELS, RIDING_MODELS } from "./quest-models";
+import { RIDES } from "./quest-ride";
 import { QUESTS, QuestThing } from "./quest-table";
 
 describe("les petites quêtes : ce qui se dessine", () => {
@@ -18,6 +21,7 @@ describe("les petites quêtes : ce qui se dessine", () => {
     y: 0,
     follows: false,
     turn: 0,
+    h: 40,
     sign: null,
   };
   const shown = () =>
@@ -25,17 +29,28 @@ describe("les petites quêtes : ce qui se dessine", () => {
 
   it("a un modèle par objet, au matériau partagé, léger, la bonne taille", () => {
     const things = new Set(QUESTS.flatMap((q) => (q.thing ? [q.thing] : [])));
-    // (et deux « ! » : l'objet, l'habitant)
-    expect(view.root.children.length).toBe(things.size + 2);
+    expect(Object.keys(QUEST_MODELS).sort()).toEqual([...things].sort());
+    expect(Object.keys(RIDES).sort()).toEqual([...things].sort());
+    // (rien d'autre à compiler que le matériau des parcours)
     for (const mesh of view.root.children as Mesh[]) {
       expect(mesh.material).toBe(material);
       expect(mesh.visible).toBe(false);
+    }
+    const draws = [
+      ...Object.values(QUEST_MODELS),
+      ...Object.values(RIDING_MODELS),
+    ];
+    for (const draw of draws) {
+      const b = new LowPolyBuilder(() => 0, 29);
+      draw(b);
+      const mesh = b.mesh()!;
       const position = mesh.geometry.getAttribute("position");
       expect(position.count).toBeGreaterThan(30);
-      expect(position.count).toBeLessThan(1200);
+      expect(position.count).toBeLessThan(2000);
       mesh.geometry.computeBoundingBox();
       const { min, max } = mesh.geometry.boundingBox!;
-      expect(max.z - min.z).toBeGreaterThan(4);
+      // (un tapis déroulé est plat, mais long)
+      expect(Math.max(max.x - min.x, max.z - min.z)).toBeGreaterThan(4);
       expect(max.z - min.z).toBeLessThan(18);
       expect(min.z).toBeGreaterThan(-1);
     }
@@ -56,23 +71,18 @@ describe("les petites quêtes : ce qui se dessine", () => {
     expect(shown()).toEqual([]);
   });
 
-  it("le mouton trotte à côté du kart, même s'il se téléporte", () => {
-    const marks: QuestMarks = { ...none, thing: "sheep", follows: true };
-    for (const x of [0, 30, 90, 200, 5000]) {
-      view.update(x, x, 0, marks);
-      const [sheep] = shown();
-      const d = Math.hypot(sheep.position.x - x, sheep.position.y);
-      expect(d, `${x}`).toBeLessThan(50);
-      expect(d, `${x}`).toBeGreaterThan(10);
-    }
-    // (arrêté : sur son flanc, tourné comme lui)
-    for (let k = 1; k < 60; k++) {
-      view.update(5000 + k * 50, 5000, 0, { ...marks, turn: 90 });
-    }
-    const [sheep] = shown();
-    expect(sheep.position.x).toBeCloseTo(5020, 0);
-    expect(sheep.position.y).toBeCloseTo(-22, 0);
-    expect(sheep.rotation.z).toBeCloseTo(Math.PI * 1.5, 5);
+  it("un farceur se sauve en trois bonds, sans se téléporter", () => {
+    const at = (now: number, x: number) => {
+      view.update(now, 100, 100, { ...none, thing: "broom", x, y: 200 });
+      return shown()[0].position.clone();
+    };
+    at(10_000, 300);
+    expect(at(10_100, 300).x).toBe(300);
+    expect(at(10_200, 460).x).toBe(300);
+    const middle = at(10_600, 460);
+    expect(middle.x).toBeGreaterThan(330);
+    expect(middle.x).toBeLessThan(440);
+    expect(at(12_000, 460).x).toBe(460);
   });
 
   it("signale l'habitant qui attend, au-dessus de sa tête", () => {

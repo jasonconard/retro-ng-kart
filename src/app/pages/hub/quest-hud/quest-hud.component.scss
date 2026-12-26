@@ -21,6 +21,20 @@
   border-color: rgba(255, 207, 58, 0.6);
 }
 
+// (une réplique : plus grande, sur deux lignes s'il le faut)
+.tracked.remark {
+  max-width: 300px;
+  border-color: $rr-gold;
+  border-radius: 18px;
+
+  small {
+    color: #fff;
+    font-size: 13px;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+}
+
 .mark {
   width: 22px;
   color: $rr-gold;

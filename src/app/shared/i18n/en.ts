@@ -262,7 +262,7 @@ export const EN: Record<TextKey, string> = {
   "quest.search": "It's around here: keep your eyes open!",
   "quest.back": "{name} · {d}",
   "quest.got.find": "Found it! Take it back: {name}",
-  "quest.got.sheep": "He's following you! Bring him back: {name}",
+  "quest.got.sheep": "Offended, he swelled up! Hold that string: {name}",
   "quest.got.spot": "Well spotted! Go and tell: {name}",
   "quest.got.visit": "You made it! Go and tell: {name}",
   "quest.all.eyebrow": "Every quest is done!",

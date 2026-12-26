@@ -265,7 +265,7 @@ export const FR = {
   "quest.search": "C'est par ici : ouvre l'œil !",
   "quest.back": "{name} · {d}",
   "quest.got.find": "Trouvé ! Rapporte-le : {name}",
-  "quest.got.sheep": "Il te suit ! Ramène-le : {name}",
+  "quest.got.sheep": "Vexé, il a gonflé ! Tiens bien la ficelle : {name}",
   "quest.got.spot": "Bien vu ! Va le raconter : {name}",
   "quest.got.visit": "Tu y es ! Va le raconter : {name}",
   "quest.all.eyebrow": "Toutes les quêtes sont faites !",

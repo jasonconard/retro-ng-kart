@@ -11,7 +11,7 @@ import type { IslandNpc } from "../island";
 import { NoticeService } from "../notices/notice.service";
 import { villageNpcs } from "../village/hub-village";
 import type { QuestMarks } from "./hub-quests";
-import { QUEST_SPOTS } from "./quest-spots.data";
+import { QUEST_FLIGHTS, QUEST_SPOTS } from "./quest-spots.data";
 import {
   ALL_QUESTS_PAINT,
   QUESTS,
@@ -20,6 +20,15 @@ import {
   Said,
   questById,
 } from "./quest-table";
+import {
+  FLEES_OFF,
+  FOUND,
+  GIVEN,
+  QuestCries,
+  QuestVoice,
+  RIDE_VOICES,
+  SULKS,
+} from "./quest-voices";
 
 export const QUESTS_STORAGE_KEY = "retro-ng-kart.quests.v1";
 
@@ -27,6 +36,11 @@ export const QUESTS_STORAGE_KEY = "retro-ng-kart.quests.v1";
 export const QUEST_PICK = 34;
 /** En deçà (px), la flèche s'efface : au joueur de chercher */
 export const QUEST_SEARCH = 260;
+/** Un farceur se sauve quand le kart arrive à cette distance (px) */
+export const QUEST_FLEE = 62;
+/** Une réplique reste affichée (ms) ; elle tombe à cette part du chemin du retour */
+export const REMARK_TIME = 7000;
+const HALFWAY = 0.55;
 
 export interface QuestSave {
   /** La quête en cours ; `got` : objet retrouvé, bête vue, lieu atteint, colis à bord */
@@ -91,6 +105,8 @@ export class QuestService {
     bearing: number | null;
     search: boolean;
   } | null>(null);
+  /** Une réplique en route, dans la pastille de la quête : le reste attend */
+  readonly remark = signal<string | null>(null);
   /** Le but de la quête en cours, pour la petite carte (px de la carte) */
   readonly target = signal<{ x: number; y: number } | null>(null);
 
@@ -100,6 +116,12 @@ export class QuestService {
   private putOff: IslandNpc | null = null;
   private frame = 0;
   private ticks = 0;
+  /** Combien de fois l'objet cherché s'est sauvé (une page rechargée : il oublie) */
+  private flown = 0;
+  /** La réplique de mi-chemin : de quelle quête, de combien on est parti, dite ou non */
+  private readonly way = { id: "", from: 0, said: false };
+  private remarkEnd = 0;
+  private readonly cries = new QuestCries();
   /** Ce que l'île dessine (hub-quests.ts) : le même objet, rempli à chaque image */
   private readonly marks: QuestMarks = {
     thing: null,
@@ -107,6 +129,7 @@ export class QuestService {
     y: 0,
     follows: false,
     turn: 0,
+    h: 0,
     sign: null,
   };
 
@@ -219,8 +242,14 @@ export class QuestService {
         null
       );
     }
-    const spot: Point | undefined = QUEST_SPOTS[quest.id];
+    const spot = this.spotOf(quest);
     return spot ? { x: spot[0], y: spot[1] } : null;
+  }
+
+  /** Où est son objet (là où il s'est sauvé), où vit sa bête */
+  private spotOf(quest: Quest): Point | undefined {
+    const flights: readonly Point[] = QUEST_FLIGHTS[quest.id] ?? [];
+    return this.flown > 0 ? flights[this.flown - 1] : QUEST_SPOTS[quest.id];
   }
 
   // ---- Les boutons ----
@@ -257,7 +286,20 @@ export class QuestService {
     }));
     this.putOff = null;
     this.saying = null;
+    this.flown = 0;
     this.changed();
+  }
+
+  /** L'objet se sauve encore ? Il file un peu plus loin, et se moque */
+  private flees(quest: Quest): boolean {
+    const line = quest.flees?.[this.flown];
+    if (!line || !QUEST_FLIGHTS[quest.id]?.[this.flown]) {
+      return false;
+    }
+    this.flown++;
+    this.tell(this.say(line));
+    this.play(FLEES_OFF);
+    return true;
   }
 
   /** L'objet retrouvé, la bête vue, le lieu atteint : retour chez l'habitant */
@@ -275,12 +317,14 @@ export class QuestService {
       }),
       waiting: this.say(quest.name),
     });
+    this.play(quest.thing && FOUND[quest.thing]);
     this.changed();
   }
 
   /** Rendue : le merci reste dans la bulle, les pièces tombent */
   private finish(quest: Quest, npc: IslandNpc) {
     this.saying = { npc, text: this.say(quest.thanks) };
+    this.play(quest.thing && GIVEN[quest.thing]);
     const done = [...this.save().done, quest.id];
     this.save.set({ active: null, done });
     this.challenges.award(
@@ -301,6 +345,7 @@ export class QuestService {
 
   private changed() {
     this.offer.set(null);
+    this.remark.set(null);
     this.hub.refreshTalk();
   }
 
@@ -323,6 +368,7 @@ export class QuestService {
     this.offer.set(null);
     this.aim.set(null);
     this.target.set(null);
+    this.remark.set(null);
     this.saying = this.putOff = null;
   }
 
@@ -342,10 +388,16 @@ export class QuestService {
     this.leave(kart.x, kart.y);
     this.meet(busy);
     const quest = this.active();
-    const goal = quest && this.goalOf(quest, this.got());
-    const distance = goal ? Math.hypot(kart.x - goal.x, kart.y - goal.y) : 0;
+    let goal = quest && this.goalOf(quest, this.got());
+    const away = () =>
+      goal ? Math.hypot(kart.x - goal.x, kart.y - goal.y) : 0;
+    let distance = away();
     if (quest && goal && !busy && !this.got()) {
-      if (quest.kind === "find" && distance < QUEST_PICK && !kart.airborne) {
+      const grounded = quest.kind === "find" && !kart.airborne;
+      if (grounded && distance < QUEST_FLEE && this.flees(quest)) {
+        goal = this.goalOf(quest, false);
+        distance = away();
+      } else if (grounded && distance < QUEST_PICK) {
         this.reach(quest);
       } else if (
         quest.kind === "visit" &&
@@ -356,9 +408,58 @@ export class QuestService {
       }
     }
     this.guide(busy ? null : goal, distance);
+    this.chatter(busy ? null : quest, distance);
     this.marks.turn = kart.rotation;
+    this.marks.h = kart.h;
     this.draw(kart.x, kart.y);
     this.ticks++;
+  }
+
+  /** En route : une réplique à mi-chemin, et la voix de ce qu'on transporte */
+  private chatter(quest: Quest | null, distance: number) {
+    const now = performance.now();
+    if (this.remark() && (now > this.remarkEnd || !quest)) {
+      this.remark.set(null);
+    }
+    const got = !!quest && this.got();
+    const thing = quest?.thing;
+    let voice: QuestVoice | undefined;
+    if (thing) {
+      voice = got
+        ? RIDE_VOICES[thing]
+        : distance < QUEST_SEARCH
+          ? SULKS[thing]
+          : undefined;
+    }
+    const cry = this.cries.update(now / 1000, voice ?? null);
+    if (cry) {
+      this.hub.playQuest(cry);
+    }
+    const { way } = this;
+    if (!quest || !got) {
+      way.id = "";
+      return;
+    }
+    if (way.id !== quest.id) {
+      way.id = quest.id;
+      way.from = distance;
+      way.said = false;
+    }
+    if (!way.said && distance < way.from * HALFWAY) {
+      way.said = true;
+      this.tell(this.say(quest.aside));
+    }
+  }
+
+  private tell(text: string) {
+    this.remark.set(text);
+    this.remarkEnd = performance.now() + REMARK_TIME;
+  }
+
+  private play(voice: QuestVoice | null | undefined) {
+    if (voice) {
+      this.hub.playQuest(this.cries.say(voice));
+    }
   }
 
   /** Parti de chez l'habitant : son merci, ou « plus tard », oublié */
@@ -430,15 +531,14 @@ export class QuestService {
     });
   }
 
-  /** L'objet à retrouver, le mouton qui suit, le signe sur l'habitant qui attend */
+  /** L'objet à retrouver, celui qu'on transporte, le signe sur l'habitant qui attend */
   private draw(x: number, y: number) {
     const marks = this.marks;
     const quest = this.active();
     const got = this.got();
-    const spot = quest && QUEST_SPOTS[quest.id];
-    const follows = got && quest?.thing === "sheep";
-    marks.thing = quest?.thing && (!got || follows) ? quest.thing : null;
-    marks.follows = follows;
+    const spot = quest && this.spotOf(quest);
+    marks.thing = quest?.thing ?? null;
+    marks.follows = got;
     marks.x = spot?.[0] ?? 0;
     marks.y = spot?.[1] ?? 0;
     if (this.ticks % 20 === 0) {
@@ -478,6 +578,7 @@ export class QuestService {
   import(data: unknown) {
     this.save.set(cleanQuests(data));
     this.saying = this.putOff = null;
+    this.flown = 0;
   }
 
   reset() {

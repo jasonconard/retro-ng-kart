@@ -12,9 +12,9 @@ import { NoticeService } from "../notices/notice.service";
 import { villageNpcs } from "../village/hub-village";
 import { themeNpcs } from "../challenges/hub-theme-courses";
 import type { QuestMarks } from "./hub-quests";
-import { QUEST_SPOTS } from "./quest-spots.data";
+import { QUEST_FLIGHTS, QUEST_SPOTS } from "./quest-spots.data";
 import { ALL_QUESTS_PAINT, QUESTS, Quest } from "./quest-table";
-import { QUESTS_STORAGE_KEY, QuestService } from "./quest.service";
+import { QUESTS_STORAGE_KEY, QuestService, REMARK_TIME } from "./quest.service";
 
 const questOf = (id: string) => QUESTS.find((q) => q.id === id)!;
 const npcOf = (id: string): IslandNpc =>
@@ -37,6 +37,7 @@ describe("les petites quêtes : leur déroulé", () => {
     onAnimals: null as ((animals: readonly FaunaSighting[]) => void) | null,
     questMarks: null as QuestMarks | null,
     refreshTalk: vi.fn(),
+    playQuest: vi.fn(),
   };
   const challenges = { run: signal<unknown>(null), award: vi.fn() };
   const notices = { push: vi.fn() };
@@ -79,6 +80,16 @@ describe("les petites quêtes : leur déroulé", () => {
     talk.set(null);
     quests.tick();
   };
+  /** Jusqu'à l'objet, et derrière lui s'il se sauve */
+  const chase = (quest: Quest) => {
+    for (const [x, y] of [
+      QUEST_SPOTS[quest.id],
+      ...(QUEST_FLIGHTS[quest.id] ?? []),
+    ]) {
+      expect(quests.got()).toBe(false);
+      away(x, y);
+    }
+  };
   const see = (species: string) =>
     hub.onAnimals!([{ species, variant: 0, key: "a" }]);
   const play = (quest: Quest) => {
@@ -87,7 +98,7 @@ describe("les petites quêtes : leur déroulé", () => {
     expect(quests.accept()).toBe(true);
     switch (quest.kind) {
       case "find": {
-        away(...(QUEST_SPOTS[quest.id] as [number, number]));
+        chase(quest);
 
         break;
       }
@@ -126,7 +137,10 @@ describe("les petites quêtes : leur déroulé", () => {
   });
 
   it("propose, prend, retrouve l'objet, rend : le merci et les pièces", () => {
-    const quest = questOf("balai-fugueur");
+    play(questOf("balai-fugueur"));
+    play(questOf("sandwich-gigi"));
+    vi.clearAllMocks();
+    const quest = questOf("gerard-le-mouton");
     expect(near(quest.giver)).toBe(quest.ask[0]);
     expect(quests.offer()).toEqual({ quest, mode: "ask" });
     expect(quests.accept()).toBe(true);
@@ -153,14 +167,99 @@ describe("les petites quêtes : leur déroulé", () => {
       "Quête réussie"
     );
     expect(challenges.award).toHaveBeenCalledTimes(1);
-    expect(quests.done()).toEqual([quest.id]);
+    expect(quests.done()).toContain(quest.id);
     expect(quests.active()).toBeNull();
     // (son merci reste tant qu'on ne le quitte pas, sans rien proposer)
     quests.tick();
     expect(quests.offer()).toBeNull();
     away();
     near(quest.giver);
-    expect(quests.offer()?.quest.id).toBe("sandwich-gigi");
+    expect(quests.offer()?.quest.id).toBe("fromage-de-colin");
+    // (retrouvé : il gonfle ; rendu : il se dégonfle)
+    const heard = hub.playQuest.mock.calls.map(([sound]) => sound.url);
+    expect(heard).toEqual([
+      expect.stringContaining("bouee-gonfle"),
+      expect.stringContaining("bouee-degonfle"),
+    ]);
+  });
+
+  it("un farceur se sauve deux fois, se moque, puis se laisse prendre", () => {
+    const quest = questOf("balai-fugueur");
+    near(quest.giver);
+    quests.accept();
+    const [x, y] = QUEST_SPOTS[quest.id];
+    const [first, second] = QUEST_FLIGHTS[quest.id];
+    away(x + 50, y);
+    expect(quests.remark()).toBe(quest.flees![0][0]);
+    expect(quests.target()).toEqual({ x: first[0], y: first[1] });
+    expect(hub.playQuest).toHaveBeenCalledTimes(1);
+    // (en l'air : il attend)
+    kart.airborne = true;
+    away(...(first as [number, number]));
+    kart.airborne = false;
+    expect(quests.target()).toEqual({ x: first[0], y: first[1] });
+    away(...(first as [number, number]));
+    expect(quests.remark()).toBe(quest.flees![1][0]);
+    expect(quests.got()).toBe(false);
+    away(...(second as [number, number]));
+    expect(quests.got()).toBe(true);
+    expect(quests.remark()).toBeNull();
+    // (laissée puis reprise : tout recommence)
+    near(quest.giver);
+  });
+
+  it("en route, une réplique à mi-chemin, une fois, quelques secondes", () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const quest = questOf("fromage-de-colin");
+    play(questOf("gerard-le-mouton"));
+    near(quest.giver);
+    quests.accept();
+    const giver = npcOf(quest.giver);
+    const to = npcOf(quest.to!);
+    const along = (t: number) =>
+      away(giver.x + (to.x - giver.x) * t, giver.y + (to.y - giver.y) * t);
+    along(0.1);
+    along(0.3);
+    expect(quests.remark()).toBeNull();
+    along(0.6);
+    expect(quests.remark()).toBe(quest.aside[0]);
+    clock.mockReturnValue(1000 + REMARK_TIME + 10);
+    along(0.62);
+    expect(quests.remark()).toBeNull();
+    along(0.2);
+    along(0.7);
+    expect(quests.remark()).toBeNull();
+    clock.mockRestore();
+  });
+
+  it("Gérard bêle en route de temps en temps, et boude quand on le cherche", () => {
+    const clock = vi.spyOn(performance, "now");
+    const [x, y] = QUEST_SPOTS["gerard-le-mouton"];
+    const bleats = (seconds: number, at: [number, number]) => {
+      hub.playQuest.mockClear();
+      for (let t = 0; t < seconds; t++) {
+        clock.mockReturnValue((clockNow += 1000));
+        away(...at);
+      }
+      return hub.playQuest.mock.calls.map(([sound]) => sound);
+    };
+    let clockNow = 1000;
+    near("indice-campagne");
+    quests.accept();
+    expect(bleats(60, [x + 2000, y])).toEqual([]);
+    const sulks = bleats(60, [x + 150, y]);
+    expect(sulks.length).toBeGreaterThanOrEqual(6);
+    expect(sulks.every((s) => s.url.includes("sheep") && s.rate < 1)).toBe(
+      true
+    );
+    away(x, y);
+    const rides = bleats(60, [x + 900, y]);
+    expect(rides.length).toBeGreaterThanOrEqual(4);
+    expect(rides.length).toBeLessThanOrEqual(11);
+    expect(rides.every((s) => s.url.includes("sheep") && s.rate > 1.3)).toBe(
+      true
+    );
+    clock.mockRestore();
   });
 
   it("plus tard : plus rien tant qu'on reste ; laisser tomber : elle se reprend", () => {
@@ -195,19 +294,22 @@ describe("les petites quêtes : leur déroulé", () => {
     expect(quests.done()).toEqual(["balai-fugueur"]);
   });
 
-  it("un colis est à bord tout de suite, et le mouton suit jusqu'au retour", () => {
+  it("un colis se voit tout de suite, et le mouton suit jusqu'au retour", () => {
     play(questOf("balai-fugueur"));
     near("indice-ville");
     quests.accept();
     expect(quests.got()).toBe(true);
     away();
+    quests.attach();
+    quests.tick();
+    // (il se voit à côté du kart)
+    expect(hub.questMarks).toMatchObject({ thing: "sandwich", follows: true });
     const gigi = npcOf("garage-neon-harbour");
     expect(quests.target()).toEqual({ x: gigi.x, y: gigi.y });
     near(gigi.id);
     expect(quests.done()).toContain("sandwich-gigi");
     away();
 
-    quests.attach();
     near("indice-campagne");
     quests.accept();
     quests.tick();

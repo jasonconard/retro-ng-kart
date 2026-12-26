@@ -38,7 +38,7 @@
   </div>
 }
 @if (pill(); as p) {
-  <div class="tracked" role="status">
+  <div class="tracked" role="status" [class.remark]="p.remark">
     @if (p.bearing !== null) {
       <svg
         class="arrow"

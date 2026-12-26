@@ -6,6 +6,7 @@ import {
   input,
 } from "@angular/core";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
+import type { Quest } from "../../../engine/hub/quests/quest-table";
 import { QuestService } from "../../../engine/hub/quests/quest.service";
 import {
   I18nService,
@@ -72,20 +73,26 @@ export class QuestHudComponent {
     if (!quest || !aim) {
       return null;
     }
-    const to = quest.kind === "carry" ? quest.to! : quest.giver;
+    const remark = this.quests.remark();
     return {
       name: this.say(quest.name),
-      line: aim.search
-        ? this.i18n.t("quest.search")
-        : this.quests.got()
-          ? this.i18n.t("quest.back", {
-              name: this.quests.npcName(to),
-              d: distanceText(aim.distance),
-            })
-          : distanceText(aim.distance),
+      line: remark ?? this.where(quest, aim),
+      remark: !!remark,
       bearing: aim.bearing,
     };
   });
+
+  /** Où aller : tout près, chez qui, à quelle distance */
+  private where(quest: Quest, aim: { distance: number; search: boolean }) {
+    if (aim.search) {
+      return this.i18n.t("quest.search");
+    }
+    const d = distanceText(aim.distance);
+    const to = quest.kind === "carry" ? quest.to! : quest.giver;
+    return this.quests.got()
+      ? this.i18n.t("quest.back", { name: this.quests.npcName(to), d })
+      : d;
+  }
 
   private say(said: readonly [string, string]): string {
     return said[this.i18n.language() === "en" ? 1 : 0];

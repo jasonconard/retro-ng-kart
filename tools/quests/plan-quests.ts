@@ -231,6 +231,35 @@ for (const quest of QUESTS) {
       : "AUCUNE place"
   );
 }
+// Les farceurs (quest.flees) : d'où ils sont, quelques bonds plus loin, là où un kart va
+const flights: Record<string, Point[]> = {};
+for (const { id, flees } of QUESTS) {
+  let at = out[id];
+  const gone: Point[] = [];
+  for (let n = 0; n < (flees?.length ?? 0); n++) {
+    for (const [px, py] of rings(at[0], at[1], 130, 400)) {
+      if (
+        free(px, py, 14) &&
+        open(px, py) &&
+        near(driven, px, py) > 40 &&
+        near(starts, px, py) > 150 &&
+        near(folk, px, py) > 120 &&
+        near([out[id], ...gone], px, py) > 90 &&
+        planWay(ground, at, [px, py])
+      ) {
+        at = [px, py];
+        gone.push(at);
+        break;
+      }
+    }
+  }
+  if (flees) {
+    flights[id] = gone;
+    console.log(
+      `${id} se sauve ${gone.length} fois sur ${flees.length} : ${gone.join(" puis ")}`
+    );
+  }
+}
 writeFileSync(
   OUT,
   `// Généré par tools/quests/plan-quests.ts : ne pas modifier à la main
@@ -240,6 +269,18 @@ writeFileSync(
 export const QUEST_SPOTS: Readonly<Record<string, readonly [number, number]>> = {
 ${Object.entries(out)
   .map(([id, [x, y]]) => `  "${id}": [${x}, ${y}],`)
+  .join("\n")}
+};
+
+/** Où se sauve un farceur, l'une après l'autre (px de la carte) */
+export const QUEST_FLIGHTS: Readonly<
+  Record<string, readonly (readonly [number, number])[]>
+> = {
+${Object.entries(flights)
+  .map(
+    ([id, list]) =>
+      `  "${id}": [${list.map(([x, y]) => `[${x}, ${y}]`).join(", ")}],`
+  )
   .join("\n")}
 };
 `

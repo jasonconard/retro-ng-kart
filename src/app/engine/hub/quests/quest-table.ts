@@ -6,17 +6,21 @@ import type { Compass } from "../village/zone-folk";
  * récompense. Deux ou trois par zone, proposées l'une après l'autre par le même
  * habitant, sans temps imposé ni punition. Quatre sortes :
  *
- * - `find` : retrouver un objet perdu (ou un mouton, qui suit le kart), le rapporter ;
+ * - `find` : retrouver un objet perdu (ou un mouton), le rapporter ; un farceur se sauve
+ *   d'abord une fois ou deux ;
  * - `carry` : porter un colis à quelqu'un, qui donne la récompense ;
  * - `spot` : voir une bête de près, revenir le dire (trois bêtes rares, à leur heure) ;
  * - `visit` : aller voir un lieu, revenir raconter.
  *
- * Les places (objets, bêtes) sont cherchées par tools/quests/plan-quests.ts et écrites
+ * Ce qu'on transporte se voit et fait des siennes, et une réplique tombe à mi-chemin (le
+ * joueur : « y ajouter du gag ça peut être drôle »).
+ *
+ * Les places (objets, bêtes, fuites) sont cherchées par tools/quests/plan-quests.ts et écrites
  * dans quest-spots.data.ts ; quest-table.spec.ts les contrôle sur les données de l'île.
  */
 export type QuestKind = "find" | "carry" | "spot" | "visit";
 
-/** Ce qui se retrouve (son modèle : hub-quests.ts) */
+/** Ce qui se retrouve ou se porte (son modèle : quest-models.ts, sa route : quest-ride.ts) */
 export type QuestThing =
   | "broom"
   | "sheep"
@@ -27,7 +31,14 @@ export type QuestThing =
   | "lantern"
   | "carpet"
   | "gear"
-  | "buoy";
+  | "buoy"
+  // (les colis)
+  | "sandwich"
+  | "cheese"
+  | "teapot"
+  | "soup"
+  | "pot"
+  | "flask";
 
 /** Un texte : en français, en anglais */
 export type Said = readonly [fr: string, en: string];
@@ -46,8 +57,13 @@ export interface Quest {
   wait: Said;
   /** À la fin : son merci (un colis : les mots de qui le reçoit) */
   thanks: Said;
+  /** Une réplique en route, une fois à mi-chemin (la pastille de la quête) */
+  aside: Said;
+  /** Il se sauve à l'approche, autant de fois que de répliques (quest-spots.data.ts) */
+  flees?: readonly Said[];
   /** En pièces (20 à 80) */
   reward: number;
+  /** L'objet perdu, ou le colis */
   thing?: QuestThing;
   /** Un colis : à qui (son id de personnage) */
   to?: string;
@@ -79,8 +95,22 @@ export const QUESTS: readonly Quest[] = [
       "No broom? Look near Visite Urbaine: it loves shop windows.",
     ],
     thanks: [
-      "Mon balai ! Il sent le caramel. Je ne poserai aucune question.",
-      "My broom! It smells of caramel. I won't ask any questions.",
+      "Mon balai ! Il est essoufflé, et il sent le caramel. Je ne poserai aucune question.",
+      "My broom! Out of breath, and smelling of caramel. I won't ask any questions.",
+    ],
+    aside: [
+      "Il balaie la route derrière toi. C'est plus fort que lui.",
+      "It's sweeping the road behind you. It can't help itself.",
+    ],
+    flees: [
+      [
+        "Raté ! Il a filé. Qui lui a donné des jambes ?",
+        "Missed! Off it goes. Who gave it legs?",
+      ],
+      [
+        "Encore raté ! Il ricane. Un balai, ça ricane ?",
+        "Missed again! It's sniggering. Do brooms snigger?",
+      ],
     ],
     reward: COINS.find,
     thing: "broom",
@@ -104,7 +134,12 @@ export const QUESTS: readonly Quest[] = [
       "Mon sandwich ! Cornichons, moutarde, confiture… Oui, c'est bien le mien.",
       "My sandwich! Pickles, mustard, jam… Yes, that's mine all right.",
     ],
+    aside: [
+      "Le sandwich a bougé tout seul. Sûrement les cornichons.",
+      "The sandwich moved on its own. Must be the pickles.",
+    ],
     reward: COINS.carry,
+    thing: "sandwich",
     to: "garage-neon-harbour",
   },
   {
@@ -125,6 +160,10 @@ export const QUESTS: readonly Quest[] = [
       "Ha ! Il existe ! Je vais le dire à tout le monde. Ils vont tous me demander ton nom.",
       "Ha! It's real! I'm telling everyone. They'll all want to know your name.",
     ],
+    aside: [
+      "Un pigeon gris te suit. Il veut passer à la télé, lui aussi.",
+      "A grey pigeon is following you. It wants to be famous too.",
+    ],
     reward: COINS.rare,
     species: "pigeon-dore",
   },
@@ -140,12 +179,16 @@ export const QUESTS: readonly Quest[] = [
       "I'm missing Gérard, a very stubborn sheep. He's sulking near the lake café. Will you fetch him?",
     ],
     wait: [
-      "Gérard boude encore ? Approche-toi de lui, il finit toujours par suivre.",
-      "Gérard still sulking? Get close to him, he always follows in the end.",
+      "Gérard boude encore ? Approche-toi doucement : quand il est vexé, il gonfle.",
+      "Gérard still sulking? Go up to him gently: he swells up when he's offended.",
     ],
     thanks: [
-      "Gérard ! Il dit que tu conduis bien. Il dit aussi qu'il repartira demain.",
-      "Gérard! He says you drive well. He also says he's leaving again tomorrow.",
+      "Gérard ! Encore gonflé d'orgueil. Tiens-le bien, je retire le bouchon… Oups.",
+      "Gérard! Puffed up with pride again. Hold him while I pull the plug… Oops.",
+    ],
+    aside: [
+      "Gérard trouve que tu roules trop vite. Et trop lentement.",
+      "Gérard says you drive too fast. And too slowly.",
     ],
     reward: COINS.find,
     thing: "sheep",
@@ -169,7 +212,12 @@ export const QUESTS: readonly Quest[] = [
       "Le fromage de Colin ! Pose-le loin du moteur. Et loin de moi.",
       "Colin's cheese! Put it far from the engine. And far from me.",
     ],
+    aside: [
+      "Une mouche est montée à bord. Elle est vite redescendue.",
+      "A fly came aboard. It left in a hurry.",
+    ],
     reward: COINS.carry,
+    thing: "cheese",
     to: "village-mechanic",
   },
   {
@@ -189,6 +237,10 @@ export const QUESTS: readonly Quest[] = [
     thanks: [
       "Un mouton nuage ! Je n'ai donc pas besoin de lunettes. Dommage, elles étaient belles.",
       "A cloud sheep! So I don't need glasses. A pity, they were lovely.",
+    ],
+    aside: [
+      "Tu recomptes les moutons ? Ne t'endors pas au volant !",
+      "Counting the sheep again? Don't doze off at the wheel!",
     ],
     reward: COINS.rare,
     species: "mouton-nuage",
@@ -212,6 +264,10 @@ export const QUESTS: readonly Quest[] = [
       "Tu as perdu le compte ? Moi aussi, chaque fois. Disons mille.",
       "You lost count? So do I, every time. Let's say a thousand.",
     ],
+    aside: [
+      "997, 998… oh, un papillon ! Zut. Un, deux, trois…",
+      "997, 998… ooh, a butterfly! Drat. One, two, three…",
+    ],
     reward: COINS.visit + 10,
     place: "mille-toriis",
     toward: "nord",
@@ -233,6 +289,10 @@ export const QUESTS: readonly Quest[] = [
     thanks: [
       "Le voilà ! Il a une égratignure et beaucoup d'histoires.",
       "Here it is! One scratch and a great many stories.",
+    ],
+    aside: [
+      "Il te montre le chemin. Il ne le connaît pas.",
+      "It's showing you the way. It doesn't know the way.",
     ],
     reward: COINS.find,
     thing: "kite",
@@ -257,6 +317,10 @@ export const QUESTS: readonly Quest[] = [
       "Il ronfle ? Je le savais ! La science avance.",
       "It snores? I knew it! Science marches on.",
     ],
+    aside: [
+      "Rrrr… Ce n'est pas le panda, c'est ton moteur. Je crois.",
+      "Zzzz… That's not the panda, that's your engine. I think.",
+    ],
     reward: COINS.spot,
     species: "panda-roux",
   },
@@ -278,7 +342,12 @@ export const QUESTS: readonly Quest[] = [
       "Du thé encore chaud ! La sagesse arrive donc parfois en kart.",
       "Tea, still hot! So wisdom does sometimes come by kart.",
     ],
+    aside: [
+      "La théière siffle. Un air connu, mais faux.",
+      "The teapot is whistling. A well-known tune, out of tune.",
+    ],
     reward: COINS.carry,
+    thing: "teapot",
     to: "chase-bambou",
     toward: "sud",
   },
@@ -301,6 +370,10 @@ export const QUESTS: readonly Quest[] = [
       "Mon bonnet ! Il y a un nid dedans. Bon. Je vais attendre les œufs.",
       "My hat! There's a nest in it. Right. I'll wait for the eggs.",
     ],
+    aside: [
+      "Le bonnet a dit « cui-cui ». Les bonnets ne font pas ça.",
+      "The hat went “tweet”. Hats don't do that.",
+    ],
     reward: COINS.find,
     thing: "hat",
     place: "valhalla",
@@ -322,6 +395,10 @@ export const QUESTS: readonly Quest[] = [
     thanks: [
       "Une chouette ? Juste une chouette ? Je n'ai jamais eu peur, tu sais.",
       "An owl? Just an owl? I was never scared, you know.",
+    ],
+    aside: [
+      "Hou-hou ! … C'était le vent. On dira que c'était le vent.",
+      "Hoo-hoo! … That was the wind. Let's say it was the wind.",
     ],
     reward: COINS.visit,
     place: "chateau-ruine",
@@ -346,6 +423,10 @@ export const QUESTS: readonly Quest[] = [
       "Les voilà réunies ! Regarde : elles se tiennent par la main.",
       "Together again! Look: they're holding hands.",
     ],
+    aside: [
+      "La moufle fait coucou à tout le monde. Bien élevée, elle.",
+      "The mitten waves at everyone. Such good manners.",
+    ],
     reward: COINS.find,
     thing: "mitten",
     place: "toundra-cercle",
@@ -367,6 +448,10 @@ export const QUESTS: readonly Quest[] = [
     thanks: [
       "Un bœuf musqué ! Et moi qui avais présenté mes excuses à un rocher.",
       "A musk ox! And there I was, apologising to a rock.",
+    ],
+    aside: [
+      "Un rocher vient d'éternuer. Ce n'était pas un rocher.",
+      "A rock just sneezed. It wasn't a rock.",
     ],
     reward: COINS.spot,
     species: "boeuf-musque",
@@ -390,7 +475,12 @@ export const QUESTS: readonly Quest[] = [
       "La soupe d'Edmée ! Avec ça, je gagne deux secondes au tour.",
       "Edmée's soup! That's worth two seconds a lap.",
     ],
+    aside: [
+      "Il reste de la soupe. Un peu. La route a bien mangé.",
+      "There's some soup left. A little. The road ate well.",
+    ],
     reward: COINS.carry,
+    thing: "soup",
     to: "duel-montagne",
     toward: "sud",
   },
@@ -411,6 +501,10 @@ export const QUESTS: readonly Quest[] = [
     thanks: [
       "Un oiseau dormait dedans ? Alors c'est lui qui décide de l'heure, maintenant.",
       "A bird was asleep in it? Then the bird decides the time from now on.",
+    ],
+    aside: [
+      "Ding ! Dong ! … Ah non, c'est ton pot d'échappement.",
+      "Ding! Dong! … Oh no, that's your exhaust pipe.",
     ],
     reward: COINS.visit,
     place: "ermitage-nuees",
@@ -435,6 +529,10 @@ export const QUESTS: readonly Quest[] = [
       "Pas une goutte ? Quelle classe.",
       "Not a drop? Now that's style.",
     ],
+    aside: [
+      "Pas une goutte, la salamandre. Toi, par contre…",
+      "The salamander, not a drop. You, on the other hand…",
+    ],
     reward: COINS.spot,
     species: "salamandre",
   },
@@ -455,6 +553,10 @@ export const QUESTS: readonly Quest[] = [
     thanks: [
       "Mon seau ! Vide, bien sûr. Mais vide et fidèle.",
       "My bucket! Empty, of course. Empty but loyal.",
+    ],
+    aside: [
+      "Le seau fuit. Il fuit même très bien.",
+      "The bucket leaks. It's really good at it.",
     ],
     reward: COINS.find,
     thing: "bucket",
@@ -479,7 +581,12 @@ export const QUESTS: readonly Quest[] = [
       "Mon casier ! Et un crabe… qui me salue ? Loïc l'a encore trop bien élevé.",
       "My pot! And a crab… waving at me? Loïc has raised it too well again.",
     ],
+    aside: [
+      "Le crabe met son clignotant à droite. Il va à gauche.",
+      "The crab is signalling right. It's going left.",
+    ],
     reward: COINS.carry,
+    thing: "pot",
     to: "escape-basalte",
     toward: "sud",
   },
@@ -500,6 +607,10 @@ export const QUESTS: readonly Quest[] = [
     thanks: [
       "De travers ? Parfait. Ils vont bien.",
       "Sideways? Perfect. They're fine.",
+    ],
+    aside: [
+      "L'un d'eux t'a regardé bien en face. Aïe. Mauvais signe.",
+      "One of them looked you straight in the eye. Ouch. Bad sign.",
     ],
     reward: COINS.spot,
     species: "macareux",
@@ -524,6 +635,10 @@ export const QUESTS: readonly Quest[] = [
       "Aucun ne penche ? C'est donc moi. Je m'en doutais.",
       "None of them leans? Then it's me. I suspected as much.",
     ],
+    aside: [
+      "Tout penche, par ici. Ou alors c'est ta tête.",
+      "Everything leans around here. Or it's your head.",
+    ],
     reward: COINS.visit,
     place: "gres-faille",
     toward: "ouest",
@@ -545,6 +660,10 @@ export const QUESTS: readonly Quest[] = [
     thanks: [
       "Ma lanterne ! Mes genoux te disent merci. Les deux.",
       "My lantern! My knees say thank you. Both of them.",
+    ],
+    aside: [
+      "La lanterne éclaire surtout les moustiques. Ils adorent.",
+      "The lantern mostly lights up mosquitoes. They love it.",
     ],
     reward: COINS.find,
     thing: "lantern",
@@ -570,7 +689,12 @@ export const QUESTS: readonly Quest[] = [
       "De l'eau ! De la vraie ! D'habitude, ici, on ne me livre que des mirages.",
       "Water! Real water! All I ever get delivered out here is mirages.",
     ],
+    aside: [
+      "La gourde a disparu ! Ah non, la revoilà. Le désert, quoi.",
+      "The flask is gone! Oh no, here it is. Deserts, eh?",
+    ],
     reward: COINS.carry + 10,
+    thing: "flask",
     to: "garage-mirage",
     toward: "sud",
   },
@@ -591,6 +715,16 @@ export const QUESTS: readonly Quest[] = [
     thanks: [
       "Mon tapis ! Je vais l'attacher. Regarde-le : il fait semblant de dormir.",
       "My carpet! I'm tying it down. Look at it: pretending to be asleep.",
+    ],
+    aside: [
+      "Il ne vole pas. Il saute, et il oublie de retomber.",
+      "It isn't flying. It jumped, and forgot to come down.",
+    ],
+    flees: [
+      [
+        "Il a glissé plus loin. Sur un courant d'air, dit-il.",
+        "It slid away. Just a draught, it says.",
+      ],
     ],
     reward: COINS.find,
     thing: "carpet",
@@ -613,6 +747,10 @@ export const QUESTS: readonly Quest[] = [
     thanks: [
       "Il t'a suivi un peu ? C'est qu'il t'aime bien. Ou que tu sens la fougère.",
       "It followed you a little? Then it likes you. Or you smell of fern.",
+    ],
+    aside: [
+      "Des petits pas derrière toi ? Ne te retourne pas : il joue.",
+      "Tiny steps behind you? Don't look back: he's playing.",
     ],
     reward: COINS.rare,
     species: "bebe-dinosaure",
@@ -637,6 +775,10 @@ export const QUESTS: readonly Quest[] = [
       "Il avance droit ! Droit dans le mur, mais droit. Quel progrès !",
       "It's going straight! Straight into the wall, but straight. What progress!",
     ],
+    aside: [
+      "La roue veut te doubler. Elle n'a même pas le permis.",
+      "The cogwheel wants to overtake. It has no licence.",
+    ],
     reward: COINS.find,
     thing: "gear",
     place: "base-tharsis",
@@ -658,6 +800,10 @@ export const QUESTS: readonly Quest[] = [
     thanks: [
       "Pas de réponse ? C'est normal. Les étoiles sont loin, et très polies.",
       "No answer? That's normal. The stars are far away, and very polite.",
+    ],
+    aside: [
+      "Bip ! Une réponse ? Non : ta ceinture n'est pas attachée.",
+      "Beep! An answer? No: your seat belt isn't fastened.",
     ],
     reward: COINS.visit,
     place: "grande-oreille",
@@ -681,6 +827,10 @@ export const QUESTS: readonly Quest[] = [
       "De travers ? Gagné ! Contre qui ? Contre moi. J'ai aussi perdu.",
       "Sideways? I won! Against whom? Myself. I also lost.",
     ],
+    aside: [
+      "Un crabe t'a doublé. Par le côté, forcément.",
+      "A crab overtook you. Sideways, of course.",
+    ],
     reward: COINS.spot,
     species: "crabe",
   },
@@ -701,6 +851,16 @@ export const QUESTS: readonly Quest[] = [
     thanks: [
       "Ma bouée ! Elle voulait voir les lumières. On la comprend.",
       "My buoy! It wanted to see the lights. Who can blame it.",
+    ],
+    aside: [
+      "Une bouée qui roule. Et dire qu'elle ne sait pas nager.",
+      "A buoy on the road. And to think it can't even swim.",
+    ],
+    flees: [
+      [
+        "Elle a roulé plus loin. Elle court bien, pour une bouée.",
+        "It rolled away. Quite a runner, for a buoy.",
+      ],
     ],
     reward: COINS.find,
     thing: "buoy",
