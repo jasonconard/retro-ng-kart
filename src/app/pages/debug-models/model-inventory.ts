@@ -4,7 +4,7 @@ import {
   hasFarModel,
   propTypeNames,
 } from "../../engine/hub/hub-props";
-import { PILOT_LOOKS } from "../../engine/kart3d/kart3d-looks";
+import { LIGHT_PARTS, PILOT_LOOKS } from "../../engine/kart3d/kart3d-looks";
 import type { Kart3dLook, PilotDetail } from "../../engine/kart3d/kart3d";
 import { ALIEN_PROPS } from "../../engine/world/props/alien";
 import { CASTLE_PROPS } from "../../engine/world/props/castle";
@@ -233,12 +233,15 @@ function propEntry(type: string, fauna: boolean): ModelEntry {
   };
 }
 
-/** Les trois modèles d'un pilote ou d'une tenue : ses variantes, dans cet ordre */
+/** Les trois modèles d'un pilote, d'une tenue, d'un véhicule : ses variantes, dans cet ordre */
 export const PILOT_DETAILS: readonly PilotDetail[] = ["full", "eco", "mini"];
 const DETAIL_NAMES = { 0: "optimal", 1: "économique", 2: "super économique" };
 
-/** ...pour un kart montré pour son pilote */
-function withDetails(entry: ModelEntry): ModelEntry {
+/** ...pour un kart montré pour son pilote, ou qui a lui aussi ses modèles légers */
+function withDetails(entry: ModelEntry, light = true): ModelEntry {
+  if (!light) {
+    return entry;
+  }
   return {
     ...entry,
     variants: PILOT_DETAILS.map((_, i) => i),
@@ -313,11 +316,14 @@ export function buildInventory(): ModelEntry[] {
 
   const karts = [
     ...VEHICLES.map((part) =>
-      kartEntry(
-        `vehicle-${part.model}`,
-        part.name,
-        "Véhicules",
-        kartLook({ vehicle: part.model })
+      withDetails(
+        kartEntry(
+          `vehicle-${part.model}`,
+          part.name,
+          "Véhicules",
+          kartLook({ vehicle: part.model })
+        ),
+        LIGHT_PARTS.has(part.model)
       )
     ),
     ...Object.keys(PILOT_LOOKS).map((driver) =>

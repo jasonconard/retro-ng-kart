@@ -45,6 +45,7 @@ import {
 import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import {
+  LIGHT_PARTS,
   LIGHT_PILOTS,
   LEGEND_LIVERY,
   GABARIT_SCALE,
@@ -124,9 +125,9 @@ export interface Kart3dLook {
   };
 }
 
-/** Le détail d'un pilote : entier, économique (petits appareils), de loin */
+/** Le détail d'un pilote et de son kart : entier, économique (petits appareils), de loin */
 export type PilotDetail = "full" | "eco" | "mini";
-const PILOT_FILES: Record<PilotDetail, string> = {
+const DETAIL_FILES: Record<PilotDetail, string> = {
   full: "",
   eco: "-eco",
   mini: "-mini",
@@ -148,13 +149,24 @@ function loadModel(name: string): Promise<GLTF | null> {
   return gltfs.get(name);
 }
 
+/** Un véhicule, une roue : son modèle léger s'il existe, sinon l'original */
+async function loadPart(
+  name: string,
+  detail: PilotDetail
+): Promise<GLTF | null> {
+  const end = DETAIL_FILES[detail];
+  const light =
+    end && LIGHT_PARTS.has(name) ? await loadModel(name + end) : null;
+  return light ?? loadModel(name);
+}
+
 /** Le pilote dans sa tenue ; sans tenue, ou son fichier absent : l'original */
 async function loadPilot(
   look: Kart3dLook,
   detail: PilotDetail
 ): Promise<GLTF | null> {
   // (le modèle économique, celui de loin, s'il existe)
-  const end = PILOT_FILES[detail];
+  const end = DETAIL_FILES[detail];
   for (const name of look.outfit ? [look.outfit, look.driver] : [look.driver]) {
     const model =
       (end && LIGHT_PILOTS.has(look.driver)
@@ -174,7 +186,7 @@ async function loadFarPilot(
 ): Promise<GLTF | null> {
   return detail === "mini" || !LIGHT_PILOTS.has(look.driver)
     ? null
-    : loadModel((look.outfit ?? look.driver) + PILOT_FILES.mini);
+    : loadModel((look.outfit ?? look.driver) + DETAIL_FILES.mini);
 }
 
 function loadEmblem(id: string): Promise<Texture | null> {
@@ -454,6 +466,51 @@ function buildAccessory(
     group.add(flag);
   }
   return { group, exhaust: null, flag };
+}
+
+/**
+ * Le kart de loin (son modèle léger et ses roues `far`, son accessoire) : un seul maillage,
+ * plus sa carrosserie peinte. Ses roues ne tournent plus : à cette distance, rien ne s'y
+ * voit. À poser dans la carrosserie de celui de près, dont il suit les mouvements.
+ */
+function buildFarVehicle(
+  far: Vehicle,
+  accessory: Group | null
+): { root: Group; merged: Mesh[] } {
+  const { root, body, painted } = far;
+  if (accessory) {
+    body.add(accessory);
+  }
+  const cloth = ramps().cloth;
+  root.traverse((o) => {
+    const material = (o as Mesh).material;
+    // (les métaux sur la rampe des tissus : tout se fond en un seul)
+    if (material instanceof MeshToonMaterial) {
+      material.gradientMap = cloth;
+    }
+  });
+  const merged = mergeStatic(root, [root]);
+  root.position.y = -far.lift;
+  root.visible = false;
+  return { root, merged: painted ? [...merged, painted] : merged };
+}
+
+/** Les maillages montrés sous `root`, sans ceux des branches `apart` */
+function meshesOf(root: Object3D, apart: readonly (Object3D | null)[]) {
+  const made: Object3D[] = [];
+  const look = (o: Object3D) => {
+    if (!o.visible || apart.includes(o)) {
+      return;
+    }
+    if ((o as Mesh).isMesh) {
+      made.push(o);
+    }
+    for (const child of o.children) {
+      look(child);
+    }
+  };
+  look(root);
+  return made;
 }
 
 // ---- the pilot ----
@@ -1040,7 +1097,7 @@ export class Kart3d {
     private readonly runes: readonly Mesh[] = [],
     /** Sa peinture, comptée comme portée jusqu'à `dispose` (kart-paint.ts) */
     private paint: string | null = null,
-    /** Ce qui se dessine de son pilote de près, et de loin (rien : toujours de près) */
+    /** Ce qui se dessine de lui de près, et de loin (rien : toujours de près) */
     private readonly bodies: {
       near: readonly Object3D[];
       distant: readonly Object3D[];
@@ -1057,23 +1114,28 @@ export class Kart3d {
 
   /**
    * Loads what the look needs (cached) and builds it; null if the vehicle is missing.
-   * `detail`: its pilot's model (the small devices: the economical one)
+   * `detail`: its pilot's and its vehicle's models (the small devices: the economical ones)
    */
   static async create(
     look: Kart3dLook,
     detail: PilotDetail = "full"
   ): Promise<Kart3d | null> {
     const paint = isPaint(look.paint) ? look.paint : null;
-    const [veh, wheel, acc, pilot, farPilot, emblem, coat] = await Promise.all([
-      loadModel(look.vehicle),
-      loadModel("wheel-" + look.wheel),
-      look.accessory ? loadModel("acc-" + look.accessory) : null,
-      loadPilot(look, detail),
-      loadFarPilot(look, detail),
-      loadEmblem(look.sticker ? "rares/" + look.sticker : look.driver),
-      paint ? takePaint(paint) : null,
-    ]);
-    const wheelGltf = wheel ?? (await loadModel("wheel-classique"));
+    // (de loin : le plus léger des modèles, s'il existe)
+    const light = LIGHT_PARTS.has(look.vehicle);
+    const [veh, wheel, farVeh, farWheel, acc, pilot, farPilot, emblem, coat] =
+      await Promise.all([
+        loadPart(look.vehicle, detail),
+        loadPart("wheel-" + look.wheel, detail),
+        light ? loadPart(look.vehicle, "mini") : null,
+        light ? loadPart("wheel-" + look.wheel, "mini") : null,
+        look.accessory ? loadModel("acc-" + look.accessory) : null,
+        loadPilot(look, detail),
+        loadFarPilot(look, detail),
+        loadEmblem(look.sticker ? "rares/" + look.sticker : look.driver),
+        paint ? takePaint(paint) : null,
+      ]);
+    const wheelGltf = wheel ?? (await loadPart("wheel-classique", detail));
     if (!veh || !wheelGltf) {
       if (paint) {
         dropPaint(paint);
@@ -1083,16 +1145,18 @@ export class Kart3d {
     const pl = pilotLook(look.driver);
     // (sa planche absente : la livrée du pilote)
     const hues = coat ? PAINT_HUES[paint] : pl.livery;
-    const v = buildVehicle(
-      veh,
-      wheelGltf,
-      wheel ? look.wheel : "classique",
-      look.legend ? LEGEND_LIVERY : hues,
-      pl.color,
-      emblem,
-      acc ? look.accessory : null,
-      look.legend ? null : coat
-    );
+    const vehicleOf = (body: GLTF, tyres: GLTF, sticker: Texture | null) =>
+      buildVehicle(
+        body,
+        tyres,
+        wheel ? look.wheel : "classique",
+        look.legend ? LEGEND_LIVERY : hues,
+        pl.color,
+        sticker,
+        acc ? look.accessory : null,
+        look.legend ? null : coat
+      );
+    const v = vehicleOf(veh, wheelGltf, emblem);
     let rig: PilotRig | null = null;
     if (pilot) {
       rig = buildPilot(
@@ -1106,17 +1170,28 @@ export class Kart3d {
     }
     let exhausts = v.mounts.exhaust;
     let flag: Object3D | null = null;
-    if (acc) {
-      const a = buildAccessory(
-        acc,
-        look.accessory,
-        v.mounts,
-        look.tint ?? pl.color
-      );
+    const accessoryOn = (mounts: Mounts) =>
+      acc
+        ? buildAccessory(acc, look.accessory, mounts, look.tint ?? pl.color)
+        : null;
+    const a = accessoryOn(v.mounts);
+    if (a) {
       v.body.add(a.group);
       exhausts = a.exhaust ?? exhausts;
       flag = a.flag;
     }
+    // (celui de loin ; ce qu'il remplace : le véhicule, ses roues, son accessoire)
+    let farVehicle: ReturnType<typeof buildFarVehicle> | null = null;
+    if (farVeh) {
+      const far = vehicleOf(farVeh, farWheel ?? wheelGltf, null);
+      const carried = accessoryOn(far.mounts);
+      // (le drapeau de l'antenne : celui de près, qui flotte)
+      carried?.flag?.removeFromParent();
+      farVehicle = buildFarVehicle(far, carried?.group ?? null);
+    }
+    const replaced = farVehicle
+      ? meshesOf(v.root, [rig?.root ?? null, flag])
+      : [];
     const fx = fxTextures();
     const e = look.effects;
     // flames at the exhausts
@@ -1233,22 +1308,24 @@ export class Kart3d {
     v.body.add(lantern.group);
     // (its pieces moving together, alike but for their colour: one mesh each, ~60
     // drawn down to ~8; kart3d-merge.ts)
+    const pieces = mergeStatic(v.root, [
+      v.body,
+      v.steer,
+      ...v.wheels.map((w) => w.wheel),
+      ...floats.children,
+      ...sail.children,
+      ...claws,
+      ...studs,
+      ...obsidian,
+      lantern.group,
+      lantern.lamp,
+      ...(flag ? [flag] : []),
+    ]);
     const merged: Mesh[] = [
       ...(v.painted ? [v.painted] : []),
-      ...mergeStatic(v.root, [
-        v.body,
-        v.steer,
-        ...v.wheels.map((w) => w.wheel),
-        ...floats.children,
-        ...sail.children,
-        ...claws,
-        ...studs,
-        ...obsidian,
-        lantern.group,
-        lantern.lamp,
-        ...(flag ? [flag] : []),
-      ]),
+      ...pieces,
       ...(rig ? mergeSkinned(rig.root) : []),
+      ...(farVehicle?.merged ?? []),
     ];
     // (its pilot from afar: hidden, on the same bones; Kart3d.update shows one or the other)
     const near: Object3D[] = [];
@@ -1257,9 +1334,26 @@ export class Kart3d {
         near.push(o);
       }
     });
-    const distant = rig && farPilot ? buildFarPilot(rig.root, farPilot) : [];
+    const pilots = rig && farPilot ? buildFarPilot(rig.root, farPilot) : [];
     // (les pièces restées seules gardent la géométrie du fichier, partagée)
-    merged.push(...distant.filter(({ name }) => name === "merged"));
+    merged.push(...pilots.filter(({ name }) => name === "merged"));
+    if (pilots.length === 0) {
+      near.length = 0;
+    }
+    const distant: Object3D[] = [...pilots];
+    if (farVehicle) {
+      const moving = new Set<Object3D | null>([
+        v.body,
+        v.steer,
+        ...v.wheels.map((w) => w.wheel),
+      ]);
+      near.push(
+        ...replaced.filter((o) => o.parent),
+        ...pieces.filter((o) => moving.has(o.parent))
+      );
+      distant.push(farVehicle.root);
+      v.body.add(farVehicle.root);
+    }
     // (merged spread out, folded from the start)
     setSail(sail, 0, 0);
     for (const crown of claws) {

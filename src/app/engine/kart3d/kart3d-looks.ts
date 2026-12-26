@@ -142,3 +142,12 @@ export const LIGHT_PILOTS: ReadonlySet<string> = new Set([
   "tooney",
   "turbo-tina",
 ]);
+
+/**
+ * Les véhicules et les roues qui ont leurs modèles légers (<id>-eco.glb, <id>-mini.glb :
+ * design/vehicles/blender/build_light_vehicles.py)
+ */
+export const LIGHT_PARTS: ReadonlySet<string> = new Set([
+  "kart",
+  "wheel-classique",
+]);

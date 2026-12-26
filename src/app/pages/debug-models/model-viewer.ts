@@ -355,7 +355,7 @@ export class ModelViewer {
         return this.buildKit(entry.key);
       }
       case "kart": {
-        return entry.look ? this.buildKart(entry.look, item.variant) : null;
+        return entry.look ? this.buildKart(entry.look, item) : null;
       }
       case "boss": {
         return this.buildBoss(entry.key);
@@ -419,15 +419,17 @@ export class ModelViewer {
   }
 
   /** Un kart (véhicule, pilote, roues, accessoire), tourné z en haut comme sur l'île ;
-   * `variant` : le modèle de son pilote (PILOT_DETAILS) */
+   * `variant` : son modèle et celui de son pilote (PILOT_DETAILS) ; `far` : vu de loin */
   private async buildKart(
     look: ModelEntry["look"] & object,
-    variant: number
+    { variant, far }: ViewItem
   ): Promise<Shown> {
     const kart = await Kart3d.create(look, PILOT_DETAILS[variant]);
     if (!kart) {
       throw new Error(`véhicule ${look.vehicle} introuvable`);
     }
+    const still = { speed: 0, steer: 0, boost: 0 };
+    kart.update(0, still, undefined, far);
     const upright = new Group();
     upright.rotation.x = Math.PI / 2;
     upright.add(kart.group);
@@ -436,7 +438,7 @@ export class ModelViewer {
     return {
       object: holder,
       triangles: trianglesOf(holder),
-      update: (dt) => kart.update(dt, { speed: 0, steer: 0, boost: 0 }),
+      update: (dt) => kart.update(dt, still, undefined, far),
       dispose: () => {
         holder.removeFromParent();
         kart.dispose();

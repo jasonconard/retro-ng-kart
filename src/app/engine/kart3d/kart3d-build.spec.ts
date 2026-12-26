@@ -1,5 +1,7 @@
 import {
   Box3,
+  Material,
+  Mesh,
   Object3D,
   SkinnedMesh,
   TextureLoader,
@@ -11,7 +13,7 @@ import { TYRES, VEHICLES } from "../../menu/catalog";
 import { OUTFITS } from "../../menu/outfits";
 import { node } from "../ai/testing/circuit-files";
 import { Grip } from "./kart-grip";
-import { LIGHT_PILOTS, PILOT_LOOKS } from "./kart3d-looks";
+import { LIGHT_PARTS, LIGHT_PILOTS, PILOT_LOOKS } from "./kart3d-looks";
 import { Kart3d } from "./kart3d";
 
 /** Chaque véhicule monté pour de bon (les vrais .glb), roues au sol, pilote assis */
@@ -284,6 +286,100 @@ describe("Kart3d monté", () => {
       expect(mini.triangles, id).toBeLessThan(1300);
       expect(full.triangles, id).toBeLessThan(9600);
     }
+  });
+
+  it("les véhicules et les roues légers : mêmes noms, mêmes attaches, bien moins de triangles", async () => {
+    const { fs } = await node();
+    const read = (name: string) => {
+      const file = fs.readFileSync(`src/assets/models/${name}.glb`);
+      const bytes = new Uint8Array(file);
+      const size = new DataView(bytes.buffer).getUint32(12, true);
+      const { nodes, meshes, accessors, materials } = JSON.parse(
+        new TextDecoder().decode(bytes.subarray(20, 20 + size))
+      );
+      const mounts: Record<string, unknown> = {};
+      let triangles = 0;
+      for (const { name, mesh, translation, scale, extras } of nodes) {
+        if (mesh === undefined) {
+          mounts[name] = {
+            at: (translation ?? [0, 0, 0]).map((k: number) => k.toFixed(3)),
+            scale,
+          };
+          continue;
+        }
+        mounts[name] = extras ?? null;
+        for (const { indices } of meshes[mesh].primitives) {
+          triangles += accessors[indices].count / 3;
+        }
+      }
+      const roles = materials
+        .map(({ name }: { name: string }) => name)
+        .filter((name: string) => /_(paint|stripe|pin)$/.test(name))
+        .sort();
+      return { mounts, triangles, roles };
+    };
+    for (const id of LIGHT_PARTS) {
+      const wheel = id.startsWith("wheel-");
+      const [full, eco, mini] = ["", "-eco", "-mini"].map((k) => read(id + k));
+      if (!wheel) {
+        expect(eco.mounts, id).toEqual(full.mounts);
+        expect(mini.mounts, id).toEqual(full.mounts);
+        expect(eco.roles, id).toEqual(full.roles);
+        // (le liseré, 1 cm de large : perdu de loin)
+        for (const role of ["_paint", "_stripe"]) {
+          expect(
+            mini.roles.some((name: string) => name.endsWith(role)),
+            id + role
+          ).toBe(true);
+        }
+      }
+      expect(eco.triangles, id).toBeLessThan(full.triangles * 0.6);
+      expect(mini.triangles, id).toBeLessThan(wheel ? 100 : 750);
+    }
+  });
+
+  it("de loin, le kart le plus léger prend la place de l'autre, à la même taille", async () => {
+    const kart = await build("kart", "classique", "dark-bald");
+    const { near, distant } = (
+      kart as unknown as { bodies: { near: Object3D[]; distant: Object3D[] } }
+    ).bodies;
+    const root = distant.find((o) => !(o as SkinnedMesh).isSkinnedMesh)!;
+    const plain = near.filter((o) => !(o as SkinnedMesh).isSkinnedMesh);
+    const state = { speed: 0, steer: 0, boost: 0 };
+    const drawn = (list: Object3D[]) => {
+      const meshes: Mesh[] = [];
+      for (const o of list) {
+        o.traverseVisible((child) => {
+          const mesh = child as Mesh;
+          if (mesh.isMesh && (mesh.material as Material).visible) {
+            meshes.push(mesh);
+          }
+        });
+      }
+      return meshes;
+    };
+    const box = (list: Object3D[]) => {
+      const all = new Box3();
+      for (const mesh of drawn(list)) {
+        all.expandByObject(mesh, true);
+      }
+      return all;
+    };
+    const before = drawn(plain).length;
+    const a = box(plain);
+    expect(drawn([root])).toHaveLength(0);
+    kart.update(0, state, undefined, true);
+    kart.group.updateMatrixWorld(true);
+    expect(drawn(plain)).toHaveLength(0);
+    // (un seul maillage : carrosserie, volant et roues)
+    expect(drawn([root])).toHaveLength(1);
+    const b = box([root]);
+    expect(a.min.distanceTo(b.min)).toBeLessThan(0.08);
+    expect(a.max.distanceTo(b.max)).toBeLessThan(0.08);
+    kart.update(0, state);
+    expect(drawn(plain)).toHaveLength(before);
+    expect(drawn([root])).toHaveLength(0);
+    kart.dispose();
   });
 
   it("de loin, le pilote le plus léger prend sa place, sur les mêmes os", async () => {
