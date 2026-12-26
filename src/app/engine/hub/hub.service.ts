@@ -56,7 +56,6 @@ import {
   PerspectiveCamera,
   Scene,
   Vector3,
-  Quaternion,
 } from "three";
 import {
   DRIFT_PICS,
@@ -1322,7 +1321,6 @@ export class HubService implements HubDebugHost {
     shown: 1,
     windAngle: 0,
     windStrength: 0,
-    view: new Quaternion(),
   };
   /** La pluie demandée par `hubDebug.pluie()` : son créneau (hub-weather.ts) */
   private rainTest: Forecast | null = null;
@@ -9158,9 +9156,6 @@ export class HubService implements HubDebugHost {
     clouds.shown = this.station?.shown ? 0 : 1 - smoke;
     clouds.windAngle = this.wind.angle;
     clouds.windStrength = this.wind.strength;
-    if (this.camera) {
-      clouds.view.copy(this.camera.quaternion);
-    }
     this.sky.update(sky, camera, dt, {
       aurora: local.aurora * sky.night,
       auroraRed: local.auroraRed,

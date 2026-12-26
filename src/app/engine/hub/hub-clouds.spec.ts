@@ -1,4 +1,4 @@
-import { Color, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three";
+import { Color, InstancedMesh, Matrix4, Vector3 } from "three";
 import {
   CLOUD_SHAPES,
   CloudWeather,
@@ -17,7 +17,6 @@ const weather = (more: Partial<CloudWeather> = {}): CloudWeather => ({
   shown: 1,
   windAngle: 0,
   windStrength: 0.4,
-  view: new Quaternion(),
   ...more,
 });
 
@@ -112,6 +111,35 @@ describe("hub clouds", () => {
       }
       before = after;
     }
+    clouds.dispose();
+  });
+
+  it("holds them still in the sky: level, turned to its middle", () => {
+    const clouds = new HubClouds(1000);
+    clouds.update(0, sky, weather({ clouds: 1 }));
+    let seen = 0;
+    const right = new Vector3();
+    const up = new Vector3();
+    const back = new Vector3();
+    const matrix = new Matrix4();
+    for (const child of clouds.group.children) {
+      const mesh = child as InstancedMesh;
+      for (let k = 0; k < mesh.count; k++) {
+        mesh.getMatrixAt(k, matrix);
+        if (Math.abs(matrix.determinant()) < 1) {
+          // (not grown: no size, no way to face)
+          continue;
+        }
+        seen++;
+        matrix.extractBasis(right, up, back);
+        const at = new Vector3().setFromMatrixPosition(matrix).normalize();
+        expect(right.z).toBe(0);
+        expect(up.z).toBeGreaterThanOrEqual(0);
+        expect(back.dot(at)).toBeCloseTo(-1, 4);
+        expect(Math.abs(up.dot(at))).toBeLessThan(0.01);
+      }
+    }
+    expect(seen).toBeGreaterThan(10);
     clouds.dispose();
   });
 

@@ -9,8 +9,6 @@ import {
   MathUtils,
   MeshBasicMaterial,
   Object3D,
-  Quaternion,
-  Vector3,
 } from "three";
 import { SkyState } from "./time-of-day";
 
@@ -25,6 +23,13 @@ import { SkyState } from "./time-of-day";
 /** Every cloud, on its layer: a square this wide each way (1 = the layer's height) */
 const CLOUDS = 72;
 const REACH = 6;
+/**
+ * No cloud nearer than this (layer units), growing over so much, nearer under the rain:
+ * high up, a flat cloud leans a lot at the screen's edges as the camera turns
+ */
+const NEAR = 1.9;
+const NEAR_GROW = 1;
+const NEAR_RAIN = 0.6;
 /** The rays of a shape's outline, from the middle of its flat base */
 const RAYS = 40;
 /** The belly's shade (times the cloud's color) */
@@ -148,8 +153,6 @@ export interface CloudWeather {
   /** The wind: where it blows to (rad), how strong */
   windAngle: number;
   windStrength: number;
-  /** Where the camera looks */
-  view: Quaternion;
 }
 
 interface Cloud {
@@ -180,9 +183,6 @@ export class HubClouds {
   });
   private readonly lit = new Color();
   private readonly color = new Color();
-  private readonly right = new Vector3();
-  private readonly up = new Vector3();
-  private readonly back = new Vector3();
   private driftX = 0;
   private driftY = 0;
   private time = 0;
@@ -217,7 +217,7 @@ export class HubClouds {
         x: (((cell % side) + random()) / side) * REACH * 2,
         y: ((Math.floor(cell / side) + random()) / side) * REACH * 2,
         height: 0.9 + random() * 0.35,
-        size: 0.45 + random() * 0.55,
+        size: 0.38 + random() * 0.45,
         flip: random() < 0.5 ? -1 : 1,
         rank: k / CLOUDS,
       });
@@ -249,10 +249,8 @@ export class HubClouds {
     this.lit.lerp(this.color, Math.max(weather.clouds * 0.8, front * 0.9));
     this.lit.multiplyScalar(1 - 0.22 * front);
 
-    this.right.set(1, 0, 0).applyQuaternion(weather.view);
-    this.up.set(0, 1, 0).applyQuaternion(weather.view);
-    this.back.set(0, 0, 1).applyQuaternion(weather.view);
     const span = REACH * 2;
+    const near = NEAR - NEAR_RAIN * front;
     for (const cloud of this.clouds) {
       const x = MathUtils.euclideanModulo(cloud.x + this.driftX, span) - REACH;
       const y = MathUtils.euclideanModulo(cloud.y + this.driftY, span) - REACH;
@@ -261,7 +259,7 @@ export class HubClouds {
       const size =
         cloudGrowth(cover, cloud.rank) *
         weather.shown *
-        MathUtils.smoothstep(flat, 0.25, 0.8) *
+        MathUtils.smoothstep(flat, near, near + NEAR_GROW) *
         (1 - MathUtils.smoothstep(flat, REACH * 0.8, REACH)) *
         cloud.size *
         (1 + 0.5 * front);
@@ -281,7 +279,10 @@ export class HubClouds {
     }
   }
 
-  /** A cloud on the dome, flat on the view: its base level, wherever it is on screen */
+  /**
+   * A cloud fixed on the dome, turned to its middle: nothing of the camera's look here
+   * (flat on the view, they would turn with it)
+   */
   private place(
     cloud: Cloud,
     x: number,
@@ -291,21 +292,27 @@ export class HubClouds {
   ) {
     const array = cloud.mesh.instanceMatrix.array as Float32Array;
     const at = cloud.index * 16;
-    const { right, up } = this;
+    const flat = Math.max(Math.hypot(x, y), 0.001);
+    const dx = x / far;
+    const dy = y / far;
+    const dz = cloud.height / far;
+    // (its right, level; its up, toward the zenith)
+    const rx = y / flat;
+    const ry = -x / flat;
     const wide = scale * cloud.flip;
-    const distance = (this.radius * 0.9) / far;
-    array[at] = right.x * wide;
-    array[at + 1] = right.y * wide;
-    array[at + 2] = right.z * wide;
-    array[at + 4] = up.x * scale;
-    array[at + 5] = up.y * scale;
-    array[at + 6] = up.z * scale;
-    array[at + 8] = this.back.x;
-    array[at + 9] = this.back.y;
-    array[at + 10] = this.back.z;
-    array[at + 12] = x * distance;
-    array[at + 13] = y * distance;
-    array[at + 14] = cloud.height * distance;
+    const distance = this.radius * 0.9;
+    array[at] = rx * wide;
+    array[at + 1] = ry * wide;
+    array[at + 2] = 0;
+    array[at + 4] = ry * dz * scale;
+    array[at + 5] = -rx * dz * scale;
+    array[at + 6] = (flat / far) * scale;
+    array[at + 8] = -dx;
+    array[at + 9] = -dy;
+    array[at + 10] = -dz;
+    array[at + 12] = dx * distance;
+    array[at + 13] = dy * distance;
+    array[at + 14] = dz * distance;
     array[at + 15] = 1;
   }
 
