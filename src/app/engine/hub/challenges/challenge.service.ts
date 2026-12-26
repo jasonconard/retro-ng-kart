@@ -1417,6 +1417,9 @@ export class ChallengeService {
       next: won < 3 ? { medal: won + 1, goal: challenge.medals[won] } : null,
       detail,
     });
+    if (medal > medalBefore) {
+      this.hub.challengeWon();
+    }
   }
 
   /**

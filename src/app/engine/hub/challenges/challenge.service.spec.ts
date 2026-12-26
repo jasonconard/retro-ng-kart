@@ -216,6 +216,7 @@ describe("ChallengeService", () => {
     giverLines: null as ((id: string) => readonly string[] | null) | null,
     bearingTo: () => 0,
     showChallenge: vi.fn(),
+    challengeWon: vi.fn(),
     setPermits: vi.fn(),
     setChallengeStarts: vi.fn(),
     objectKey: () => ({ fire: false, back: false, aim: null }),
@@ -413,6 +414,7 @@ describe("ChallengeService", () => {
     const lost = race(50);
     expect(lost.medal).toBe(0);
     expect(lost.coins).toBe(0);
+    expect(hub.challengeWon).not.toHaveBeenCalled();
     expect(hub.giverLines?.(duel.id)).toBeNull();
     const won = race(170);
     expect(won.value).toBeLessThan(-2);
@@ -423,6 +425,8 @@ describe("ChallengeService", () => {
     // (rejoué : pas de pièces en plus)
     expect(race(170).coins).toBe(0);
     expect(service.coins()).toBe(won.coins);
+    // (le leitmotiv : une fois, pour la médaille nouvelle)
+    expect(hub.challengeWon).toHaveBeenCalledTimes(1);
     // (les autres donneurs gardent leurs répliques)
     expect(hub.giverLines?.("chase-desert")).toBeNull();
   });

@@ -247,4 +247,5 @@ Le workflow `.github/workflows/gh-pages.yml` vérifie que le tag correspond aux 
 
 - Le moteur de course vient de ng-awesome-kart.
 - Musique de Retro City : « Pixel Speedster », générée avec [Suno](https://suno.com) (offre Basic : usage non commercial, crédit obligatoire).
+- Musique jazz de l'île : composée pour le jeu ; instruments enregistrés en CC0, [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) de Versilian Studios et, sur [Freesound](https://freesound.org), le vibraphone d'atonia et la batterie de soneproject.
 - Musique des menus : « Lap of Leisure », générée avec [Suno](https://suno.com) (offre Basic : usage non commercial, crédit obligatoire).

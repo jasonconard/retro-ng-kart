@@ -8,10 +8,13 @@ import {
 } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { AdaptiveMusicEngine } from "../../engine/music/adaptive-music";
+import { JazzSnapshot } from "../../engine/music/jazz/conductor";
+import { JazzMusic } from "../../engine/music/jazz/jazz-music";
 import { MusicSnapshot } from "../../engine/music/music-director";
 import { MusicState } from "../../engine/music/music-mood";
 import { AudioService } from "../../engine/services/audio.service";
 import { MenuMusicService } from "../../shared/services/menu-music.service";
+import { MusicStyle } from "../../shared/services/settings.service";
 
 /** Un pas de la musique (ms) */
 const STEP = 50;
@@ -48,9 +51,14 @@ export class DebugMusicComponent implements OnDestroy {
   private readonly audio = inject(AudioService);
   private readonly menuMusic = inject(MenuMusicService);
   private engine = this.make(false);
+  private readonly jazz = new JazzMusic(() => this.audio.musicOutput());
   private timer: ReturnType<typeof setInterval> | null = null;
 
   readonly state = signal<MusicState>(START);
+  readonly style = signal<MusicStyle>("jazz");
+  /** Une course ou un défi : le jazz s'emballe */
+  readonly race = signal(false);
+  readonly jazzNow = signal<JazzSnapshot | null>(null);
   /** La grande réverbération calculée, au lieu de celle du jeu */
   readonly grand = signal(false);
   readonly playing = signal(false);
@@ -76,6 +84,7 @@ export class DebugMusicComponent implements OnDestroy {
     { id: "meadow", name: "Prairie" },
     { id: "forest", name: "Forêt" },
     { id: "taiga", name: "Taïga" },
+    { id: "tundra", name: "Toundra" },
     { id: "beach", name: "Plage" },
     { id: "sea", name: "Mer" },
     { id: "city", name: "Ville" },
@@ -89,6 +98,7 @@ export class DebugMusicComponent implements OnDestroy {
     { id: "crystalwaste", name: "Désert de cristaux" },
     { id: "desert", name: "Désert" },
     { id: "gorge", name: "Gorge" },
+    { id: "sandstone", name: "Piliers de grès" },
     { id: "volcano", name: "Volcan" },
     { id: "basalt", name: "Basalte" },
   ];
@@ -105,9 +115,26 @@ export class DebugMusicComponent implements OnDestroy {
     this.playing.set(true);
     void this.audio.resume();
     this.timer = setInterval(() => {
+      if (this.style() === "jazz") {
+        this.jazz.update(STEP / 1000, this.state(), this.race());
+        this.jazzNow.set(this.jazz.snapshot());
+        return;
+      }
       this.engine.update(STEP / 1000, this.state());
       this.now.set(this.engine.snapshot());
     }, STEP);
+  }
+
+  /** L'autre style : celui qui jouait se tait */
+  choose(style: MusicStyle) {
+    this.style.set(style);
+    this.engine.hush();
+    this.jazz.hush();
+  }
+
+  /** Le leitmotiv de la victoire */
+  win() {
+    this.jazz.win();
   }
 
   /** L'autre réverbération, pour comparer à l'oreille */
@@ -129,6 +156,7 @@ export class DebugMusicComponent implements OnDestroy {
   ngOnDestroy() {
     this.halt();
     this.engine.dispose();
+    this.jazz.dispose();
     this.menuMusic.pause(false);
   }
 
@@ -146,6 +174,7 @@ export class DebugMusicComponent implements OnDestroy {
       this.timer = null;
     }
     this.playing.set(false);
+    this.jazz.hush();
     this.engine.hush();
   }
 }

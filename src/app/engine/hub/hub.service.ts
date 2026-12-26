@@ -220,7 +220,7 @@ import {
   ambienceTargets,
   thunderFor,
 } from "./ambience";
-import { AdaptiveMusicEngine } from "../music/adaptive-music";
+import { IslandMusic } from "../music/island-music";
 import { musicStateOf } from "../music/music-state";
 import { isCaveBat } from "./hub-wildlife";
 import {
@@ -1632,10 +1632,13 @@ export class HubService implements HubDebugHost {
   private powers: Powers | null = null;
   /** The ambience's loops, crossfaded from ground to ground */
   private readonly ambienceMix = new AmbienceMix();
-  /** La musique de l'île, en balade seulement (engine/music) */
-  private readonly music = new AdaptiveMusicEngine(() =>
-    this.audio.musicOutput()
+  /** La musique de l'île (engine/music), dans le style des réglages */
+  private readonly music = new IslandMusic(
+    () => this.audio.musicOutput(),
+    () => this.settings.value.musicStyle
   );
+  /** La course joue son propre morceau ; sinon la musique de l'île s'emballe pour elle */
+  private ownTune = false;
   /** The animals' calls now and then */
   private readonly animalCalls = new AnimalCalls();
   private readonly skylarks = new Skylarks();
@@ -2356,6 +2359,7 @@ export class HubService implements HubDebugHost {
       // menu's own, not played over it)
       if (paused) {
         this.audio.pauseSound(SoundKey.stageMusic);
+        this.music.hush();
       } else {
         this.audio.resumeSound(SoundKey.stageMusic);
       }
@@ -2869,6 +2873,11 @@ export class HubService implements HubDebugHost {
     if (player && !this.race) {
       spinKart(player, performance.now());
     }
+  }
+
+  /** Une médaille gagnée à un défi : le leitmotiv du jeu */
+  challengeWon() {
+    this.music.win();
   }
 
   /** A challenge's run as the island draws it (its next gate, its ghost), null: none */
@@ -8752,8 +8761,9 @@ export class HubService implements HubDebugHost {
     if (larks > 0) {
       targets.set("meadow", larks);
     }
-    // (une course, un boss : leur propre musique)
-    if (this.race || this.silent || !this.player) {
+    // (un boss, une arène : leur propre musique)
+    const race = this.race;
+    if ((race && this.ownTune) || this.silent || !this.player) {
       this.music.hush();
     } else {
       this.music.update(
@@ -8761,8 +8771,9 @@ export class HubService implements HubDebugHost {
         musicStateOf(
           this.player,
           { ...place, height: island.heightAt(x, y) },
-          this.remotes?.kartRacers() ?? []
-        )
+          (!race && this.remotes?.kartRacers()) || []
+        ),
+        race ? !race.result : this.challengeMarks !== null
       );
     }
     if (!cave && !place.space) {
@@ -13066,7 +13077,13 @@ export class HubService implements HubDebugHost {
   private startRaceMusic(course: HubRaceCourse) {
     this.audio.stopSound(SoundKey.stageFailed);
     this.audio.stopSound(SoundKey.stageSuccess);
-    if (!course.music) {
+    const race = this.race;
+    this.ownTune =
+      !this.music.races ||
+      race instanceof HubBossFight ||
+      race instanceof CityRace ||
+      !!race?.rules.battle;
+    if (!course.music || !this.ownTune) {
       this.audio.stopSound(SoundKey.stageMusic);
       return;
     }
@@ -13207,7 +13224,13 @@ export class HubService implements HubDebugHost {
           : !!race.result.battle?.knockedOut;
       // (une course : la victoire est pour le podium)
       const beaten = lost || (!race.rules.battle && race.result.position > 3);
-      this.playGame(beaten ? "course-defaite" : "course-victoire");
+      if (beaten) {
+        this.music.rest();
+      }
+      // (le leitmotiv du jeu pour une victoire, sinon le son commun)
+      if (beaten || this.ownTune || !this.music.win()) {
+        this.playGame(beaten ? "course-defaite" : "course-victoire");
+      }
       if (!race.rules.battle) {
         this.playGame("course-public");
       }

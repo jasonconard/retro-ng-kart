@@ -79,6 +79,17 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       sub: "Menus et circuits",
     },
     {
+      key: "musicStyle",
+      kind: "choice",
+      icon: "music",
+      name: "Style de la musique",
+      sub: "Sur l'île",
+      options: [
+        { value: "jazz", label: "Jazz" },
+        { value: "discrete", label: "Discrète" },
+      ],
+    },
+    {
       key: "effectsVolume",
       kind: "volume",
       icon: "zap",
