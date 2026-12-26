@@ -38,6 +38,13 @@ def original(name, start=None, end=None):
     a = text.rindex("\n", 0, text.index(start)) + 1 if start else 0
     b = text.rindex("\n", 0, text.index(end, a)) + 1 if end else len(text)
     exec(compile("\n" * text.count("\n", 0, a) + text[a:b], name, "exec"), globals())
+    if "HC" in globals():
+        globals()["hp"] = head_piece  # (comme la sienne, avec des pièces à facettes en plus)
+
+
+def head_piece(name, build, mat, off, rot=(0, 0, 0), scale=(1, 1, 1), smooth=True):
+    """Une pièce de la tête, placée depuis son centre HC"""
+    return cp(name, build, mat, HC + Vector(off), "head", rot=rot, scale=scale, smooth=smooth)
 
 
 def cp(name, build, mat, at=(0, 0, 0), bone="chest", **k):
@@ -223,10 +230,10 @@ def decal(on, pts, at, out, mat, up=(0, 0, 1), lift=0.004, name="decal", turn=0.
     c, s = math.cos(turn), math.sin(turn)
 
     def put(a, b):
-        o = Vector(at) + u * (a * c - b * s) + v * (a * s + b * c) + out * 0.3
-        hit, nor, _, _ = on.ray_cast(o, -out, 0.6)
-        if hit is None:
-            hit, nor, _, _ = on.find_nearest(o - out * 0.3)
+        aimed = Vector(at) + u * (a * c - b * s) + v * (a * s + b * c)
+        hit, nor, _, _ = on.ray_cast(aimed + out * 0.09, -out, 0.2)
+        if hit is None:  # (à côté du tissu : le point le plus proche)
+            hit, nor, _, _ = on.find_nearest(aimed)
         return hit + (nor if nor.dot(out) > 0 else -nor) * lift
 
     P = [put(0, 0)] + [put(a, b) for a, b in pts]

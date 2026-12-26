@@ -68,16 +68,17 @@ for s in (-1, 1):
         cp("knuckle", sphere(0.02, 6, 4), M["steel"], h + Vector((s * (0.028 - k * 0.028), 0.0, 0.032)), "hand." + side(s))
 
 # ---- la pile, dans le dos : un gros cylindre noir et cuivre, son plot, un « + », ses sangles
-C = g(0, 0.42, -0.275)
-cp("cellBody", cyl(0.105, 0.105, 0.2, 16), M["cell"], C + Vector((0, 0, -0.045)))
-cp("cellTop", cyl(0.107, 0.107, 0.1, 16), M["copper"], C + Vector((0, 0, 0.105)))
-cp("cellRim", cyl(0.098, 0.09, 0.018, 16), M["steel"], C + Vector((0, 0, 0.163)))
-cp("cellNub", cyl(0.04, 0.036, 0.045, 10), M["steelDark"], C + Vector((0, 0, 0.19)))
+# (au-dessus des dossiers, qui montent à 0.41)
+C = g(0, 0.525, -0.27)
+cp("cellBody", cyl(0.105, 0.105, 0.15, 16), M["cell"], C + Vector((0, 0, -0.03)))
+cp("cellTop", cyl(0.107, 0.107, 0.085, 16), M["copper"], C + Vector((0, 0, 0.087)))
+cp("cellRim", cyl(0.098, 0.09, 0.018, 16), M["steel"], C + Vector((0, 0, 0.138)))
+cp("cellNub", cyl(0.04, 0.036, 0.045, 10), M["steelDark"], C + Vector((0, 0, 0.162)))
 for sx, sz in ((0.07, 0.022), (0.022, 0.07)):
-    cp("plus", box, M["white"], C + Vector((0, 0.1, 0.105)), scale=(sx, 0.022, sz))
-decal(tree(bpy.data.objects["cellBody"]), [(a * 1.35, b * 1.35) for a, b in ((-0.02, 0.06), (0.03, 0.06), (0.008, 0.012), (0.035, 0.012), (-0.025, -0.07), (-0.004, -0.012), (-0.034, -0.012))][::-1], C + Vector((0, 0.105, -0.045)), (0, 1, 0), M["bolt"], lift=0.006, bone="chest")
+    cp("plus", box, M["white"], C + Vector((0, 0.1, 0.087)), scale=(sx, 0.022, sz))
+decal(tree(bpy.data.objects["cellBody"]), [(a * 1.05, b * 1.05) for a, b in ((-0.02, 0.06), (0.03, 0.06), (0.008, 0.012), (0.035, 0.012), (-0.025, -0.07), (-0.004, -0.012), (-0.034, -0.012))][::-1], C + Vector((0, 0.105, -0.03)), (0, 1, 0), M["bolt"], lift=0.006, bone="chest")
 for s in (-1, 1):
-    cp("strap", tube([g(s * 0.1, 0.36, -0.3), g(s * 0.17, 0.42, -0.2), g(s * 0.165, 0.585, -0.1)], 0.016, 5, flat=1.4), M["gold"])
+    cp("strap", tube([g(s * 0.095, 0.47, -0.29), g(s * 0.165, 0.49, -0.2), g(s * 0.165, 0.6, -0.09)], 0.016, 5, flat=1.4), M["gold"])
 
 # ---- la tête d'origine, sans son antenne, dans un heaume ouvert
 original("captain_bolt.py", "# ---- the head", 'hp("antenna", cyl')

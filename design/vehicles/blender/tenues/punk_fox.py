@@ -65,7 +65,7 @@ decal(tree(body), [(-0.006, 0.1), (0.006, 0.1), (0.006, -0.11), (-0.006, -0.11)]
 original("punk_fox.py", "# the tail, from under", "# ---- the head")
 # les deux pans de l'habit, qui battent avec la queue, de part et d'autre
 for s in (-1, 1):
-    pan = ribbon("pan", [g(s * 0.082, 0.37, -0.125), g(s * 0.1, 0.345, -0.27), g(s * 0.115, 0.305, -0.41), g(s * 0.125, 0.285, -0.54), g(s * 0.115, 0.3, -0.65)],
+    pan = ribbon("pan", [g(s * 0.082, 0.4, -0.115), g(s * 0.1, 0.415, -0.24), g(s * 0.115, 0.385, -0.38), g(s * 0.125, 0.345, -0.51), g(s * 0.115, 0.34, -0.63)],
                  [0.085, 0.092, 0.088, 0.072, 0.014], [M["coat"], M["red"]], nu=4, along=1, sway=3, droop=0.25, t=0.014)
     outward(pan, M["coat"], M["red"], Vector((0, 0.35, 1)))
 

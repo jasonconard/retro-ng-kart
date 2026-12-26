@@ -74,6 +74,12 @@ def show(name, ink=0.006):
             c, a = hexa(b.inputs["Base Color"].default_value), b.inputs["Alpha"].default_value
             plain = slot.material.name.split(".")[0]
             slot.material = toon_glass("v_" + plain + c, c, a) if a < 0.99 else toon("v_" + plain + c, c, metal=bool(re.search("steel|gold|shine", plain)))
+            if re.search("steel|gold|shine", plain) and a > 0.98:  # (la rampe des métaux de kart3d.ts)
+                ramp = next(n for n in slot.material.node_tree.nodes if n.type == "VALTORGB").color_ramp.elements
+                lit = lin(c)
+                for e, k, at in ((ramp[0], 0.42, 0), (ramp[1], 0.86, 0.3), (ramp[-1], 1.0, 0.62)):
+                    e.color = [x * k for x in lit[:3]] + [1]
+                    e.position = at
         o.data.materials.append(INK)
         so = o.modifiers.new("ink", "SOLIDIFY")
         so.thickness = ink
