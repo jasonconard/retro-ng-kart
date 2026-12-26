@@ -4467,7 +4467,14 @@ export class HubService implements HubDebugHost {
       return `PNJ inconnu : ${npcs.map((one) => one.id).join(", ")}`;
     }
     this.setPaused(false);
-    const spot = await this.teleport(npc.view[0], npc.view[1]);
+    const [vx, vy] = npc.view;
+    // (au-dessus de l'île : posé à son étage)
+    const spot =
+      npc.h === undefined
+        ? await this.teleport(vx, vy)
+        : (await this.placeApart(vx, vy, npc.h, 0))
+          ? { x: vx, y: vy }
+          : null;
     const player = this.player;
     if (!spot || !player) {
       return `${npc.name} : téléportation refusée`;
@@ -6269,6 +6276,10 @@ export class HubService implements HubDebugHost {
     return true;
   }
 
+  /** Le sol du fond sous un point de la scène (introShot) */
+  private readonly deepFloor = (sx: number, sy: number) =>
+    this.deep?.heightAt(sx, -sy) ?? Number.NaN;
+
   /** Une image au fond : seulement lui, le kart et les autres joueurs */
   private renderDeep(deep: HubDeep, alpha: number, delta: number, now: number) {
     const { player, camera, renderer } = this;
@@ -6302,6 +6313,27 @@ export class HubService implements HubDebugHost {
     this.cameraYaw = Number.NaN;
     // (en course : les effets de vitesse, comme sur les autres circuits)
     const { race } = this;
+    // (une coupe : son plan de caméra avant le décompte, ici aussi)
+    const introLeft =
+      race && race.introUntil >= 0 ? race.introUntil - this.raceClock(now) : 0;
+    const design = player.design;
+    if (race && design && introLeft > 0) {
+      const kart = this.introKart;
+      const at = design.obj.position;
+      kart.x = at.x + PLAYER_SPRITE_BACK * Math.cos(pose.angle);
+      kart.y = at.y + PLAYER_SPRITE_BACK * Math.sin(pose.angle);
+      kart.z = at.z;
+      kart.heading = pose.angle;
+      introShot(
+        INTRO_TIME - introLeft,
+        kart,
+        race.course.racingLine.points,
+        this.deepFloor,
+        camera.position,
+        this.lookTarget
+      );
+      camera.lookAt(this.lookTarget);
+    }
     const { speedFx } = this;
     const settings = this.settings.value;
     if (race) {
@@ -6316,7 +6348,7 @@ export class HubService implements HubDebugHost {
       speedFx.tint,
       race ? live : 0
     );
-    this.kart3d.hidden = first;
+    this.kart3d.hidden = first && introLeft <= 0;
     this.floatShown = 0;
     player.design.plane.rotation.y = MathUtils.degToRad(
       player.rotation - (this.controls.lookingBack ? 0 : 180)
@@ -7830,6 +7862,10 @@ export class HubService implements HubDebugHost {
     pointer.style.visibility = "visible";
   }
 
+  /** Le sol où se tiennent les commissaires de coupe */
+  private readonly cupGround = (x: number, y: number) =>
+    this.island?.heightAt(x, y) ?? 0;
+
   /**
    * The talking character near the kart (hub-talk.ts): its bubble over its head on
    * the screen (its slot's transform, the page's px), on while its head is on the
@@ -7840,7 +7876,11 @@ export class HubService implements HubDebugHost {
     if (!island) {
       return;
     }
-    this.cupHost.set(island.info.id === "island1" ? cupHostAt(x, y) : null);
+    this.cupHost.set(
+      island.info.id === "island1" && this.player && !this.deep?.active
+        ? cupHostAt(x, y, this.player.h, this.cupGround)
+        : null
+    );
     if (this.talkerIsland !== island) {
       this.talkerIsland = island;
       // (the island's characters, and the challenges' givers: theme-table.ts; the
@@ -7910,7 +7950,7 @@ export class HubService implements HubDebugHost {
       const head = this.talkHead.set(
         npc.x,
         -npc.y,
-        groundAt(npc.x, npc.y) + npc.head + TALK_OVER
+        (npc.h ?? groundAt(npc.x, npc.y)) + npc.head + TALK_OVER
       );
       placed =
         talkScreen(head, camera, canvas, this.talkAt, this.talkScratch) !==

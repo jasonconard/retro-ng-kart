@@ -14,6 +14,7 @@ import { zoneBiomes } from "../challenges/zone-biomes";
 import { Island } from "../island";
 import { QUEST_SPOTS } from "../quests/quest-spots.data";
 import { CUP_HOSTS, CUP_HOST_REACH } from "../cup/cup-hosts";
+import { CITY_RACE, CITY_SHORE } from "../deep/city/city-course";
 import { ISLAND_FOLK } from "./hub-village";
 import { SHOP_KEEPERS, ZONE_MERCHANTS, shopZone } from "./zone-merchants";
 
@@ -22,7 +23,8 @@ const DIR = "src/assets/hub/island1/";
 const PLACED = [
   ...ZONE_MERCHANTS,
   // (au bord de la grille de leur circuit : dans sa boîte, dans le cercle de son entrée)
-  ...CUP_HOSTS,
+  // (ceux du vaisseau et de la station, au-dessus de l'île : à part, plus bas)
+  ...CUP_HOSTS.filter((host) => host.h === undefined),
 ];
 type Point = readonly [number, number];
 
@@ -96,7 +98,9 @@ describe("les marchands de zone", () => {
         expect(zoneBiomes(folk.zone), id).toContain(island.biomeAt(x, y)?.id);
       }
       expect(ground.inside(x, y), id).toBe(true);
-      expect(ground.reserved(x, y), id).toBe(!!host);
+      expect(ground.reserved(x, y), id).toBe(
+        !!host && host.circuit !== CITY_RACE
+      );
       expect(gradeAt(ground, x, y), id).toBeLessThan(0.35);
       for (const r of host ? [0, 6, 11] : [0, 8, 14]) {
         for (let k = 0; k < 12; k++) {
@@ -124,7 +128,10 @@ describe("les marchands de zone", () => {
       const starts = launchSpots(CHALLENGES, island.info.sites).map(at);
       if (host) {
         // (à côté du départ, sans que la ligne elle-même soit à portée de sa touche)
-        const site = island.info.sites.find((one) => one.id === host.circuit)!;
+        const site =
+          host.circuit === CITY_RACE
+            ? CITY_SHORE
+            : island.info.sites.find((one) => one.id === host.circuit)!;
         const d = Math.hypot(site.x - x, site.y - y);
         expect(d, id).toBeGreaterThan(CUP_HOST_REACH + 20);
         expect(d, id).toBeLessThan(200);
@@ -145,6 +152,13 @@ describe("les marchands de zone", () => {
       for (const [{ who, d }, least] of checks) {
         expect(d, `${id} : ${who}`).toBeGreaterThan(least);
       }
+    }
+    for (const host of CUP_HOSTS.filter((one) => one.h !== undefined)) {
+      const site = island.info.sites.find((one) => one.id === host.circuit)!;
+      expect(host.h, host.id).toBe(site.h);
+      const d = Math.hypot(site.x - host.x, site.y - host.y);
+      expect(d, host.id).toBeGreaterThan(CUP_HOST_REACH + 10);
+      expect(d, host.id).toBeLessThan(200);
     }
   }, 60_000);
 });

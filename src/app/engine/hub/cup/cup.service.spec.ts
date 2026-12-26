@@ -2,6 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { CupProgressService } from "../../../menu/cup-progress.service";
 import { CUPS, CIRCUITS } from "../../../menu/catalog";
 import { ISLAND_FOLK } from "../village/hub-village";
+import { CITY_RACE } from "../deep/city/city-course";
 import { CUP_HOSTS, cupHostAt, cupOfHost } from "./cup-hosts";
 import { CupService } from "./cup.service";
 
@@ -67,17 +68,32 @@ describe("les commissaires", () => {
       const cup = CUPS.find(({ id }) => id === host.cup);
       expect(cup?.races).toHaveLength(4);
       expect(cup?.races).toContain(host.circuit);
-      expect(cupHostAt(host.x + 40, host.y)).toBe(host.id);
+      const h = host.h ?? 12;
+      expect(cupHostAt(host.x + 40, host.y, h, () => 12)).toBe(host.id);
+      // (au sol sous le vaisseau, ou au-dessus de lui : pas à portée)
+      expect(cupHostAt(host.x, host.y, h + 900, () => 12)).toBeNull();
       for (const race of cup!.races) {
-        expect(CIRCUITS.some(({ id }) => id === race)).toBe(true);
+        expect(
+          ["gear-city", CITY_RACE].includes(race as string) ||
+            CIRCUITS.some(({ id }) => id === race)
+        ).toBe(true);
       }
       expect(host.linesEn).toHaveLength(host.lines.length);
       for (const line of [...host.lines, ...host.linesEn!]) {
         expect(line.length, line).toBeLessThanOrEqual(125);
       }
     }
-    expect(new Set(CUP_HOSTS.map((host) => host.circuit)).size).toBe(4);
+    // (quatre coupes, un commissaire à chaque circuit ; Prestige attend le sien)
+    expect(CUP_HOSTS.map((host) => host.circuit).sort()).toEqual(
+      CUPS.filter(({ id }) => id !== "prestige")
+        .flatMap(({ races }) => races)
+        .sort()
+    );
+    expect(new Set(CUP_HOSTS.map(({ id }) => id)).size).toBe(16);
+    expect(new Set(ISLAND_FOLK.map(({ name }) => name)).size).toBe(
+      ISLAND_FOLK.length
+    );
     expect(cupOfHost("village-crier")).toBeNull();
-    expect(cupHostAt(0, 0)).toBeNull();
+    expect(cupHostAt(0, 0, 0, () => 0)).toBeNull();
   });
 });

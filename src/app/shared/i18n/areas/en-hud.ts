@@ -200,6 +200,9 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
 
   // ---- An arena's game choice ----
   "cup.name.neon": "Neon Cup",
+  "cup.name.wild": "Wild Cup",
+  "cup.name.galaxy": "Galaxy Cup",
+  "cup.name.mystery": "Mystery Cup",
   "cup.races": "Race {n} of {total}",
   "cup.eyebrow": "Cup · {n} races",
   "cup.resume": "Resume · race {n} of {total}",

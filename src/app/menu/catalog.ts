@@ -329,6 +329,13 @@ export const CUPS: CupInfo[] = [
     icon: "zap",
     races: ["robot-factory", "toxic-lab", "alien-ship", "orbital-station"],
   },
+  {
+    id: "mystery",
+    name: "Coupe Mystère",
+    icon: "gem",
+    // (Cité rouage et la Cité engloutie : sur l'île seulement, hors de CIRCUITS)
+    races: ["crystal-mine", "mushroom-forest", "gear-city", "sunken-city"],
+  },
 ];
 
 /** A race of a cup: a circuit of CIRCUITS, or a placeholder */
