@@ -101,7 +101,7 @@ export class VehicleShopService {
       return `${this.coins()} pièces`;
     });
     // (les peintures à gagner : « champion-ville », « quetes-ile » ; « tout », « rien »)
-    addHubDebug("style", (id?: string) => {
+    addHubDebug("peinture", (id?: string) => {
       const prizes = PAINTS.filter((paint) => isPrize(paint)).map((p) => p.id);
       if (id === "rien") {
         this.rewards.reset();
