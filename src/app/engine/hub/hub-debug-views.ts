@@ -1390,6 +1390,8 @@ export interface HubDebugHost {
   debugPerfSweep(options?: SweepOptions): Promise<string>;
   /** What was compiled while playing (hub-compile-watch.ts) */
   debugCompiles(): CompileStats;
+  /** Une averse qu'on voit venir puis partir (hub-weather.ts) */
+  debugRain(): string;
   /** Les façades de la ville revues en roulant, ou comme avant (hub-props-sight.ts) */
   debugFacades(on: boolean): string;
   /** Les décors dessinés maintenant, par type */
@@ -1491,6 +1493,8 @@ export function installHubDebug(host: HubDebugHost) {
     },
     // (the pipelines compiled while playing: each one made at once a hitch's share)
     compiles: () => host.debugCompiles(),
+    // (une averse d'un bout à l'autre : ses nuages, elle, l'éclaircie)
+    pluie: () => host.debugRain(),
     // (la ville : `hubDebug.facades(false)`, comme avant la v0.1.71, pour comparer ;
     // `hubDebug.decors()` : ce qui est dessiné, du plus lourd au plus léger)
     facades: (on = true) => host.debugFacades(on),

@@ -14,11 +14,13 @@ import {
   SphereGeometry,
   Vector3,
 } from "three";
+import { CloudWeather, HubClouds } from "./hub-clouds";
 import { SkyState } from "./time-of-day";
 
 /**
  * The hub's sky, following the camera: a dome from the horizon's color to the top's
- * (warm around the sun at the twilights), the sun and its halo, the moon, the stars.
+ * (warm around the sun at the twilights), the sun and its halo, the moon, the stars, the
+ * clouds (hub-clouds.ts).
  */
 
 const STAR_COUNT = 700;
@@ -49,6 +51,7 @@ export interface SkyWeather {
   auroraHigh?: number;
   /** 0..1 the moon turned red */
   bloodMoon: number;
+  clouds?: CloudWeather;
 }
 
 export class HubSky {
@@ -65,9 +68,11 @@ export class HubSky {
   private readonly aurora: Mesh;
   private readonly auroraPositions: Float32BufferAttribute;
   private readonly auroraColors: Float32BufferAttribute;
+  private readonly clouds: HubClouds;
   private time = 0;
 
   constructor(private readonly radius: number) {
+    this.clouds = new HubClouds(radius);
     const geometry = new SphereGeometry(radius, 32, 16);
     const positions = geometry.getAttribute("position");
     for (let k = 0; k < positions.count; k++) {
@@ -208,7 +213,8 @@ export class HubSky {
       this.aurora,
       this.halo,
       this.sun,
-      this.moon
+      this.moon,
+      this.clouds.group
     );
   }
 
@@ -307,6 +313,9 @@ export class HubSky {
     const stars = this.stars.material as PointsMaterial;
     stars.opacity = sky.stars;
     this.stars.visible = sky.stars > 0.01;
+    if (weather?.clouds) {
+      this.clouds.update(dt, sky, weather.clouds);
+    }
   }
 
   /** A disc on the dome in this direction, facing the camera */
@@ -326,6 +335,7 @@ export class HubSky {
   }
 
   dispose() {
+    this.clouds.dispose();
     for (const child of [
       this.dome,
       this.sun,

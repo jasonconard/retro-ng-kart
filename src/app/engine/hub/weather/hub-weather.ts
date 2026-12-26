@@ -30,6 +30,12 @@ import {
 export const WEATHER_SLOT = 3;
 /** The last hours of a slot fade into the next weather */
 const FADE = 0.5;
+/**
+ * The rain seen coming: its clouds gather this many hours before it fades in, and leave
+ * in as many after it (the rest of them at the slot's turn)
+ */
+const FRONT_LEAD = 1;
+const FRONT_LEFT = 0.5;
 /** Around the kart: the biomes sampled (rings of points, px) and their weights */
 const RINGS: readonly { radius: number; weight: number }[] = [
   { radius: 700, weight: 1 },
@@ -89,7 +95,26 @@ export interface BiomeWeatherNow {
   weather: HubWeather;
   next: HubWeather;
   fade: number;
+  /** 0..1: the rain's clouds, there, coming or leaving */
+  front: number;
 }
+
+/** How much a weather is a rain's (0..1): its sky's clouds swollen and dark */
+export function rainOf(params: Readonly<HubWeatherParams>): number {
+  const falling = Math.max(
+    params.rain,
+    params.drizzle * 0.7,
+    params.hail,
+    params.acidRain,
+    params.poisonRain
+  );
+  return Math.min(1, falling * 1.4) * Math.min(1, params.clouds * 1.5);
+}
+
+const smooth = (t: number) => {
+  const k = Math.min(1, Math.max(0, t));
+  return k * k * (3 - 2 * k);
+};
 
 /** A small integer hash (deterministic draws) */
 function hash(a: number, b: number, c: number): number {
@@ -166,15 +191,22 @@ export class HubWeatherSchedule {
   at(biome: number, hours: number): BiomeWeatherNow {
     const slot = Math.floor(hours / WEATHER_SLOT);
     const into = hours - slot * WEATHER_SLOT;
-    const fade = Math.min(
-      1,
-      Math.max(0, (into - (WEATHER_SLOT - FADE)) / FADE)
+    const turn = WEATHER_SLOT - FADE;
+    const fade = smooth((into - turn) / FADE);
+    const weather = this.pick(biome, slot);
+    const next = this.pick(biome, slot + 1);
+    const left =
+      into < FRONT_LEAD
+        ? rainOf(this.pick(biome, slot - 1).params) *
+          FRONT_LEFT *
+          (1 - smooth(into / FRONT_LEAD))
+        : 0;
+    const front = Math.max(
+      left,
+      rainOf(weather.params) * (1 - (1 - FRONT_LEFT) * fade),
+      rainOf(next.params) * smooth((into - turn + FRONT_LEAD) / FRONT_LEAD)
     );
-    return {
-      weather: this.pick(biome, slot),
-      next: this.pick(biome, slot + 1),
-      fade: fade * fade * (3 - 2 * fade),
-    };
+    return { weather, next, fade, front };
   }
 }
 
@@ -211,6 +243,8 @@ export class HubWeatherState {
    * (hub-sky.ts), not only low in the north
    */
   auroraOverhead = 0;
+  /** 0..1: the rain's clouds round the kart, there, coming or leaving (eased) */
+  front = 0;
   private readonly target = cloneParams(BASE_WEATHER);
   private readonly sum = cloneParams(BASE_WEATHER);
   private started = false;
@@ -267,12 +301,14 @@ export class HubWeatherState {
     zeroParams(this.sum);
     let total = 0;
     let overhead = 0;
+    let front = 0;
     const add = (px: number, py: number, weight: number) => {
       const b = source.biomeIndexAt(px, py);
       const params = this.biomeParams[b];
       if (params) {
         addParams(this.sum, params, weight);
         total += weight;
+        front += weight * this.biomeNow[b].front;
         if (this.clearAurora[b] > 0) {
           overhead += weight;
         }
@@ -296,6 +332,7 @@ export class HubWeatherState {
       const t = this.started ? 1 - Math.exp(-dt / LOCAL_EASE) : 1;
       lerpParams(this.local, this.local, this.target, t);
       this.auroraOverhead += (overhead / total - this.auroraOverhead) * t;
+      this.front += (front / total - this.front) * t;
     }
     this.here = this.biomeNow[source.biomeIndexAt(x, y)] ?? null;
 

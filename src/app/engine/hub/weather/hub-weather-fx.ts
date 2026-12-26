@@ -21,7 +21,9 @@ export function applyWeather(
   /** 0..1: the daylight */
   day: number,
   /** 0..1: a lightning flash now */
-  flash: number
+  flash: number,
+  /** 0..1: the rain there or coming (hub-weather.ts) */
+  front = 0
 ) {
   const clouds = MathUtils.clamp(weather.clouds, 0, 1);
   const fogAmount = MathUtils.clamp(weather.fog, 0, 1);
@@ -44,7 +46,10 @@ export function applyWeather(
     .multiply(weather.tint);
   sky.sunVisible *= 1 - clouds;
   sky.moonVisible *= 1 - clouds * 0.9;
-  sky.stars = Math.min(1, sky.stars * (1 + weather.stars)) * (1 - clouds);
+  // (no star through a drizzle's clouds, nor the ones bringing the rain)
+  sky.stars =
+    Math.min(1, sky.stars * (1 + weather.stars)) *
+    (1 - MathUtils.smoothstep(Math.max(clouds, front * 0.8), 0.1, 0.6));
   sky.sunDisc.lerp(fog, fogAmount * 0.5);
 
   if (flash > 0) {

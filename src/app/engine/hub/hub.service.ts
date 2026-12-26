@@ -56,6 +56,7 @@ import {
   PerspectiveCamera,
   Scene,
   Vector3,
+  Quaternion,
 } from "three";
 import {
   DRIFT_PICS,
@@ -130,6 +131,7 @@ import { Ground, RoadLooks, groundUnder } from "./sounds/ground-sounds";
 import { KartSounds } from "./sounds/kart-sounds";
 import { PlaceSounds, indoors } from "./sounds/place-sounds";
 import { inHours } from "./rare/rare-table";
+import { CloudWeather } from "./hub-clouds";
 import { HubSky } from "./hub-sky";
 import { DAY_LENGTH, HubClockService } from "./hub-clock.service";
 import {
@@ -140,10 +142,11 @@ import {
   setHubLight,
 } from "./hub-light";
 import { createSkyState, daylightAt, formatHour, skyAt } from "./time-of-day";
-import { HubWeatherState } from "./weather/hub-weather";
+import { HubWeatherState, WEATHER_SLOT, rainOf } from "./weather/hub-weather";
 import {
   FORECASTER,
   FORECAST_ONLINE,
+  Forecast,
   ForecastKeeper,
 } from "./weather/hub-forecast";
 import { HubMarkers, PAD_TRIGGER } from "./hub-markers";
@@ -1311,6 +1314,18 @@ export class HubService implements HubDebugHost {
   /** The kart's trail laying the grass, the crops, the small plants down */
   private trample: TrampleTrail | null = null;
   private sky: HubSky | null = null;
+  private readonly cloudWeather: CloudWeather = {
+    clouds: 0,
+    front: 0,
+    color: new Color(),
+    day: 1,
+    shown: 1,
+    windAngle: 0,
+    windStrength: 0,
+    view: new Quaternion(),
+  };
+  /** La pluie demandée par `hubDebug.pluie()` : son créneau (hub-weather.ts) */
+  private rainTest: Forecast | null = null;
   private readonly skyState = createSkyState();
   private readonly kartLight = new Color();
   /** The player's kart's own: in the mine, by its lanterns (hub-lamps.ts) */
@@ -9085,7 +9100,7 @@ export class HubService implements HubDebugHost {
     weather.schedule.announced =
       this.race || this.bossFight() || this.multi.active()
         ? null
-        : this.forecast.current(this.clock.total());
+        : (this.rainTest ?? this.forecast.current(this.clock.total()));
     // (Lava Works' crater round the camera: its smoky sky, its dry weather)
     const crater = this.crater;
     crater?.update(
@@ -9101,7 +9116,7 @@ export class HubService implements HubDebugHost {
     const local = weather.local;
     this.events.update(dt, local.lightning, local.quake);
     this.ambienceSound(Math.min(0.1, delta / 1000) || 1 / 60, x, y, local);
-    applyWeather(sky, local, day, this.events.flash);
+    applyWeather(sky, local, day, this.events.flash, weather.front);
     applyCraterSky(sky, smoke, day);
     // (la Station orbitale : le ciel noir étoilé de l'espace)
     applySpaceSky(sky, this.station?.shown ? 1 : 0);
@@ -9135,11 +9150,23 @@ export class HubService implements HubDebugHost {
       camera.x += (Math.random() - 0.5) * rumble;
       camera.z += (Math.random() - 0.5) * rumble;
     }
+    const clouds = this.cloudWeather;
+    clouds.clouds = local.clouds;
+    clouds.color.copy(local.cloudColor);
+    clouds.front = weather.front;
+    clouds.day = day;
+    clouds.shown = this.station?.shown ? 0 : 1 - smoke;
+    clouds.windAngle = this.wind.angle;
+    clouds.windStrength = this.wind.strength;
+    if (this.camera) {
+      clouds.view.copy(this.camera.quaternion);
+    }
     this.sky.update(sky, camera, dt, {
       aurora: local.aurora * sky.night,
       auroraRed: local.auroraRed,
       auroraHigh: this.weather.auroraOverhead,
       bloodMoon: local.bloodMoon,
+      clouds,
     });
     this.wind.update(dt, local.wind, this.clock.total());
     advanceHubTime(dt, hour);
@@ -10643,6 +10670,26 @@ export class HubService implements HubDebugHost {
   /** The compilations while playing, as text (the FPS line's detail) */
   compileReport(): string {
     return compileReport(this.compileWatch.read(), this.profile.name);
+  }
+
+  /** Une averse d'un bout à l'autre : ses nuages dans quelques secondes, puis elle */
+  debugRain(): string {
+    let slot = Math.floor(this.clock.total() / WEATHER_SLOT) + 1;
+    // (un créneau sec avant elle, à l'endroit du kart)
+    const biome = this.island?.biomeIndexAt(this.player.x, this.player.y) ?? 0;
+    const dry = (at: number) => {
+      const params = this.weather?.schedule.pick(biome, at).params;
+      return !params || rainOf(params) === 0;
+    };
+    for (let k = 0; k < 16 && !dry(slot); k++) {
+      slot++;
+    }
+    this.clock.force(null);
+    this.clock.weather.set(null);
+    this.clock.shift(slot * WEATHER_SLOT + 1.4 - this.clock.total());
+    this.weather?.snap();
+    this.rainTest = { weather: "rainy", from: slot + 1, to: slot + 2 };
+    return "Les nuages arrivent, il pleut dans une bonne minute, pendant trois.";
   }
 
   /** Les façades revues souvent et selon le champ de vision, ou comme avant */
