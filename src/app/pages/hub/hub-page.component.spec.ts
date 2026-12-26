@@ -1,3 +1,4 @@
+import { CHALLENGES } from "../../engine/hub/challenges/challenge-catalog";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { TestBed, ComponentFixture } from "@angular/core/testing";
 import { signal } from "@angular/core";
@@ -730,6 +731,11 @@ describe("HubPageComponent: the pause menu", () => {
       challenges.run.set({} as never);
       expect(fixture.componentInstance.entrance()).toBeNull();
       challenges.run.set(null);
+      expect(fixture.componentInstance.entrance()).not.toBeNull();
+      // (son donneur à côté : son défi d'abord)
+      challenges.nearby.set(CHALLENGES.find((c) => c.id === "duel-ville")!);
+      expect(fixture.componentInstance.entrance()).toBeNull();
+      challenges.nearby.set(null);
       expect(fixture.componentInstance.entrance()).not.toBeNull();
     });
 
