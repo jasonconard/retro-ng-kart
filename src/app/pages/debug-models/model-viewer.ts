@@ -777,7 +777,6 @@ function boxOf(object: Object3D): Box3 {
   return box;
 }
 
-/** Les triangles d'un groupe de maillages */
 /** Les triangles dessinés (le modèle de loin d'un pilote, caché, ne compte pas) */
 function trianglesOf(root: Object3D): number {
   let count = 0;
