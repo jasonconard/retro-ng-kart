@@ -9,6 +9,7 @@ import {
   MeshToonMaterial,
   Skeleton,
   SkinnedMesh,
+  Texture,
 } from "three";
 import { flipWinding, mergeSkinned, mergeStatic } from "./kart3d-merge";
 
@@ -127,12 +128,12 @@ describe("kart3d merge", () => {
     }
   });
 
-  it("merges a pilot's skinned pieces onto one skeleton", () => {
+  function pilot() {
     const root = new Group();
     const bones = [new Bone(), new Bone()];
     bones[0].add(bones[1]);
     const skeleton = new Skeleton(bones);
-    const piece = (color: number) => {
+    const piece = (color: number, gradientMap: Texture | null = null) => {
       const geometry = new BoxGeometry();
       const count = geometry.getAttribute("position").count;
       geometry.setAttribute(
@@ -143,15 +144,39 @@ describe("kart3d merge", () => {
         "skinWeight",
         new BufferAttribute(new Float32Array(count * 4).fill(0.25), 4)
       );
-      const mesh = new SkinnedMesh(geometry, toon(color));
+      const mesh = new SkinnedMesh(
+        geometry,
+        new MeshToonMaterial({ color, gradientMap })
+      );
       mesh.bind(new Skeleton(skeleton.bones), mesh.bindMatrix);
       return mesh;
     };
-    root.add(bones[0], piece(0xff_00_00), piece(0x00_ff_00), piece(0x00_00_ff));
+    root.add(bones[0]);
+    return { root, bones, piece };
+  }
+
+  it("merges a pilot's skinned pieces onto one skeleton", () => {
+    const { root, bones, piece } = pilot();
+    root.add(piece(0xff_00_00), piece(0x00_ff_00), piece(0x00_00_ff));
     const made = mergeSkinned(root);
     expect(made.length).toBe(1);
     expect(meshes(root)).toEqual(made);
     expect(made[0].skeleton.bones).toEqual(bones);
     expect(made[0].geometry.getAttribute("skinWeight")).toBeTruthy();
+  });
+
+  it("keeps every look of a pilot in the scene: its cloth, and its metals too", () => {
+    const { root, piece } = pilot();
+    const metal = new Texture();
+    root.add(
+      piece(0xff_00_00),
+      piece(0x00_ff_00),
+      piece(0xc0_c0_c0, metal),
+      piece(0xff_d0_00, metal)
+    );
+    const made = mergeSkinned(root);
+    expect(made.length).toBe(2);
+    expect(made.every((mesh) => mesh.parent === root)).toBe(true);
+    expect(meshes(root)).toEqual(made);
   });
 });

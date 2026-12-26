@@ -228,8 +228,10 @@ export function mergeSkinned(root: Object3D): SkinnedMesh[] {
   if (!first) {
     return [];
   }
+  // (kept now: the first piece itself leaves it with the first look merged)
+  const parent = first.parent;
   const sameRig = (mesh: SkinnedMesh) =>
-    mesh.parent === first.parent &&
+    mesh.parent === parent &&
     mesh.matrix.equals(first.matrix) &&
     mesh.bindMatrix.equals(first.bindMatrix) &&
     mesh.skeleton.bones.length === first.skeleton.bones.length &&
@@ -278,7 +280,7 @@ export function mergeSkinned(root: Object3D): SkinnedMesh[] {
     merged.matrix.copy(first.matrix);
     merged.matrix.decompose(merged.position, merged.quaternion, merged.scale);
     merged.bind(first.skeleton, first.bindMatrix);
-    first.parent?.add(merged);
+    parent?.add(merged);
     for (const mesh of meshes) {
       retire(mesh);
     }
