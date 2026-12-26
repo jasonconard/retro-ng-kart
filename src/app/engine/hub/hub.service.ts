@@ -11204,6 +11204,13 @@ export class HubService implements HubDebugHost {
     return started;
   }
 
+  /** Venu de loin d'un coup (une coupe) : les rues et la météo d'ici, tout de suite */
+  private arriveFar() {
+    this.streets?.update(this.player.x, this.player.y, LOAD_BUILD_BUDGET);
+    this.weather?.snap();
+    this.resolution.settle();
+  }
+
   /** Le plan d'une course de coupe à l'écran (son titre : la page) */
   readonly raceIntro = signal(false);
 
@@ -11563,6 +11570,9 @@ export class HubService implements HubDebugHost {
           this.chunks.update(player.x, player.y, LOAD_BUILD_BUDGET);
         }
         this.props.update(player.x, player.y, true);
+        if (intro) {
+          this.arriveFar();
+        }
       }
       // (launched while the game waits, a teleport's flash: from the pause's start,
       // its clocks are moved on by the whole pause when it ends)
@@ -11975,6 +11985,7 @@ export class HubService implements HubDebugHost {
       this.leaveDeep(back ?? undefined, back?.rotation);
     }
     if (player && back && this.running) {
+      const far = Math.hypot(player.x - back.x, player.y - back.y) > FAR_BACK;
       player.x = player.prevX = back.x;
       player.y = player.prevY = back.y;
       player.rotation = player.prevRotation = back.rotation;
@@ -11991,6 +12002,9 @@ export class HubService implements HubDebugHost {
       this.doors?.placed(back.x, back.y);
       this.chunks?.update(back.x, back.y, LOAD_BUILD_BUDGET);
       this.props?.update(back.x, back.y, true);
+      if (far) {
+        this.arriveFar();
+      }
     }
     this.hudAt = 0;
   }
@@ -13928,6 +13942,9 @@ const SANCTUARY_SOUNDS = {
   start: "course-porte",
   end: "course-victoire",
 } as const satisfies Record<SanctuarySound, string>;
+
+/** Une course finie si loin de son départ (px) : la fin d'une coupe, une autre région */
+const FAR_BACK = 3000;
 
 /** The least of some levels in Lava Works' bowl (none: 0) */
 function least(levels: readonly BowlLevel[]): BowlLevel {

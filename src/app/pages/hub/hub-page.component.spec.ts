@@ -907,6 +907,9 @@ describe("HubPageComponent: the pause menu", () => {
         itemNb: 0,
       });
       await fixture.whenStable();
+      // (l'onglet caché sous les scores : pas de pause, donc pas de « Recommencer »)
+      page.openPause();
+      expect(page.pauseOpen()).toBe(false);
       page.closeScores();
       await fixture.whenStable();
       expect(element.querySelector("app-scores")).toBeNull();

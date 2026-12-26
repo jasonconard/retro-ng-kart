@@ -9,6 +9,7 @@
   [style.--touch-row.px]="touchRow()"
   [class.stele-open]="!!steles.card() || !!treasures.card()"
   [class.archipel]="archipel.building()"
+  [class.cup-intro]="!!cupVeil() && !pauseOpen()"
 >
   <div class="hub-screen" #screen></div>
   @if (hub.veil() > 0) {
@@ -800,7 +801,7 @@
       />
     }
   }
-  @if (cupVeil(); as veil) {
+  @if (!pauseOpen() && cupVeil(); as veil) {
     <app-cup-veil
       [cup]="veil.cup"
       [name]="veil.name"

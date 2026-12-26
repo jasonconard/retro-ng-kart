@@ -791,7 +791,7 @@ export class HubPageComponent implements OnDestroy {
       this.arenaView()?.onKey(event);
       return;
     }
-    if (this.cupVeil()) {
+    if (this.cupVeil() && !this.pauseOpen()) {
       if (event.key === "Enter" || event.key === "Escape") {
         this.hub.skipRaceIntro();
       }
@@ -1215,7 +1215,7 @@ export class HubPageComponent implements OnDestroy {
       }
       return;
     }
-    if (this.cupVeil()) {
+    if (this.cupVeil() && !this.pauseOpen()) {
       if (button === PAD.A || button === PAD.START) {
         this.hub.skipRaceIntro();
       }
@@ -1657,6 +1657,7 @@ export class HubPageComponent implements OnDestroy {
       this.hub.setPaused(false);
       this.cupLoading.set(false);
       if (!started) {
+        console.warn(`Coupe : ${id} n'a pas pu partir`, document.hidden);
         // (elle attend chez son commissaire)
         this.cups.leave();
         this.cupVeil.set(null);
@@ -2142,7 +2143,9 @@ export class HubPageComponent implements OnDestroy {
       this.launching ||
       this.teleporting() ||
       this.archipel.building() ||
-      this.choosing()
+      this.choosing() ||
+      // (les scores d'une course finie : rien à mettre en pause, ni à recommencer)
+      !!this.hub.raceResult()
     ) {
       return;
     }
