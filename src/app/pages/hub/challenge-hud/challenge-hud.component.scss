@@ -269,6 +269,20 @@
   }
 }
 
+.prompt .buttons {
+  display: inline-flex;
+  gap: 6px;
+}
+
+// (le second choix : discret à côté du bouton doré)
+.prompt .go.other {
+  margin-left: 0;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: none;
+  color: $rr-text;
+}
+
 button.prompt {
   pointer-events: auto;
   cursor: pointer;
@@ -382,9 +396,40 @@ button.prompt {
     padding: 10px 16px;
     border-radius: 16px;
   }
+  // (deux boutons, la bulle de l'habitant au milieu : la carte au-dessus du pouce droit,
+  // jamais devant la bulle ni le kart)
+  .prompt.choice {
+    top: auto;
+    left: auto;
+    right: max(16px, var(--safe-right));
+    bottom: calc(
+      max(16px, var(--safe-bottom)) + 84px * var(--touch-scale, 1) + 20px
+    );
+    max-width: 260px;
+    padding: 10px 12px;
+    gap: 8px;
+    transform: none;
+
+    .label {
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      text-align: center;
+    }
+    // (de la place pour le doigt)
+    .go {
+      height: 40px;
+    }
+  }
   .countdown span {
     font-size: 100px;
   }
+}
+
+// (les boutons tactiles à gauche : la carte à deux boutons aussi)
+:host-context(.hub.touch.buttons-left) .prompt.choice {
+  right: auto;
+  left: max(16px, var(--safe-left));
 }
 
 // (seals won: a small pill at the bottom middle, a few seconds)

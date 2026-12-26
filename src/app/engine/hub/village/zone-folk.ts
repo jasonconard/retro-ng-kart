@@ -8,7 +8,10 @@ import { ADULT, VillageFolk } from "./village-folk";
  *
  * - `indice` : un par zone qui n'avait que ses donneurs de défis. Ses répliques mènent à
  *   du vrai : un animal rare de sa zone (son heure, sa météo), un défi, un lieu ;
- * - `commerce` : le garage de Clémence hors du village (la même boutique, rien de plus).
+ * - `commerce` : le garage de Clémence hors du village (la même boutique, et ce
+ *   qui ne se vend que dans sa zone : zone-merchants.ts) ;
+ * - `quete` : ceux qui n'ont que des quêtes à proposer (quests/quest-table.ts), dans les
+ *   deux zones sans habitant à indice.
  *
  * Les collines sakura ont Vieux Brumaire (météo et indices : hub-forecast.ts), le sud a
  * Père Marée (islet-folk.ts). Chaque réplique dit de quoi elle parle (`about`) et de
@@ -39,7 +42,7 @@ export interface FolkLine {
 
 export interface ZoneFolk extends VillageFolk {
   zone: CarnetRegionId;
-  role: "indice" | "commerce";
+  role: "indice" | "commerce" | "quete";
   says: readonly FolkLine[];
 }
 
@@ -102,9 +105,10 @@ export const ZONE_FOLK: readonly ZoneFolk[] = [
     zone: "ville",
     role: "commerce",
     name: "Gigi Jante",
-    x: 2826,
-    y: 9389,
-    rotation: 315,
+    // (hors des 420 px de l'entrée de la course : elle passerait devant sa boutique)
+    x: 3025,
+    y: 9563,
+    rotation: 200,
     look: look("#2f7f8a", "#225c64", "#e67e22"),
     says: [
       {
@@ -146,8 +150,8 @@ export const ZONE_FOLK: readonly ZoneFolk[] = [
     zone: "bambou",
     role: "indice",
     name: "Ping du bosquet",
-    x: 4020,
-    y: 4739,
+    x: 4022,
+    y: 4777,
     rotation: 180,
     look: look("#c0562a", "#8e3e1e", "#d9b24a"),
     says: [
@@ -249,9 +253,9 @@ export const ZONE_FOLK: readonly ZoneFolk[] = [
     zone: "volcan",
     role: "indice",
     name: "Zélie Cendrée",
-    x: 24_371,
-    y: 9351,
-    rotation: 90,
+    x: 24_570,
+    y: 9267,
+    rotation: 295,
     look: look("#5a5a64", "#42424a", "#e0622a"),
     says: [
       {
@@ -274,8 +278,8 @@ export const ZONE_FOLK: readonly ZoneFolk[] = [
     zone: "basalte",
     role: "indice",
     name: "Loïc Casier",
-    x: 27_378,
-    y: 8182,
+    x: 27_199,
+    y: 8114,
     rotation: 39,
     look: look("#2a4a7a", "#1e3558", "#e8c030"),
     says: [
@@ -389,6 +393,49 @@ export const ZONE_FOLK: readonly ZoneFolk[] = [
       {
         text: "Capitaine Embrun défie les pilotes au Repaire des Forbans, à l'autre bout de l'île. Un duel, puis on est copains.",
         about: { challenge: "duel-cote" },
+      },
+    ],
+  }),
+  // (les donneurs de quêtes des deux zones sans habitant à indice : quests/)
+  folk({
+    id: "quete-sakura",
+    zone: "sakura",
+    role: "quete",
+    name: "Hana Râteau",
+    x: 5021,
+    y: 6010,
+    rotation: 0,
+    gesture: "work",
+    look: look("#f2a8c4", "#c87a9c", "#8a5a3a"),
+    says: [
+      {
+        text: "Je ratisse les pétales. Il en tombe d'autres. Je ratisse. C'est un métier d'avenir.",
+        about: { place: "dojo" },
+      },
+      {
+        text: "Kaede s'entraîne près du Dojo. Si tu la bats, fais semblant que c'était difficile.",
+        about: { challenge: "duel-sakura" },
+      },
+    ],
+  }),
+  folk({
+    id: "quete-sud",
+    zone: "sud",
+    role: "quete",
+    name: "Firmin Ressort",
+    x: 6238,
+    y: 16_027,
+    rotation: 199,
+    gesture: "work",
+    look: look("#7a8a96", "#55626c", "#e8a020"),
+    says: [
+      {
+        text: "Je répare les robots de l'Usine. Enfin, je leur parle, et ils se réparent pour avoir la paix.",
+        about: { place: "usine-robots" },
+      },
+      {
+        text: "Rosalie Boulon a démonté ses freins. J'ai les freins ici, si quelqu'un en cherche.",
+        about: { challenge: "duel-sud" },
       },
     ],
   }),

@@ -26,6 +26,7 @@ import {
 import { I18nService } from "../../../shared/i18n/i18n.service";
 import { MapPoi, challengePois, islandPois, loadHiddenKinds } from "./map-poi";
 import { secretPois } from "./map-secrets";
+import { shopPois } from "./map-shops";
 
 /**
  * Les points de l'île, les mêmes sur la grande carte et sur la minimap : ce qui est
@@ -130,6 +131,8 @@ export class MapPointsService {
             },
           ]
         : [];
+    const shops =
+      info.id === "island1" ? shopPois(this.i18n.language() === "en") : [];
     // (l'archipel : la navette sur la plage du sud, ses îles construites)
     const archipel: MapPoi[] =
       info.id === "island1"
@@ -154,6 +157,7 @@ export class MapPointsService {
     return [
       ...pois,
       ...museum,
+      ...shops,
       ...archipel,
       ...secrets,
       ...bosses,

@@ -106,6 +106,8 @@ export class HubTalk {
   private shown: HubTalkShown | null = null;
   /** Each character's next line (its index) */
   private readonly turns = new Map<string, number>();
+  /** The one near has something else to say (refresh()) */
+  private stale = false;
 
   /**
    * `linesOf`: a character's lines now, if they change (the prelude's mentor: by the
@@ -158,8 +160,9 @@ export class HubTalk {
         }
       }
     }
-    if (near !== this.near) {
+    if (near !== this.near || this.stale) {
       this.near = near;
+      this.stale = false;
       if (near) {
         // (the lines now: already in the language chosen; else island.json's)
         const override = this.linesOf(near);
@@ -188,6 +191,11 @@ export class HubTalk {
       this.shown = { ...shown, on };
     }
     return this.shown;
+  }
+
+  /** The lines changed while the bubble shows (a quest taken, given back): said again */
+  refresh() {
+    this.stale = true;
   }
 
   /** Forgets the bubble (the island left, the bubble gone) */

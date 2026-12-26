@@ -15,6 +15,7 @@ import { MultiService } from "../../engine/multi/multi.service";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
 import { ArchipelService } from "../../engine/hub/archipel/archipel.service";
+import { QuestService } from "../../engine/hub/quests/quest.service";
 import {
   PRELUDE_PLACES,
   insidePrelude,
@@ -114,6 +115,7 @@ export class HubMinimapComponent implements OnDestroy {
   private readonly prelude = inject(PreludeService);
   private readonly aloft = inject(AloftService);
   private readonly archipel = inject(ArchipelService);
+  private readonly quests = inject(QuestService);
   private settings = inject(SettingsService).settings;
   private readonly canvas =
     viewChild.required<ElementRef<HTMLCanvasElement>>("canvas");
@@ -254,6 +256,17 @@ export class HubMinimapComponent implements OnDestroy {
         ctx.strokeStyle = "#140c1e";
         ctx.stroke();
       }
+    }
+    // La petite quête en cours : un rond doré et son « ! » (hors de vue : au bord)
+    const quest = plan ? null : this.quests.target();
+    if (quest) {
+      let [qx, qy] = toCanvas(quest.x, quest.y);
+      const away = Math.hypot(qx - c, qy - c);
+      if (away > c * RIM) {
+        qx = c + ((qx - c) * c * RIM) / away;
+        qy = c + ((qy - c) * c * RIM) / away;
+      }
+      this.drawQuestSign(ctx, w, qx, qy, turn);
     }
     // The open boss's arena: a red sign with a pulsing wave (out of sight: on the rim)
     const boss = plan ? null : this.challenges.bossGuide();
@@ -455,6 +468,31 @@ export class HubMinimapComponent implements OnDestroy {
     ctx.restore();
     this.drawNorth(ctx, w, turn);
     drawArrow(ctx, c, c, turn ? Math.PI : heading, w * 0.06);
+  }
+
+  /** Le but de la petite quête : un rond doré, son « ! » */
+  private drawQuestSign(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    x: number,
+    y: number,
+    turn: number
+  ) {
+    const unit = w / 88;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-turn);
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.5 * unit, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffcf3a";
+    ctx.fill();
+    ctx.lineWidth = 1.3 * unit;
+    ctx.strokeStyle = "#140c1e";
+    ctx.stroke();
+    ctx.fillStyle = "#140c1e";
+    ctx.fillRect(-0.9 * unit, -3.4 * unit, 1.8 * unit, 4 * unit);
+    ctx.fillRect(-0.9 * unit, 1.6 * unit, 1.8 * unit, 1.8 * unit);
+    ctx.restore();
   }
 
   /** The north: an « N » in a dark round on the rim, where the north is */

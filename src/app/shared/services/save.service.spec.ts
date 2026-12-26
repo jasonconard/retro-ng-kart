@@ -1,3 +1,4 @@
+import { QuestService } from "../../engine/hub/quests/quest.service";
 import { TestBed } from "@angular/core/testing";
 import { SaveService } from "./save.service";
 import { AudioService } from "../../engine/services/audio.service";
@@ -17,6 +18,7 @@ import { BOSSES } from "../../engine/hub/boss/boss-catalog";
 import { IsletService } from "../../engine/hub/islets/islet.service";
 import { ABILITIES } from "../../engine/hub/progression/abilities";
 import { VehicleStoreService } from "../../menu/vehicle-store.service";
+import { ShopStoreService } from "../../menu/shop-store.service";
 import { DEEP_CHESTS } from "../../engine/hub/deep/deep-layout";
 import { VEHICLES } from "../../menu/catalog";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
@@ -28,6 +30,8 @@ import { LavaFindService } from "../../engine/hub/progression/lava-find.service"
 import { GhostFindService } from "../../engine/hub/progression/ghost-find.service";
 import { CLIMB_WALLS } from "../../engine/hub/progression/climb-places";
 import { DeepService } from "../../engine/hub/deep/deep.service";
+import { ArchipelService } from "../../engine/hub/archipel/archipel.service";
+import { StyleRewardsService } from "../../menu/style-rewards.service";
 import { TreasureService } from "../../engine/hub/treasures/treasure.service";
 
 describe("SaveService (Options › Données)", () => {
@@ -39,7 +43,12 @@ describe("SaveService (Options › Données)", () => {
   beforeEach(() => {
     localStorage.clear();
     hub = new Proxy(
-      { kart: () => kart, teleport: vi.fn(async () => null) },
+      // (`archipel` : null tant que l'île n'est pas chargée, comme dans le jeu)
+      {
+        kart: () => kart,
+        teleport: vi.fn(async () => null),
+        archipel: null,
+      },
       {
         get: (target: Record<string | symbol, unknown>, key) =>
           key in target ? target[key] : (target[key] = vi.fn()),
@@ -108,6 +117,23 @@ describe("SaveService (Options › Données)", () => {
     expect(TestBed.inject(IsletService).count()).toBe(0);
     // (la sortie de la cuvette : pas de retour forcé, le prélude est fini)
     expect(hub["teleport"]).not.toHaveBeenCalled();
+  });
+
+  it("les petites quêtes : exportées, rechargées, reperdues avec les pièces", () => {
+    const quests = TestBed.inject(QuestService);
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    expect(file.quests).toEqual({ active: null, done: [] });
+    file.quests = { active: { id: "hulotte" }, done: ["balai-fugueur"] };
+    saves.importData(file);
+    expect(quests.active()?.id).toBe("hulotte");
+    expect(quests.done()).toEqual(["balai-fugueur"]);
+    // (un fichier d'avant les quêtes : ses pièces, donc aucune faite)
+    delete file.quests;
+    saves.importData(file);
+    expect(quests.done()).toEqual([]);
+    quests.import({ done: ["hulotte"] });
+    saves.reset("challenges");
+    expect(quests.done()).toEqual([]);
   });
 
   it("le grand fond : exporté, rechargé (l'inconnu écarté), remis à zéro", () => {
@@ -278,6 +304,24 @@ describe("SaveService (Options › Données)", () => {
     expect(deep.found().zones).toEqual([]);
   });
 
+  it("garde les îles de l'archipel et les récompenses de style dans le fichier", () => {
+    const archipel = TestBed.inject(ArchipelService);
+    const style = TestBed.inject(StyleRewardsService);
+    archipel.rename("Mon atoll");
+    style.award("champion-ville");
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    saves.reset("all");
+    expect(archipel.plots()[0].name).not.toBe("Mon atoll");
+    expect(style.won()).toEqual([]);
+    expect(saves.importData(file)).toBe(true);
+    expect(archipel.plots()[0].name).toBe("Mon atoll");
+    expect(style.won()).toEqual(["champion-ville"]);
+    // (un fichier d'avant l'archipel : les îles restent)
+    delete file.archipel;
+    saves.importData(file);
+    expect(archipel.plots()[0].name).toBe("Mon atoll");
+  });
+
   it("un fichier d'avant la boutique et le fond : ses pièces, donc ni achats ni coffres", () => {
     const vehicles = TestBed.inject(VehicleStoreService);
     const deep = TestBed.inject(DeepService);
@@ -300,6 +344,26 @@ describe("SaveService (Options › Données)", () => {
     vehicles.grant(id);
     saves.importData({ app: "retro-ng-kart", version: 1 });
     expect(vehicles.owned()).toEqual([id]);
+  });
+
+  it("les achats de la boutique suivent les pièces : chargées, d'un fichier d'avant, remises à zéro", () => {
+    const shop = TestBed.inject(ShopStoreService);
+    shop.grant("loki-vacances");
+    // (un achat d'une version plus récente : gardé)
+    shop.grant("peinture-2030");
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    saves.reset("cups");
+    expect(shop.owned()).toHaveLength(2);
+    saves.reset("challenges");
+    expect(shop.owned()).toEqual([]);
+    expect(saves.importData(file)).toBe(true);
+    expect(shop.owned()).toEqual(["loki-vacances", "peinture-2030"]);
+    delete file.shop;
+    expect(saves.importData(file)).toBe(true);
+    expect(shop.owned()).toEqual([]);
+    shop.grant("loki-vacances");
+    saves.importData({ app: "retro-ng-kart", version: 1 });
+    expect(shop.owned()).toEqual(["loki-vacances"]);
   });
 
   it("un fichier d'avant le prélude : le prélude compté fini ; les fantômes repartent de zéro", () => {

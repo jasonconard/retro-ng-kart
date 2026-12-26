@@ -1,7 +1,14 @@
-import { Box3, Object3D, TextureLoader, Vector3 } from "three/webgpu";
+import {
+  Box3,
+  Object3D,
+  SkinnedMesh,
+  TextureLoader,
+  Vector3,
+} from "three/webgpu";
 import { GLTF, GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DEFAULT_EFFECTS } from "../../menu/menu-state.service";
-import { VEHICLES } from "../../menu/catalog";
+import { TYRES, VEHICLES } from "../../menu/catalog";
+import { OUTFITS } from "../../menu/outfits";
 import { node } from "../ai/testing/circuit-files";
 import { PILOT_LOOKS } from "./kart3d-looks";
 import { Kart3d } from "./kart3d";
@@ -36,7 +43,8 @@ describe("Kart3d monté", () => {
   async function build(
     vehicle: string,
     wheel = "classique",
-    driver = "tooney"
+    driver = "tooney",
+    outfit?: string
   ) {
     const kart = await Kart3d.create({
       driver,
@@ -44,6 +52,7 @@ describe("Kart3d monté", () => {
       wheel,
       accessory: "",
       effects: DEFAULT_EFFECTS,
+      outfit,
     } as Parameters<typeof Kart3d.create>[0]);
     kart!.group.updateMatrixWorld(true);
     return kart!;
@@ -62,7 +71,7 @@ describe("Kart3d monté", () => {
   it.each(VEHICLES.map((v) => v.id).filter((id) => id !== "traineau"))(
     "%s : ses roues touchent le sol",
     async (id) => {
-      for (const wheel of ["slick", "classique", "tout-terrain"]) {
+      for (const wheel of TYRES.flatMap(({ model }) => model ?? [])) {
         const kart = await build(id, wheel);
         for (const { pivot, r } of inner(kart).wheels) {
           const box = new Box3().setFromObject(pivot, true);
@@ -144,6 +153,57 @@ describe("Kart3d monté", () => {
       expect(foot.x / foot.y, driver).toBeLessThan(0.8);
     }
   }, 30_000);
+
+  /** Les couleurs du pilote monté (celles de la tenue, ou de l'original) */
+  const colours = (kart: Kart3d) => {
+    const found = new Set<string>();
+    kart.group.traverse((o) => {
+      const mesh = o as SkinnedMesh;
+      if (mesh.isSkinnedMesh) {
+        const { array } = mesh.geometry.getAttribute("color") ?? { array: [] };
+        for (let i = 0; i < array.length; i += 3) {
+          found.add([0, 1, 2].map((k) => array[i + k].toFixed(3)).join());
+        }
+      }
+    });
+    return found;
+  };
+
+  it.each(OUTFITS.map((o) => [o.driverId, o.model] as const))(
+    "%s en tenue : assis au même endroit, les mains et la tête où elles étaient",
+    async (driver, model) => {
+      for (const vehicle of ["kart", "moto-neon"]) {
+        const plain = await build(vehicle, "classique", driver);
+        const dressed = await build(vehicle, "classique", driver, model);
+        expect(colours(dressed)).not.toEqual(colours(plain));
+        for (const state of [
+          { speed: 0, steer: 0, boost: 0 },
+          { speed: 14, steer: 1, boost: 1 },
+        ]) {
+          for (const kart of [plain, dressed]) {
+            kart.update(1 / 60, state);
+            kart.group.updateMatrixWorld(true);
+          }
+          for (const name of ["head", "handL", "handR", "footL", "footR"]) {
+            const [a, b] = [plain, dressed].map((kart) =>
+              kart.group.getObjectByName(name)!.getWorldPosition(new Vector3())
+            );
+            expect(a.distanceTo(b), `${vehicle} ${name}`).toBeLessThan(0.01);
+          }
+        }
+        plain.dispose();
+        dressed.dispose();
+      }
+    },
+    30_000
+  );
+
+  it("le fichier de la tenue absent : le pilote d'origine, sans erreur", async () => {
+    const plain = await build("kart", "classique", "loki");
+    const lost = await build("kart", "classique", "loki", "loki-perdue");
+    expect(colours(plain).size).toBeGreaterThan(0);
+    expect(colours(lost)).toEqual(colours(plain));
+  });
 
   it("à moto, le pilote a les cuisses écartées", async () => {
     const spread = async (id: string) => {

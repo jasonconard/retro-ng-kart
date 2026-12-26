@@ -1,3 +1,4 @@
+import type { JazzSnapshot } from "../music/jazz/conductor";
 import type { MusicSnapshot } from "../music/music-director";
 import { HUB_RENDERER_KEY } from "./hub-node-materials";
 import type { CompileStats } from "./hub-compile-watch";
@@ -1389,7 +1390,7 @@ export interface HubDebugHost {
   debugPerfSweep(options?: SweepOptions): Promise<string>;
   /** What was compiled while playing (hub-compile-watch.ts) */
   debugCompiles(): CompileStats;
-  debugMusic(): MusicSnapshot | null;
+  debugMusic(): JazzSnapshot | MusicSnapshot | null;
   /** Les véhicules de la ville et ce qu'ils font (traffic/hub-traffic.ts) */
   debugTraffic(): string;
   /** A race's object given to the player (none: a heavy hit on its kart) */

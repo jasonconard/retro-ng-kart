@@ -78,6 +78,56 @@ export const PARTS_EN: Record<string, { name: string; description: string }> = {
   slicks: { name: "Slick", description: "Fast on dry ground" },
   rain: { name: "Rain", description: "Grip on wet ground" },
   offroad: { name: "Off-road", description: "At ease off the track" },
+  // (à la boutique)
+  "wind-up-key": {
+    name: "Wind-up key",
+    description: "Three turns and off it goes, a little slower at the top",
+  },
+  "travel-trunk": {
+    name: "Travel trunk",
+    description: "Fully loaded: hard to push around, but it slides more",
+  },
+  horseshoe: {
+    name: "Horseshoe",
+    description: "Luck up front, and a bit of iron to drag along",
+  },
+  "white-walls": {
+    name: "White walls",
+    description: "Boulevard elegance: supple, and in no hurry",
+  },
+  "solid-discs": {
+    name: "Solid discs",
+    description: "Not a single hole: they fly, once they get going",
+  },
+  "wire-wheels": {
+    name: "Wire wheels",
+    description: "Tall and thin: quick to steer, quicker to let go",
+  },
+  // (chez les marchands de zone)
+  "taxi-antenna": {
+    name: "Taxi aerial",
+    description: "Honking yellow. The boxes take you for a fare",
+  },
+  "frosted-wing": {
+    name: "Frosted wing",
+    description: "Holds the drift, and the cold",
+  },
+  "molten-bumper": {
+    name: "Molten bumper",
+    description: "Shoves the others. Do not touch: fresh from the forge",
+  },
+  "copper-wing": {
+    name: "Copper wing",
+    description: "Polished by the sand, daily, free of charge",
+  },
+  "rusty-exhaust": {
+    name: "Rusty exhaust",
+    description: "It coughs, it splutters, it picks up faster",
+  },
+  "buoy-bumper": {
+    name: "Buoy bumper",
+    description: "Shoves the others, and floats if you insist",
+  },
 };
 
 /** The vehicle's effects, by id */

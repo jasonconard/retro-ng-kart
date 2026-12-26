@@ -2,6 +2,9 @@ import { DriverStats } from "../engine/models/driverStats";
 import { TestBed } from "@angular/core/testing";
 import { Difficulty, GameMode } from "../engine/models/rules";
 import { KART_GADGETS, TYRES } from "./catalog";
+import { OUTFITS } from "./outfits";
+import { ShopStoreService } from "./shop-store.service";
+import { StyleRewardsService } from "./style-rewards.service";
 import {
   DIFFICULTY_STORAGE_KEY,
   PLAYER_STORAGE_KEY,
@@ -129,6 +132,21 @@ describe("the 3D look online", () => {
       null,
     ]);
   });
+
+  it("shows a player's outfit; unknown or another driver's: the original", () => {
+    const look = {
+      driver: "loki",
+      vehicle: "kart",
+      gadget: "none",
+      tyres: "standard",
+    };
+    const worn = (driver: string, outfit?: string) =>
+      kart3dLookOf({ ...look, driver, outfit }).outfit;
+    expect(worn("loki", "loki-vacances")).toBe("loki-tenue");
+    expect(worn("loki", "loki-2030")).toBeUndefined();
+    expect(worn("tooney", "loki-vacances")).toBeUndefined();
+    expect(worn("loki")).toBeUndefined();
+  });
 });
 
 describe("MenuStateService: the player kept", () => {
@@ -157,5 +175,157 @@ describe("MenuStateService: the player kept", () => {
     const state = TestBed.inject(MenuStateService);
     state.mode.set(GameMode.hub);
     expect(state.loadout().tyres).toBe("standard");
+  });
+});
+
+describe("MenuStateService: the outfits", () => {
+  beforeEach(() => localStorage.clear());
+  const saved = () =>
+    JSON.parse(localStorage.getItem(PLAYER_STORAGE_KEY) ?? "null");
+
+  /** Toutes achetées (la boutique : shop-store.service.ts) */
+  const buyAll = () =>
+    OUTFITS.forEach(({ id }) => TestBed.inject(ShopStoreService).grant(id));
+
+  it("une peinture : à soi seulement, gardée, à la place des couleurs du pilote", () => {
+    const state = TestBed.inject(MenuStateService);
+    const shop = TestBed.inject(ShopStoreService);
+    const won = TestBed.inject(StyleRewardsService);
+    // (aucun pilote chargé ici : le sien nommé)
+    const shown = () => state.lookWith({ driver: "loki" }).paint;
+    state.wearPaint("damier");
+    expect([state.paint(), shown()]).toEqual([null, undefined]);
+    // (essayée avant l'achat : le podium seul la montre)
+    expect(state.lookWith({ driver: "loki", paint: "damier" }).paint).toBe(
+      "damier"
+    );
+    shop.grant("damier");
+    expect([state.paint()?.id, shown()]).toEqual(["damier", "damier"]);
+    // (celle d'un champion ne s'achète pas : elle se gagne)
+    state.wearPaint("champion-ville");
+    shop.grant("champion-ville");
+    expect(shown()).toBeUndefined();
+    won.award("champion-ville");
+    expect(shown()).toBe("champion-ville");
+    // (inconnue : les couleurs du pilote)
+    state.wearPaint("peinture-2030");
+    expect(shown()).toBeUndefined();
+    state.wearPaint("damier");
+    TestBed.tick();
+    TestBed.resetTestingModule();
+    const again = TestBed.inject(MenuStateService);
+    expect(again.paint()?.id).toBe("damier");
+    TestBed.inject(ShopStoreService).reset();
+    expect(again.lookWith({ driver: "loki" }).paint).toBeUndefined();
+  });
+
+  it("la livrée légendaire passe sur la peinture ; une peinture posée l'enlève", () => {
+    const state = TestBed.inject(MenuStateService);
+    TestBed.inject(ShopStoreService).grant("pois");
+    const look = () => state.lookWith({ driver: "loki" });
+    state.wearPaint("pois");
+    state.setLoadout({ legend: true });
+    expect(look()).toMatchObject({ legend: true });
+    expect(look().paint).toBeUndefined();
+    // (à la boutique : la peinture essayée se voit quand même)
+    const tried = state.lookWith({ driver: "loki", paint: "zebre" });
+    expect([tried.paint, tried.legend]).toEqual(["zebre", undefined]);
+    state.setLoadout({ legend: undefined });
+    expect(look().paint).toBe("pois");
+    state.setLoadout({ legend: true });
+    state.wearPaint("pois");
+    expect(look()).toMatchObject({ paint: "pois" });
+    expect(look().legend).toBeUndefined();
+  });
+
+  it("la peinture d'un ami en ligne ; inconnue ici : les couleurs de son pilote", () => {
+    const look = {
+      driver: "loki",
+      vehicle: "kart",
+      gadget: "none",
+      tyres: "x",
+    };
+    expect(kart3dLookOf({ ...look, paint: "tartan" }).paint).toBe("tartan");
+    expect(kart3dLookOf(look).paint).toBeUndefined();
+    expect(kart3dLookOf({ ...look, paint: "2030" }).paint).toBeUndefined();
+    expect(
+      kart3dLookOf({ ...look, paint: "tartan", legend: true }).paint
+    ).toBeUndefined();
+  });
+
+  it("keeps one outfit per driver, whatever the mode, read back at the next start", () => {
+    const state = TestBed.inject(MenuStateService);
+    buyAll();
+    state.wearOutfit("loki", "loki-vacances");
+    state.wearOutfit("tooney", "tooney-super-carotte");
+    state.wearOutfit("dj-neon", "dj-neon-disco");
+    state.wearOutfit("dj-neon", null);
+    TestBed.tick();
+    expect(saved().outfits).toEqual({
+      loki: "loki-vacances",
+      tooney: "tooney-super-carotte",
+    });
+
+    TestBed.resetTestingModule();
+    const again = TestBed.inject(MenuStateService);
+    again.mode.set(GameMode.hub);
+    expect(again.outfitWorn("loki")?.model).toBe("loki-tenue");
+    expect(again.outfitWorn("dj-neon")).toBeNull();
+    expect(again.outfitWorn("punk-fox")).toBeNull();
+  });
+
+  it("refuses an unknown outfit, or another driver's", () => {
+    const state = TestBed.inject(MenuStateService);
+    buyAll();
+    state.wearOutfit("loki", "loki-vacances");
+    state.wearOutfit("loki", "loki-2030");
+    state.wearOutfit("loki", "tooney-super-carotte");
+    expect(state.outfitWorn("loki")?.id).toBe("loki-vacances");
+  });
+
+  it("opens an older save as it was, and drops what it doesn't know", () => {
+    localStorage.setItem(
+      PLAYER_STORAGE_KEY,
+      JSON.stringify({ known: true, loadouts: { hub: { tyres: "slicks" } } })
+    );
+    const state = TestBed.inject(MenuStateService);
+    state.mode.set(GameMode.hub);
+    expect(state.loadout().tyres).toBe("slicks");
+    expect(state.outfitWorn("loki")).toBeNull();
+
+    for (const outfits of [
+      "?",
+      [1],
+      { loki: "loki-2030", tooney: 3, rex: null },
+      { loki: "tooney-super-carotte" },
+    ]) {
+      TestBed.resetTestingModule();
+      localStorage.setItem(PLAYER_STORAGE_KEY, JSON.stringify({ outfits }));
+      const odd = TestBed.inject(MenuStateService);
+      TestBed.tick();
+      expect(saved().outfits).toEqual({});
+      expect(odd.outfitWorn("loki")).toBeNull();
+    }
+  });
+
+  it("dresses the 3D look, or shows an outfit not worn yet on any driver", () => {
+    const state = TestBed.inject(MenuStateService);
+    const shown = (change: Parameters<typeof state.lookWith>[0]) => {
+      const { driver, outfit } = state.lookWith({ driver: "loki", ...change });
+      return [driver, outfit];
+    };
+    expect(shown({})).toEqual(["loki", undefined]);
+    expect(shown({ outfit: "loki-vacances" })).toEqual(["loki", "loki-tenue"]);
+    state.wearOutfit("loki", "loki-vacances");
+    // (pas achetée, ou plus à soi : l'originale)
+    expect(shown({})).toEqual(["loki", undefined]);
+    buyAll();
+    expect(shown({})).toEqual(["loki", "loki-tenue"]);
+    expect(shown({ outfit: null })).toEqual(["loki", undefined]);
+    expect(shown({ driver: "rex-rumble" })).toEqual(["rex-rumble", undefined]);
+    expect(shown({ driver: "rex-rumble", outfit: "rex-rumble-dodo" })).toEqual([
+      "rex-rumble",
+      "rex-rumble-tenue",
+    ]);
   });
 });

@@ -2,24 +2,24 @@ import type { CarnetRegionId } from "../carnet/carnet-catalog";
 import type { ThemeFamily } from "./theme-courses";
 
 /**
- * Les défis THÉMATIQUES de chaque zone (étape 2 des défis, 2026-12-22) : un ou deux
- * par zone en plus du socle, choisis selon son décor, chacun proposé par un PNJ (son
- * donneur ; un duel : le champion de la zone, un pilote).
+ * Les défis THÉMATIQUES de chaque zone (étape 2 des défis, 2026-12-22 ; un champion
+ * par zone depuis le 2026-12-26) : en plus du socle, choisis selon son décor, chacun
+ * proposé par un PNJ (son donneur ; un duel : le champion de la zone, un pilote).
  *
  * | Zone            | Défis thématiques                                     |
  * | --------------- | ----------------------------------------------------- |
- * | Retro City      | livraison (colis de Retro City), nuit (néons de minuit)|
- * | Campagne        | collecte (œufs échappés), précision (créneau au moulin)|
+ * | Retro City      | livraison, nuit (néons de minuit), duel (Ampère)      |
+ * | Campagne        | collecte (œufs), précision (moulin), duel (Anselme)   |
  * | Sakura          | duel (Kaede, la championne ninja)                     |
- * | Bambous         | poursuite (le voleur de lanternes), collecte (pousses)|
+ * | Bambous         | poursuite, collecte (pousses), duel (Maître Shun)     |
  * | Nord            | brouillard (la forêt dans la brume), duel (Sapinette) |
- * | Toundra         | fuite (l'avalanche), collecte (éclats d'aurore)       |
+ * | Toundra         | fuite (l'avalanche), collecte (éclats), duel (Ylva)   |
  * | Montagnes       | anneaux (anneaux des cimes), duel (Rocaille)          |
  * | Volcan          | fuite (la coulée de lave), duel (Braise)              |
- * | Basalte         | fuite (la marée montante), collecte (coquillages)     |
- * | Grès            | précision (pile sur le grès), anneaux (singes d'or)   |
+ * | Basalte         | fuite (la marée), collecte, duel (Corentin)           |
+ * | Grès            | précision, anneaux (singes d'or), duel (Mei-Lin)      |
  * | Désert          | poursuite (le pilleur de l'oasis), duel (Barkhane)    |
- * | Sud             | livraison (fiole du labo), brouillard (marais)        |
+ * | Sud             | livraison, brouillard (marais), duel (Rosalie Boulon) |
  * | Littoral        | duel (Capitaine Embrun), collecte (bouteilles à la mer)|
  *
  * Les textes du joueur sont en français et en anglais. Les lieux d'où partent ces
@@ -43,8 +43,12 @@ export interface ThemeGiver {
   nameEn?: string;
   lines: string[];
   linesEn?: string[];
-  /** Un champion : ses répliques une fois son duel gagné (en français) */
+  /** Un champion : ses répliques une fois son duel gagné */
   beaten?: string[];
+  beatenEn?: string[];
+  /** Ce qu'il dit une fois sa revanche gagnée aussi (rematch.ts) */
+  crowned?: string;
+  crownedEn?: string;
   /** Tunique, tunique sombre, chapeau (un pilote : sa caisse, son casque) */
   colors: [string, string, string];
   /** Un pilote (le champion d'un duel, un kart garé) plutôt qu'un villageois */
@@ -113,6 +117,37 @@ export const THEME_TABLE: Readonly<
         colors: ["#3a3a7a", "#2a2a5c", "#7ad7ff"],
       },
     },
+    {
+      family: "duel",
+      name: "Duel contre Ampère",
+      nameEn: "Duel against Ampère",
+      pace: 1,
+      near: "retro-city",
+      giver: {
+        name: "Ampère, prince des carrefours",
+        nameEn: "Ampère, prince of the crossroads",
+        lines: [
+          "Ici, les feux passent au vert dès qu'ils me voient arriver.",
+          "Je connais tous les raccourcis. Même ceux qui rallongent.",
+        ],
+        linesEn: [
+          "Around here, the lights turn green as soon as they see me coming.",
+          "I know every shortcut. Even the ones that take longer.",
+        ],
+        beaten: [
+          "Coupure de courant… Tu m'as mis dans le noir !",
+          "Je recharge mes batteries, et on en reparle.",
+        ],
+        beatenEn: [
+          "Power cut… You left me in the dark!",
+          "I'll recharge my batteries, then we'll talk.",
+        ],
+        crowned: "Tu es au courant, maintenant : ce carrefour est à toi.",
+        crownedEn: "You're in charge now: this crossroads is yours.",
+        colors: ["#2f6fd0", "#22509a", "#ffd23a"],
+        pilot: true,
+      },
+    },
   ],
   campagne: [
     {
@@ -154,6 +189,38 @@ export const THEME_TABLE: Readonly<
         colors: ["#efe6d0", "#cfc4a8", "#8a6a3a"],
       },
     },
+    {
+      family: "duel",
+      name: "Duel contre Anselme",
+      nameEn: "Duel against Anselme",
+      pace: 0.98,
+      near: "tours-guet",
+      giver: {
+        name: "Anselme, terreur des chemins creux",
+        nameEn: "Anselme, terror of the country lanes",
+        lines: [
+          "J'ai appris à conduire sur un tracteur. Depuis, tout me paraît rapide.",
+          "On part au chant du coq. Il est en retard, alors vas-y !",
+        ],
+        linesEn: [
+          "I learned to drive on a tractor. Everything has felt fast ever since.",
+          "We start when the rooster crows. He's late, so off you go!",
+        ],
+        beaten: [
+          "Même mes poules t'ont applaudi. Les traîtresses !",
+          "Le tracteur, lui, ne m'a jamais fait ça.",
+        ],
+        beatenEn: [
+          "Even my hens clapped for you. Traitors!",
+          "My tractor never did that to me.",
+        ],
+        crowned: "Le coq a chanté ton nom ce matin. À trois heures, hélas.",
+        crownedEn:
+          "The rooster crowed your name this morning. At three, sadly.",
+        colors: ["#b5522f", "#8c3d22", "#e8d27a"],
+        pilot: true,
+      },
+    },
   ],
   sakura: [
     {
@@ -177,6 +244,12 @@ export const THEME_TABLE: Readonly<
           "Battue sur mes propres collines… Joli pilotage !",
           "Reviens quand tu veux : je m'entraîne chaque matin.",
         ],
+        beatenEn: [
+          "Beaten on my own hills… Nice driving!",
+          "Come back any time: I train every morning.",
+        ],
+        crowned: "Deux fois… Garde mes couleurs, elles te vont mieux qu'à moi.",
+        crownedEn: "Twice… Keep my colours, they suit you better.",
         colors: ["#e86a9a", "#b84a78", "#2a2a3a"],
         pilot: true,
       },
@@ -223,6 +296,38 @@ export const THEME_TABLE: Readonly<
         colors: ["#4a8a5a", "#3a6a46", "#c9a23a"],
       },
     },
+    {
+      family: "duel",
+      name: "Duel contre Maître Shun",
+      nameEn: "Duel against Master Shun",
+      pace: 1,
+      near: "bambou-oratoire",
+      giver: {
+        name: "Maître Shun, sage très pressé",
+        nameEn: "Master Shun, a sage in a hurry",
+        lines: [
+          "La patience est une vertu. Ce n'est pas la mienne.",
+          "Le bambou plie, mais ne rompt pas. Moi, je double.",
+        ],
+        linesEn: [
+          "Patience is a virtue. It isn't mine.",
+          "Bamboo bends but never breaks. I just overtake.",
+        ],
+        beaten: [
+          "L'élève dépasse le maître. Par l'extérieur, en plus !",
+          "Je vais méditer là-dessus. Dix secondes, pas plus.",
+        ],
+        beatenEn: [
+          "The pupil overtakes the master. On the outside, too!",
+          "I shall meditate on this. Ten seconds, no more.",
+        ],
+        crowned:
+          "J'ai trouvé la paix intérieure. Elle est derrière toi, loin derrière.",
+        crownedEn: "I found inner peace. It's behind you, far behind.",
+        colors: ["#4f9a4a", "#38723a", "#e0b050"],
+        pilot: true,
+      },
+    },
   ],
   nord: [
     {
@@ -261,6 +366,12 @@ export const THEME_TABLE: Readonly<
           "Tu m'as fait mordre la mousse. Bravo !",
           "Une revanche ? Les arbres ont pris les paris.",
         ],
+        beatenEn: [
+          "You made me bite the moss. Well done!",
+          "A rematch? The trees are taking bets.",
+        ],
+        crowned: "Deux défaites ? Les arbres murmurent déjà ton nom.",
+        crownedEn: "Two defeats? The trees are already whispering your name.",
         colors: ["#2f7a4a", "#22593a", "#e8dcc0"],
         pilot: true,
       },
@@ -307,6 +418,37 @@ export const THEME_TABLE: Readonly<
         colors: ["#b84a3a", "#8e3a2e", "#e8e8f0"],
       },
     },
+    {
+      family: "duel",
+      name: "Duel contre Ylva",
+      nameEn: "Duel against Ylva",
+      pace: 1,
+      near: "toundra-combe",
+      giver: {
+        name: "Ylva, flèche des glaces",
+        nameEn: "Ylva, arrow of the ice",
+        lines: [
+          "Ici, on ne freine pas : on finit par s'arrêter.",
+          "Mes pneus sont gelés, mes doigts aussi. Tout est normal.",
+        ],
+        linesEn: [
+          "We don't brake up here: we stop eventually.",
+          "My tyres are frozen, so are my fingers. All is well.",
+        ],
+        beaten: [
+          "Tu m'as laissée de glace !",
+          "Belle course. Je rentre dégeler mon casque.",
+        ],
+        beatenEn: [
+          "You left me out in the cold!",
+          "Nice race. I'm off to thaw my helmet.",
+        ],
+        crowned: "On m'appelait la flèche. Maintenant, on m'appelle la cible.",
+        crownedEn: "They called me the arrow. Now they call me the target.",
+        colors: ["#8fc4e8", "#5f94bc", "#f4f8fc"],
+        pilot: true,
+      },
+    },
   ],
   montagne: [
     {
@@ -349,6 +491,14 @@ export const THEME_TABLE: Readonly<
           "Bon. La montagne a deux champions, alors.",
           "Tu connais mes virages par cœur, maintenant. Vexant.",
         ],
+        beatenEn: [
+          "Fine. The mountain has two champions, then.",
+          "You know my bends by heart now. How annoying.",
+        ],
+        crowned:
+          "La montagne n'a plus qu'un champion. Je vais prendre un chapeau plus petit.",
+        crownedEn:
+          "The mountain has one champion left. I'll get a smaller hat.",
         colors: ["#6a7a8a", "#4a5a6a", "#e0c030"],
         pilot: true,
       },
@@ -391,6 +541,12 @@ export const THEME_TABLE: Readonly<
           "Là, tu m'as laissé en cendres. Chapeau !",
           "Une revanche ? Le moteur est encore chaud. Évidemment.",
         ],
+        beatenEn: [
+          "You left me in ashes. Hats off!",
+          "A rematch? The engine is still hot. Obviously.",
+        ],
+        crowned: "Même ma fumée part avec toi.",
+        crownedEn: "Even my smoke is leaving with you.",
         colors: ["#e8622a", "#b0431a", "#2a2024"],
         pilot: true,
       },
@@ -437,6 +593,39 @@ export const THEME_TABLE: Readonly<
         colors: ["#6ab0d0", "#4a8eae", "#e8d0a0"],
       },
     },
+    {
+      family: "duel",
+      name: "Duel contre Corentin",
+      nameEn: "Duel against Corentin",
+      pace: 1,
+      near: "basalte-cabane",
+      giver: {
+        name: "Corentin, loup des orgues",
+        nameEn: "Corentin, wolf of the columns",
+        lines: [
+          "Ces colonnes de pierre ? Je les prends comme un slalom.",
+          "Le vent me dit que tu vas perdre. Il se trompe rarement.",
+        ],
+        linesEn: [
+          "These stone columns? I treat them as a slalom.",
+          "The wind tells me you will lose. It is rarely wrong.",
+        ],
+        beaten: [
+          "Le vent s'est trompé. Je vais lui dire deux mots.",
+          "Une vague pareille, je ne l'avais pas vue venir.",
+        ],
+        beatenEn: [
+          "The wind was wrong. I'll be having a word with it.",
+          "I didn't see a wave like that coming.",
+        ],
+        crowned:
+          "Le vent souffle ton nom entre les colonnes. La nuit, c'est agaçant.",
+        crownedEn:
+          "The wind blows your name between the columns. At night, it's annoying.",
+        colors: ["#46586e", "#2f3d4f", "#f0a030"],
+        pilot: true,
+      },
+    },
   ],
   gres: [
     {
@@ -477,6 +666,38 @@ export const THEME_TABLE: Readonly<
         colors: ["#e0a030", "#b88024", "#e0a030"],
       },
     },
+    {
+      family: "duel",
+      name: "Duel contre Mei-Lin",
+      nameEn: "Duel against Mei-Lin",
+      pace: 1,
+      near: "gres-source",
+      giver: {
+        name: "Mei-Lin, funambule des piliers",
+        nameEn: "Mei-Lin, tightrope walker of the pillars",
+        lines: [
+          "Regarde la route, pas le vide. Le vide, lui, te regarde déjà.",
+          "Un virage raté ici, c'est une longue réflexion.",
+        ],
+        linesEn: [
+          "Watch the road, not the drop. The drop is already watching you.",
+          "Miss a bend here and you'll have a long time to think.",
+        ],
+        beaten: [
+          "J'en tombe des nues. Heureusement, je connais le chemin.",
+          "Quel équilibre ! Et moi qui comptais sur le vertige…",
+        ],
+        beatenEn: [
+          "I'm falling from the clouds. Luckily, I know the way.",
+          "What balance! And I was counting on your vertigo…",
+        ],
+        crowned:
+          "Tu danses mieux que moi sur le fil. Je vais prendre un tabouret.",
+        crownedEn: "You dance on the wire better than I do. I'll take a stool.",
+        colors: ["#d0603a", "#a2452a", "#ffe08a"],
+        pilot: true,
+      },
+    },
   ],
   desert: [
     {
@@ -515,6 +736,14 @@ export const THEME_TABLE: Readonly<
           "J'ai vidé le sable des deux karts, comme promis. Il y en avait beaucoup.",
           "Même le vent demande ton autographe.",
         ],
+        beatenEn: [
+          "I emptied the sand out of both karts, as promised. There was a lot.",
+          "Even the wind wants your autograph.",
+        ],
+        crowned:
+          "Le désert a beaucoup de sable et un seul champion. Ce n'est plus moi.",
+        crownedEn:
+          "The desert has a lot of sand and one champion. It isn't me any more.",
         colors: ["#d99a3a", "#a8742a", "#2f6f8a"],
         pilot: true,
       },
@@ -562,6 +791,37 @@ export const THEME_TABLE: Readonly<
         colors: ["#6a5a7a", "#544662", "#5a7a3a"],
       },
     },
+    {
+      family: "duel",
+      name: "Duel contre Rosalie Boulon",
+      nameEn: "Duel against Rosalie Bolt",
+      pace: 1.02,
+      near: "usine-robots",
+      giver: {
+        name: "Rosalie Boulon, reine du Sud",
+        nameEn: "Rosalie Bolt, queen of the South",
+        lines: [
+          "Un robot a calculé tes chances. Il en rit encore.",
+          "J'ai démonté mon frein ce matin. Il me ralentissait.",
+        ],
+        linesEn: [
+          "A robot worked out your chances. It's still laughing.",
+          "I took my brake off this morning. It was slowing me down.",
+        ],
+        beaten: [
+          "Le robot refait ses calculs. Il fume un peu.",
+          "Je vais peut-être remonter ce frein, finalement.",
+        ],
+        beatenEn: [
+          "The robot is redoing its sums. It's smoking a little.",
+          "Maybe I'll put that brake back on after all.",
+        ],
+        crowned: "J'ai remonté le frein. Le robot a applaudi, c'est vexant.",
+        crownedEn: "I put the brake back on. The robot clapped. How rude.",
+        colors: ["#8a5ac0", "#653f92", "#9ad84a"],
+        pilot: true,
+      },
+    },
   ],
   cote: [
     {
@@ -585,6 +845,14 @@ export const THEME_TABLE: Readonly<
           "Battu à plate couture, moussaillon ! Enfin… moussaillon, plus maintenant.",
           "Je te dois un duel. La mer aussi veut sa revanche !",
         ],
+        beatenEn: [
+          "Soundly beaten, sailor! Well… not just a sailor any more.",
+          "I owe you a duel. The sea wants a rematch too!",
+        ],
+        crowned:
+          "Hissez le drapeau blanc ! Non, le petit. Il me reste un peu d'orgueil.",
+        crownedEn:
+          "Raise the white flag! No, the small one. I still have some pride.",
         colors: ["#2a3a6a", "#1e2a4e", "#c03030"],
         pilot: true,
       },

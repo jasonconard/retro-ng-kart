@@ -121,6 +121,33 @@
         </span>
         <span class="go closed">{{ closed }}</span>
       </div>
+    } @else if (!quiet() && choice(); as choice) {
+      <!-- Un duel, une revanche : deux boutons -->
+      <div class="prompt choice">
+        <span class="label">
+          <span class="eyebrow">{{ "ch.prompt" | t }}</span>
+          <b>{{ name() }}</b>
+        </span>
+        <span class="buttons">
+          <button type="button" class="go" data-sfx="confirm" (click)="start()">
+            @if (pad()) {
+              <app-pad-button glyph="A" />
+            }
+            {{ choice.first | t }}
+          </button>
+          <button
+            type="button"
+            class="go other"
+            data-sfx="back"
+            (click)="challenges.other()"
+          >
+            @if (pad()) {
+              <app-pad-button glyph="Y" />
+            }
+            {{ choice.second | t }}
+          </button>
+        </span>
+      </div>
     } @else if (!quiet()) {
       @if (touch() && !pad()) {
         <button

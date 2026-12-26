@@ -56,6 +56,10 @@ export function browserLanguage(): Language {
   return lang.toLowerCase().startsWith("en") ? "en" : "fr";
 }
 
+/** La musique de l'île : un jazz par zone, ou quelques notes selon la conduite */
+export type MusicStyle = "jazz" | "discrete";
+export const MUSIC_STYLES: readonly MusicStyle[] = ["jazz", "discrete"];
+
 /** The player's settings, kept in the browser */
 export interface Settings {
   /** The game's texts (Roam Riders and its slogan stay in English) */
@@ -63,6 +67,7 @@ export interface Settings {
   /** Volumes, 0 to 10 */
   masterVolume: number;
   musicVolume: number;
+  musicStyle: MusicStyle;
   effectsVolume: number;
   /** The ambience's volume (nature, weather, animals, 0 to 10) */
   ambienceVolume: number;
@@ -186,6 +191,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: browserLanguage(),
   masterVolume: 10,
   musicVolume: 8,
+  musicStyle: "jazz",
   effectsVolume: 8,
   ambienceVolume: 8,
   muted: false,
@@ -543,6 +549,9 @@ export class SettingsService {
     // (the old on/off counter: on is the frames alone)
     if (values["fpsDisplay"] === undefined && values["showFps"] === true) {
       result.fpsDisplay = "fps";
+    }
+    if (!MUSIC_STYLES.includes(result.musicStyle)) {
+      result.musicStyle = DEFAULT_SETTINGS.musicStyle;
     }
     if (!LANGUAGES.includes(result.language)) {
       result.language = DEFAULT_SETTINGS.language;

@@ -1,0 +1,129 @@
+import { SITE_RANGE, launchSpots } from "../challenges/challenge-starts";
+import { CARNET_REGIONS } from "../carnet/carnet-catalog";
+import { decodeBossArenas } from "../boss/boss-catalog";
+import { CHALLENGES } from "../challenges/challenge-catalog";
+import {
+  CourseGround,
+  closedRaceBoxes,
+  featureBoxes,
+} from "../challenges/course-ground";
+import { gradeAt } from "../challenges/course-planner";
+import { drivenPoints } from "../challenges/testing/driven-points";
+import { allThemes } from "../challenges/theme-courses";
+import { zoneBiomes } from "../challenges/zone-biomes";
+import { Island } from "../island";
+import { QUEST_SPOTS } from "../quests/quest-spots.data";
+import { ISLAND_FOLK } from "./hub-village";
+import { SHOP_KEEPERS, ZONE_MERCHANTS, shopZone } from "./zone-merchants";
+
+const DIR = "src/assets/hub/island1/";
+type Point = readonly [number, number];
+
+describe("les marchands de zone", () => {
+  it("un par zone, tous sur l'île : ceux d'avant et les dix nouveaux", () => {
+    const zones = [...SHOP_KEEPERS.values()];
+    expect(zones.sort()).toEqual(CARNET_REGIONS.map((r) => r.id).sort());
+    for (const id of SHOP_KEEPERS.keys()) {
+      expect(ISLAND_FOLK.filter((folk) => folk.id === id).length, id).toBe(1);
+    }
+    expect(ZONE_MERCHANTS).toHaveLength(10);
+    expect(shopZone("village-mechanic")).toBe("campagne");
+    expect(shopZone("marchand-cote")).toBe("cote");
+    expect(shopZone("indice-ville")).toBeNull();
+    expect(shopZone(undefined)).toBeNull();
+  });
+
+  it("des répliques courtes, dans les deux langues", () => {
+    for (const { id, lines, linesEn } of ZONE_MERCHANTS) {
+      expect(lines.length, id).toBeGreaterThanOrEqual(2);
+      expect(linesEn?.length, id).toBe(lines.length);
+      for (const line of [...lines, ...linesEn!]) {
+        expect(line.length, line).toBeLessThanOrEqual(125);
+      }
+    }
+  });
+
+  it("au bon endroit : son biome, au sec, à plat, loin des routes, des défis et des voisins", async () => {
+    const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {
+      readFileSync(path: string, encoding?: string): string | Uint8Array;
+    };
+    const json = <T>(name: string) =>
+      JSON.parse(fs.readFileSync(`${DIR}${name}`, "utf8") as string) as T;
+    const original = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => {
+      try {
+        return new Response(
+          fs.readFileSync(String(url)) as unknown as BodyInit
+        );
+      } catch {
+        return new Response(null, { status: 404 });
+      }
+    }) as typeof fetch;
+    const island = await Island.load(DIR);
+    for (const folk of ZONE_MERCHANTS) {
+      await island.ensureAround(folk.x, folk.y, 300);
+    }
+    globalThis.fetch = original;
+    const ground = new CourseGround(island, {
+      circuits: [
+        ...featureBoxes(json("features.json")),
+        ...closedRaceBoxes(json("races.json")),
+      ],
+      bosses: decodeBossArenas(island.info.bosses),
+      spots: ((island.info.hintSteles ?? []) as { x: number; y: number }[]).map(
+        (s) => [s.x, s.y, 90] as const
+      ),
+    });
+    const at = (p: { x: number; y: number }): Point => [p.x, p.y];
+    const entrances = island.info.sites
+      .filter((site) => site.kind !== "place")
+      .map(at);
+    const apart = (who: string, points: readonly Point[], [x, y]: Point) => ({
+      who,
+      d: Math.min(...points.map(([a, b]) => Math.hypot(a - x, b - y))),
+    });
+    for (const folk of ZONE_MERCHANTS) {
+      const { id, x, y } = folk;
+      expect(zoneBiomes(folk.zone), id).toContain(island.biomeAt(x, y)?.id);
+      expect(ground.inside(x, y), id).toBe(true);
+      expect(ground.reserved(x, y), id).toBe(false);
+      expect(gradeAt(ground, x, y), id).toBeLessThan(0.35);
+      for (const r of [0, 8, 14]) {
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2;
+          const [px, py] = [x + Math.cos(a) * r, y + Math.sin(a) * r];
+          expect(
+            [
+              ground.wet(px, py),
+              ground.blocked(px, py),
+              ground.covered(px, py),
+              ground.road(px, py),
+            ],
+            `${id} (${Math.round(px)}, ${Math.round(py)})`
+          ).toEqual([false, false, false, false]);
+        }
+      }
+      const spot: Point = [x, y];
+      // (hors de portée de voix des autres : TALK_NEAR ; la touche d'un départ ou d'une
+      // course est à eux)
+      const others = [
+        ...ISLAND_FOLK.filter((f) => f !== folk),
+        ...allThemes().map((t) => t.npc),
+        ...(island.info.npcs ?? []),
+      ].map(at);
+      const starts = launchSpots(CHALLENGES, island.info.sites).map(at);
+      const checks = [
+        [apart("un parcours", drivenPoints(), spot), 50],
+        [apart("un départ", starts, spot), 200],
+        [apart("un lieu", island.info.sites.map(at), spot), 300],
+        // (dans son cercle, l'entrée passe devant la boutique)
+        [apart("une entrée", entrances, spot), SITE_RANGE + 80],
+        [apart("une quête", Object.values(QUEST_SPOTS), spot), 150],
+        [apart("un voisin", others, spot), 220],
+      ] as const;
+      for (const [{ who, d }, least] of checks) {
+        expect(d, `${id} : ${who}`).toBeGreaterThan(least);
+      }
+    }
+  }, 60_000);
+});

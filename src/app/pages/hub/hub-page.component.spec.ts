@@ -1,3 +1,5 @@
+import { CHALLENGES } from "../../engine/hub/challenges/challenge-catalog";
+import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { TestBed, ComponentFixture } from "@angular/core/testing";
 import { signal } from "@angular/core";
 import { Router, provideRouter } from "@angular/router";
@@ -22,8 +24,10 @@ import { HubRaceHud } from "../../engine/hub/race/hub-race";
 import { RaceResult } from "../../engine/models/raceResult";
 import { IslandSite } from "../../engine/hub/island";
 import { HubTalkShown } from "../../engine/hub/hub-talk";
+import { VehicleShopService } from "../../menu/vehicle-shop.service";
 import { GARAGE_KEEPER } from "../../engine/hub/village/village-folk";
 import { FIELD_GARAGES } from "../../engine/hub/village/zone-folk";
+import { SHOP_KEEPERS } from "../../engine/hub/village/zone-merchants";
 import { of } from "rxjs";
 import { ControlsKey } from "../../engine/enums/controls";
 import { ControlsService } from "../../engine/services/controls.service";
@@ -347,6 +351,16 @@ describe("HubPageComponent: the pause menu", () => {
     };
     for (const id of [GARAGE_KEEPER, ...FIELD_GARAGES]) {
       expect(near(id), id).toBe(true);
+    }
+    // (les marchands des zones aussi, chacun sur ses spécialités)
+    const shop = TestBed.inject(VehicleShopService);
+    for (const [id, zone] of SHOP_KEEPERS) {
+      expect(near(id), id).toBe(true);
+      page.openShop();
+      expect(shop.open(), id).toBe(true);
+      expect(shop.zone(), id).toBe(zone);
+      page.resume();
+      shop.open.set(false);
     }
     expect(near("indice-desert")).toBe(false);
     hub.talk.set(null);
@@ -720,6 +734,22 @@ describe("HubPageComponent: the pause menu", () => {
       fixture.componentInstance.launchRace();
       expect(hub.startRace).not.toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith(["/course"]);
+    });
+
+    it("no entrance while a challenge runs past it", async () => {
+      const challenges = TestBed.inject(ChallengeService);
+      hub.hud.update((hud) => ({ ...hud, site: site as never }));
+      await fixture.whenStable();
+      expect(fixture.componentInstance.entrance()).not.toBeNull();
+      challenges.run.set({} as never);
+      expect(fixture.componentInstance.entrance()).toBeNull();
+      challenges.run.set(null);
+      expect(fixture.componentInstance.entrance()).not.toBeNull();
+      // (son donneur à côté : son défi d'abord)
+      challenges.nearby.set(CHALLENGES.find((c) => c.id === "duel-ville")!);
+      expect(fixture.componentInstance.entrance()).toBeNull();
+      challenges.nearby.set(null);
+      expect(fixture.componentInstance.entrance()).not.toBeNull();
     });
 
     it("no entrance, no map and no second race while it is run", async () => {

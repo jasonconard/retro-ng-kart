@@ -584,6 +584,11 @@
       [pad]="padActive()"
       [quiet]="!!entrance() || pauseOpen() || !!arenaChoice() || !!raceChoice()"
     />
+    <app-quest-hud
+      [touch]="showTouch()"
+      [pad]="padActive()"
+      [quiet]="!!entrance() || pauseOpen() || !!arenaChoice() || !!raceChoice()"
+    />
   }
   @if (challenges.result(); as result) {
     @if (!pauseOpen()) {

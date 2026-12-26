@@ -261,7 +261,7 @@ const ROOM_TONE = 15_000;
 const ROOM_LEVEL = 0.125;
 
 /** Une salle : où le son entre, d'où il sort */
-interface Room {
+export interface Room {
   input: AudioNode;
   output: AudioNode;
   nodes: AudioNode[];
@@ -278,7 +278,7 @@ function convolvedRoom(ctx: BaseAudioContext): Room {
  * La salle légère : huit retards qui se renvoient le son l'un à l'autre, plus sourds à
  * chaque tour, de part et d'autre de la tête ; deux passe-tout étalent l'attaque avant
  */
-export function delayRoom(ctx: BaseAudioContext): Room {
+export function delayRoom(ctx: BaseAudioContext, seconds = ROOM_TIME): Room {
   const nodes: AudioNode[] = [];
   const keep = <T extends AudioNode>(node: T): T => {
     nodes.push(node);
@@ -322,7 +322,7 @@ export function delayRoom(ctx: BaseAudioContext): Room {
     tone.frequency.value = ROOM_TONE;
     // (dB : sans bosse à la coupure)
     tone.Q.value = -3;
-    const back = gain(Math.pow(10, (-3 * time) / ROOM_TIME));
+    const back = gain(Math.pow(10, (-3 * time) / seconds));
     spread.connect(line);
     line.connect(tone);
     tone.connect(back);

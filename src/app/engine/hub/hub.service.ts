@@ -1,3 +1,4 @@
+import { SITE_RANGE } from "./challenges/challenge-starts";
 import { PilotTags, PilotTagsHost } from "../../shared/pilot-tags/pilot-tags";
 import { version } from "../../../../package.json";
 import { capPixelRatio } from "../render/pixel-ratio";
@@ -220,7 +221,7 @@ import {
   ambienceTargets,
   thunderFor,
 } from "./ambience";
-import { AdaptiveMusicEngine } from "../music/adaptive-music";
+import { IslandMusic } from "../music/island-music";
 import { musicStateOf } from "../music/music-state";
 import { isCaveBat } from "./hub-wildlife";
 import {
@@ -477,6 +478,7 @@ import {
   challengeRamps,
 } from "./challenges/hub-challenge-courses";
 import { themeNpcs } from "./challenges/hub-theme-courses";
+import type { QuestMarks } from "./quests/hub-quests";
 import { schoolNpcs } from "./school/hub-school";
 import { villageNpcs } from "./village/hub-village";
 import { AbilityService } from "./progression/ability.service";
@@ -1004,8 +1006,6 @@ const REMOTE_ON_GROUND = 3;
 const LEVEL: Tilt = { pitch: 0, roll: 0 };
 /** The camera's rise and fall with the waves (ms) */
 const WAVE_CAMERA_SMOOTHING = 380;
-/** A site's name shows within this distance (map px) */
-export const SITE_RANGE = 420;
 /** Out of a boss's arena's middle by this much (px): its fight can be called again */
 const BOSS_LEAVE = 60;
 /** A boss's arena made for the debug where the kart is (px: its radius) */
@@ -1588,6 +1588,12 @@ export class HubService implements HubDebugHost {
   onTravel: (() => void) | null = null;
   /** A challenge giver's lines now, if they change (challenge.service.ts), null: its own */
   giverLines: ((id: string) => readonly string[] | null) | null = null;
+  /** The same for the villagers' quests, first (quests/quest.service.ts) */
+  questLines: ((id: string) => readonly string[] | null) | null = null;
+  /** The animals seen around the kart, as the notebook has them (a quest's) */
+  onAnimals: ((animals: readonly FaunaSighting[]) => void) | null = null;
+  /** The quests' things to draw (quests/hub-quests.ts), null: none */
+  questMarks: QuestMarks | null = null;
   /** The weather Old Brumaire has announced (weather/hub-forecast.ts) */
   private readonly forecast = new ForecastKeeper();
   /** The teleport asked now is part of a drive (a door, a challenge's own move) */
@@ -1641,10 +1647,13 @@ export class HubService implements HubDebugHost {
   private powers: Powers | null = null;
   /** The ambience's loops, crossfaded from ground to ground */
   private readonly ambienceMix = new AmbienceMix();
-  /** La musique de l'île, en balade seulement (engine/music) */
-  private readonly music = new AdaptiveMusicEngine(() =>
-    this.audio.musicOutput()
+  /** La musique de l'île (engine/music), dans le style des réglages */
+  private readonly music = new IslandMusic(
+    () => this.audio.musicOutput(),
+    () => this.settings.value.musicStyle
   );
+  /** La course joue son propre morceau ; sinon la musique de l'île s'emballe pour elle */
+  private ownTune = false;
   /** The animals' calls now and then */
   private readonly animalCalls = new AnimalCalls();
   private readonly skylarks = new Skylarks();
@@ -2365,6 +2374,7 @@ export class HubService implements HubDebugHost {
       // menu's own, not played over it)
       if (paused) {
         this.audio.pauseSound(SoundKey.stageMusic);
+        this.music.hush();
       } else {
         this.audio.resumeSound(SoundKey.stageMusic);
       }
@@ -2878,6 +2888,11 @@ export class HubService implements HubDebugHost {
     if (player && !this.race) {
       spinKart(player, performance.now());
     }
+  }
+
+  /** Une médaille gagnée à un défi : le leitmotiv du jeu */
+  challengeWon() {
+    this.music.win();
   }
 
   /** A challenge's run as the island draws it (its next gate, its ghost), null: none */
@@ -7546,6 +7561,7 @@ export class HubService implements HubDebugHost {
             animals.push(rare);
           }
         }
+        this.onAnimals?.(animals);
         this.carnet.observe(
           x,
           y,
@@ -7848,6 +7864,7 @@ export class HubService implements HubDebugHost {
         (npc) =>
           this.prelude?.lines(npc.id) ??
           (npc.id === FORECASTER ? [this.forecastLine()] : null) ??
+          this.questLines?.(npc.id) ??
           this.giverLines?.(npc.id) ??
           null
       );
@@ -7897,6 +7914,11 @@ export class HubService implements HubDebugHost {
       const at = this.talkAt;
       slot.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
     }
+  }
+
+  /** The one speaking has something else to say now (a quest taken, given back) */
+  refreshTalk() {
+    this.talker?.refresh();
   }
 
   /** Old Brumaire's line now: the weather he announces (alone on the island) */
@@ -8802,8 +8824,9 @@ export class HubService implements HubDebugHost {
     if (larks > 0) {
       targets.set("meadow", larks);
     }
-    // (une course, un boss : leur propre musique)
-    if (this.race || this.silent || !this.player) {
+    // (un boss, une arène : leur propre musique)
+    const race = this.race;
+    if ((race && this.ownTune) || this.silent || !this.player) {
       this.music.hush();
     } else {
       this.music.update(
@@ -8811,8 +8834,9 @@ export class HubService implements HubDebugHost {
         musicStateOf(
           this.player,
           { ...place, height: island.heightAt(x, y) },
-          this.remotes?.kartRacers() ?? []
-        )
+          (!race && this.remotes?.kartRacers()) || []
+        ),
+        race ? !race.result : this.challengeMarks !== null
       );
     }
     if (!cave && !place.space) {
@@ -9159,7 +9183,8 @@ export class HubService implements HubDebugHost {
         performance.now(),
         this.player.x,
         this.player.y,
-        this.challengeMarks
+        this.challengeMarks,
+        this.race || this.challengeMarks ? null : this.questMarks
       );
     }
     const lava = this.lavaView ? this.lavaNow(performance.now()) : null;
@@ -13123,7 +13148,13 @@ export class HubService implements HubDebugHost {
   private startRaceMusic(course: HubRaceCourse) {
     this.audio.stopSound(SoundKey.stageFailed);
     this.audio.stopSound(SoundKey.stageSuccess);
-    if (!course.music) {
+    const race = this.race;
+    this.ownTune =
+      !this.music.races ||
+      race instanceof HubBossFight ||
+      race instanceof CityRace ||
+      !!race?.rules.battle;
+    if (!course.music || !this.ownTune) {
       this.audio.stopSound(SoundKey.stageMusic);
       return;
     }
@@ -13264,7 +13295,13 @@ export class HubService implements HubDebugHost {
           : !!race.result.battle?.knockedOut;
       // (une course : la victoire est pour le podium)
       const beaten = lost || (!race.rules.battle && race.result.position > 3);
-      this.playGame(beaten ? "course-defaite" : "course-victoire");
+      if (beaten) {
+        this.music.rest();
+      }
+      // (le leitmotiv du jeu pour une victoire, sinon le son commun)
+      if (beaten || this.ownTune || !this.music.win()) {
+        this.playGame(beaten ? "course-defaite" : "course-victoire");
+      }
       if (!race.rules.battle) {
         this.playGame("course-public");
       }

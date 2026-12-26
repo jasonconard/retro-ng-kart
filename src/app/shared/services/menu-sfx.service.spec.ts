@@ -1,4 +1,4 @@
-import { MenuSfxService } from "./menu-sfx.service";
+import { MENU_SOUNDS, MenuSfxService } from "./menu-sfx.service";
 
 const key = (k: string, init: KeyboardEventInit = {}) =>
   new KeyboardEvent("keydown", { key: k, ...init });
@@ -38,5 +38,22 @@ describe("MenuSfxService", () => {
     expect(MenuSfxService.clickSound(at("panel"))).toBe("open");
     expect(MenuSfxService.clickSound(at("opened"))).toBe("move");
     expect(MenuSfxService.clickSound(at("text"))).toBeNull();
+  });
+
+  it("chaque son demandé par une page existe", async () => {
+    const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {
+      readFileSync(path: string, encoding: string): string;
+      readdirSync(path: string, options: { recursive: true }): string[];
+    };
+    const pages = fs
+      .readdirSync("src/app", { recursive: true })
+      .filter((path) => path.endsWith(".html"));
+    expect(pages.length).toBeGreaterThan(50);
+    for (const path of pages) {
+      const page = fs.readFileSync(`src/app/${path}`, "utf8");
+      for (const [, sfx] of page.matchAll(/data-sfx="([a-z-]+)"/g)) {
+        expect(["none", ...Object.keys(MENU_SOUNDS)], path).toContain(sfx);
+      }
+    }
   });
 });
