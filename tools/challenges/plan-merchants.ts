@@ -71,7 +71,10 @@ const talkers = [
 const APART: [readonly Point[], number, string][] = [
   [talkers, 280, "habitant"],
   [CHALLENGES.flatMap((c) => (c.start ? [at(c.start)] : [])), 260, "départ"],
-  [island.info.sites.map(at), 330, "entrée"],
+  [island.info.sites.map(at), 330, "lieu"],
+  // (l'entrée d'une course ou d'une arène, dans ses 420 px (SITE_RANGE de hub.service.ts),
+  // passerait devant sa boutique : un kart en plus)
+  [island.info.sites.filter((s) => s.kind !== "place").map(at), 560, "entrée"],
   [drivenPoints(), 60, "parcours"],
   [Object.values(QUEST_SPOTS), 160, "quête"],
 ];

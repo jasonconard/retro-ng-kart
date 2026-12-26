@@ -1,3 +1,4 @@
+import { SITE_RANGE } from "../hub.service";
 import { CARNET_REGIONS } from "../carnet/carnet-catalog";
 import { decodeBossArenas } from "../boss/boss-catalog";
 import { CHALLENGES } from "../challenges/challenge-catalog";
@@ -74,6 +75,9 @@ describe("les marchands de zone", () => {
       ),
     });
     const at = (p: { x: number; y: number }): Point => [p.x, p.y];
+    const entrances = island.info.sites
+      .filter((site) => site.kind !== "place")
+      .map(at);
     const apart = (who: string, points: readonly Point[], [x, y]: Point) => ({
       who,
       d: Math.min(...points.map(([a, b]) => Math.hypot(a - x, b - y))),
@@ -111,7 +115,9 @@ describe("les marchands de zone", () => {
       const checks = [
         [apart("un parcours", drivenPoints(), spot), 50],
         [apart("un départ", starts, spot), 200],
-        [apart("une course", island.info.sites.map(at), spot), 300],
+        [apart("un lieu", island.info.sites.map(at), spot), 300],
+        // (dans son cercle, l'entrée passe devant la boutique)
+        [apart("une entrée", entrances, spot), SITE_RANGE + 80],
         [apart("une quête", Object.values(QUEST_SPOTS), spot), 150],
         [apart("un voisin", others, spot), 220],
       ] as const;

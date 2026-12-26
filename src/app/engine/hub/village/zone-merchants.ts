@@ -47,7 +47,7 @@ export const ZONE_MERCHANTS: readonly ZoneMerchant[] = [
   // (près du Château du Dédale Ninja)
   merchant(
     "sakura",
-    ["Suzu Tirelire", 6252, 4128, 90],
+    ["Suzu Tirelire", 6405, 3878, 169],
     ["#e88aae", "#b8607f"],
     [
       "Un pétale sur ton pare-brise ? Cadeau de la maison. Tout le reste est à vendre.",
