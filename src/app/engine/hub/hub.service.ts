@@ -3555,7 +3555,8 @@ export class HubService implements HubDebugHost {
       profile.propRange,
       profile.lowRange,
       profile.lighterFar,
-      profile.farScale
+      profile.farScale,
+      profile.detailScale
     );
     this.shadows = new HubShadows(
       island,
@@ -7403,6 +7404,9 @@ export class HubService implements HubDebugHost {
       farCamera.updateMatrixWorld();
       this.farLandmarks.cull(farCamera);
     }
+    // (les bâtiments de la ville : ceux du champ de vision, la caméra à sa place ; le
+    // miroir des découvertes regarde ailleurs : tous)
+    this.props.sight(px, py, this.mirror?.active ? null : camera);
     const plots = this.archipel?.home ?? false;
     this.water.whole = plots;
     this.farTerrain?.update(
@@ -10639,6 +10643,22 @@ export class HubService implements HubDebugHost {
   /** The compilations while playing, as text (the FPS line's detail) */
   compileReport(): string {
     return compileReport(this.compileWatch.read(), this.profile.name);
+  }
+
+  /** Les façades revues souvent et selon le champ de vision, ou comme avant */
+  debugFacades(on: boolean): string {
+    this.props?.setSighting(on);
+    return on ? "Façades : revues en roulant." : "Façades : comme avant.";
+  }
+
+  /** Les décors dessinés maintenant, du plus lourd au plus léger */
+  debugDecors(): string {
+    return (this.props?.census() ?? [])
+      .map(
+        (row) =>
+          `${row.type}: ${row.near} détaillés, ${row.far} simples, ${Math.round(row.triangles)} triangles`
+      )
+      .join("\n");
   }
 
   /** The next frames' CPU and GPU times, the island's load (hubDebug.perf) */

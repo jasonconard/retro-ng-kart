@@ -1390,6 +1390,10 @@ export interface HubDebugHost {
   debugPerfSweep(options?: SweepOptions): Promise<string>;
   /** What was compiled while playing (hub-compile-watch.ts) */
   debugCompiles(): CompileStats;
+  /** Les façades de la ville revues en roulant, ou comme avant (hub-props-sight.ts) */
+  debugFacades(on: boolean): string;
+  /** Les décors dessinés maintenant, par type */
+  debugDecors(): string;
   debugMusic(): JazzSnapshot | MusicSnapshot | null;
   /** Les véhicules de la ville et ce qu'ils font (traffic/hub-traffic.ts) */
   debugTraffic(): string;
@@ -1487,6 +1491,10 @@ export function installHubDebug(host: HubDebugHost) {
     },
     // (the pipelines compiled while playing: each one made at once a hitch's share)
     compiles: () => host.debugCompiles(),
+    // (la ville : `hubDebug.facades(false)`, comme avant la v0.1.71, pour comparer ;
+    // `hubDebug.decors()` : ce qui est dessiné, du plus lourd au plus léger)
+    facades: (on = true) => host.debugFacades(on),
+    decors: () => host.debugDecors(),
     // (la musique de l'île : sa gamme, son intensité, sa prochaine phrase)
     music: () => host.debugMusic(),
     // (in a race: an object to try, `hubDebug.give("rock")`; null: a heavy hit)

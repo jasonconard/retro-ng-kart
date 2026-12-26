@@ -115,6 +115,11 @@ export interface HubProfile {
    * the props seen poorer sooner (the settings' « Modèles simplifiés »)
    */
   farScale: number;
+  /**
+   * Les bâtiments de la ville (hub-props-sight.ts) : leur modèle détaillé pris d'autant
+   * plus loin
+   */
+  detailScale: number;
   /** Le modèle des pilotes (kart3d.ts) ; de loin, toujours le plus léger */
   pilots: PilotDetail;
   /**
@@ -162,6 +167,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: false,
     farScale: 1,
+    detailScale: 1,
     pilots: "eco",
     traffic: 16,
     trafficRange: 480,
@@ -203,6 +209,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: true,
     farScale: 1,
+    detailScale: 1,
     pilots: "eco",
     traffic: 30,
     trafficRange: 600,
@@ -243,6 +250,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: true,
     farScale: 1,
+    detailScale: 1.5,
     pilots: "full",
     traffic: 44,
     trafficRange: 750,
@@ -283,6 +291,7 @@ export const HUB_PROFILES: Record<HubProfileId, HubProfile> = {
     materialGrain: true,
     mistDetail: true,
     farScale: 1,
+    detailScale: 2.5,
     pilots: "full",
     traffic: 56,
     trafficRange: 900,

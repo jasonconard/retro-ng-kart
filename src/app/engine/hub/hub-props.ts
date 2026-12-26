@@ -13,6 +13,7 @@ import {
   NearestFilter,
   NoColorSpace,
   Object3D,
+  PerspectiveCamera,
   Quaternion,
   SRGBColorSpace,
   Texture,
@@ -38,6 +39,13 @@ import type { HubLandmarks, Landmark, PropHider } from "./hub-landmarks";
 import { withoutSmallPieces } from "./hub-far-pieces";
 import { LAMP, LAMP_IDS, litByHub } from "./hub-light";
 import { hubNodes } from "./hub-node-materials";
+import {
+  detailFrom,
+  SIGHT_STEP,
+  SIGHTED,
+  SightedList,
+  ViewWedge,
+} from "./hub-props-sight";
 import {
   CITY,
   CityKit,
@@ -25247,21 +25255,24 @@ export class PropMaterials {
   /**
    * The mesh `old` holding `capacity` instances (none drawn yet): a new mesh on its
    * model and material (no shader compiled again), its instance attributes sized anew,
-   * the old one's GPU buffers freed, in its place in the scene
+   * the old one's GPU buffers freed, in its place in the scene; its first `kept`
+   * instances copied into it
    */
-  resize(old: InstancedMesh, capacity: number): InstancedMesh {
+  resize(old: InstancedMesh, capacity: number, kept = 0): InstancedMesh {
     const geometry = old.geometry;
     // (the model's buffers sent again, its instance ones at their new size)
     geometry.dispose();
     for (const name of INSTANCE_ATTRIBUTES) {
       const attribute = geometry.getAttribute(name);
       if (attribute) {
+        const { itemSize } = attribute;
+        const values = new Float32Array(capacity * itemSize);
+        values.set(
+          (attribute.array as Float32Array).subarray(0, kept * itemSize)
+        );
         geometry.setAttribute(
           name,
-          new InstancedBufferAttribute(
-            new Float32Array(capacity * attribute.itemSize),
-            attribute.itemSize
-          )
+          new InstancedBufferAttribute(values, itemSize)
         );
       }
     }
@@ -25271,6 +25282,16 @@ export class PropMaterials {
         new Float32Array(capacity * 3).fill(1),
         3
       );
+    }
+    if (kept > 0) {
+      mesh.instanceMatrix.array.set(
+        old.instanceMatrix.array.subarray(0, kept * 16)
+      );
+      if (old.instanceColor) {
+        mesh.instanceColor?.array.set(
+          old.instanceColor.array.subarray(0, kept * 3)
+        );
+      }
     }
     mesh.count = 0;
     mesh.visible = false;
@@ -25469,6 +25490,15 @@ export class HubProps {
   /** The props out of the camera's sight, not placed (hideWhere) */
   private hider: PropHider | null = null;
   private extra: IslandProp | null = null;
+  /** Les bâtiments de la ville (hub-props-sight.ts) : par type, par maillage, à portée */
+  private readonly sighted: boolean[];
+  private readonly sightedSlots: number[] = [];
+  private readonly sightedCounts: number[] = [];
+  private readonly buildings = new SightedList();
+  private readonly wedge = new ViewWedge();
+  private readonly sightedAt = { x: 0, y: 0 };
+  /** Coupé (hubDebug.facades(false)) : comme avant, pour comparer */
+  private sighting = true;
 
   constructor(
     private readonly island: Island,
@@ -25480,7 +25510,9 @@ export class HubProps {
     /** The heavy props' poorer models made from their own too (`lighterFar`) */
     lighter = false,
     /** The poorer models' distances scaled by this (the settings' own) */
-    farScale = 1
+    farScale = 1,
+    /** ...and the city's buildings' by this too (the profile's `detailScale`) */
+    private readonly detailScale = 1
   ) {
     this.materials = new PropMaterials(lighter);
     const types = island.info.propTypes;
@@ -25567,6 +25599,25 @@ export class HubProps {
       this.meshes[types.length + k] ? farModelFrom(type, lighter) * farScale : 0
     );
     this.tints = island.info.propTypes.map((type) => propTints(type));
+    this.sighted = types.map((type) => SIGHTED.has(type));
+    this.sighted.forEach((on, k) => {
+      if (on) {
+        this.sightedSlots.push(
+          k,
+          types.length + k,
+          ...(this.variants[k]?.values() ?? []),
+          ...(this.farVariants[k]?.values() ?? [])
+        );
+      }
+    });
+    for (const slot of this.sightedSlots) {
+      // (ce qu'on ne voit pas n'y est déjà plus : leur sphère n'est pas recalculée)
+      const mesh = this.meshes[slot];
+      if (mesh) {
+        mesh.frustumCulled = false;
+        mesh.userData["hubSighted"] = true;
+      }
+    }
     this.closed = island.info.pits ?? [];
     this.fauna = island.info.propTypes.map(
       (type) => !!FAUNA[type] || type === "tunnelsection"
@@ -25744,6 +25795,7 @@ export class HubProps {
     const island = this.island;
     const size = island.info.region * island.info.cell;
     const counts = this.meshes.map(() => 0);
+    this.buildings.clear();
     const names = island.info.propTypes;
     const types = names.length;
     const range = this.range;
@@ -25772,6 +25824,15 @@ export class HubProps {
         (!within && d2 > (this.variantRanges2[slot] ?? Infinity)) ||
         this.hides(prop, slot)
       ) {
+        return;
+      }
+      if (this.sighted[prop.type]) {
+        this.keep(
+          prop,
+          propGround(island, prop),
+          island.biomeIndexAt(prop.x, prop.y),
+          within
+        );
         return;
       }
       const mesh = this.meshes[slot]!;
@@ -25844,6 +25905,15 @@ export class HubProps {
       ) {
         continue;
       }
+      if (this.sighted[landmark.type]) {
+        this.keep(
+          landmark,
+          landmarkGround(island, landmark, loaded),
+          landmark.biome,
+          false
+        );
+        continue;
+      }
       const index = counts[slot]++;
       if (index >= mesh.instanceMatrix.count) {
         continue;
@@ -25873,11 +25943,148 @@ export class HubProps {
       return;
     }
     this.meshes.forEach((mesh, type) => {
-      if (mesh) {
+      if (mesh && !mesh.userData["hubSighted"]) {
         PropPlacer.commit(mesh, counts[type]);
       }
     });
+    this.fillSighted(x, y);
     this.far?.place(x, y, this.hider);
+  }
+
+  /** Un bâtiment de la ville à portée, gardé pour `sight` (`close` : toujours détaillé) */
+  private keep(prop: IslandProp, z: number, biome: number, close: boolean) {
+    const name = this.island.info.propTypes[prop.type];
+    const types = this.island.info.propTypes.length;
+    const near = this.slotOf(prop, name, prop.type);
+    const from = close ? 0 : this.farFrom[prop.type];
+    const entry = this.buildings.next(prop);
+    entry.z = z;
+    entry.biome = biome;
+    entry.near = near;
+    entry.far = from > 0 ? this.slotOf(prop, name, types + prop.type) : near;
+    const sphere = this.meshes[near]?.geometry.boundingSphere;
+    entry.reach = sphere
+      ? (Math.hypot(sphere.center.x, sphere.center.y) + sphere.radius) *
+        prop.scale
+      : Infinity;
+    const height =
+      (this.modelHeight(prop.type, prop.hue ?? 0) ?? 0) * prop.scale;
+    const at = this.sighting
+      ? detailFrom(from, this.detailScale, height)
+      : from;
+    entry.from2 = at * at;
+  }
+
+  /**
+   * Avant de dessiner : les bâtiments de la ville revus si le kart a avancé ou si la
+   * caméra (null : tout garder, le miroir des découvertes regarde ailleurs) a tourné
+   */
+  sight(x: number, y: number, camera: PerspectiveCamera | null) {
+    if (!this.sighting || this.placedAt === null) {
+      return;
+    }
+    const turned = this.wedge.follow(camera);
+    if (
+      turned ||
+      Math.hypot(x - this.sightedAt.x, y - this.sightedAt.y) >= SIGHT_STEP
+    ) {
+      this.fillSighted(x, y);
+    }
+  }
+
+  /** Coupe ou rallume la vue des bâtiments (hubDebug.facades), tout replacé */
+  setSighting(on: boolean) {
+    this.sighting = on;
+    this.wedge.follow(null);
+    this.placedAt = null;
+  }
+
+  /** Les maillages des bâtiments remplis : le bon modèle, ce qui est dans le champ */
+  private fillSighted(x: number, y: number) {
+    const { buildings, wedge, sightedCounts: counts } = this;
+    this.sightedAt.x = x;
+    this.sightedAt.y = y;
+    for (const slot of this.sightedSlots) {
+      counts[slot] = 0;
+    }
+    for (let k = 0; k < buildings.length; k++) {
+      const entry = buildings.at(k);
+      const { prop } = entry;
+      if (!wedge.sees(prop.x, -prop.y, entry.reach)) {
+        continue;
+      }
+      const dx = prop.x - x;
+      const dy = prop.y - y;
+      const slot =
+        entry.from2 > 0 && dx * dx + dy * dy > entry.from2
+          ? entry.far
+          : entry.near;
+      let mesh = this.meshes[slot];
+      if (!mesh || counts[slot] >= MAX_PER_TYPE) {
+        continue;
+      }
+      const index = counts[slot]++;
+      if (index >= mesh.instanceMatrix.count) {
+        // (plus grand : ceux déjà placés recopiés, aucun autre à refaire)
+        mesh = this.materials.resize(mesh, propCapacity(index + 1), index);
+        this.meshes[slot] = mesh;
+      }
+      this.placer.set(
+        mesh,
+        index,
+        prop,
+        entry.z,
+        entry.biome,
+        this.tints[prop.type]
+      );
+    }
+    for (const slot of this.sightedSlots) {
+      const mesh = this.meshes[slot];
+      if (mesh) {
+        PropPlacer.commit(mesh, counts[slot]);
+      }
+    }
+  }
+
+  /**
+   * Ce qui est dessiné, par type (hubDebug.decors) : ses exemplaires détaillés et
+   * simples, leurs triangles
+   */
+  census(): { type: string; near: number; far: number; triangles: number }[] {
+    const names = this.island.info.propTypes;
+    const { near, far, fauna } = this.perfMeshes();
+    const rows = new Map<
+      string,
+      { type: string; near: number; far: number; triangles: number }
+    >();
+    const poor = new Set(far);
+    for (const mesh of [...near, ...far, ...fauna]) {
+      if (!mesh.visible) {
+        continue;
+      }
+      const type = names[this.typeOfMesh(mesh)] ?? "?";
+      const row = rows.get(type) ?? { type, near: 0, far: 0, triangles: 0 };
+      row[poor.has(mesh) ? "far" : "near"] += mesh.count;
+      const { index } = mesh.geometry;
+      const vertices =
+        index?.count ?? mesh.geometry.getAttribute("position").count;
+      row.triangles += (vertices / 3) * mesh.count;
+      rows.set(type, row);
+    }
+    return [...rows.values()].sort((a, b) => b.triangles - a.triangles);
+  }
+
+  private typeOfMesh(mesh: InstancedMesh): number {
+    const slot = this.meshes.indexOf(mesh);
+    const types = this.island.info.propTypes.length;
+    if (slot < 2 * types) {
+      return slot % types;
+    }
+    return [this.variants, this.farVariants]
+      .map((all) =>
+        all.findIndex((own) => [...(own?.values() ?? [])].includes(slot))
+      )
+      .reduce((a, b) => Math.max(a, b), -1);
   }
 
   /**
