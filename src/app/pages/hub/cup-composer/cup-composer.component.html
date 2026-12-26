@@ -1,0 +1,381 @@
+<div class="veil" aria-hidden="true"></div>
+
+<header class="bar">
+  <button
+    class="round back"
+    type="button"
+    data-sfx="back"
+    data-nav
+    [attr.aria-label]="'cup.own.back' | t"
+    (click)="closed.emit()"
+  >
+    <app-icon name="arrow-left" />
+  </button>
+  <div class="title">
+    <span class="eyebrow">
+      <span class="wide">{{ "cup.own" | t }}</span>
+      <span class="small">{{ detail() }} · +{{ coins() }}</span>
+    </span>
+    <span class="name">
+      <input
+        id="cup-composer-name"
+        spellcheck="false"
+        autocomplete="off"
+        [attr.maxlength]="nameLength"
+        [attr.aria-label]="'cup.own.name' | t"
+        [size]="cup()?.name?.length || 1"
+        [value]="cup()?.name ?? ''"
+        (change)="rename(nameInput)"
+        #nameInput
+      />
+      <button
+        class="pencil"
+        type="button"
+        data-nav
+        [attr.aria-label]="'cup.own.name' | t"
+        (click)="editName()"
+        #pencil
+      >
+        <app-icon name="pencil" />
+      </button>
+    </span>
+  </div>
+  <button
+    class="tool mine-tool"
+    type="button"
+    data-sfx="move"
+    data-nav
+    [class.on]="view() === 'cups'"
+    [attr.aria-pressed]="view() === 'cups'"
+    (click)="view.set(view() === 'cups' ? 'tracks' : 'cups')"
+  >
+    <app-icon name="folder-open" />
+    <span
+      >{{ "cup.own.mine" | t }} {{ customs.count() }}/{{ slots().length }}</span
+    >
+  </button>
+  <button
+    class="tool random"
+    type="button"
+    data-sfx="confirm"
+    data-nav
+    [attr.aria-label]="'cup.own.random' | t"
+    (click)="shuffle()"
+  >
+    <app-icon name="dices" /><span>{{ "cup.own.random" | t }}</span>
+  </button>
+  <button
+    class="tool keep"
+    type="button"
+    data-sfx="confirm"
+    data-nav
+    [class.done]="!customs.dirty()"
+    [attr.aria-disabled]="!customs.dirty()"
+    [attr.aria-label]="(customs.dirty() ? 'cup.own.save' : 'cup.own.saved') | t"
+    (click)="save()"
+  >
+    <app-icon [name]="customs.dirty() || count() === 0 ? 'save' : 'check'" />
+    <span>{{
+      (customs.dirty() || count() === 0 ? "cup.own.save" : "cup.own.saved") | t
+    }}</span>
+  </button>
+</header>
+
+<ul class="cups" data-part="cups" [attr.aria-label]="'cup.own.mine' | t">
+  @for (slot of slots(); track slot.at) {
+    <li [class.on]="slot.on" [class.free]="!slot.cup">
+      <button
+        class="slot"
+        type="button"
+        data-sfx="move"
+        data-nav
+        [attr.aria-current]="slot.on"
+        (click)="select(slot.at)"
+      >
+        @if (slot.cup; as cup) {
+          <span class="photos" aria-hidden="true">
+            @for (photo of cup.photos; track $index) {
+              <img [src]="photo" alt="" />
+            }
+          </span>
+          <span class="texts">
+            <b>{{ cup.name }}</b>
+            <small>{{ cup.detail }}</small>
+          </span>
+          <span
+            class="best"
+            [class.gold]="cup.medal === 1"
+            [class.silver]="cup.medal === 2"
+            [class.bronze]="cup.medal === 3"
+            [attr.aria-label]="
+              cup.place ? ('cup.own.place' | t: { place: cup.place }) : null
+            "
+            >{{ cup.place || (slot.on ? "" : "—") }}</span
+          >
+        } @else {
+          <app-icon name="plus" />{{ "cup.own.new" | t }}
+        }
+      </button>
+      @if (slot.cup; as cup) {
+        <button
+          class="erase"
+          type="button"
+          data-sfx="back"
+          data-nav
+          [class.sure]="sure() === slot.at"
+          [attr.aria-label]="'cup.own.erase' | t: { name: cup.name }"
+          (click)="erase(slot.at)"
+          (blur)="sure.set(-1)"
+        >
+          @if (sure() === slot.at) {
+            {{ "cup.own.eraseSure" | t }}
+          } @else {
+            <app-icon name="trash-2" />
+          }
+        </button>
+      }
+    </li>
+  }
+</ul>
+
+<section class="tracks" data-part="tracks">
+  <div class="head">
+    <span class="eyebrow"
+      >{{ "cup.own.tracks" | t }} · {{ tracks().length }}</span
+    >
+    <small [class.full]="customs.full()">{{
+      (customs.full() ? "cup.own.full" : "cup.own.tracksHint") | t
+    }}</small>
+  </div>
+  <div class="grid">
+    @for (track of tracks(); track track.id) {
+      <button
+        class="track"
+        type="button"
+        data-sfx="none"
+        data-nav
+        [class.in]="track.times > 0"
+        [attr.aria-disabled]="customs.full()"
+        (click)="add(track.id)"
+      >
+        <img [src]="track.photo" alt="" />
+        <b>{{ track.name }}</b>
+        @if (track.times > 0) {
+          <span class="times">{{
+            track.times > 1 ? "× " + track.times : "✓"
+          }}</span>
+        }
+      </button>
+    }
+  </div>
+</section>
+
+<div class="pane" aria-hidden="true"></div>
+
+<div class="switch">
+  <button
+    type="button"
+    data-sfx="move"
+    data-nav
+    [class.on]="view() !== 'settings'"
+    (click)="view.set('tracks')"
+  >
+    {{ "cup.own.races" | t }} · {{ count() }}
+  </button>
+  <button
+    type="button"
+    data-sfx="move"
+    data-nav
+    [class.on]="view() === 'settings'"
+    (click)="view.set('settings')"
+  >
+    {{ "cup.own.settings" | t }}
+  </button>
+</div>
+
+<section class="mine" data-part="mine">
+  <div class="head">
+    <span class="eyebrow">{{ "cup.own.races" | t }}</span>
+    <small>{{
+      (count() === 1 ? "cup.own.countOne" : "cup.own.count")
+        | t: { n: count(), total: max }
+    }}</small>
+  </div>
+  <ol #list>
+    @for (place of places(); track $index) {
+      <li
+        [class.free]="!place"
+        [class.next]="$index === count()"
+        [class.on]="!!place && picked() === $index"
+        [class.held]="held() && picked() === $index"
+        [attr.data-race]="place ? $index : null"
+      >
+        <span class="number">{{ $index + 1 }}</span>
+        @if (place) {
+          <button
+            class="race"
+            type="button"
+            data-sfx="none"
+            data-nav
+            (click)="pick($index)"
+            (focus)="onFocus($index)"
+            (pointerdown)="grab($event, $index, true)"
+          >
+            <img [src]="place.photo" alt="" draggable="false" />
+            <span class="texts">
+              <b>{{ place.name }}</b>
+              <small>{{
+                (place.laps === 1 ? "cup.own.lap" : "cup.own.laps")
+                  | t: { n: place.laps }
+              }}</small>
+            </span>
+          </button>
+          <span
+            class="grip"
+            [attr.title]="'cup.own.move' | t: { name: place.name }"
+            (pointerdown)="grab($event, $index)"
+          >
+            <app-icon name="grip-vertical" />
+          </span>
+          <button
+            class="remove"
+            type="button"
+            tabindex="-1"
+            data-sfx="none"
+            [attr.aria-label]="'cup.own.remove' | t: { name: place.name }"
+            (click)="remove($index)"
+          >
+            <app-icon name="x" />
+          </button>
+        } @else if ($index === count()) {
+          <span class="hint">{{ "cup.own.empty" | t }}</span>
+        }
+      </li>
+    }
+  </ol>
+</section>
+
+<section class="settings" data-part="settings">
+  <span class="eyebrow">{{ "cup.own.settings" | t }}</span>
+  @for (choice of choices(); track choice.id) {
+    <div class="choice">
+      <span>{{ choice.label | t }}</span>
+      <div role="radiogroup" [attr.aria-label]="choice.label | t">
+        @for (option of choice.options; track $index) {
+          <button
+            type="button"
+            role="radio"
+            data-sfx="move"
+            data-nav
+            [class.on]="option.on"
+            [attr.aria-checked]="option.on"
+            (click)="option.pick()"
+          >
+            {{ option.key ? (option.key | t) : option.text }}
+          </button>
+        }
+      </div>
+    </div>
+  }
+</section>
+
+<div class="run">
+  @if (instead(); as name) {
+    <p class="instead">{{ "cup.instead" | t: { name: name } }}</p>
+  }
+  <p class="coins">
+    <span>{{ (customs.ready() ? "cup.own.coins" : "cup.own.two") | t }}</span>
+    @if (customs.ready()) {
+      <b><app-icon name="coins" />+{{ coins() }}</b>
+    }
+  </p>
+  <button
+    class="go"
+    type="button"
+    data-sfx="none"
+    data-nav
+    [attr.aria-disabled]="!customs.ready()"
+    (click)="go()"
+  >
+    <app-icon name="flag" />{{ "cup.own.go" | t }}
+  </button>
+</div>
+
+<nav class="tabs">
+  <button
+    class="tab start"
+    type="button"
+    data-sfx="none"
+    data-nav
+    [attr.aria-disabled]="!customs.ready()"
+    (click)="go()"
+  >
+    <app-icon name="flag" />{{ "cup.own.goShort" | t }}
+  </button>
+  <button
+    class="tab"
+    type="button"
+    data-sfx="move"
+    data-nav
+    [class.on]="view() === 'tracks'"
+    (click)="view.set('tracks')"
+  >
+    <app-icon name="map" />{{ "cup.own.tracksShort" | t }}
+  </button>
+  <button
+    class="tab"
+    type="button"
+    data-sfx="move"
+    data-nav
+    [class.on]="view() === 'settings'"
+    (click)="view.set('settings')"
+  >
+    <app-icon name="sliders-horizontal" />{{ "cup.own.settings" | t }}
+  </button>
+  <button
+    class="tab"
+    type="button"
+    data-sfx="move"
+    data-nav
+    [class.on]="view() === 'cups'"
+    (click)="view.set('cups')"
+  >
+    <app-icon name="folder-open" />{{ "cup.own.mine" | t }}
+  </button>
+  <button
+    class="tab side"
+    type="button"
+    data-sfx="confirm"
+    data-nav
+    (click)="shuffle()"
+  >
+    <app-icon name="dices" />{{ "cup.own.randomShort" | t }}
+  </button>
+  <button
+    class="tab side"
+    type="button"
+    data-sfx="back"
+    data-nav
+    (click)="closed.emit()"
+  >
+    <app-icon name="arrow-left" />{{ "cup.own.back" | t }}
+  </button>
+</nav>
+
+@if (!touch) {
+  <div class="hints" aria-hidden="true">
+    @if (padActive()) {
+      <span><app-pad-button glyph="A" />{{ "cup.own.key.add" | t }}</span>
+      <span><app-pad-button glyph="X" />{{ "cup.own.key.remove" | t }}</span>
+      <span><app-pad-button glyph="Y" />{{ "cup.own.key.move" | t }}</span>
+      <span><app-pad-button glyph="RB" />{{ "cup.own.key.next" | t }}</span>
+      <span><app-pad-button glyph="B" />{{ "cup.own.back" | t }}</span>
+    } @else {
+      <span><app-key-cap key="Entrée" />{{ "cup.own.key.add" | t }}</span>
+      <span><app-key-cap key="Suppr" />{{ "cup.own.key.remove" | t }}</span>
+      <span><app-key-cap key="C" />{{ "cup.own.key.move" | t }}</span>
+      <span><app-key-cap key="Tab" />{{ "cup.own.key.next" | t }}</span>
+      <span><app-key-cap key="Échap" />{{ "cup.own.back" | t }}</span>
+    }
+  </div>
+}

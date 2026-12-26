@@ -96,6 +96,7 @@ const KIND_NAMES: Record<PoiKind, TextKey> = {
   deep: "island.map.kind.deep",
   museum: "island.map.kind.museum",
   shop: "island.map.kind.shop",
+  cup: "island.map.kind.cup",
 };
 const PAN_STEP = 0.15;
 /** The pad: its stick's pan (frames per second at full tilt), its triggers' zoom (×/s) */

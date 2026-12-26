@@ -40,6 +40,7 @@ export const FR_GARAGE = {
   "garage2.shop.hint.aisle": "Rayon",
   "garage2.paint.locked": "Peinture à gagner",
   "garage2.paint.champion": "À gagner contre {name}",
+  "garage2.paint.cup": "L'or à la {name}",
   "garage2.paint.quests": "Fais toutes les quêtes des habitants",
   "garage2.paint.undress": "Couleurs du pilote",
   "garage2.paint.worn": "C'est sec : ton kart la porte !",

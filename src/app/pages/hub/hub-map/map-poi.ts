@@ -31,6 +31,7 @@ export type PoiKind =
   | "deep"
   | "museum"
   | "shop"
+  | "cup"
   | "friend";
 
 export type PoiRank = 1 | 2 | 3;
@@ -74,6 +75,8 @@ export const POI_KINDS: readonly { kind: PoiKind; label: string }[] = [
   { kind: "museum", label: "Musée" },
   // (chez qui la boutique s'ouvre sur les spécialités de la zone : zone-merchants.ts)
   { kind: "shop", label: "Marchands" },
+  // (chez qui une coupe se lance : cup-hosts.ts)
+  { kind: "cup", label: "Coupes" },
   { kind: "friend", label: "Amis" },
 ];
 

@@ -395,6 +395,11 @@
   display: none;
 }
 
+// Une coupe : le plan de caméra avant une course, son titre seul
+.hub.cup-intro > :not(.hub-screen, app-cup-veil) {
+  display: none;
+}
+
 @keyframes pulse {
   50% {
     transform: scale(1.06);

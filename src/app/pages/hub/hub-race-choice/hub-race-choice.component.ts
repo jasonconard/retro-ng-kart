@@ -40,6 +40,10 @@ export class HubRaceChoiceComponent implements OnDestroy {
 
   /** Le circuit (son lieu sur l'île) */
   readonly course = input.required<{ id: string; name: string }>();
+  /** Une coupe : ses circuits, dans l'ordre (vide : une course seule) */
+  readonly races = input<readonly string[]>([]);
+  /** Une autre coupe en cours, que celle-ci remplacerait */
+  readonly instead = input<string | null>(null);
   readonly launched = output<void>();
   readonly closed = output<void>();
 

@@ -7,7 +7,7 @@ import type { CarnetRegionId } from "../engine/hub/carnet/carnet-catalog";
  * dans les sauvegardes et chez les amis en ligne.
  *
  * Trois sortes : en vente partout ; chez le marchand d'une seule zone (`zone`,
- * zone-goods.ts) ; et celles qui se gagnent sans jamais se vendre (`champion`, `quest` :
+ * zone-goods.ts) ; et celles qui se gagnent sans jamais se vendre (`champion`, `cup`, `quest` :
  * gardées par StyleRewardsService sous le même identifiant).
  */
 export interface Paint {
@@ -22,6 +22,8 @@ export interface Paint {
   zone?: CarnetRegionId;
   /** Gagnée à la revanche du champion d'une zone : son nom */
   champion?: string;
+  /** Gagnée avec l'or de cette coupe (menu/catalog.ts, CUPS), dans une cylindrée */
+  cup?: string;
   /** Gagnée en finissant les quêtes des habitants */
   quest?: true;
 }
@@ -248,6 +250,47 @@ export const PAINTS: readonly Paint[] = [
     price: 0,
     quest: true,
   },
+  // ---- l'or d'une coupe ----
+  {
+    id: "coupe-neon",
+    name: "Enseigne de nuit",
+    nameEn: "Night Sign",
+    description: "Des néons sur du noir. Se gare facilement devant un karaoké.",
+    descriptionEn:
+      "Neon tubes on black. Blends in nicely outside a karaoke bar.",
+    price: 0,
+    cup: "neon",
+  },
+  {
+    id: "coupe-sauvage",
+    name: "Coup de griffe",
+    nameEn: "Claw Mark",
+    description:
+      "Trois griffures et un peu de jungle. La bête court toujours. Derrière.",
+    descriptionEn:
+      "Three claw marks and a bit of jungle. The beast is still running. Behind.",
+    price: 0,
+    cup: "wild",
+  },
+  {
+    id: "coupe-galaxie",
+    name: "Mise en orbite",
+    nameEn: "Into Orbit",
+    description: "Tout tourne autour du capot. Le pilote trouve ça normal.",
+    descriptionEn:
+      "Everything revolves around the bonnet. The driver finds that normal.",
+    price: 0,
+    cup: "galaxy",
+  },
+  {
+    id: "coupe-mystere",
+    name: "Boule de gomme",
+    nameEn: "Whodunnit",
+    description: "Des questions, des serrures, et pas la moindre réponse.",
+    descriptionEn: "Questions, keyholes, and not a single answer.",
+    price: 0,
+    cup: "mystery",
+  },
   // ---- chez un seul marchand ----
   {
     id: "zone-ville-metro",
@@ -379,7 +422,12 @@ export function paintById(id: string | null | undefined): Paint | undefined {
 
 /** Elle se gagne, sans jamais se vendre */
 export function isPrize(paint: Paint): boolean {
-  return !!paint.champion || !!paint.quest;
+  return !!paint.champion || !!paint.quest || !!paint.cup;
+}
+
+/** La peinture de cette coupe (null : pas encore) */
+export function paintOfCup(cup: string): Paint | null {
+  return PAINTS.find((paint) => paint.cup === cup) ?? null;
 }
 
 /** Sa vignette (128 px, le capot vu du dessus) ; relative : le jeu vit sous un chemin */

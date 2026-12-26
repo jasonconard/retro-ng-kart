@@ -42,6 +42,7 @@ export const EN_GARAGE: Record<keyof typeof FR_GARAGE, string> = {
   "garage2.shop.hint.aisle": "Aisle",
   "garage2.paint.locked": "Paint to win",
   "garage2.paint.champion": "Win it from {name}",
+  "garage2.paint.cup": "Gold in the {name}",
   "garage2.paint.quests": "Finish every villager's quest",
   "garage2.paint.undress": "Driver's colours",
   "garage2.paint.worn": "All dry: your kart is wearing it!",

@@ -26,6 +26,7 @@ export const POI_ICONS: Record<PoiKind, string> = {
   museum: "M8 3h8l3 4-7 8-7-8zM5 7h14M12 15V7M7 18h10M5 21h14",
   // (un étal et son auvent)
   shop: "M4 4h16l1.5 6h-19zM5 10v11h14V10M9 21v-6h6v6",
+  cup: "M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4M12 15v4M8 21h8",
 };
 
 /** Leur couleur (la même que `$kinds`, hub-map.component.scss) */
@@ -47,4 +48,5 @@ export const POI_COLORS: Record<PoiKind, string> = {
   deep: "#1d3f8f",
   museum: "#c8327d",
   shop: "#d9822b",
+  cup: "#ff4fae",
 };

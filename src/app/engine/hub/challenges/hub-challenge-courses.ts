@@ -34,6 +34,7 @@ import { ROUTE_COURSES } from "./route-courses";
 import { CLIMB_RUNS } from "../progression/climb-run";
 import { HubRouteArrows } from "./hub-route-arrows";
 import { HubSchool, drawSchool, schoolPoints } from "../school/hub-school";
+import { CupStand } from "../cup/cup-stand";
 import { HubPassers } from "../village/hub-passers";
 import { HubQuests, QuestMarks } from "../quests/hub-quests";
 import type { KartFrame } from "../quests/quest-ride";
@@ -149,6 +150,8 @@ export class HubChallengeCourses {
   readonly school: HubSchool;
   /** Les habitants du village de départ (village-folk.ts) */
   readonly village: HubVillage;
+  /** Le tableau de l'organisateur des coupes (cup-stand.ts) */
+  readonly cupStand: CupStand;
   /** Les passants de la ville */
   readonly passers: HubPassers;
   /** Les petites quêtes (quests/) : leurs objets, le « ! » des habitants */
@@ -262,6 +265,7 @@ export class HubChallengeCourses {
     this.school = new HubSchool(this.root, this.material, heightAt, loaded);
     // Les habitants du village de départ (le crieur, la garagiste, les promeneurs…)
     this.village = new HubVillage(this.root, this.material, heightAt, loaded);
+    this.cupStand = new CupStand(this.root, this.material, heightAt, loaded);
     this.passers = new HubPassers(this.root, this.material, heightAt, loaded);
     // Les petites quêtes : leurs objets, le « ! » des habitants
     this.quests = new HubQuests(this.root, this.material, heightAt, loaded);
@@ -282,6 +286,7 @@ export class HubChallengeCourses {
       ...this.themes.shadowCasters(),
       ...this.school.shadowCasters(),
       ...this.village.shadowCasters(),
+      this.cupStand.shadowCaster(),
     ];
   }
 
@@ -395,6 +400,7 @@ export class HubChallengeCourses {
     this.themes.update(now, kartX, kartY, marks, this.openRelays);
     this.school.update(now, kartX, kartY, marks?.theme?.exam ?? null);
     this.village.update(now, kartX, kartY);
+    this.cupStand.update(kartX, kartY);
     this.passers.update(now, kartX, kartY);
     this.quests.update(now, kartX, kartY, quests);
     const arrow = this.arrow;
@@ -440,6 +446,7 @@ export class HubChallengeCourses {
     this.themes.dispose();
     this.school.dispose();
     this.village.dispose();
+    this.cupStand.dispose();
     this.passers.dispose();
     this.quests.dispose();
     this.root.removeFromParent();

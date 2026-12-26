@@ -34,6 +34,8 @@ export interface VillageFolk {
   /** Ses pieds (px de la carte) */
   x: number;
   y: number;
+  /** Sa hauteur, quand il n'est pas sur le sol de l'île (le vaisseau, la station) */
+  h?: number;
   /** Son cap (degrés du kart : 0 vers le sud, 90 vers l'est) */
   rotation: number;
   /** Px par unité du modèle (VILLAGER.top unités de haut) */

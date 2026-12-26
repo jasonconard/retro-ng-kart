@@ -1065,6 +1065,115 @@ def zone_cote_mariniere(base, band, pin):
     return sheet
 
 
+# ---- l'or d'une coupe ----
+
+
+def coupe_neon(base, band, pin):
+    sheet = Sheet(base)
+
+    def tube(points, color, width=20):
+        # (le halo du tube, puis le tube, puis son coeur clair)
+        sheet.line(points, width * 2.5, mix(base, color, 0.3))
+        sheet.line(points, width, color)
+        sheet.line(points, width * 0.35, mix(color, "#ffffff", 0.75))
+
+    # (une ligne de toits le long du flanc, des chevrons vers le nez sur le capot)
+    roofs = [(-40, 90), (70, 90), (70, 210), (170, 210), (170, 130), (300, 130), (300, 250), (410, 250),
+             (410, 110), (540, 110), (540, 200), (650, 200), (650, 90), (790, 90), (790, 230), (900, 230),
+             (900, 140), (1070, 140)]
+    tube(roofs, band)
+    tube([(-40, 28), (1070, 28)], pin, 16)
+    for i in range(5):
+        s = i * 220 + 10
+        tube([(s, 330), (s + 150, 512)], pin if i % 2 else band, 22)
+    return sheet
+
+
+def coupe_sauvage(base, band, pin):
+    sheet = Sheet(base, whole=True)
+    leaf = [(0, 1.15), (0.36, 0.5), (0.42, 0), (0.28, -0.6), (0, -1), (-0.28, -0.6), (-0.42, 0), (-0.36, 0.5)]
+    # (la jungle monte le long des flancs)
+    for side in (0, 1):
+        for i in range(15):
+            t = 26 if side == 0 else 998
+            turn = (-24 if i % 2 else 22) + (180 if side else 0)
+            sheet.shape(leaf, i * 74, t, 118 if i % 2 else 150, turn, mix(pin, "#0d3d12", 0.5 if i % 2 else 0.0))
+    # (trois coups de griffes en travers du capot)
+    for s in (150, 480, 810):
+        for k in range(4):
+            at = s + k * 58
+            long = 215 if k in (1, 2) else 160
+            sheet.poly([(at - 70, 512 - long), (at + 26, 500), (at + 70, 512 + long), (at - 14, 520)], band)
+    return sheet
+
+
+def coupe_galaxie(base, band, pin):
+    sheet = Sheet(base, whole=True)
+    # (le système en orbite autour du capot)
+    for r in (150, 270, 400, 540):
+        sheet.ring(850, 512, r, 13, mix(base, pin, 0.5))
+
+    def planet(s, t, r, color, ring=None):
+        sheet.disc(s + 6, t - 6, r, mix(base, "#000000", 0.4))
+        sheet.disc(s, t, r, color)
+        sheet.disc(s - r * 0.2, t + r * 0.24, r * 0.6, mix(color, "#ffffff", 0.28))
+        if ring:
+            points = []
+            for i in range(41):
+                a = i / 40 * math.pi * 1.32 + math.pi * 0.84
+                x, y = math.cos(a) * r * 1.75, math.sin(a) * r * 0.5
+                points.append((s + x * 0.88 - y * 0.47, t + x * 0.47 + y * 0.88))
+            sheet.line(points, r * 0.2, ring)
+
+    planet(850, 512, 96, band, pin)
+    planet(560, 440, 62, "#5ad8ff")
+    planet(300, 560, 74, "#ff7a5c", pin)
+    planet(700, 690, 54, "#ff7a5c")
+    planet(90, 470, 60, band)
+    for s, t, r, color, ring in (
+        (150, 200, 92, band, pin), (400, 170, 70, "#ff7a5c", None), (640, 200, 88, "#5ad8ff", pin),
+        (880, 170, 74, band, None), (150, 824, 92, "#5ad8ff", pin), (400, 854, 70, band, None),
+        (640, 824, 88, "#ff7a5c", pin), (880, 854, 74, "#5ad8ff", None),
+    ):
+        planet(s, t, r, color, ring)
+    return sheet
+
+
+def coupe_mystere(base, band, pin):
+    sheet = Sheet(base, whole=True)
+    dark = mix(base, "#04201e", 0.55)
+
+    def question(s, t, r, turn, color):
+        c, d = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+
+        def at(x, y):
+            return s + (x * c - y * d) * r, t + (x * d + y * c) * r
+
+        hook = [at(-0.46 * math.cos(a), 0.5 + 0.46 * math.sin(a)) for a in [k / 14 * 3.9 - 0.1 for k in range(15)]]
+        sheet.line(hook + [at(0, -0.12), at(0, -0.36)], r * 0.27, color)
+        sheet.disc(*at(0, -0.8), r * 0.18, color)
+
+    def keyhole(s, t, r, turn, color):
+        sheet.disc(s, t, r, color)
+        sheet.shape([(-0.45, 0), (0.45, 0), (0.95, -2.1), (-0.95, -2.1)], s, t, r, turn, color)
+
+    # (de grands losanges d'ombre, les questions, les trous de serrure)
+    for i in range(6):
+        for j in range(5):
+            s, t = i * 220 + (110 if j % 2 else 0), j * 256
+            sheet.poly([(s - 70, t), (s, t + 84), (s + 70, t), (s, t - 84)], dark)
+    for s, r, color in ((170, 130, pin), (500, 130, band), (850, 150, pin)):
+        question(s, 512, r, -90, color)
+    for i in range(5):
+        s = i * 215 + 80
+        for t, turn in ((200, 0), (824, 180)):
+            if i % 2:
+                keyhole(s, t + (30 if turn == 0 else -30), 50, turn, pin)
+            else:
+                question(s, t, 118, turn, band)
+    return sheet
+
+
 def main():
     (OUT / "thumbs").mkdir(parents=True, exist_ok=True)
     wanted = sys.argv[1:]

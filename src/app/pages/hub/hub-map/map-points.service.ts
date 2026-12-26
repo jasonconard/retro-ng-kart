@@ -26,6 +26,7 @@ import {
 import { I18nService } from "../../../shared/i18n/i18n.service";
 import { MapPoi, challengePois, islandPois, loadHiddenKinds } from "./map-poi";
 import { secretPois } from "./map-secrets";
+import { cupPois } from "./map-cups";
 import { shopPois } from "./map-shops";
 
 /**
@@ -133,6 +134,7 @@ export class MapPointsService {
         : [];
     const shops =
       info.id === "island1" ? shopPois(this.i18n.language() === "en") : [];
+    const cups = info.id === "island1" ? cupPois() : [];
     // (l'archipel : la navette sur la plage du sud, ses îles construites)
     const archipel: MapPoi[] =
       info.id === "island1"
@@ -158,6 +160,7 @@ export class MapPointsService {
       ...pois,
       ...museum,
       ...shops,
+      ...cups,
       ...archipel,
       ...secrets,
       ...bosses,

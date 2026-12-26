@@ -18,10 +18,23 @@
         <app-icon name="chevron-left" />
       </button>
       <span class="eyebrow">{{
-        "hud.raceChoice.laps" | t: { n: laps() ?? 3 }
+        races().length > 0
+          ? ("cup.eyebrow" | t: { n: races().length })
+          : ("hud.raceChoice.laps" | t: { n: laps() ?? 3 })
       }}</span>
       <h2 id="race-choice-title">{{ course().name }}</h2>
     </div>
+
+    @if (races().length > 0) {
+      <ol class="races" [attr.aria-label]="'cup.list' | t">
+        @for (race of races(); track $index) {
+          <li>{{ race }}</li>
+        }
+      </ol>
+    }
+    @if (instead(); as name) {
+      <p class="instead">{{ "cup.instead" | t: { name: name } }}</p>
+    }
 
     <span class="label">{{ "hud.raceChoice.class" | t }}</span>
     <div
@@ -64,7 +77,7 @@
         (click)="launched.emit()"
       >
         <span class="cta-key" aria-hidden="true"><app-key-cap key="↵" /></span>
-        {{ "hud.raceChoice.go" | t }}
+        {{ (races().length > 0 ? "cup.go" : "hud.raceChoice.go") | t }}
       </button>
     </div>
   </section>

@@ -14,6 +14,7 @@ import { golfCrags } from "../golf/golf-layout";
 import { sandwormCrags } from "../sandworm/sandworm-layout";
 import { ixcaluneCrags, ixcaluneRail } from "../ixcalune/ixcalune-layout";
 import { museumCrags } from "../museum/museum-layout";
+import { wingCrags } from "../museum/cup-wing";
 import { pillarCrags } from "../treasures/hideouts";
 import { CLIMB_WALLS } from "./climb-places";
 import { CLIMB_SITES, siteCrags } from "./climb-sites";
@@ -109,7 +110,7 @@ export class KartClimb {
     this.crags.set(RELAY, relayCrags());
     this.crags.set(ORRERY, orreryCrags());
     this.crags.set(TREASURES, pillarCrags());
-    this.crags.set(MUSEUM, museumCrags());
+    this.crags.set(MUSEUM, [...museumCrags(), ...wingCrags()]);
   }
 
   get on(): boolean {

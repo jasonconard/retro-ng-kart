@@ -446,6 +446,9 @@ import { aerieCrags, aerieOf } from "./boss/aerie";
 import { AerieView } from "./boss/aerie-view";
 import type { SwampFlood } from "./boss/swamp-flood";
 import { EYE_WAIT, IsletGround, IsletSecret, secretAt } from "./islets/islets";
+import { cupHostAt } from "./cup/cup-hosts";
+import { cupStandBlocks } from "./cup/cup-stand";
+import { CustomCupService } from "./cup/custom-cup.service";
 import { FISHERMAN, isletNpcs } from "./islets/islet-folk";
 import {
   WAVE_RACE,
@@ -478,6 +481,7 @@ import {
   challengeRamps,
 } from "./challenges/hub-challenge-courses";
 import { themeNpcs } from "./challenges/hub-theme-courses";
+import { INTRO_TIME, introShot } from "./cup/cup-intro";
 import type { QuestMarks } from "./quests/hub-quests";
 import { schoolNpcs } from "./school/hub-school";
 import { villageNpcs } from "./village/hub-village";
@@ -608,6 +612,8 @@ import { CARILLON } from "./torii/torii-layout";
 import { HubToriis } from "./torii/hub-toriis";
 import { HubRelay } from "./relay/hub-relay";
 import { MUSEUM_GRASSLESS, inMuseum } from "./museum/museum-layout";
+import { WING_GRASSLESS } from "./museum/cup-wing";
+import { CupWingService } from "./museum/cup-wing.service";
 import {
   HIDEOUT_STARTS,
   HubTreasures,
@@ -1147,6 +1153,7 @@ export class HubService implements HubDebugHost {
   private audio = inject(AudioService);
   private settings = inject(SettingsService);
   private readonly i18n = inject(I18nService);
+  private readonly customCups = inject(CustomCupService);
   readonly clock = inject(HubClockService);
   /** The kart's abilities: lent for a race that needs one, taken back after it */
   private readonly abilities = inject(AbilityService);
@@ -1216,6 +1223,8 @@ export class HubService implements HubDebugHost {
    * (hub-talk.ts; the hub's page shows it, pages/hub/hub-talk)
    */
   readonly talk = signal<HubTalkShown | null>(null);
+  /** Le commissaire de coupe tout près du kart (cup-hosts.ts ; null : aucun) */
+  readonly cupHost = signal<string | null>(null);
   /** The bubble's element, moved over the character's head each frame (aimTalk) */
   talkSlot: HTMLElement | null = null;
   private talker: HubTalk | null = null;
@@ -1482,6 +1491,7 @@ export class HubService implements HubDebugHost {
   private readonly cinema = new HubCinema();
   /** The scores' camera (race/scores-show.ts) and when they began (performance.now) */
   private readonly scoresCamera = new ScoresCamera();
+  private readonly introKart = { x: 0, y: 0, z: 0, heading: 0 };
   private scoresAt = 0;
   /** The boost's speed effects (world/speed-fx.ts): FOV, recoil, shake, lines */
   private readonly speedFx = new SpeedFx();
@@ -1652,8 +1662,6 @@ export class HubService implements HubDebugHost {
     () => this.audio.musicOutput(),
     () => this.settings.value.musicStyle
   );
-  /** La course joue son propre morceau ; sinon la musique de l'île s'emballe pour elle */
-  private ownTune = false;
   /** The animals' calls now and then */
   private readonly animalCalls = new AnimalCalls();
   private readonly skylarks = new Skylarks();
@@ -1940,6 +1948,9 @@ export class HubService implements HubDebugHost {
           )
       );
       this.challengeCourses.openRelays = this.openRelays;
+      this.challengeCourses.cupStand.news = this.customCups.last;
+      this.challengeCourses.cupStand.inEnglish = () =>
+        this.i18n.language() === "en";
       // (ce qu'on transporte est accroché au kart tel qu'il est dessiné)
       this.challengeCourses.kartFrame = (out) => this.kart3d.frame(out);
       // (the challenges' starts: their circles, the prelude's columns; compiled with
@@ -2152,6 +2163,7 @@ export class HubService implements HubDebugHost {
         this.toriis.blocks(racer, x, y) ||
         this.relay.blocks(racer, x, y) ||
         this.treasures.blocks(racer, x, y) ||
+        cupStandBlocks(racer, x, y) ||
         (this.ghostShip !== null &&
           shipBlocks(
             CAPITAINE_ARENA,
@@ -3581,6 +3593,7 @@ export class HubService implements HubDebugHost {
               ...FAIR_GRASSLESS,
               ...RELAY_GRASSLESS,
               ...MUSEUM_GRASSLESS,
+              ...WING_GRASSLESS,
               ...TREASURE_GRASSLESS,
               ...IXCALUNE_GRASSLESS,
               ...cargoGrassless(),
@@ -4464,7 +4477,14 @@ export class HubService implements HubDebugHost {
       return `PNJ inconnu : ${npcs.map((one) => one.id).join(", ")}`;
     }
     this.setPaused(false);
-    const spot = await this.teleport(npc.view[0], npc.view[1]);
+    const [vx, vy] = npc.view;
+    // (au-dessus de l'île : posé à son étage)
+    const spot =
+      npc.h === undefined
+        ? await this.teleport(vx, vy)
+        : (await this.placeApart(vx, vy, npc.h, 0))
+          ? { x: vx, y: vy }
+          : null;
     const player = this.player;
     if (!spot || !player) {
       return `${npc.name} : téléportation refusée`;
@@ -5149,6 +5169,7 @@ export class HubService implements HubDebugHost {
   /** Les trésors légendaires (treasures/) et leur musée (museum/) */
   readonly treasures = new HubTreasures({
     save: inject(TreasureService),
+    wing: inject(CupWingService),
     lit: () => this.lantern.lit,
     tell: (event, last) => this.treasureNews(event, last),
     collected: (coins) => {
@@ -6266,6 +6287,10 @@ export class HubService implements HubDebugHost {
     return true;
   }
 
+  /** Le sol du fond sous un point de la scène (introShot) */
+  private readonly deepFloor = (sx: number, sy: number) =>
+    this.deep?.heightAt(sx, -sy) ?? Number.NaN;
+
   /** Une image au fond : seulement lui, le kart et les autres joueurs */
   private renderDeep(deep: HubDeep, alpha: number, delta: number, now: number) {
     const { player, camera, renderer } = this;
@@ -6299,6 +6324,27 @@ export class HubService implements HubDebugHost {
     this.cameraYaw = Number.NaN;
     // (en course : les effets de vitesse, comme sur les autres circuits)
     const { race } = this;
+    // (une coupe : son plan de caméra avant le décompte, ici aussi)
+    const introLeft =
+      race && race.introUntil >= 0 ? race.introUntil - this.raceClock(now) : 0;
+    const design = player.design;
+    if (race && design && introLeft > 0) {
+      const kart = this.introKart;
+      const at = design.obj.position;
+      kart.x = at.x + PLAYER_SPRITE_BACK * Math.cos(pose.angle);
+      kart.y = at.y + PLAYER_SPRITE_BACK * Math.sin(pose.angle);
+      kart.z = at.z;
+      kart.heading = pose.angle;
+      introShot(
+        INTRO_TIME - introLeft,
+        kart,
+        race.course.racingLine.points,
+        this.deepFloor,
+        camera.position,
+        this.lookTarget
+      );
+      camera.lookAt(this.lookTarget);
+    }
     const { speedFx } = this;
     const settings = this.settings.value;
     if (race) {
@@ -6313,7 +6359,7 @@ export class HubService implements HubDebugHost {
       speedFx.tint,
       race ? live : 0
     );
-    this.kart3d.hidden = first;
+    this.kart3d.hidden = first && introLeft <= 0;
     this.floatShown = 0;
     player.design.plane.rotation.y = MathUtils.degToRad(
       player.rotation - (this.controls.lookingBack ? 0 : 180)
@@ -7514,6 +7560,7 @@ export class HubService implements HubDebugHost {
           (this.toriis.inside ? this.i18n.t("hud.place.toriis") : null) ??
           (this.relay.inside ? this.i18n.t("hud.place.relay") : null) ??
           (this.treasures.inside ? this.i18n.t("hud.place.museum") : null) ??
+          (this.treasures.inCupWing ? this.i18n.t("hud.place.cups") : null) ??
           this.zoneName(island, x, y),
         fps: Math.round(this.fps),
         compiles: watched.sync,
@@ -7827,6 +7874,10 @@ export class HubService implements HubDebugHost {
     pointer.style.visibility = "visible";
   }
 
+  /** Le sol où se tiennent les commissaires de coupe */
+  private readonly cupGround = (x: number, y: number) =>
+    this.island?.heightAt(x, y) ?? 0;
+
   /**
    * The talking character near the kart (hub-talk.ts): its bubble over its head on
    * the screen (its slot's transform, the page's px), on while its head is on the
@@ -7837,6 +7888,11 @@ export class HubService implements HubDebugHost {
     if (!island) {
       return;
     }
+    this.cupHost.set(
+      island.info.id === "island1" && this.player && !this.deep?.active
+        ? cupHostAt(x, y, this.player.h, this.cupGround)
+        : null
+    );
     if (this.talkerIsland !== island) {
       this.talkerIsland = island;
       // (the island's characters, and the challenges' givers: theme-table.ts; the
@@ -7906,7 +7962,7 @@ export class HubService implements HubDebugHost {
       const head = this.talkHead.set(
         npc.x,
         -npc.y,
-        groundAt(npc.x, npc.y) + npc.head + TALK_OVER
+        (npc.h ?? groundAt(npc.x, npc.y)) + npc.head + TALK_OVER
       );
       placed =
         talkScreen(head, camera, canvas, this.talkAt, this.talkScratch) !==
@@ -8423,11 +8479,28 @@ export class HubService implements HubDebugHost {
     // (the pilot's view: the kart hidden, the camera in its helmet; NaN: a sprite)
     const eye =
       mode === "first" ? this.kart3d.heightOver(player, EYE_SHARE) : Number.NaN;
-    this.kart3d.hidden = mode === "first" && !party;
+    const introEnd = this.race?.introUntil ?? -1;
+    const introLeft = introEnd < 0 ? 0 : introEnd - this.raceClock(now);
+    const intro = introLeft > 0 && !back;
+    this.kart3d.hidden = mode === "first" && !party && !intro;
     this.cameraYaw = Number.NaN;
     if (party && result) {
       // The scores: their own cinema shots, whatever the view
       this.scoresShot(obj, angle, scoresMood(result.position), delta);
+    } else if (intro) {
+      const kart = this.introKart;
+      kart.x = obj.position.x + spriteBack * cos;
+      kart.y = obj.position.y + spriteBack * sin;
+      kart.z = obj.position.z;
+      kart.heading = angle;
+      introShot(
+        INTRO_TIME - introLeft,
+        kart,
+        this.race!.course.racingLine.points,
+        this.cinemaGround,
+        camera.position,
+        target
+      );
     } else if (mode === "first") {
       // The pilot's eyes: over the kart's foot, a touch ahead
       const fx = obj.position.x + spriteBack * cos;
@@ -8833,9 +8906,9 @@ export class HubService implements HubDebugHost {
     if (larks > 0) {
       targets.set("meadow", larks);
     }
-    // (un boss, une arène : leur propre musique)
+    // (une course, un boss, une arène : leur propre musique ; le jazz est à la balade)
     const race = this.race;
-    if ((race && this.ownTune) || this.silent || !this.player) {
+    if (race || this.silent || !this.player) {
       this.music.hush();
     } else {
       this.music.update(
@@ -8843,9 +8916,9 @@ export class HubService implements HubDebugHost {
         musicStateOf(
           this.player,
           { ...place, height: island.heightAt(x, y) },
-          (!race && this.remotes?.kartRacers()) || []
+          this.remotes?.kartRacers() || []
         ),
-        race ? !race.result : this.challengeMarks !== null
+        this.challengeMarks !== null
       );
     }
     if (!cave && !place.space) {
@@ -11145,9 +11218,60 @@ export class HubService implements HubDebugHost {
   async startRace(
     id: string,
     rules: Rules,
-    together: { setup: RaceSetup; me: string; host: boolean } | null = null
+    together: { setup: RaceSetup; me: string; host: boolean } | null = null,
+    intro = false
   ): Promise<boolean> {
-    return this.launchRace(this.raceCourse(id), rules, together, null);
+    return this.launchRace(
+      this.raceCourse(id),
+      rules,
+      together,
+      null,
+      null,
+      intro
+    );
+  }
+
+  /**
+   * Une coupe : de cette course finie à la suivante, sans repasser par l'île ; à la fin,
+   * le kart revient d'où la coupe est partie. Faux : elle n'a pas pu partir, le kart est
+   * rendu à l'île
+   */
+  async nextRace(id: string, rules: Rules): Promise<boolean> {
+    if (!this.race || this.online) {
+      return false;
+    }
+    const back = this.raceReturn;
+    // (levé avant de ranger la course, comme retryRace)
+    this.raceComing.set(true);
+    this.clearRace();
+    let started = false;
+    try {
+      started = await this.startRace(id, rules, null, true);
+    } finally {
+      this.raceComing.set(false);
+    }
+    if (started) {
+      this.raceReturn = back;
+    } else if (back && this.running) {
+      await this.teleport(back.x, back.y, back.rotation);
+    }
+    return started;
+  }
+
+  /** Venu de loin d'un coup (une coupe) : les rues et la météo d'ici, tout de suite */
+  private arriveFar() {
+    this.streets?.update(this.player.x, this.player.y, LOAD_BUILD_BUDGET);
+    this.weather?.snap();
+    this.resolution.settle();
+  }
+
+  /** Le plan d'une course de coupe à l'écran (son titre : la page) */
+  readonly raceIntro = signal(false);
+
+  skipRaceIntro() {
+    if (!this.paused) {
+      this.race?.skipIntro(performance.now());
+    }
   }
 
   /** The arena whose games are played on the island itself, null: not on it (none) */
@@ -11184,7 +11308,8 @@ export class HubService implements HubDebugHost {
     rules: Rules,
     together: { setup: RaceSetup; me: string; host: boolean } | null,
     arena: HubArena | null,
-    boss: { arena: BossArena; info: FightInfo; hp: number } | null = null
+    boss: { arena: BossArena; info: FightInfo; hp: number } | null = null,
+    intro = false
   ): Promise<boolean> {
     if (boss) {
       course = bossCourse(boss.arena);
@@ -11499,6 +11624,10 @@ export class HubService implements HubDebugHost {
           this.chunks.update(player.x, player.y, LOAD_BUILD_BUDGET);
         }
         this.props.update(player.x, player.y, true);
+        this.raceSky(rules);
+        if (intro) {
+          this.arriveFar();
+        }
       }
       // (launched while the game waits, a teleport's flash: from the pause's start,
       // its clocks are moved on by the whole pause when it ends)
@@ -11594,6 +11723,10 @@ export class HubService implements HubDebugHost {
         COURSE_NEEDS[arena?.id ?? course?.id ?? ""] ?? []
       );
       this.online = online;
+      if (intro) {
+        race.introduce(now, INTRO_TIME);
+        this.raceIntro.set(true);
+      }
       if (online) {
         // (the karts driven elsewhere: their states the network's; the start: the
         // host's, once everybody is there)
@@ -11870,6 +12003,34 @@ export class HubService implements HubDebugHost {
     } finally {
       this.raceStarting = false;
       this.raceComing.set(false);
+      if (!this.race) {
+        this.islandSky();
+      }
+    }
+  }
+
+  /** Le ciel d'avant une course qui a le sien (null : il n'a pas changé) */
+  private skyBefore: { hour: number | null; weather: string | null } | null =
+    null;
+
+  /** L'heure et la météo voulues par une course (une coupe composée) */
+  private raceSky({ sky }: Rules) {
+    if (!sky || (sky.hour === null && sky.weather === null)) {
+      return;
+    }
+    const { clock } = this;
+    this.skyBefore ??= { hour: clock.forced(), weather: clock.weather() };
+    clock.force(sky.hour ?? this.skyBefore.hour);
+    clock.weather.set(sky.weather ?? this.skyBefore.weather);
+  }
+
+  /** La course rangée : l'heure et la météo de l'île reviennent */
+  private islandSky() {
+    const kept = this.skyBefore;
+    if (kept) {
+      this.skyBefore = null;
+      this.clock.force(kept.hour);
+      this.clock.weather.set(kept.weather);
     }
   }
 
@@ -11907,6 +12068,7 @@ export class HubService implements HubDebugHost {
       this.leaveDeep(back ?? undefined, back?.rotation);
     }
     if (player && back && this.running) {
+      const far = Math.hypot(player.x - back.x, player.y - back.y) > FAR_BACK;
       player.x = player.prevX = back.x;
       player.y = player.prevY = back.y;
       player.rotation = player.prevRotation = back.rotation;
@@ -11923,6 +12085,9 @@ export class HubService implements HubDebugHost {
       this.doors?.placed(back.x, back.y);
       this.chunks?.update(back.x, back.y, LOAD_BUILD_BUDGET);
       this.props?.update(back.x, back.y, true);
+      if (far) {
+        this.arriveFar();
+      }
     }
     this.hudAt = 0;
   }
@@ -12150,6 +12315,7 @@ export class HubService implements HubDebugHost {
   private clearRace() {
     const race = this.race;
     this.race = null;
+    this.islandSky();
     if (race instanceof HubBossFight) {
       race.release();
     }
@@ -12184,6 +12350,7 @@ export class HubService implements HubDebugHost {
     this.endWaves(race);
     this.raceHud.set(null);
     this.raceResult.set(null);
+    this.raceIntro.set(false);
     this.raceSlipstream.set(0);
     this.raceSlipstreamBoost.set(0);
     // (the boxes, the objects and what they left on the road: gone with the race)
@@ -13157,13 +13324,7 @@ export class HubService implements HubDebugHost {
   private startRaceMusic(course: HubRaceCourse) {
     this.audio.stopSound(SoundKey.stageFailed);
     this.audio.stopSound(SoundKey.stageSuccess);
-    const race = this.race;
-    this.ownTune =
-      !this.music.races ||
-      race instanceof HubBossFight ||
-      race instanceof CityRace ||
-      !!race?.rules.battle;
-    if (!course.music || !this.ownTune) {
+    if (!course.music) {
       this.audio.stopSound(SoundKey.stageMusic);
       return;
     }
@@ -13216,6 +13377,9 @@ export class HubService implements HubDebugHost {
       }
     }
     race.tick(now);
+    if (this.raceIntro() && now >= race.introUntil) {
+      this.raceIntro.set(false);
+    }
     this.raceCalls(race, now);
     // (an arena's game: the Épidémie's Geiger counter)
     if (race instanceof HubBattle && race.game) {
@@ -13307,10 +13471,7 @@ export class HubService implements HubDebugHost {
       if (beaten) {
         this.music.rest();
       }
-      // (le leitmotiv du jeu pour une victoire, sinon le son commun)
-      if (beaten || this.ownTune || !this.music.win()) {
-        this.playGame(beaten ? "course-defaite" : "course-victoire");
-      }
+      this.playGame(beaten ? "course-defaite" : "course-victoire");
       if (!race.rules.battle) {
         this.playGame("course-public");
       }
@@ -13856,6 +14017,9 @@ const SANCTUARY_SOUNDS = {
   start: "course-porte",
   end: "course-victoire",
 } as const satisfies Record<SanctuarySound, string>;
+
+/** Une course finie si loin de son départ (px) : la fin d'une coupe, une autre région */
+const FAR_BACK = 3000;
 
 /** The least of some levels in Lava Works' bowl (none: 0) */
 function least(levels: readonly BowlLevel[]): BowlLevel {

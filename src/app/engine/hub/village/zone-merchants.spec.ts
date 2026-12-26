@@ -13,10 +13,19 @@ import { allThemes } from "../challenges/theme-courses";
 import { zoneBiomes } from "../challenges/zone-biomes";
 import { Island } from "../island";
 import { QUEST_SPOTS } from "../quests/quest-spots.data";
+import { CUP_HOSTS, CUP_HOST_REACH } from "../cup/cup-hosts";
+import { CITY_RACE, CITY_SHORE } from "../deep/city/city-course";
 import { ISLAND_FOLK } from "./hub-village";
 import { SHOP_KEEPERS, ZONE_MERCHANTS, shopZone } from "./zone-merchants";
 
 const DIR = "src/assets/hub/island1/";
+/** Ceux que l'on place par les mêmes règles : les marchands, les commissaires de coupe */
+const PLACED = [
+  ...ZONE_MERCHANTS,
+  // (au bord de la grille de leur circuit : dans sa boîte, dans le cercle de son entrée)
+  // (ceux du vaisseau et de la station, au-dessus de l'île : à part, plus bas)
+  ...CUP_HOSTS.filter((host) => host.h === undefined),
+];
 type Point = readonly [number, number];
 
 describe("les marchands de zone", () => {
@@ -60,7 +69,7 @@ describe("les marchands de zone", () => {
       }
     }) as typeof fetch;
     const island = await Island.load(DIR);
-    for (const folk of ZONE_MERCHANTS) {
+    for (const folk of PLACED) {
       await island.ensureAround(folk.x, folk.y, 300);
     }
     globalThis.fetch = original;
@@ -82,13 +91,18 @@ describe("les marchands de zone", () => {
       who,
       d: Math.min(...points.map(([a, b]) => Math.hypot(a - x, b - y))),
     });
-    for (const folk of ZONE_MERCHANTS) {
+    for (const folk of PLACED) {
       const { id, x, y } = folk;
-      expect(zoneBiomes(folk.zone), id).toContain(island.biomeAt(x, y)?.id);
+      const host = "cup" in folk ? folk : null;
+      if ("zone" in folk) {
+        expect(zoneBiomes(folk.zone), id).toContain(island.biomeAt(x, y)?.id);
+      }
       expect(ground.inside(x, y), id).toBe(true);
-      expect(ground.reserved(x, y), id).toBe(false);
+      expect(ground.reserved(x, y), id).toBe(
+        !!host && host.circuit !== CITY_RACE
+      );
       expect(gradeAt(ground, x, y), id).toBeLessThan(0.35);
-      for (const r of [0, 8, 14]) {
+      for (const r of host ? [0, 6, 11] : [0, 8, 14]) {
         for (let k = 0; k < 12; k++) {
           const a = (k / 12) * Math.PI * 2;
           const [px, py] = [x + Math.cos(a) * r, y + Math.sin(a) * r];
@@ -107,11 +121,25 @@ describe("les marchands de zone", () => {
       // (hors de portée de voix des autres : TALK_NEAR ; la touche d'un départ ou d'une
       // course est à eux)
       const others = [
-        ...ISLAND_FOLK.filter((f) => f !== folk),
+        ...ISLAND_FOLK.filter((f) => f.id !== folk.id),
         ...allThemes().map((t) => t.npc),
         ...(island.info.npcs ?? []),
       ].map(at);
       const starts = launchSpots(CHALLENGES, island.info.sites).map(at);
+      if (host) {
+        // (à côté du départ, sans que la ligne elle-même soit à portée de sa touche)
+        const site =
+          host.circuit === CITY_RACE
+            ? CITY_SHORE
+            : island.info.sites.find((one) => one.id === host.circuit)!;
+        const d = Math.hypot(site.x - x, site.y - y);
+        expect(d, id).toBeGreaterThan(CUP_HOST_REACH + 20);
+        expect(d, id).toBeLessThan(200);
+        expect(apart("", drivenPoints(), spot).d, id).toBeGreaterThan(30);
+        expect(apart("", starts, spot).d, id).toBeGreaterThan(200);
+        expect(apart("", others, spot).d, id).toBeGreaterThan(220);
+        continue;
+      }
       const checks = [
         [apart("un parcours", drivenPoints(), spot), 50],
         [apart("un départ", starts, spot), 200],
@@ -124,6 +152,13 @@ describe("les marchands de zone", () => {
       for (const [{ who, d }, least] of checks) {
         expect(d, `${id} : ${who}`).toBeGreaterThan(least);
       }
+    }
+    for (const host of CUP_HOSTS.filter((one) => one.h !== undefined)) {
+      const site = island.info.sites.find((one) => one.id === host.circuit)!;
+      expect(host.h, host.id).toBe(site.h);
+      const d = Math.hypot(site.x - host.x, site.y - host.y);
+      expect(d, host.id).toBeGreaterThan(CUP_HOST_REACH + 10);
+      expect(d, host.id).toBeLessThan(200);
     }
   }, 60_000);
 });

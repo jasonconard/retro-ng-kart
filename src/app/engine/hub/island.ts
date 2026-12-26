@@ -415,6 +415,8 @@ export interface IslandNpc {
   name: string;
   x: number;
   y: number;
+  /** Its feet's height, off the island's ground (the ship, the station) */
+  h?: number;
   head: number;
   view: [number, number];
   lines: string[];

@@ -350,6 +350,8 @@ export class HubRace {
   /** The player's AI state once its race is over (autopilotActions) */
   private autopilot: AiState | null = null;
   startTime: number;
+  /** Le plan d'une course de coupe, avant le décompte : jusqu'ici (−1 : aucun) */
+  introUntil = -1;
   readonly laps: number;
   protected ticks = 0;
   private ranking: Racer[];
@@ -442,6 +444,19 @@ export class HubRace {
   go(at: number) {
     this.startTime = at;
     this.lapStart = at;
+  }
+
+  /** Une course de coupe : `time` ms de plan de caméra, le décompte ensuite */
+  introduce(now: number, time: number) {
+    this.introUntil = now + time;
+    this.go(this.introUntil + COUNTDOWN_DURATION);
+  }
+
+  /** Le plan passé : le décompte tout de suite */
+  skipIntro(now: number) {
+    if (now < this.introUntil) {
+      this.introduce(now, 0);
+    }
   }
 
   /** Waiting for the start to be given */
@@ -635,6 +650,7 @@ export class HubRace {
   /** The pause over: every clock moved on by the time waited */
   shift(pausedAt: number, waited: number) {
     this.startTime += waited;
+    this.introUntil += waited;
     this.gauge.shift(waited);
     this.lapStart += waited;
     if (this.noticeUntil > pausedAt) {
@@ -656,7 +672,7 @@ export class HubRace {
     }
     if (now < this.startTime) {
       // (the countdown: the player's start gauge filled while it accelerates)
-      if (this.rules.countdown && !this.waiting) {
+      if (this.rules.countdown && !this.waiting && now >= this.introUntil) {
         this.gauge.step(this.host.startThrottle?.() ?? false, 1000 / 60);
       }
       return;
@@ -793,7 +809,8 @@ export class HubRace {
   hud(now: number): HubRaceHud {
     let countdown: number | null = null;
     const waiting = this.waiting;
-    if (waiting) {
+    const intro = now < this.introUntil;
+    if (waiting || intro) {
       countdown = null;
     } else if (now < this.startTime) {
       countdown = Math.ceil((this.startTime - now) / 1000);
@@ -810,7 +827,7 @@ export class HubRace {
     // (its race over: no veil left behind the results)
     const poisoned = !finished && player.poisonUntil > now;
     const start = this.rules.countdown
-      ? this.gauge.hud(now, !waiting && now < this.startTime)
+      ? this.gauge.hud(now, !waiting && !intro && now < this.startTime)
       : null;
     const level =
       start?.level == null ? null : Math.round(start.level * 100) / 100;

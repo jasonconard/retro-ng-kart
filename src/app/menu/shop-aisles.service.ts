@@ -3,7 +3,7 @@ import type { Cosmetic } from "../engine/hub/challenges/challenge-catalog";
 import { ChallengeService } from "../engine/hub/challenges/challenge.service";
 import { PILOT_LOCKS, pilotOpen } from "../engine/race/pilot-locks";
 import { DriverService } from "../engine/services/driver.service";
-import { I18nService } from "../shared/i18n/i18n.service";
+import { I18nService, TextKey } from "../shared/i18n/i18n.service";
 import { GaragePart, KART_GADGETS, NO_PART, TYRES } from "./catalog";
 import { LookChange, MenuStateService } from "./menu-state.service";
 import { OUTFITS, Outfit, outfitPortrait } from "./outfits";
@@ -277,7 +277,11 @@ export class ShopAislesService {
     const offer = priced(paint.price, owned, this.wallet.coins());
     const wayText = paint.champion
       ? this.i18n.t("garage2.paint.champion", { name: paint.champion })
-      : this.i18n.t("garage2.paint.quests");
+      : paint.cup
+        ? this.i18n.t("garage2.paint.cup", {
+            name: this.i18n.t(`cup.name.${paint.cup}` as TextKey),
+          })
+        : this.i18n.t("garage2.paint.quests");
     return {
       ...styleText(paint, this.i18n.language()),
       ...offer,

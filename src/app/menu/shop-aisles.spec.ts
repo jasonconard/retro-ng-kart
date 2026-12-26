@@ -209,6 +209,12 @@ describe("le catalogue des peintures", () => {
     expect(PAINTS.filter((p) => p.quest).map((p) => p.id)).toEqual([
       "quetes-ile",
     ]);
+    expect(PAINTS.filter((p) => p.cup).map((p) => p.cup)).toEqual([
+      "neon",
+      "wild",
+      "galaxy",
+      "mystery",
+    ]);
     for (const paint of PAINTS) {
       // (en vente ou à gagner, jamais les deux ; un identifiant envoyé en ligne)
       expect(paint.price > 0, paint.id).toBe(!isPrize(paint));

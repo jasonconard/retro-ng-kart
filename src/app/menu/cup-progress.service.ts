@@ -26,6 +26,21 @@ export class CupProgressService {
         .length
   );
 
+  /** The best place in each cup, whatever the engine class */
+  private readonly places = computed(() => {
+    const places: Record<string, number> = {};
+    for (const [key, { place }] of Object.entries(this.records())) {
+      const cup = key.split(":")[0];
+      places[cup] = Math.min(places[cup] ?? place, place);
+    }
+    return places;
+  });
+
+  /** The best place in this cup, any engine class (0: never finished) */
+  bestPlace(cupId: string): number {
+    return this.places()[cupId] ?? 0;
+  }
+
   /** Every record (a save) */
   snapshot(): Record<string, CupRecord> {
     return this.records();
@@ -48,6 +63,16 @@ export class CupProgressService {
 
   best(cupId: string, ccId: string): CupRecord | null {
     return this.records()[`${cupId}:${ccId}`] ?? null;
+  }
+
+  /** Forgets every result at this engine class (hubDebug.coupes) */
+  forget(ccId: string) {
+    this.records.update((records) =>
+      Object.fromEntries(
+        Object.entries(records).filter(([key]) => !key.endsWith(`:${ccId}`))
+      )
+    );
+    this.save();
   }
 
   /** Keeps the result if better (a better place, or as good with more points) */

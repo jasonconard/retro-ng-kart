@@ -1,3 +1,4 @@
+import { CUP_HOSTS, CUP_ORGANISER } from "../cup/cup-hosts";
 import { Mesh, MeshBasicMaterial, Object3D } from "three";
 import type { FixedCaster } from "../hub-shadows";
 import { LowPolyBuilder } from "../../world/lowpoly";
@@ -18,6 +19,8 @@ export const ISLAND_FOLK: readonly VillageFolk[] = [
   ...HAMLET_FOLK,
   ...ZONE_FOLK,
   ...ZONE_MERCHANTS,
+  ...CUP_HOSTS,
+  CUP_ORGANISER,
 ];
 
 /**
@@ -67,6 +70,7 @@ export function villageNpcs(): IslandNpc[] {
       nameEn: folk.nameEn,
       x: folk.x,
       y: folk.y,
+      h: folk.h,
       head: VILLAGER.top * folk.scale,
       view: [folk.x + fx * 30, folk.y + fy * 30],
       lines: [...folk.lines],
@@ -112,7 +116,7 @@ export class HubVillage {
   /** Leurs ombres au sol (hub-shadows.ts : setFixed) : les habitants fixes */
   shadowCasters(): FixedCaster[] {
     return this.folks
-      .filter(({ folk }) => !folk.walk)
+      .filter(({ folk }) => !folk.walk && folk.h === undefined)
       .map(({ folk, mesh, turn }) => ({
         geometry: mesh.geometry,
         x: folk.x,
@@ -166,7 +170,7 @@ export class HubVillage {
       }
       const near = Math.hypot(folk.x - kartX, folk.y - kartY) < SEEN;
       if (near && !one.placed && check && this.loaded(folk.x, folk.y)) {
-        mesh.position.z = this.heightAt(folk.x, folk.y);
+        mesh.position.z = folk.h ?? this.heightAt(folk.x, folk.y);
         one.placed = true;
       }
       mesh.visible = near && one.placed;
