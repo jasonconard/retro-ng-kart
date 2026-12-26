@@ -30,3 +30,13 @@
     }
   </span>
 }
+@if (kept() > 0) {
+  <!-- (one object more kept: told once, its animation gone by itself) -->
+  @for (count of [kept()]; track count) {
+    <span class="kept" role="status"
+      ><img src="assets/img/powers/magic-hat.png" alt="" />{{
+        "hud.race.itemKept" | t
+      }}</span
+    >
+  }
+}

@@ -7,15 +7,17 @@ import { forwardOf } from "../challenges/challenge-courses";
 import { VILLAGE_FOLK, VillageFolk, alongLoop } from "./village-folk";
 import { HAMLET_FOLK } from "./hamlet-folk";
 import { ZONE_FOLK } from "./zone-folk";
+import { ZONE_MERCHANTS } from "./zone-merchants";
 
 /**
  * Tous les habitants : ceux du village de départ, ceux du hameau de la corniche, puis
- * ceux des zones (indices et garages)
+ * ceux des zones (indices et garages), leurs marchands
  */
 export const ISLAND_FOLK: readonly VillageFolk[] = [
   ...VILLAGE_FOLK,
   ...HAMLET_FOLK,
   ...ZONE_FOLK,
+  ...ZONE_MERCHANTS,
 ];
 
 /**

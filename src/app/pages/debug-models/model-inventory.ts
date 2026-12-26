@@ -21,6 +21,7 @@ import {
   TYRES,
   VEHICLES,
 } from "../../menu/catalog";
+import { OUTFITS } from "../../menu/outfits";
 import { ISLAND_BIOMES, ISLAND_PROP_INDEX } from "./models-index";
 import { variantNames } from "./variant-names";
 
@@ -256,7 +257,7 @@ function kartEntry(
     tools: [
       "engine/kart3d/kart3d.ts",
       `assets/models/${look.vehicle}.glb`,
-      `assets/models/${look.driver}.glb`,
+      `assets/models/${look.outfit ?? look.driver}.glb`,
     ],
     look,
   };
@@ -312,6 +313,14 @@ export function buildInventory(): ModelEntry[] {
         pilotName(driver),
         "Pilotes",
         kartLook({ driver })
+      )
+    ),
+    ...OUTFITS.map(({ id, driverId, name, model }) =>
+      kartEntry(
+        `outfit-${id}`,
+        `${pilotName(driverId)} · ${name}`,
+        "Tenues",
+        kartLook({ driver: driverId, outfit: model })
       )
     ),
     ...withModel(TYRES).map((part) =>

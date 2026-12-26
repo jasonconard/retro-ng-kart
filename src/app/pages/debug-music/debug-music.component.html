@@ -5,13 +5,63 @@
     <button type="button" class="main" (click)="toggle()">
       {{ playing() ? "Arrêter" : "Écouter" }}
     </button>
-    <button type="button" [disabled]="!playing()" (click)="next()">
-      Phrase suivante
-    </button>
+    @if (style() === "jazz") {
+      <button type="button" [disabled]="!playing()" (click)="win()">
+        Victoire
+      </button>
+    } @else {
+      <button type="button" [disabled]="!playing()" (click)="next()">
+        Phrase suivante
+      </button>
+    }
   </header>
 
+  <section class="places">
+    <button
+      type="button"
+      [class.active]="style() === 'jazz'"
+      (click)="choose('jazz')"
+    >
+      Jazz
+    </button>
+    <button
+      type="button"
+      [class.active]="style() === 'discrete'"
+      (click)="choose('discrete')"
+    >
+      Discrète
+    </button>
+    @if (style() === "jazz") {
+      <button type="button" [class.active]="race()" (click)="race.set(!race())">
+        Course ou défi
+      </button>
+    }
+  </section>
+
   <section class="now">
-    @if (now(); as n) {
+    @if (style() === "jazz") {
+      @if (jazzNow(); as j) {
+        <p class="scale">
+          {{ j.tune }}
+        </p>
+        <div class="bar"><i [style.width.%]="j.energy * 100"></i></div>
+        <dl>
+          <dt>Moment</dt>
+          <dd>{{ j.phase }}</dd>
+          <dt>Partie, mesure</dt>
+          <dd>{{ j.part }}, {{ j.bar }}</dd>
+          <dt>Tempo</dt>
+          <dd>{{ j.bpm }}</dd>
+          <dt>Silence restant</dt>
+          <dd>{{ j.wait.toFixed(0) }} s</dd>
+        </dl>
+      } @else {
+        <p>
+          Appuie sur « Écouter » : l'orchestre se charge, le motif de la région
+          vient après 3 secondes.
+        </p>
+      }
+    } @else if (now(); as n) {
       <p class="scale">{{ n.scale }}</p>
       <div class="bar"><i [style.width.%]="percent()"></i></div>
       <dl>
@@ -67,26 +117,34 @@
       </button>
     }
   </section>
-  <section class="places">
-    <button
-      type="button"
-      [class.active]="!grand()"
-      [disabled]="!grand()"
-      (click)="swapRoom()"
-    >
-      Réverbération légère (le jeu)
-    </button>
-    <button
-      type="button"
-      [class.active]="grand()"
-      [disabled]="grand()"
-      (click)="swapRoom()"
-    >
-      Réverbération d'origine
-    </button>
-  </section>
+  @if (style() === "discrete") {
+    <section class="places">
+      <button
+        type="button"
+        [class.active]="!grand()"
+        [disabled]="!grand()"
+        (click)="swapRoom()"
+      >
+        Réverbération légère (le jeu)
+      </button>
+      <button
+        type="button"
+        [class.active]="grand()"
+        [disabled]="grand()"
+        (click)="swapRoom()"
+      >
+        Réverbération d'origine
+      </button>
+    </section>
+  }
   <p class="hint">
-    Vitesse à 0 pendant 5 secondes : la signature du lieu. « En l'air » : une
-    note suspendue.
+    @if (style() === "jazz") {
+      Change de lieu : après 4 secondes, un pont de deux mesures mène au morceau
+      suivant. La nuit change le soliste. Chaque zone a son morceau, chaque
+      grande région son motif : pour l'entendre seul, arrête puis relance.
+    } @else {
+      Vitesse à 0 pendant 5 secondes : la signature du lieu. « En l'air » : une
+      note suspendue.
+    }
   </p>
 </main>

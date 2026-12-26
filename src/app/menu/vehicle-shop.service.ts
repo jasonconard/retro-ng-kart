@@ -3,9 +3,11 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
 } from "@angular/core";
+import type { CarnetRegionId } from "../engine/hub/carnet/carnet-catalog";
 import {
   COSMETICS,
   Cosmetic,
@@ -19,6 +21,8 @@ import { GaragePart, VEHICLES } from "./catalog";
 import { PARTS_EN } from "./catalog-en";
 import { MenuStateService } from "./menu-state.service";
 import { offerOf, shopParts, wonByMedals, wonByRace } from "./vehicle-shop";
+import { PAINTS, isPrize } from "./paints";
+import { StyleRewardsService } from "./style-rewards.service";
 import { VehicleStoreService } from "./vehicle-store.service";
 
 /** Une couleur d'effets à vendre : à soi, à portée, ou des pièces manquent */
@@ -36,6 +40,7 @@ export interface ColorOffer {
  */
 @Injectable({ providedIn: "root" })
 export class VehicleShopService {
+  private readonly rewards = inject(StyleRewardsService);
   private readonly challenges = inject(ChallengeService);
   private readonly state = inject(MenuStateService);
   private readonly store = inject(VehicleStoreService);
@@ -49,6 +54,11 @@ export class VehicleShopService {
   readonly coins = this.challenges.coins;
   /** La boutique est ouverte dans le garage (la page de l'île peut l'ouvrir avec lui) */
   readonly open = signal(false);
+  /** Le marchand de cette zone l'a ouverte (null : le garage) ; fermée, oublié */
+  readonly zone = linkedSignal<boolean, CarnetRegionId | null>({
+    source: this.open,
+    computation: () => null,
+  });
   /** (relues à chaque ouverture : un boss battu entre-temps se lit dans le navigateur) */
   readonly offers = computed(() => {
     this.open();
@@ -90,6 +100,20 @@ export class VehicleShopService {
       this.challenges.earn(n);
       return `${this.coins()} pièces`;
     });
+    // (les peintures à gagner : « champion-ville », « quetes-ile » ; « tout », « rien »)
+    addHubDebug("peinture", (id?: string) => {
+      const prizes = PAINTS.filter((paint) => isPrize(paint)).map((p) => p.id);
+      if (id === "rien") {
+        this.rewards.reset();
+      } else if (id === "tout" || prizes.includes(id ?? "")) {
+        (id === "tout" ? prizes : [id!]).forEach((one) =>
+          this.rewards.award(one)
+        );
+      } else {
+        return `À gagner : ${prizes.join(", ")} (ou « tout », « rien »)`;
+      }
+      return `Gagnées : ${this.rewards.won().join(", ") || "aucune"}`;
+    });
   }
 
   /** Un achat : vrai s'il s'est fait (ni en double, ni à découvert), le véhicule pris */
@@ -104,6 +128,12 @@ export class VehicleShopService {
     this.store.grant(id);
     this.state.setLoadout({ vehicle: id });
     return true;
+  }
+
+  /** Ouverte par un marchand, sur les spécialités de sa zone */
+  openAt(zone: CarnetRegionId | null) {
+    this.open.set(true);
+    this.zone.set(zone);
   }
 
   /** Une course de l'île finie à cette place : son véhicule gagné, s'il y en a un */

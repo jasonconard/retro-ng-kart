@@ -16,6 +16,10 @@ import { isSticker } from "../engine/kart3d/stickers";
 import type { KartLook } from "../engine/multi/multi-protocol";
 import { ProgressService } from "./progress.service";
 import { VehicleStoreService } from "./vehicle-store.service";
+import { ShopStoreService } from "./shop-store.service";
+import { StyleRewardsService } from "./style-rewards.service";
+import { Outfit, outfitOf } from "./outfits";
+import { Paint, isPrize, paintById } from "./paints";
 import {
   ARENAS,
   ARENA_DURATIONS,
@@ -63,7 +67,15 @@ export interface Loadout {
   legend?: boolean;
   /** Les roues runiques (le sanctuaire des Quatre Sceaux) */
   runes?: boolean;
+  /** Une peinture (paints.ts), à la place des couleurs du pilote */
+  paint?: string;
 }
+
+/** Ce qu'un aperçu change : des pièces, un autre pilote, une tenue (null : l'original) */
+export type LookChange = Partial<Loadout> & {
+  driver?: string;
+  outfit?: string | null;
+};
 
 export const DEFAULT_EFFECTS: Effects = {
   flame: { on: true, color: "#3db8ff" },
@@ -104,16 +116,32 @@ export function decodeEffects(text: string | undefined): Effects {
 export function kart3dLookOf(look: KartLook): Kart3dLook {
   const part = (parts: GaragePart[], id: string) =>
     parts.find((p) => p.id === id);
+  const outfit = outfitOf(look.driver, look.outfit);
+  // (une peinture d'une version plus récente : les couleurs de son pilote)
+  const paint = look.legend ? undefined : paintById(look.paint);
   return {
     driver: look.driver,
     vehicle: part(VEHICLES, look.vehicle)?.model ?? VEHICLES[0].model,
     wheel: part(TYRES, look.tyres)?.model ?? "classique",
-    accessory:
-      part([...KART_GADGETS, ...COMBAT_GADGETS], look.gadget)?.model ?? null,
+    ...accessoryOf([...KART_GADGETS, ...COMBAT_GADGETS], look.gadget),
     effects: decodeEffects(look.effects),
     ...(isSticker(look.sticker) ? { sticker: look.sticker } : {}),
     ...(look.legend ? { legend: true } : {}),
     ...(look.runes ? { runes: true } : {}),
+    ...(outfit ? { outfit: outfit.model } : {}),
+    ...(paint ? { paint: paint.id } : {}),
+  };
+}
+
+/** An accessory on the kart: its model, its own tint if it has one (a zone's merchant's) */
+function accessoryOf(
+  gadgets: readonly GaragePart[],
+  id: string
+): Pick<Kart3dLook, "accessory" | "tint"> {
+  const gadget = gadgets.find((part) => part.id === id);
+  return {
+    accessory: gadget?.model ?? null,
+    ...(gadget?.tint ? { tint: gadget.tint } : {}),
   };
 }
 
@@ -197,6 +225,8 @@ interface SavedPlayer {
   /** The garage passed once (the title screen then goes straight to the island) */
   known?: boolean;
   loadouts?: Partial<Record<GameMode, Loadout>>;
+  /** The outfit each driver wears (driver's id → outfit's id; none: the original) */
+  outfits?: Record<string, string>;
 }
 
 /** The player kept in the browser ({} when none or unreadable) */
@@ -244,7 +274,17 @@ function cleanLoadout(saved: unknown): Loadout | null {
     ...(isSticker(value.sticker) ? { sticker: value.sticker } : {}),
     ...(value.legend === true ? { legend: true } : {}),
     ...(value.runes === true ? { runes: true } : {}),
+    ...(paintById(value.paint) ? { paint: value.paint } : {}),
   };
+}
+
+/** The saved outfits, without those unknown or of another driver */
+function cleanOutfits(saved: unknown): Record<string, string> {
+  return saved && typeof saved === "object"
+    ? Object.fromEntries(
+        Object.entries(saved).filter(([driver, id]) => outfitOf(driver, id))
+      )
+    : {};
 }
 
 /**
@@ -256,6 +296,8 @@ export class MenuStateService {
   private driverService = inject(DriverService);
   private progress = inject(ProgressService);
   private vehicles = inject(VehicleStoreService);
+  private bought = inject(ShopStoreService);
+  private rewards = inject(StyleRewardsService);
 
   private readonly saved = loadPlayer();
   readonly mode = signal<GameMode>(GameMode.race);
@@ -270,6 +312,8 @@ export class MenuStateService {
         .filter(([, loadout]) => loadout)
     )
   );
+  /** The outfit each driver wears, whatever the mode (driver's id → outfit's id) */
+  private readonly outfits = signal(cleanOutfits(this.saved.outfits));
   /** The player passed the garage once: the title screen goes to the island */
   readonly known = signal(
     !!this.saved.known &&
@@ -301,11 +345,15 @@ export class MenuStateService {
   );
   readonly gadget = computed(
     () =>
-      this.gadgets().find((part) => part.id === this.loadout().gadget) ??
-      NO_PART
+      this.gadgets().find(
+        (part) => part.id === this.loadout().gadget && this.isHeld(part)
+      ) ?? NO_PART
   );
   readonly tyres = computed(
-    () => TYRES.find((part) => part.id === this.loadout().tyres) ?? TYRES[0]
+    () =>
+      TYRES.find(
+        (part) => part.id === this.loadout().tyres && this.isHeld(part)
+      ) ?? TYRES[0]
   );
   /** (a locked one, its save erased meanwhile: the kart) */
   readonly vehicle = computed(
@@ -315,6 +363,17 @@ export class MenuStateService {
       ) ?? VEHICLES[0]
   );
   readonly effects = computed(() => this.loadout().effects);
+  /**
+   * The paint on the kart (null: the driver's colours): one no longer the player's, not
+   * shown until it is again; the legendary livery goes over it
+   */
+  readonly paint = computed(() => {
+    const { paint, legend } = this.loadout();
+    const worn = legend ? undefined : paintById(paint);
+    return worn && this.ownsPaint(worn) ? worn : null;
+  });
+  /** The outfit the chosen driver wears (null: the original) */
+  readonly outfit = computed(() => this.outfitWorn(this.driver()?.id));
   readonly deltas = computed(() =>
     sumDeltas([this.gadget(), this.tyres(), this.vehicle()])
   );
@@ -381,6 +440,7 @@ export class MenuStateService {
         driver: this.driver()?.id,
         known: this.known(),
         loadouts: this.loadouts(),
+        outfits: this.outfits(),
       };
       try {
         localStorage.setItem(PLAYER_STORAGE_KEY, JSON.stringify(player));
@@ -399,32 +459,49 @@ export class MenuStateService {
     return isLocked(
       item,
       this.mode(),
-      (!!item.id && this.vehicles.has(item.id)) ||
+      (!!item.id && (this.vehicles.has(item.id) || this.bought.has(item.id))) ||
         (!!item.unlockKey && this.progress.isUnlocked(item.unlockKey))
     );
   }
 
+  /** A part of the shop's: bought, still the player's (the others: as they were chosen) */
+  private isHeld(part: GaragePart): boolean {
+    return !part.price || !this.isLocked(part);
+  }
+
   /**
    * The 3D look of the chosen driver with the loadout, changed by `change` (a locked
-   * vehicle too: the garage shows it before it is won)
+   * vehicle too: the garage shows it before it is won; an outfit or a paint not bought
+   * yet, on any driver)
    */
-  lookWith(change: Partial<Loadout>): Kart3dLook {
+  lookWith(change: LookChange): Kart3dLook {
     const loadout = {
       ...this.loadout(),
       vehicle: this.vehicle().id,
+      tyres: this.tyres().id,
+      gadget: this.gadget().id,
       ...change,
     };
     const part = (parts: GaragePart[], id: string) =>
       parts.find((p) => p.id === id);
+    const driver = change.driver ?? this.driver().id;
+    const outfit =
+      change.outfit === undefined
+        ? this.outfitWorn(driver)
+        : outfitOf(driver, change.outfit);
+    const paint = "paint" in change ? paintById(change.paint) : this.paint();
     return {
-      driver: this.driver().id,
+      driver,
       vehicle: part(VEHICLES, loadout.vehicle)?.model ?? VEHICLES[0].model,
       wheel: part(TYRES, loadout.tyres)?.model ?? "classique",
-      accessory: part(this.gadgets(), loadout.gadget)?.model ?? null,
+      ...accessoryOf(this.gadgets(), loadout.gadget),
       effects: loadout.effects,
       ...(loadout.sticker ? { sticker: loadout.sticker } : {}),
-      ...(loadout.legend ? { legend: true } : {}),
+      // (a paint tried on: over the legendary livery too)
+      ...(loadout.legend && !("paint" in change) ? { legend: true } : {}),
       ...(loadout.runes ? { runes: true } : {}),
+      ...(outfit ? { outfit: outfit.model } : {}),
+      ...(paint ? { paint: paint.id } : {}),
     };
   }
 
@@ -442,6 +519,46 @@ export class MenuStateService {
       ...loadouts,
       [mode]: { ...this.loadout(), ...change },
     }));
+  }
+
+  /**
+   * The outfit this driver wears (null: the original); one no longer the player's (the
+   * game started again, another save loaded): the original, until it is bought again
+   */
+  outfitWorn(driverId: string): Outfit | null {
+    const outfit = outfitOf(driverId, this.outfits()[driverId]);
+    return outfit && this.bought.has(outfit.id) ? outfit : null;
+  }
+
+  /**
+   * This driver puts on this outfit (its id; null: the original again), kept in the
+   * browser. An unknown outfit, or another driver's: nothing changes; one not bought is
+   * kept but not worn (outfitWorn)
+   */
+  wearOutfit(driverId: string, id: string | null) {
+    if (id !== null && !outfitOf(driverId, id)) {
+      return;
+    }
+    this.outfits.update((worn) => {
+      const next = { ...worn };
+      delete next[driverId];
+      return id === null ? next : { ...next, [driverId]: id };
+    });
+  }
+
+  /** Bought, or won (a champion's, the quests') */
+  ownsPaint(paint: Paint): boolean {
+    return isPrize(paint)
+      ? this.rewards.has(paint.id)
+      : this.bought.has(paint.id);
+  }
+
+  /** The kart in this paint (null: the driver's colours again), the legendary livery off */
+  wearPaint(id: string | null) {
+    this.setLoadout({
+      paint: paintById(id)?.id,
+      legend: undefined,
+    });
   }
 
   selectDriver(driver: Driver) {

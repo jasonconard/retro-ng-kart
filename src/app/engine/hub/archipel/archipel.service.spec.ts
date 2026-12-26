@@ -213,6 +213,34 @@ describe("la construction d'une île", () => {
     expect(service.linkPiece()).toBeNull();
   });
 
+  it("va et vient par le fichier de sauvegarde, sans jamais perdre une construction", () => {
+    const built = { ...newPlot("Atoll"), pieces: ring() };
+    localStorage.setItem(
+      ARCHIPEL_STORAGE_KEY,
+      writeArchipel([built, newPlot("Lagune")])
+    );
+    const service = make();
+    const file = JSON.parse(JSON.stringify(service.snapshot()));
+    expect(file.plots).toHaveLength(2);
+    // (un fichier d'avant l'archipel, un fichier abîmé : les îles restent)
+    service.import(undefined);
+    service.import({ format: 99, plots: [] });
+    expect(service.plots()).toHaveLength(2);
+    // (une nouvelle partie : une île nue, les anciennes copiées à part)
+    service.reset();
+    expect(service.plots()).toHaveLength(1);
+    expect(service.pieces()).toHaveLength(0);
+    expect(localStorage.getItem(ARCHIPEL_BACKUP_KEY)).toContain("Atoll");
+    // (le fichier rechargé : tout revient, dans le navigateur aussi)
+    service.import(file);
+    expect(service.plots().map(({ name }) => name)).toEqual([
+      "Atoll",
+      "Lagune",
+    ]);
+    expect(service.pieces()).toHaveLength(built.pieces.length);
+    expect(localStorage.getItem(ARCHIPEL_STORAGE_KEY)).toContain("Lagune");
+  });
+
   it("propose le raccord, posé d'un clic dans le trou", async () => {
     localStorage.setItem(
       ARCHIPEL_STORAGE_KEY,

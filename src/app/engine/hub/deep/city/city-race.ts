@@ -401,6 +401,8 @@ export function cityHost(
     ground: () => 1,
     isWater: () => false,
     isRoad: cityRoad,
+    // (le soleil n'arrive pas si bas : le talent de Luna Star)
+    starlit: () => true,
   };
 }
 

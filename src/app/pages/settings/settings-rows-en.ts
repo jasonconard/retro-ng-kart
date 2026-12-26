@@ -12,6 +12,7 @@ export const EN_ROWS: Partial<Record<SettingRow["key"], string>> = {
   fullscreen: "Full screen",
   masterVolume: "Master volume",
   musicVolume: "Music",
+  musicStyle: "Music style",
   effectsVolume: "Sound effects",
   ambienceVolume: "Ambience",
   muted: "Mute",
@@ -52,6 +53,7 @@ export const EN_ROWS: Partial<Record<SettingRow["key"], string>> = {
 };
 /** Their choices in English (by their French label) */
 export const EN_CHOICES: Record<string, string> = {
+  Discrète: "Quiet",
   Tous: "All",
   "Loin seulement": "Far only",
   Basse: "Low",
@@ -97,6 +99,7 @@ export const EN_CHOICES: Record<string, string> = {
 export const EN_SUBS: Partial<Record<SettingRow["key"], string>> = {
   masterVolume: "The whole game",
   musicVolume: "Menus and tracks",
+  musicStyle: "On the island",
   effectsVolume: "Engine, drifts, items",
   ambienceVolume: "Nature, weather, animals",
   language: "The game's texts and menus",

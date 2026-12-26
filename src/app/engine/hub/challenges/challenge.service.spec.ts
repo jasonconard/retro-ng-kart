@@ -1,4 +1,6 @@
 import { FORMER_MEDALS } from "./challenge-former-medals.data";
+import { rematchIn } from "./rematch";
+import { StyleRewardsService } from "../../../menu/style-rewards.service";
 import { TestBed } from "@angular/core/testing";
 import { signal } from "@angular/core";
 import { EXAM_CHALLENGES } from "../school/exam-specs";
@@ -6,6 +8,7 @@ import {
   CHALLENGES_STORAGE_KEY,
   ChallengeMarks,
   ChallengeService,
+  START_RADIUS,
 } from "./challenge.service";
 import {
   BASE_KINDS,
@@ -201,6 +204,7 @@ describe("ChallengeService", () => {
     miniTurbos: 0,
     bonus: 1,
   };
+  const sites: { kind: string; x: number; y: number }[] = [];
   const hub = {
     kart: () => kart,
     loading: signal(false),
@@ -208,7 +212,7 @@ describe("ChallengeService", () => {
     racing: () => false,
     inDeep: signal(false),
     canClimb: vi.fn(() => false),
-    islandInfo: () => ({ sites: [] }),
+    islandInfo: () => ({ sites }),
     setPaused: vi.fn(),
     teleport: vi.fn(async (x: number, y: number) => ({ x, y })),
     moveWithin: vi.fn(async (x: number, y: number) => ({ x, y })),
@@ -216,6 +220,7 @@ describe("ChallengeService", () => {
     giverLines: null as ((id: string) => readonly string[] | null) | null,
     bearingTo: () => 0,
     showChallenge: vi.fn(),
+    challengeWon: vi.fn(),
     setPermits: vi.fn(),
     setChallengeStarts: vi.fn(),
     objectKey: () => ({ fire: false, back: false, aim: null }),
@@ -413,18 +418,42 @@ describe("ChallengeService", () => {
     const lost = race(50);
     expect(lost.medal).toBe(0);
     expect(lost.coins).toBe(0);
+    expect(hub.challengeWon).not.toHaveBeenCalled();
     expect(hub.giverLines?.(duel.id)).toBeNull();
     const won = race(170);
     expect(won.value).toBeLessThan(-2);
     expect(won.medal).toBe(3);
     expect(won.coins).toBeGreaterThan(0);
     expect(service.coins()).toBe(won.coins);
-    expect(hub.giverLines?.(duel.id)).toEqual(duel.theme!.entry.giver.beaten);
+    const { giver } = duel.theme!.entry;
+    const said = hub.giverLines!(duel.id)!;
+    // (dans la langue du jeu : l'anglais ici ; sa revanche proposée, puis les siennes)
+    expect(said).toHaveLength(giver.beatenEn!.length + 1);
+    expect(said.slice(1)).toEqual(giver.beatenEn);
     // (rejoué : pas de pièces en plus)
     expect(race(170).coins).toBe(0);
     expect(service.coins()).toBe(won.coins);
+    // (le leitmotiv : une fois, pour la médaille nouvelle)
+    expect(hub.challengeWon).toHaveBeenCalledTimes(1);
     // (les autres donneurs gardent leurs répliques)
     expect(hub.giverLines?.("chase-desert")).toBeNull();
+  });
+
+  it("un duel près d'une entrée de circuit : à côté de son donneur, couru depuis sa ligne", () => {
+    const duel = CHALLENGES.find((c) => c.id === "duel-ville")!;
+    const { x, y } = duel.start!;
+    // (l'entrée de Retro City)
+    sites.push({ kind: "race", x: 3230, y: 12_440 });
+    service.tick(0.05);
+    const circle = service.startOf(duel)!;
+    const { npc } = duel.theme!.course;
+    expect(Math.hypot(circle.x - npc.x, circle.y - npc.y)).toBeLessThan(
+      START_RADIUS
+    );
+    service.begin(duel);
+    expect(hub.moveWithin).toHaveBeenLastCalledWith(x, y, duel.rotation);
+    service.cancel();
+    sites.length = 0;
   });
 
   it("calls the fog for a fog course, gives the weather back after it", () => {
@@ -544,11 +573,75 @@ describe("ChallengeService", () => {
     expect(service.best()[drift.id]).toBe(99_999);
   });
 
+  it("la revanche : proposée une fois le duel gagné, ses couleurs données une fois", () => {
+    const style = TestBed.inject(StyleRewardsService);
+    const duel = CHALLENGES.find((c) => c.id === "duel-desert")!;
+    const rematch = rematchIn("desert")!;
+    const { giver } = duel.theme!.entry;
+    const path = new RoutePath(duel.theme!.course.route!.path);
+    const near = () => {
+      kart.x = duel.start!.x;
+      kart.y = duel.start!.y;
+      for (let i = 0; i < 6; i++) service.tick(0.016);
+      return service.offer();
+    };
+    const race = (speed: number) => {
+      for (let i = 0; i < 200 && service.run()?.countdown; i++) {
+        service.tick(0.05);
+      }
+      for (let s = 0; service.run() && s < path.length + 400; s += speed / 20) {
+        const at = path.at(s);
+        kart.x = at.x;
+        kart.y = at.y;
+        service.tick(0.05);
+      }
+      const result = service.result()!;
+      service.cancel();
+      return result;
+    };
+    // (pas encore battu : le duel, ou plus tard — plus rien tant qu'on reste là)
+    expect(near()).toMatchObject({ first: duel, second: null, later: true });
+    expect(service.other()).toBe(true);
+    expect(near()).toBeNull();
+    kart.x += 4000;
+    for (let i = 0; i < 6; i++) service.tick(0.016);
+    expect(near()?.first).toBe(duel);
+    service.accept();
+    expect(service.run()?.challenge).toBe(duel);
+    expect(race(170).medal).toBe(3);
+    // (battu : sa revanche d'abord, le duel d'origine en second)
+    expect(near()).toMatchObject({ first: rematch, second: duel });
+    const counts = service.medalCounts();
+    const done = service.done();
+    service.accept();
+    expect(service.run()?.challenge).toBe(rematch);
+    expect(race(60).medal).toBe(0);
+    expect(style.won()).toEqual([]);
+    near();
+    service.accept();
+    const won = race(170);
+    expect(won.medal).toBe(3);
+    expect(
+      won.detail && "lines" in won.detail && won.detail.lines
+    ).toHaveLength(2);
+    expect(style.won()).toEqual(["champion-desert"]);
+    expect(hub.giverLines!(duel.id)![0]).toBe(giver.crownedEn);
+    // (à part : ni une médaille ni un défi de plus dans les totaux)
+    expect(service.medalCounts()).toEqual(counts);
+    expect(service.done()).toBe(done);
+    // (relue de la sauvegarde, elle reste gagnée ; le second bouton : le duel)
+    service.import(JSON.parse(JSON.stringify(service.snapshot())));
+    expect(service.medals()[rematch.id]).toBe(3);
+    near();
+    expect(service.other()).toBe(true);
+    expect(service.run()?.challenge).toBe(duel);
+  });
+
   it("passe les records de 100cc en 200cc : médailles gagnées gardées, records à zéro", () => {
     // (une sauvegarde de la règle 2 : la médaille d'alors, d'après ses propres barèmes)
     const former = (id: string) => FORMER_MEDALS[id];
     const route = CHALLENGES.find((c) => c.kind === "route")!;
-    const duel = CHALLENGES.find((c) => c.kind === "duel")!;
+    const duel = CHALLENGES.find((c) => c.id === "duel-desert")!;
     const carnet = CHALLENGES.find((c) => c.kind === "carnet")!;
     const exam = EXAM_CHALLENGES[0];
     service.import({

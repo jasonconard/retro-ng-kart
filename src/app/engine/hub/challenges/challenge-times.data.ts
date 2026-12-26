@@ -1,5 +1,4 @@
 // Généré par tools/challenges/measure-times.ts : ne pas modifier à la main
-/* eslint-disable */
 
 /**
  * Le temps (s) d'une conduite propre sur chaque défi, mesuré à la vraie conduite en
@@ -76,4 +75,11 @@ export const REFERENCE_TIMES: Readonly<Record<string, number>> = {
   "jump-cote": 5.3,
   "duel-cote": 28.2,
   "collect-cote": 24.7,
+  "duel-ville": 21,
+  "duel-campagne": 24.1,
+  "duel-bambou": 18.4,
+  "duel-toundra": 21.1,
+  "duel-basalte": 23.6,
+  "duel-gres": 25.5,
+  "duel-sud": 19.4,
 };

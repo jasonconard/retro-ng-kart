@@ -1,5 +1,6 @@
 import { Point } from "../models/point";
 import { Racer } from "../models/racer";
+import { bumpTaken, shockTaken } from "./talents";
 
 /**
  * The karts bumping each other, for the races on their maps (GameService) and the
@@ -65,7 +66,8 @@ export function kartMass(racer: Racer): number {
  * (the island's races: one over the other, on two levels of a track); `hit`: two
  * karts coming into each other, with the impulse (the player's honk); `size`: the
  * karts drawn this much bigger than their sprites (the island's: ISLAND_KART_SIZE),
- * each at its own size (`racer.size`: shrunk, progression/shrink.ts).
+ * each at its own size (`racer.size`: shrunk, progression/shrink.ts). Loki takes less of
+ * it, Rex pushes a lighter kart harder (talents.ts).
  */
 export function bumpKarts(
   racers: readonly Racer[],
@@ -132,10 +134,12 @@ export function bumpKarts(
       }
       const impulse = ((1 + BUMP_RESTITUTION) * closing * ma * mb) / (ma + mb);
       hit?.(a, b, impulse);
-      a.knockX -= (nx * impulse * BUMP_PUSH) / ma;
-      a.knockY -= (ny * impulse * BUMP_PUSH) / ma;
-      b.knockX += (nx * impulse * BUMP_PUSH) / mb;
-      b.knockY += (ny * impulse * BUMP_PUSH) / mb;
+      const pushA = (impulse * BUMP_PUSH * bumpTaken(a, ma, b, mb)) / ma;
+      const pushB = (impulse * BUMP_PUSH * bumpTaken(b, mb, a, ma)) / mb;
+      a.knockX -= nx * pushA;
+      a.knockY -= ny * pushA;
+      b.knockX += nx * pushB;
+      b.knockY += ny * pushB;
       for (const [racer, mass] of [
         [a, ma],
         [b, mb],
@@ -144,7 +148,7 @@ export function bumpKarts(
           BUMP_SLOWDOWN_MAX,
           (BUMP_SLOWDOWN * impulse) / mass
         );
-        racer.accelerationLevel *= 1 - slowdown;
+        racer.accelerationLevel *= 1 - slowdown * shockTaken(racer);
       }
     }
   }

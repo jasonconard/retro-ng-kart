@@ -385,8 +385,11 @@ export class HubPauseComponent implements OnDestroy {
   onKey(event: KeyboardEvent) {
     if (event.key === "Tab") {
       event.preventDefault();
-      // (the garage's effects or its shop open: they stay, the tab with them)
-      if (!(this.tab() === "garage" && this.garage()?.windowOpen())) {
+      // (the garage's effects open: they stay, the tab with them; its shop: its aisles)
+      const garage = this.tab() === "garage" ? this.garage() : undefined;
+      if (garage?.windowOpen()) {
+        garage.onKey(event);
+      } else {
         this.cycle(event.shiftKey ? -1 : 1);
       }
       return;

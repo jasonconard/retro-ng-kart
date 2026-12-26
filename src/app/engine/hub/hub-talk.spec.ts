@@ -161,4 +161,18 @@ describe("hub-talk: lines that change (the prelude's mentor)", () => {
     lines = ["trois", "quatre"];
     expect(say()).toBe("trois");
   });
+
+  it("says something else at once when its lines changed (refresh)", () => {
+    let lines = ["Un balai a fui."];
+    const talk = new HubTalk([BRUMAIRE], () => lines);
+    const at = () =>
+      talk.update(BRUMAIRE.x + 50, BRUMAIRE.y, false, () => true);
+    expect(at()).toMatchObject({ line: "Un balai a fui.", on: true });
+    lines = ["Merci !"];
+    expect(at()?.line).toBe("Un balai a fui.");
+    talk.refresh();
+    expect(at()).toMatchObject({ line: "Merci !", on: true });
+    // (the same bubble as long as nothing changes)
+    expect(at()).toBe(at());
+  });
 });

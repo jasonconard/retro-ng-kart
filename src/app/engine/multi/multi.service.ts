@@ -392,6 +392,8 @@ export class MultiService {
   /** What this player looks like (the pause menu's driver and parts) */
   look(): KartLook {
     const { sticker, legend, runes } = this.menu.loadout();
+    const outfit = this.menu.outfit();
+    const paint = this.menu.paint();
     return {
       driver: this.menu.driver().id,
       vehicle: this.menu.vehicle().id,
@@ -401,6 +403,8 @@ export class MultiService {
       ...(sticker ? { sticker } : {}),
       ...(legend ? { legend } : {}),
       ...(runes ? { runes } : {}),
+      ...(outfit ? { outfit: outfit.id } : {}),
+      ...(paint ? { paint: paint.id } : {}),
     };
   }
 

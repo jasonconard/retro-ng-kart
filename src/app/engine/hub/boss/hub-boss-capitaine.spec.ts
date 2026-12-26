@@ -109,9 +109,11 @@ describe("le combat du Capitaine fantôme (hub-boss.ts), le vrai kart, en 200cc"
           racer.braking = !!actions[MoveAction.brake_turn];
           service.move(
             racer,
-            actions[MoveAction.go_forward]
-              ? MoveAction.go_forward
-              : MoveAction.no_move
+            actions[MoveAction.go_backward]
+              ? MoveAction.go_backward
+              : actions[MoveAction.go_forward]
+                ? MoveAction.go_forward
+                : MoveAction.no_move
           );
           service.rotate(
             racer,
@@ -155,6 +157,9 @@ describe("le combat du Capitaine fantôme (hub-boss.ts), le vrai kart, en 200cc"
       shipBlocks(CAPITAINE_ARENA, racer, x, y, racer.h - FLOOR);
     const foe = fight.foe as Capitaine;
     const pilot = new CapitainePilot(foe, PLAYER, sequence(seed * 7 + 3));
+    /** Le nez contre la coque depuis (pas) ; il recule encore tant de pas */
+    let pressed = 0;
+    let backing = 0;
     const step = (drives: boolean) => {
       now += STEP;
       level = player.h;
@@ -184,6 +189,19 @@ describe("le combat du Capitaine fantôme (hub-boss.ts), le vrai kart, en 200cc"
           [MoveAction.turn_left]: off > 4,
           [MoveAction.turn_right]: off < -4,
         };
+        // (le nez dans la coque : il recule un peu, comme un joueur)
+        pressed =
+          input[MoveAction.go_forward] && Math.abs(player.speed) < 0.2
+            ? pressed + 1
+            : 0;
+        if (pressed > 45) {
+          pressed = 0;
+          backing = 50;
+        }
+        if (backing > 0) {
+          backing--;
+          input = { ...input, [MoveAction.go_backward]: true };
+        }
       }
       const { playerHp } = fight;
       fight.tick(now);

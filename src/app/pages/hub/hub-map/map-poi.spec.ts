@@ -4,7 +4,9 @@ import {
   IslandPlace,
 } from "../../../engine/hub/carnet/island-places";
 import { IslandInfo } from "../../../engine/hub/island";
+import { FR_ISLAND } from "../../../shared/i18n/areas/fr-island";
 import {
+  POI_KINDS,
   challengePois,
   formatCoord,
   islandPois,
@@ -38,6 +40,12 @@ const place = (
 });
 
 describe("map-poi: the map's points of interest", () => {
+  it("chaque sorte de repère a son nom dans les filtres", () => {
+    for (const { kind } of POI_KINDS) {
+      expect(Object.keys(FR_ISLAND)).toContain(`island.map.filter.${kind}`);
+    }
+  });
+
   beforeEach(() => localStorage.clear());
 
   it("lists the sites (rank 1), then the named places by kind", () => {

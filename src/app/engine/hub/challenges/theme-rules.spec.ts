@@ -259,12 +259,12 @@ describe("theme rules", () => {
 describe("theme challenges in the catalog", () => {
   const themes = CHALLENGES.filter((c) => c.theme);
 
-  it("has every challenge of the zone table (one or two per zone)", () => {
+  it("has every challenge of the zone table (one to three per zone)", () => {
     const wanted = Object.values(THEME_TABLE).flat().length;
     expect(themes.length).toBe(wanted);
     for (const [zone, entries] of Object.entries(THEME_TABLE)) {
       expect(entries.length, zone).toBeGreaterThanOrEqual(1);
-      expect(entries.length, zone).toBeLessThanOrEqual(2);
+      expect(entries.length, zone).toBeLessThanOrEqual(3);
     }
   });
 
@@ -315,10 +315,10 @@ describe("theme challenges in the catalog", () => {
     expect(medalOf(duel, 4)).toBe(0);
   });
 
-  it("un champion dans six zones : à côté du kart au départ, battable, jamais donné", () => {
+  it("un champion par zone : à côté du kart au départ, battable, jamais donné", () => {
     const duels = themes.filter((c) => c.kind === "duel");
     expect(duels.map((c) => c.region).sort()).toEqual(
-      ["cote", "desert", "montagne", "nord", "sakura", "volcan"].sort()
+      Object.keys(THEME_TABLE).sort()
     );
     for (const duel of duels) {
       const { course, entry } = duel.theme!;

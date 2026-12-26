@@ -49,6 +49,14 @@ import { HEAVY_SPIN } from "../models/flip";
 import { SurfacePlacer } from "./antigravity-place";
 import type { WeaponBoost } from "../hub/school/weapon-school";
 import {
+  boostTime,
+  keepsItem,
+  lightningProof,
+  shieldTime,
+  shockTaken,
+  spinShare,
+} from "../race/talents";
+import {
   HomingThing,
   ItemLoopKind,
   ItemSoundKind,
@@ -93,6 +101,11 @@ const SAFE_AFTER_HIT = 1500;
 
 const SHOCK_RADIUS = 76;
 const SHOCK_PUSH = 3.2;
+/** A shockwave's (the elek ball's) push: the speed kept, more by Loki (talents.ts) */
+const SHOCK_SPEED = 0.5;
+export function shockSpeed(racer: Racer): number {
+  return 1 - (1 - SHOCK_SPEED) * shockTaken(racer);
+}
 /** Lightning: a kart seen ahead (closer than this, at most ~37° off the way) */
 const LIGHTNING_RANGE = 320;
 const LIGHTNING_CONE = 0.8;
@@ -373,6 +386,8 @@ export interface PowerHost {
   puddle?(racer: Racer, owner: Racer, now: number): boolean;
   /** A kart was hit (it spins out) */
   onHit?(racer: Racer, now: number, by: Racer | null): void;
+  /** Its object, just used up, stays in its hand (Hat Trick's talent: talents.ts) */
+  kept?(racer: Racer, now: number): void;
   /**
    * A barrier nothing flies through, that is no wall of the ground (a race's dome on
    * the island): the hat turns back there, no star falls beyond
@@ -1001,6 +1016,7 @@ export class Powers {
             racer.powerRollUntil = now + ROLL_TIME;
             racer.power = this.drawFor(racer);
             racer.powerUses = POWERS[racer.power].uses;
+            racer.powerKept = false;
             // The AIs wait a bit (and the right moment) to use it
             racer.powerUseAt =
               now +
@@ -1113,7 +1129,8 @@ export class Powers {
       }
       case "lightning": {
         const [range, cone] = AI_SHOTS[power];
-        aim = ahead(range, cone) ? AIM_FORWARD : null;
+        const target = ahead(range, cone);
+        aim = target && !lightningProof(target) ? AIM_FORWARD : null;
         break;
       }
       case "rock":
@@ -1210,7 +1227,8 @@ export class Powers {
    * (models/power.ts PowerAim): the shuriken, the stars and the hat go its way (the
    * hat never behind), the rock and the potion are thrown its way as far as its
    * reach (the potion aimed behind: broken there), the lightning strikes the nearest
-   * kart that way; the others take no aim. An object held behind is let go so.
+   * kart that way; the others take no aim. An object held behind is let go so. Used up,
+   * it stays now and then in Hat Trick's hand (race/talents.ts).
    */
   use(racer: Racer, now: number, aim: PowerAim = AIM_FORWARD) {
     racer.holding = false;
@@ -1272,16 +1290,19 @@ export class Powers {
             350,
             this.levelOf(target)
           );
-          this.hit(target, now, SPIN_HIT, racer);
+          // (Captain Bolt: struck, to no effect)
+          if (!lightningProof(target)) {
+            this.hit(target, now, SPIN_HIT, racer);
+          }
         }
         break;
       }
       case "carrot": {
-        this.host.setBonus(racer, CARROT.boost, CARROT.time);
+        this.host.setBonus(racer, CARROT.boost, CARROT.time * boostTime(racer));
         break;
       }
       case "burger": {
-        this.host.setBonus(racer, BURGER.boost, BURGER.time);
+        this.host.setBonus(racer, BURGER.boost, BURGER.time * boostTime(racer));
         break;
       }
       case "magicHat": {
@@ -1305,7 +1326,9 @@ export class Powers {
         break;
       }
       case "shield": {
-        racer.shieldUntil = now + SHIELD_TIME * this.boostOf(racer).shieldTime;
+        racer.shieldUntil =
+          now +
+          SHIELD_TIME * this.boostOf(racer).shieldTime * shieldTime(racer);
         this.addShield(racer);
         break;
       }
@@ -1363,18 +1386,21 @@ export class Powers {
         break;
       }
       case "rainbow": {
-        racer.rainbowUntil = now + RAINBOW.time;
-        this.host.setBonus(racer, RAINBOW.boost, RAINBOW.time);
+        const time = RAINBOW.time * boostTime(racer);
+        racer.rainbowUntil = now + time;
+        this.host.setBonus(racer, RAINBOW.boost, time);
         break;
       }
       case "comet": {
-        racer.cometUntil = now + COMET.time;
-        this.host.setBonus(racer, COMET.boost, COMET.time);
+        const time = COMET.time * boostTime(racer);
+        racer.cometUntil = now + time;
+        this.host.setBonus(racer, COMET.boost, time);
         break;
       }
       case "elekBall": {
-        racer.elekUntil = now + ELEK.time;
-        this.host.setBonus(racer, ELEK.boost, ELEK.time);
+        const time = ELEK.time * boostTime(racer);
+        racer.elekUntil = now + time;
+        this.host.setBonus(racer, ELEK.boost, time);
         break;
       }
       case "missile":
@@ -1403,6 +1429,7 @@ export class Powers {
           );
           racer.power = target.power;
           racer.powerUses = target.powerUses;
+          racer.powerKept = false;
           racer.powerRollUntil = now;
           racer.powerUseAt = now + 800;
           racer.holding = false;
@@ -1413,6 +1440,38 @@ export class Powers {
         break;
       }
     }
+    if (racer.power === null && this.keeps(racer, power)) {
+      racer.power = power;
+      racer.powerUses = 1;
+      racer.powerKept = true;
+      this.showKept(racer, now);
+    }
+  }
+
+  /**
+   * Is the object just used up still in its hand (Hat Trick's: race/talents.ts)? Never
+   * the UFO (UFO_MAX a race)
+   */
+  protected keeps(racer: Racer, power: PowerId): boolean {
+    return power !== "ufo" && keepsItem(racer, racer.powerKept);
+  }
+
+  /** An object kept: a hat pops where its kart is; the player's slot tells it too */
+  protected showKept(racer: Racer, now: number) {
+    this.flash(
+      now,
+      IMG + "magic-hat.png",
+      racer.x,
+      racer.y,
+      7,
+      7,
+      600,
+      this.levelOf(racer)
+    );
+    if (!racer.ai) {
+      this.host.sound("pickup");
+    }
+    this.host.kept?.(racer, now);
   }
 
   /** A shooting star from the kart, `way` (the kart's speed ahead, its own that way) */
@@ -2036,9 +2095,10 @@ export class Powers {
       }
       const side =
         Math.sign((other.x - racer.x) * rx + (other.y - racer.y) * ry) || 1;
-      other.knockX += rx * side * ELEK.push;
-      other.knockY += ry * side * ELEK.push;
-      other.accelerationLevel *= 0.5;
+      const push = ELEK.push * shockTaken(other);
+      other.knockX += rx * side * push;
+      other.knockY += ry * side * push;
+      other.accelerationLevel *= shockSpeed(other);
       this.flash(
         now,
         IMG + "lightning.png",
@@ -2202,7 +2262,9 @@ export class Powers {
       return false;
     }
     const heavy = !!how.heavy;
-    racer.spinUntil = now + (heavy ? Math.max(spin, HEAVY_SPIN) : spin);
+    // (Punk Fox gets over it sooner)
+    racer.spinUntil =
+      now + (heavy ? Math.max(spin, HEAVY_SPIN) : spin) * spinShare(racer);
     racer.flipAt = heavy ? now : -1;
     racer.safeUntil = racer.spinUntil + SAFE_AFTER_HIT;
     racer.accelerationLevel *= HIT_SPEED;
@@ -2795,10 +2857,11 @@ export class Powers {
         this.hit(other, now, 0);
         continue;
       }
-      const push = SHOCK_PUSH * (1 - dist / SHOCK_RADIUS) + 1;
+      const push =
+        (SHOCK_PUSH * (1 - dist / SHOCK_RADIUS) + 1) * shockTaken(other);
       other.knockX += (dx / (dist || 1)) * push;
       other.knockY += (dy / (dist || 1)) * push;
-      other.accelerationLevel *= 0.5;
+      other.accelerationLevel *= shockSpeed(other);
     }
   }
 

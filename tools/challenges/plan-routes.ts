@@ -44,7 +44,7 @@ const ROUTES: readonly [string, string, string][] = [
 
 /**
  * Le départ : loin de ceux des autres défis (deux fois START_RADIUS, un peu plus), des
- * entrées des courses et arènes (SITE_CLEAR de challenge.service.ts : plus près, il
+ * entrées des courses et arènes (SITE_CLEAR de challenge-starts.ts : plus près, il
  * serait déplacé hors de la route)
  */
 const START_APART = 290;

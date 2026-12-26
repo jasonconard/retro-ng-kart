@@ -1,3 +1,4 @@
+import type { CarnetRegionId } from "../engine/hub/carnet/carnet-catalog";
 import { ArenaGame, Difficulty } from "../engine/models/rules";
 import { ChallengeRules, Criterion } from "../engine/models/challenge";
 import { CircuitWeather } from "../engine/models/circuit";
@@ -931,6 +932,10 @@ export interface GaragePart {
   model?: string;
   /** Sold at the garage's shop, in coins (vehicle-shop.ts) */
   price?: number;
+  /** Sold only by this zone's merchant (zone-goods.ts) */
+  zone?: CarnetRegionId;
+  /** The model's accent in this colour, not the pilot's */
+  tint?: string;
   /** Won by beating this boss (its key « boss:<id> »: boss-catalog.ts) */
   boss?: { name: string; nameEn: string };
   /** Won by a feat on the island (vehicle-shop.ts feats, kept in its store) */
@@ -1212,6 +1217,110 @@ export const KART_GADGETS: GaragePart[] = [
     unlock: "Bats le Serpent des sables",
     unlockKey: "boss:sand-serpent",
   },
+  // (à la boutique : différentes, jamais meilleures : un point pris, un point rendu)
+  {
+    id: "wind-up-key",
+    name: "Clé à remonter",
+    icon: "key-round",
+    description: "Trois tours de clé et ça repart, moins vite au bout",
+    deltas: { acceleration: 1, speed: -1 },
+    unlock: "À la boutique du garage",
+    price: 450,
+    model: "cle",
+  },
+  {
+    id: "travel-trunk",
+    name: "Malle de voyage",
+    icon: "luggage",
+    description: "Bien chargée : on ne te pousse plus, tu glisses davantage",
+    deltas: { weight: 1, traction: -1 },
+    unlock: "À la boutique du garage",
+    price: 400,
+    model: "malle",
+  },
+  {
+    id: "horseshoe",
+    name: "Fer à cheval",
+    icon: "clover",
+    description: "La chance devant, un peu de fer à traîner",
+    deltas: { luck: 1, acceleration: -1 },
+    unlock: "À la boutique du garage",
+    price: 350,
+    model: "fer",
+  },
+  // (chez les marchands de zone : un accessoire connu, une autre teinte, les mêmes écarts)
+  {
+    id: "taxi-antenna",
+    name: "Antenne de taxi",
+    icon: "radio-tower",
+    description: "Jaune klaxon. Les boîtes te prennent pour un client",
+    deltas: { luck: 1 },
+    unlock: "Chez le marchand de sa zone",
+    price: 250,
+    model: "antenne",
+    zone: "ville",
+    tint: "#ffcc00",
+  },
+  {
+    id: "frosted-wing",
+    name: "Aileron givré",
+    icon: "wind",
+    description: "Il tient le dérapage et le froid",
+    deltas: { handling: 1, speed: -1 },
+    unlock: "Chez le marchand de sa zone",
+    price: 350,
+    model: "aileron",
+    zone: "montagne",
+    tint: "#bfe6f5",
+  },
+  {
+    id: "molten-bumper",
+    name: "Pare-choc en fusion",
+    icon: "shield",
+    description: "Pousse les autres. Ne pas toucher, ça vient de sortir",
+    deltas: { weight: 1, handling: -1 },
+    unlock: "Chez le marchand de sa zone",
+    price: 350,
+    model: "pare-choc",
+    zone: "volcan",
+    tint: "#ff4a12",
+  },
+  {
+    id: "copper-wing",
+    name: "Aileron de cuivre",
+    icon: "wind",
+    description: "Poli par le sable, gratuitement, tous les jours",
+    deltas: { handling: 1, speed: -1 },
+    unlock: "Chez le marchand de sa zone",
+    price: 350,
+    model: "aileron",
+    zone: "desert",
+    tint: "#c8733a",
+  },
+  {
+    id: "rusty-exhaust",
+    name: "Échappement rouillé",
+    icon: "flame-kindling",
+    description: "Il tousse, il crache, il repart plus vite",
+    deltas: { acceleration: 1 },
+    unlock: "Chez le marchand de sa zone",
+    price: 200,
+    model: "echappement",
+    zone: "sud",
+    tint: "#9c4f28",
+  },
+  {
+    id: "buoy-bumper",
+    name: "Pare-choc bouée",
+    icon: "shield",
+    description: "Pousse les autres, et flotte si on insiste",
+    deltas: { weight: 1, handling: -1 },
+    unlock: "Chez le marchand de sa zone",
+    price: 300,
+    model: "pare-choc",
+    zone: "cote",
+    tint: "#ffd23a",
+  },
 ];
 
 /** Combat gadgets (arena) */
@@ -1282,9 +1391,43 @@ export const TYRES: GaragePart[] = [
     deltas: { handling: 1, acceleration: -1 },
     model: "tout-terrain",
   },
+  // (à la boutique : différentes, jamais meilleures : un point pris, un point rendu)
+  {
+    id: "white-walls",
+    name: "Flancs blancs",
+    icon: "disc-3",
+    description: "L'élégance des boulevards : souples, pas pressées",
+    deltas: { handling: 1, speed: -1 },
+    unlock: "À la boutique du garage",
+    price: 300,
+    model: "flancs-blancs",
+  },
+  {
+    id: "solid-discs",
+    name: "Pleines",
+    icon: "circle-dot",
+    description: "Un disque sans un trou : filent bien, démarrent moins bien",
+    deltas: { speed: 1, acceleration: -1 },
+    unlock: "À la boutique du garage",
+    price: 600,
+    model: "pleine",
+  },
+  {
+    id: "wire-wheels",
+    name: "À rayons",
+    icon: "sun",
+    description: "Fines et hautes : vives au volant, elles décrochent plus tôt",
+    deltas: { handling: 1, traction: -1 },
+    unlock: "À la boutique du garage",
+    price: 500,
+    model: "rayons",
+  },
 ];
 
-/** Each driver's passive talent (no effect yet: placeholders) */
+/**
+ * Each driver's talent, as the garage tells it: a small helping hand, for everybody (the
+ * player, the friends online, the computer's karts). Its rules: engine/race/talents.ts
+ */
 export const TALENTS: Record<string, { name: string; description: string }> = {
   "dark-bald": {
     name: "Côté obscur",
@@ -1296,44 +1439,51 @@ export const TALENTS: Record<string, { name: string; description: string }> = {
   },
   tooney: {
     name: "Rebond toon",
-    description: "Repart plus vite après une chute dans l'eau.",
+    description:
+      "Repart plus vite après une chute, dans l'eau ou dans le vide.",
   },
   "hat-trick": {
     name: "Tour de passe-passe",
-    description: "Garde un objet en réserve dans son chapeau.",
+    description: "L'objet utilisé lui reste parfois dans la main.",
   },
   "turbo-tina": {
     name: "Départ canon",
-    description: "Meilleur départ au feu vert.",
+    description: "Un petit turbo au départ, et des départs réussis plus longs.",
   },
   "captain-bolt": {
     name: "Paratonnerre",
-    description: "Insensible aux éclairs.",
+    description: "Insensible aux éclairs de la Foudre de guerre.",
   },
   "nonna-nitro": {
     name: "Recette secrète",
-    description: "Les objets de soin durent plus longtemps.",
+    description: "Son bouclier la protège plus longtemps.",
   },
   "rex-rumble": {
     name: "Rugissement",
-    description: "Écarte les karts légers.",
+    description: "Écarte plus fort les karts plus légers.",
   },
-  "ninja-drift": { name: "Ombre", description: "Mini-turbos plus rapides." },
+  "ninja-drift": {
+    name: "Ombre",
+    description: "Ses mini-turbos chargent plus vite.",
+  },
   "chef-pepper": {
     name: "Piment",
-    description: "Boost plus long après un objet.",
+    description: "Les boosts de ses objets durent plus longtemps.",
   },
-  "luna-star": { name: "Étoile filante", description: "Plus rapide la nuit." },
+  "luna-star": {
+    name: "Étoile filante",
+    description: "Plus rapide la nuit et partout où le soleil n'entre pas.",
+  },
   "punk-fox": {
     name: "Riff",
     description: "Récupère plus vite après un tête-à-queue.",
   },
-  // (celui-ci agit : engine/hub/progression/spectral.ts, lanternReach)
+  // (engine/hub/progression/spectral.ts, lanternReach)
   "capitaine-fantome": {
     name: "Œil de brume",
     description: "Sa lanterne spectrale éclaire presque deux fois plus loin.",
   },
-  // (celui-ci aussi : engine/race/start-gauge.ts, greenCalm)
+  // (engine/race/start-gauge.ts, greenCalm)
   "dj-neon": {
     name: "Dans le tempo",
     description: "Sa jauge de départ s'attarde dans le vert.",

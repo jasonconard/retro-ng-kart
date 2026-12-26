@@ -13,7 +13,9 @@ import {
   Powers,
   PowersOptions,
   SLOW,
+  shockSpeed,
 } from "../../world/powers";
+import { mayKeepItem } from "../../race/talents";
 
 /**
  * The objects of a race of the island run together (an online party), round the
@@ -41,6 +43,9 @@ import {
  * host tells every guest what each kart is seen carrying (`carry`: an object held
  * behind it, the stars round it), as it changes.
  *
+ * Hat Trick's talent (race/talents.ts) is the host's draw too: a guest's object that
+ * stays in its hand comes back as the host's `fx` item, no more messages.
+ *
  * A message lost is an object lost: nothing waits for an answer.
  */
 
@@ -49,8 +54,6 @@ export { ROLL_TIME };
 /** After a hit, safe this long more (ms), its speed kept (world/powers.ts) */
 const SAFE_AFTER_HIT = 1500;
 const HIT_SPEED = 0.25;
-/** A shockwave's push: the speed kept */
-const KNOCK_SPEED = 0.5;
 
 /** What the objects need of the race together */
 export interface OnlineItemsLink {
@@ -166,6 +169,8 @@ export class OnlinePowers extends Powers {
   /** A guest's own kart drove through a box in the step played */
   private took = false;
   private readonly setBonus: PowerHost["setBonus"];
+  /** A guest: the object its kart used up last (Hat Trick's may come back) */
+  private spent: PowerId | null = null;
   /** The host: what each kart was last told carrying (Powers.carried) */
   private readonly told = new Map<Racer, string>();
 
@@ -247,6 +252,11 @@ export class OnlinePowers extends Powers {
     }
   }
 
+  /** (an object kept by Hat Trick: the host's draw) */
+  protected override keeps(racer: Racer, power: PowerId): boolean {
+    return this.link.host && super.keeps(racer, power);
+  }
+
   /**
    * Held behind its kart or not: a guest's own told to the host, the host's karts'
    * (its own, its AIs') told with the next step's `carry`
@@ -313,6 +323,7 @@ export class OnlinePowers extends Powers {
     if (racer.powerUses <= 0) {
       racer.power = null;
       racer.powerUses = 0;
+      this.spent = was.power;
     }
   }
 
@@ -509,12 +520,21 @@ export class OnlinePowers extends Powers {
       racer.knockX += fx.knock[0];
       racer.knockY += fx.knock[1];
       if (fx.spin === undefined) {
-        racer.accelerationLevel *= KNOCK_SPEED;
+        racer.accelerationLevel *= shockSpeed(racer);
       }
     }
     if (fx.item) {
       const [power, uses, roll] = fx.item;
       const rolling = racer.powerRollUntil > now;
+      // (the one just used up, given back: kept in its hand)
+      const kept =
+        mayKeepItem(racer) &&
+        roll !== 1 &&
+        !rolling &&
+        racer.power === null &&
+        power !== null &&
+        power === this.spent;
+      this.spent = null;
       racer.power = uses > 0 ? power : null;
       racer.powerUses = racer.power === null ? 0 : uses;
       if (roll === 1) {
@@ -525,6 +545,9 @@ export class OnlinePowers extends Powers {
         }
       } else {
         racer.powerRollUntil = Math.min(racer.powerRollUntil, now);
+      }
+      if (kept) {
+        this.showKept(racer, now);
       }
     }
     if (fx.place) {
@@ -599,7 +622,12 @@ export class OnlinePowers extends Powers {
     // (driven elsewhere: never pushed here)
     racer.knockX = 0;
     racer.knockY = 0;
-    if (racer.power === was.power && racer.powerUses === was.powerUses) {
+    // (used, and there still: kept in its hand, the guest thinks it gone)
+    if (
+      racer !== this.user &&
+      racer.power === was.power &&
+      racer.powerUses === was.powerUses
+    ) {
       return;
     }
     // (its own use: the guest knows)

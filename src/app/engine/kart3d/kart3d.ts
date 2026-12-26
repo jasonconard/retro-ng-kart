@@ -51,6 +51,13 @@ import { buildObsidian, setObsidian } from "./kart-obsidian";
 import { buildRuneGlow, buildRunes, setRuneGlow } from "./kart-runes";
 import { buildLantern, Lantern, setLantern } from "./kart-lantern";
 import { mergeSkinned, mergeStatic } from "./kart3d-merge";
+import {
+  PAINT_HUES,
+  dropPaint,
+  isPaint,
+  paintBody,
+  takePaint,
+} from "./kart-paint";
 
 const MODELS = "assets/models/";
 const EMBLEMS = "assets/img/emblems/";
@@ -60,6 +67,9 @@ const WHEEL_RADIUS: Record<string, number> = {
   slick: 0.2,
   classique: 0.22,
   "tout-terrain": 0.27,
+  "flancs-blancs": 0.22,
+  pleine: 0.21,
+  rayons: 0.25,
 };
 const BASE_WHEEL_R = 0.22;
 /** The accessories' mount points (the exhaust: one on each exhaust mount) */
@@ -67,7 +77,12 @@ const ACC_MOUNT: Record<string, string> = {
   aileron: "wing",
   "pare-choc": "bumper",
   antenne: "antenna",
+  cle: "wing",
+  malle: "wing",
+  fer: "bumper",
 };
+/** Ceux qui prennent la place de l'aileron d'origine d'un véhicule */
+const NO_STOCK_WING = new Set(["aileron", "malle", "cle"]);
 /** A touch smaller than modelled, to sit in the vehicles */
 const PILOT_SCALE = 0.88;
 const PILOT_METALS = /steel|gold|shine/;
@@ -82,12 +97,18 @@ export interface Kart3dLook {
   wheel: string;
   /** Accessory model (aileron, echappement, pare-choc, antenne), null: none */
   accessory: string | null;
+  /** La teinte de son accessoire (chez un marchand de zone), à la place de celle du pilote */
+  tint?: string;
   /** Un autocollant d'animal rare à la place de l'emblème (stickers.ts) */
   sticker?: string;
   /** La livrée légendaire à la place de celle du pilote (kart3d-looks.ts) */
   legend?: boolean;
+  /** Sa peinture (kart-paint.ts), à la place de la livrée du pilote */
+  paint?: string;
   /** Les roues runiques (kart-runes.ts) */
   runes?: boolean;
+  /** Le modèle de sa tenue (menu/outfits.ts), à la place de celui du pilote */
+  outfit?: string;
   effects: {
     flame: { on: boolean; color: string };
     neon: { on: boolean; color: string };
@@ -109,6 +130,12 @@ function loadModel(name: string): Promise<GLTF | null> {
     );
   }
   return gltfs.get(name);
+}
+
+/** Le pilote dans sa tenue ; sans tenue, ou son fichier absent : l'original */
+async function loadPilot(look: Kart3dLook): Promise<GLTF | null> {
+  const dressed = look.outfit ? await loadModel(look.outfit) : null;
+  return dressed ?? loadModel(look.driver);
 }
 
 function loadEmblem(id: string): Promise<Texture | null> {
@@ -239,6 +266,8 @@ interface Vehicle {
    * are bare pivots (nothing drawn, whatever the tyres), its body never raised
    */
   skis: number;
+  /** La carrosserie au motif de sa peinture (sa géométrie à elle : à rendre) */
+  painted: Mesh | null;
 }
 
 function buildVehicle(
@@ -248,7 +277,8 @@ function buildVehicle(
   colors: [string, string, string],
   accent: string,
   emblem: Texture | null,
-  accessory: string | null
+  accessory: string | null,
+  coat: Texture | null = null
 ): Vehicle {
   const model = gltf.scene.clone(true);
   const ex = find(model, "body")?.userData ?? {};
@@ -300,7 +330,7 @@ function buildVehicle(
   // (a rear wing of its own: the same)
   const wing = find(model, "wing_stock");
   if (wing) {
-    wing.visible = accessory !== "aileron";
+    wing.visible = !NO_STOCK_WING.has(accessory);
   }
   // the planks over the wheels (the drakkar) rise with bigger wheels
   const cover = find(model, "wheel_cover");
@@ -310,6 +340,9 @@ function buildVehicle(
   // the steering wheel: turned about its own z
   const steer = find(model, "steer") ?? new Object3D();
   steer.userData["base"] = steer.rotation.x;
+  const painted = coat
+    ? paintBody(model, body, [steer], coat, ramps().cloth)
+    : null;
 
   // the wheels; the front ones in a pivot that steers; the outer side out
   const wheels: Vehicle["wheels"] = [];
@@ -321,7 +354,7 @@ function buildVehicle(
     const w = new Group();
     if (!skis) {
       const m = wheelGltf.scene.clone(true);
-      toonify(m, { rim: STEEL }, null);
+      toonify(m, { rim: STEEL, accent }, null);
       m.scale.set(wm.x < 0 ? -wm.width : wm.width, wr / r, wr / r);
       w.add(m);
     }
@@ -350,6 +383,7 @@ function buildVehicle(
     straddle: ex.straddle ?? 0,
     lean: ex.lean ?? 0,
     skis,
+    painted,
   };
 }
 
@@ -534,6 +568,36 @@ function reach(arm: PilotRig["arms"][number], target: Vector3) {
   );
 }
 
+/** Un bras levé, depuis l'épaule : sa part de côté, vers le haut, vers l'avant */
+const RAISED = [0.56, 0.8, 0.1] as const;
+/** Le salut : la main va et vient de côté (la part du bras) */
+const WAVE = 0.2;
+
+/**
+ * La main levée, `at` (le volant, axes du pilote) déplacé d'autant : le bras presque
+ * tendu, assez écarté pour passer à côté d'un casque ou d'un chapeau à larges bords
+ */
+function raised(
+  root: Object3D,
+  arm: PilotRig["arms"][number],
+  wave: number,
+  at: Vector3,
+  up: number
+) {
+  if (!arm.upper || !arm.fore || !arm.hand) {
+    return;
+  }
+  const [S, E, W] = [arm.upper, arm.fore, arm.hand].map((bone) =>
+    root.worldToLocal(bone.getWorldPosition(new Vector3()))
+  );
+  const length = (S.distanceTo(E) + E.distanceTo(W)) * 0.97;
+  const [side, high, ahead] = RAISED;
+  S.x += arm.side * (side + WAVE * wave) * length;
+  S.y += high * length;
+  S.z += ahead * length;
+  at.lerp(S, up);
+}
+
 export interface PilotPose {
   /** Torso and head Eulers [x, y, z] in the pilot's axes */
   torso: [number, number, number];
@@ -569,20 +633,11 @@ function posePilot(p: PilotRig, o: PilotPose) {
       0.02 - arm.side * 0.15 * Math.sin(ang) * 0.5,
       0.02
     ).add(p.steer);
-    reach(arm, root.localToWorld(local));
     const up = Math.max(o.armsUp, arm.side > 0 ? (o.arm ?? 0) : 0);
-    if (up > 0 && arm.upper && arm.fore) {
-      turnWorld(arm.upper, pilotEuler(root, -2.4 * up, 0, arm.side * 0.4 * up));
-      turnWorld(
-        arm.fore,
-        pilotEuler(
-          root,
-          0.6 * up * Math.sin(o.time * (o.armsUp > 0 ? 24 : 9)),
-          0,
-          0
-        )
-      );
+    if (up > 0) {
+      raised(root, arm, Math.sin(o.time * (o.armsUp > 0 ? 24 : 9)), local, up);
     }
+    reach(arm, root.localToWorld(local));
   }
   p.ears.forEach((b, i) =>
     turnWorld(
@@ -823,7 +878,9 @@ export class Kart3d {
     /** Its pieces merged (kart3d-merge.ts): their geometries its own */
     private readonly merged: Mesh[] = [],
     /** Les lueurs des roues runiques (aucune : il ne les porte pas) */
-    private readonly runes: readonly Mesh[] = []
+    private readonly runes: readonly Mesh[] = [],
+    /** Sa peinture, comptée comme portée jusqu'à `dispose` (kart-paint.ts) */
+    private paint: string | null = null
   ) {}
 
   private frames = 0;
@@ -836,26 +893,34 @@ export class Kart3d {
 
   /** Loads what the look needs (cached) and builds it; null if the vehicle is missing */
   static async create(look: Kart3dLook): Promise<Kart3d | null> {
-    const [veh, wheel, acc, pilot, emblem] = await Promise.all([
+    const paint = isPaint(look.paint) ? look.paint : null;
+    const [veh, wheel, acc, pilot, emblem, coat] = await Promise.all([
       loadModel(look.vehicle),
       loadModel("wheel-" + look.wheel),
       look.accessory ? loadModel("acc-" + look.accessory) : null,
-      loadModel(look.driver),
+      loadPilot(look),
       loadEmblem(look.sticker ? "rares/" + look.sticker : look.driver),
+      paint ? takePaint(paint) : null,
     ]);
     const wheelGltf = wheel ?? (await loadModel("wheel-classique"));
     if (!veh || !wheelGltf) {
+      if (paint) {
+        dropPaint(paint);
+      }
       return null;
     }
     const pl = pilotLook(look.driver);
+    // (sa planche absente : la livrée du pilote)
+    const hues = coat ? PAINT_HUES[paint] : pl.livery;
     const v = buildVehicle(
       veh,
       wheelGltf,
       wheel ? look.wheel : "classique",
-      look.legend ? LEGEND_LIVERY : pl.livery,
+      look.legend ? LEGEND_LIVERY : hues,
       pl.color,
       emblem,
-      acc ? look.accessory : null
+      acc ? look.accessory : null,
+      look.legend ? null : coat
     );
     let rig: PilotRig | null = null;
     if (pilot) {
@@ -870,7 +935,12 @@ export class Kart3d {
     let exhausts = v.mounts.exhaust;
     let flag: Object3D | null = null;
     if (acc) {
-      const a = buildAccessory(acc, look.accessory, v.mounts, pl.color);
+      const a = buildAccessory(
+        acc,
+        look.accessory,
+        v.mounts,
+        look.tint ?? pl.color
+      );
       v.body.add(a.group);
       exhausts = a.exhaust ?? exhausts;
       flag = a.flag;
@@ -992,6 +1062,7 @@ export class Kart3d {
     // (its pieces moving together, alike but for their colour: one mesh each, ~60
     // drawn down to ~8; kart3d-merge.ts)
     const merged: Mesh[] = [
+      ...(v.painted ? [v.painted] : []),
       ...mergeStatic(v.root, [
         v.body,
         v.steer,
@@ -1036,7 +1107,8 @@ export class Kart3d {
       obsidian,
       lantern,
       merged,
-      runes
+      runes,
+      paint
     );
     kart.group.add(group);
     group.scale.setScalar(GABARIT_SCALE[pl.gabarit]);
@@ -1241,5 +1313,9 @@ export class Kart3d {
         m?.dispose();
       }
     });
+    if (this.paint) {
+      dropPaint(this.paint);
+      this.paint = null;
+    }
   }
 }

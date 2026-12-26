@@ -67,6 +67,8 @@ export class DriverService {
       Math.min(1, racer.belt ?? 1) *
       Math.min(1, racer.paint ?? 1) *
       (racer.surge ?? 1) *
+      // (les talents : race/talents.ts)
+      (racer.aura ?? 1) *
       (racer.size === undefined ? 1 : shrunkPace(racer.size))
     );
   }

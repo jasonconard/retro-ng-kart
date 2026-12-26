@@ -25,6 +25,7 @@ import {
 } from "./challenge-courses";
 import type { ChallengeMarks } from "./challenge.service";
 import { CHALLENGES } from "./challenge-catalog";
+import { courseIdOf } from "./rematch";
 import { drawSign } from "./challenge-sign";
 import { CHALLENGE_SIGNS } from "./challenge-signs.data";
 import { RING_RAMP, allThemes } from "./theme-courses";
@@ -34,6 +35,8 @@ import { CLIMB_RUNS } from "../progression/climb-run";
 import { HubRouteArrows } from "./hub-route-arrows";
 import { HubSchool, drawSchool, schoolPoints } from "../school/hub-school";
 import { HubPassers } from "../village/hub-passers";
+import { HubQuests, QuestMarks } from "../quests/hub-quests";
+import type { KartFrame } from "../quests/quest-ride";
 import { HubVillage } from "../village/hub-village";
 import { GUARDIAN_HOPS, HOP_LAUNCH } from "../prelude/prelude-ramps";
 
@@ -148,8 +151,14 @@ export class HubChallengeCourses {
   readonly village: HubVillage;
   /** Les passants de la ville */
   readonly passers: HubPassers;
+  /** Les petites quêtes (quests/) : leurs objets, le « ! » des habitants */
+  private readonly quests: HubQuests;
   /** Les relais ouverts (leurs zones : progression.ts) */
   openRelays: ReadonlySet<string> = new Set();
+  /** La pose du kart telle qu'elle est dessinée (hub-kart3d.ts) ; non : pas de modèle */
+  set kartFrame(frame: KartFrame) {
+    this.quests.kartFrame = frame;
+  }
   private frame = 0;
 
   constructor(
@@ -254,6 +263,8 @@ export class HubChallengeCourses {
     // Les habitants du village de départ (le crieur, la garagiste, les promeneurs…)
     this.village = new HubVillage(this.root, this.material, heightAt, loaded);
     this.passers = new HubPassers(this.root, this.material, heightAt, loaded);
+    // Les petites quêtes : leurs objets, le « ! » des habitants
+    this.quests = new HubQuests(this.root, this.material, heightAt, loaded);
     this.arrow = this.single((b) => arrow(b), this.material);
     this.ghost = this.single((b) => ghostKart(b), this.ghostMaterial);
     for (const course of this.courses) {
@@ -364,14 +375,15 @@ export class HubChallengeCourses {
     now: number,
     kartX: number,
     kartY: number,
-    marks: ChallengeMarks | null
+    marks: ChallengeMarks | null,
+    quests: QuestMarks | null = null
   ) {
     const check = this.frame++ % 30 === 0;
     for (const course of this.courses) {
       const near =
         (!course.running &&
           Math.hypot(course.x - kartX, course.y - kartY) < SEEN) ||
-        marks?.challenge.id === course.id;
+        (!!marks && courseIdOf(marks.challenge) === course.id);
       if (near && !course.draped && check && this.loaded(...course.probe)) {
         this.refresh(course, true);
       }
@@ -384,6 +396,7 @@ export class HubChallengeCourses {
     this.school.update(now, kartX, kartY, marks?.theme?.exam ?? null);
     this.village.update(now, kartX, kartY);
     this.passers.update(now, kartX, kartY);
+    this.quests.update(now, kartX, kartY, quests);
     const arrow = this.arrow;
     if (arrow) {
       // (un défi thématique : là où aller, au-dessus du sol ou de l'anneau)
@@ -428,6 +441,7 @@ export class HubChallengeCourses {
     this.school.dispose();
     this.village.dispose();
     this.passers.dispose();
+    this.quests.dispose();
     this.root.removeFromParent();
     for (const course of this.courses) {
       course.mesh?.geometry.dispose();

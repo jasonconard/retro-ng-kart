@@ -78,6 +78,56 @@ export const PARTS_EN: Record<string, { name: string; description: string }> = {
   slicks: { name: "Slick", description: "Fast on dry ground" },
   rain: { name: "Rain", description: "Grip on wet ground" },
   offroad: { name: "Off-road", description: "At ease off the track" },
+  // (à la boutique)
+  "wind-up-key": {
+    name: "Wind-up key",
+    description: "Three turns and off it goes, a little slower at the top",
+  },
+  "travel-trunk": {
+    name: "Travel trunk",
+    description: "Fully loaded: hard to push around, but it slides more",
+  },
+  horseshoe: {
+    name: "Horseshoe",
+    description: "Luck up front, and a bit of iron to drag along",
+  },
+  "white-walls": {
+    name: "White walls",
+    description: "Boulevard elegance: supple, and in no hurry",
+  },
+  "solid-discs": {
+    name: "Solid discs",
+    description: "Not a single hole: they fly, once they get going",
+  },
+  "wire-wheels": {
+    name: "Wire wheels",
+    description: "Tall and thin: quick to steer, quicker to let go",
+  },
+  // (chez les marchands de zone)
+  "taxi-antenna": {
+    name: "Taxi aerial",
+    description: "Honking yellow. The boxes take you for a fare",
+  },
+  "frosted-wing": {
+    name: "Frosted wing",
+    description: "Holds the drift, and the cold",
+  },
+  "molten-bumper": {
+    name: "Molten bumper",
+    description: "Shoves the others. Do not touch: fresh from the forge",
+  },
+  "copper-wing": {
+    name: "Copper wing",
+    description: "Polished by the sand, daily, free of charge",
+  },
+  "rusty-exhaust": {
+    name: "Rusty exhaust",
+    description: "It coughs, it splutters, it picks up faster",
+  },
+  "buoy-bumper": {
+    name: "Buoy bumper",
+    description: "Shoves the others, and floats if you insist",
+  },
 };
 
 /** The vehicle's effects, by id */
@@ -103,31 +153,40 @@ export const TALENTS_EN: Record<string, { name: string; description: string }> =
     loki: { name: "Viking heart", description: "Takes hits better." },
     tooney: {
       name: "Toon bounce",
-      description: "Gets going faster after falling in the water.",
+      description: "Gets going faster after a fall, in the water or the void.",
     },
     "hat-trick": {
       name: "Sleight of hand",
-      description: "Keeps a spare item in his hat.",
+      description: "A used item sometimes stays in hand.",
     },
     "turbo-tina": {
       name: "Cannon start",
-      description: "Better start on the green light.",
+      description: "A little turbo at the start, longer ones for a good start.",
     },
     "captain-bolt": {
       name: "Lightning rod",
-      description: "Unharmed by lightning.",
+      description: "Unharmed by the Lightning Strike's bolts.",
     },
     "nonna-nitro": {
       name: "Secret recipe",
-      description: "Healing items last longer.",
+      description: "Her shield protects her longer.",
     },
-    "rex-rumble": { name: "Roar", description: "Pushes light karts aside." },
-    "ninja-drift": { name: "Shadow", description: "Faster mini-turbos." },
+    "rex-rumble": {
+      name: "Roar",
+      description: "Pushes lighter karts aside harder.",
+    },
+    "ninja-drift": {
+      name: "Shadow",
+      description: "Mini-turbos charge faster.",
+    },
     "chef-pepper": {
       name: "Chili",
-      description: "Longer boost after an item.",
+      description: "Boosts from items last longer.",
     },
-    "luna-star": { name: "Shooting star", description: "Faster at night." },
+    "luna-star": {
+      name: "Shooting star",
+      description: "Faster at night, and wherever the sun can't reach.",
+    },
     "punk-fox": {
       name: "Riff",
       description: "Recovers faster after a spin.",

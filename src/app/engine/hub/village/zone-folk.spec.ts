@@ -1,18 +1,13 @@
 import { CARNET_PLACES, CARNET_REGIONS } from "../carnet/carnet-catalog";
 import { CHALLENGES } from "../challenges/challenge-catalog";
-import { COURSES } from "../challenges/challenge-courses";
 import {
   CourseGround,
   closedRaceBoxes,
   featureBoxes,
 } from "../challenges/course-ground";
 import { gradeAt } from "../challenges/course-planner";
-import { ROUTE_COURSES } from "../challenges/route-courses";
-import {
-  THEME_COURSES,
-  ThemeCourse,
-  allThemes,
-} from "../challenges/theme-courses";
+import { drivenPoints } from "../challenges/testing/driven-points";
+import { THEME_COURSES, allThemes } from "../challenges/theme-courses";
 import { zoneBiomes } from "../challenges/zone-biomes";
 import { decodeBossArenas } from "../boss/boss-catalog";
 import { Island } from "../island";
@@ -21,6 +16,7 @@ import { GARAGE_KEEPER, VILLAGE_FOLK } from "./village-folk";
 import { ISLAND_FOLK } from "./hub-village";
 import { Compass, FIELD_GARAGES, ZONE_FOLK } from "./zone-folk";
 
+import { SITE_RANGE, launchSpots } from "../challenges/challenge-starts";
 const DIR = "src/assets/hub/island1/";
 let fs: { readFileSync(path: string, encoding?: string): string | Uint8Array };
 const json = <T>(name: string) =>
@@ -53,29 +49,6 @@ const WEATHER_WORDS: Record<string, RegExp> = {
   sunny: /soleil/,
 };
 
-/** Les points de chaque parcours de défi (là où l'on roule) */
-function coursePoints(): Point[] {
-  const themes = (theme: ThemeCourse): Point[] => [
-    ...(theme.route?.path ?? []),
-    ...(theme.route?.gates ?? []).map((g): Point => [g.x, g.y]),
-    ...(theme.pads ?? []).map((p): Point => [p.x, p.y]),
-    ...(theme.items ?? []).map((p): Point => [p.x, p.y]),
-    ...(theme.ramps ?? []).flatMap((r): Point[] => [
-      [r.a[0], r.a[1]],
-      [r.b[0], r.b[1]],
-    ]),
-  ];
-  return [
-    ...allThemes().flatMap(themes),
-    ...ROUTE_COURSES.flatMap((route) => route.path as readonly Point[]),
-    ...Object.values(COURSES).flatMap((zone): Point[] => [
-      ...(zone?.trial?.path ?? []),
-      ...(zone?.drift?.gates ?? []).map((g): Point => [g.x, g.y]),
-      ...(zone?.jump?.targets ?? []).map((t): Point => [t.x, t.y]),
-    ]),
-  ];
-}
-
 describe("les habitants des zones", () => {
   beforeAll(async () => {
     fs = (await import(/* @vite-ignore */ "node:fs" as string)) as typeof fs;
@@ -90,6 +63,11 @@ describe("les habitants des zones", () => {
       // (Vieux Brumaire aux collines sakura, Père Marée dans le sud)
       const elsewhere = ["sakura", "sud"].includes(region.id);
       expect(hints.length, region.id).toBe(elsewhere ? 0 : 1);
+      // (là, un donneur de quêtes à la place)
+      const quests = ZONE_FOLK.filter(
+        (f) => f.zone === region.id && f.role === "quete"
+      );
+      expect(quests.length, region.id).toBe(elsewhere ? 1 : 0);
     }
   });
 
@@ -108,7 +86,7 @@ describe("les habitants des zones", () => {
     }
   });
 
-  it("ne vend rien de nouveau : les garages ouvrent la boutique de Clémence", () => {
+  it("les garages ouvrent la boutique de Clémence", () => {
     const shops = ZONE_FOLK.filter((f) => f.role === "commerce");
     expect(shops.map((f) => f.id)).toEqual([...FIELD_GARAGES]);
     expect(VILLAGE_FOLK.some((f) => f.id === GARAGE_KEEPER)).toBe(true);
@@ -206,8 +184,8 @@ describe("les habitants des zones", () => {
         (s) => [s.x, s.y, 90] as const
       ),
     });
-    const driven = coursePoints();
-    const starts = CHALLENGES.flatMap((c) => (c.start ? [c.start] : []));
+    const driven = drivenPoints();
+    const starts = launchSpots(CHALLENGES, island.info.sites);
     for (const folk of ZONE_FOLK) {
       const { x, y } = folk;
       expect(zoneBiomes(folk.zone), folk.id).toContain(
@@ -240,6 +218,13 @@ describe("les habitants des zones", () => {
         near(starts.map((s): Point => [s.x, s.y])),
         `${folk.id} : près d'un départ`
       ).toBeGreaterThan(200);
+      // (l'entrée d'une course ou d'une arène, dans ses 420 px, passe devant lui : sa carte
+      // de quête, sa boutique ne s'afficheraient jamais)
+      const entrances = island.info.sites.filter((s) => s.kind !== "place");
+      expect(
+        near(entrances.map((s): Point => [s.x, s.y])),
+        `${folk.id} : à une entrée`
+      ).toBeGreaterThan(SITE_RANGE + 80);
       const others: Point[] = [
         ...ISLAND_FOLK.filter((f) => f !== folk),
         ...allThemes().map((t) => t.npc),

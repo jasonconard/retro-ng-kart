@@ -11,6 +11,7 @@ import {
   ROLL_TIME,
 } from "../../engine/models/power";
 import { KeyCapComponent } from "../pad-key/pad-key.component";
+import { TranslatePipe } from "../i18n/i18n.service";
 
 /** Icons the roulette shows before the one drawn */
 export const REEL_STEPS = 16;
@@ -48,7 +49,7 @@ export function reelStrip(
   selector: "app-power-slot",
   templateUrl: "./power-slot.component.html",
   styleUrls: ["./power-slot.component.scss"],
-  imports: [KeyCapComponent],
+  imports: [KeyCapComponent, TranslatePipe],
   host: { "[class.full]": "!!info()" },
 })
 export class PowerSlotComponent {
@@ -61,6 +62,8 @@ export class PowerSlotComponent {
   readonly rolling = input(false);
   /** The roulette's length (ms): the engine's */
   readonly rollTime = input(ROLL_TIME);
+  /** Hat Trick's talent: the objects kept in its hand so far (one more: told a moment) */
+  readonly kept = input(0);
   /** The key's hint by the name (not on a touch screen: its own button) */
   readonly keyHint = input(true);
 

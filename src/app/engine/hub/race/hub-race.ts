@@ -37,6 +37,7 @@ import {
   topSpeed,
 } from "../../race/kart-items";
 import { railStep } from "../../race/rail";
+import { splashBoost, stepTalents } from "../../race/talents";
 import { stretchAis } from "../../ai/top-class";
 import { MissedCheckpoints } from "../../race/missed-checkpoint";
 import { slipstreamGauge, updateSlipstream } from "../../race/slipstream";
@@ -234,6 +235,8 @@ export interface HubRaceHost {
    * there: traps.ts aiActions); none: as they are
    */
   aiActions?(racer: Racer, actions: Actions): Actions;
+  /** Luna Star's talent: is it night, or a place without sun, where the kart is */
+  starlit?(racer: Racer): boolean;
   /** A kart taken by the magnet (its view), a kart fallen in the water */
   carried?(racer: Racer, now: number, why: HubRaceNotice): void;
   splashed?(racer: Racer, now: number): void;
@@ -330,6 +333,8 @@ interface Carry extends CarryPath {
   rotationTo: number;
   /** Where the kart is put down (the line's point) */
   target: RespawnPoint;
+  /** After a fall (the water, the void), not merely off the road */
+  fallen: boolean;
 }
 
 export class HubRace {
@@ -659,6 +664,7 @@ export class HubRace {
     if (this.rules.countdown) {
       this.giveStarts(now);
     }
+    this.stepTalents(this.racers);
     for (const racer of this.racers) {
       // (driven elsewhere: its state is the network's)
       if (this.remotes.has(racer)) {
@@ -713,6 +719,26 @@ export class HubRace {
     this.countLaps(now);
     if (this.ticks % STANDINGS_TICKS === 0) {
       this.updateRanking();
+    }
+  }
+
+  /**
+   * The pace the pilots' talents give each kart (race/talents.ts: Luna Star's stars,
+   * Dark Bald's shade), the same on every side online: read from the drivers alone
+   */
+  protected stepTalents(racers: readonly Racer[]) {
+    stepTalents(racers, this.starlit, this.offLevel);
+  }
+
+  private readonly starlit = (racer: Racer) =>
+    this.host.starlit?.(racer) ?? false;
+  private readonly offLevel = (a: Racer, b: Racer) => this.apart(a, b);
+
+  /** Back on the road after a fall: Tooney's spring (race/talents.ts) */
+  private splash(racer: Racer) {
+    const spring = splashBoost(racer);
+    if (spring) {
+      this.host.setBonus?.(racer, spring.boost, spring.time);
     }
   }
 
@@ -1188,6 +1214,7 @@ export class HubRace {
     if (t >= RACE_RESPAWN_DELAY) {
       racer.fallStart = -1;
       racer.respawned = false;
+      this.splash(racer);
     }
   }
 
@@ -1407,6 +1434,7 @@ export class HubRace {
       rotationFrom: racer.rotation,
       rotationTo: target.rotation,
       target,
+      fallen: why === "water" || why === "fall",
     });
     racer.speed = 0;
     racer.accelerationLevel = 0;
@@ -1427,6 +1455,9 @@ export class HubRace {
     if (t >= CARRY_RELEASE) {
       this.carries.delete(racer);
       this.respawn(racer, carry.target);
+      if (carry.fallen) {
+        this.splash(racer);
+      }
       return;
     }
     const pose = carryPose(carry, t);

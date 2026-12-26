@@ -458,6 +458,7 @@ export class HubBossFight extends HubRace {
     if (now < this.startTime) {
       return;
     }
+    this.stepTalents(this.racers);
     if (this.carries.has(player)) {
       this.updateCarry(player, now);
     } else if (player.fallStart >= 0) {

@@ -165,6 +165,22 @@
         </div>
       </section>
 
+      @if (quests(); as list) {
+        <section class="part treasure quests">
+          <h3 class="part-title">
+            <app-icon name="scroll-text" />{{ "quest.list" | t }}
+            <b>{{ list.done }} / {{ list.rows.length }}</b>
+            <i></i>
+            <small>{{ "quest.list.where" | t }}</small>
+          </h3>
+          @for (row of list.rows; track row.id) {
+            <p class="note" [class.done]="row.done">
+              <b>{{ row.name }}</b> · {{ row.state }}
+            </p>
+          }
+        </section>
+      }
+
       @if (treasure(); as gem) {
         <section class="part treasure">
           <h3 class="part-title">

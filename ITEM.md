@@ -68,7 +68,7 @@ Visées : **aucune** (part dès l'appui), **ligne** (tir droit), **cloche** (lan
 
 ### Bouclier électrique — `shield`
 - Pilote : Captain Bolt (`captain-bolt`) · icône `shield.png` · genre défense · 1 utilisation.
-- Effet : 10 s de protection : il encaisse **un** coup (objet, impact lourd, onde de choc, poussée de la boule elek, potion) puis disparaît ; un kart qui touche le porteur fait un tête-à-queue (1 100 ms) et le bouclier disparaît.
+- Effet : 10 s de protection (13 s pour Nonna Nitro, son talent) : il encaisse **un** coup (objet, impact lourd, onde de choc, poussée de la boule elek, potion) puis disparaît ; un kart qui touche le porteur fait un tête-à-queue (1 100 ms) et le bouclier disparaît.
 - Visée : aucune. Destructible (un coup le casse). Pas tenu.
 - IA : l'active dès qu'elle peut.
 

@@ -221,6 +221,7 @@
         "
         [uses]="race.powerUses"
         [rolling]="race.powerRolling"
+        [kept]="hub.powerKept()"
         [keyHint]="!isTouchScreen"
       />
     }
@@ -579,6 +580,11 @@
 
   @if (!hub.raceHud() && !hub.loading()) {
     <app-challenge-hud
+      [touch]="showTouch()"
+      [pad]="padActive()"
+      [quiet]="!!entrance() || pauseOpen() || !!arenaChoice() || !!raceChoice()"
+    />
+    <app-quest-hud
       [touch]="showTouch()"
       [pad]="padActive()"
       [quiet]="!!entrance() || pauseOpen() || !!arenaChoice() || !!raceChoice()"

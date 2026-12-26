@@ -22,6 +22,8 @@ import {
 } from "./theme-courses";
 import { THEME_TABLE, ThemeEntry, ThemeHazard, ThemeLoot } from "./theme-table";
 import { RoutePath, ThemeState } from "./theme-rules";
+import type { Challenge } from "./challenge-catalog";
+import { courseIdOf } from "./rematch";
 
 /**
  * Les défis THÉMATIQUES dessinés sur l'île (theme-courses.ts), avec le matériau des
@@ -617,11 +619,14 @@ export class HubThemeCourses {
     now: number,
     kartX: number,
     kartY: number,
-    marks: { challenge: { id: string }; theme: ThemeState | null } | null,
+    marks: {
+      challenge: Pick<Challenge, "id" | "theme">;
+      theme: ThemeState | null;
+    } | null,
     openRelays: ReadonlySet<string>
   ) {
     const check = this.frame++ % 20 === 0;
-    const running = marks?.theme ? marks.challenge.id : null;
+    const running = marks?.theme ? courseIdOf(marks.challenge) : null;
     const show = (placed: Placed, on: boolean) => {
       const near = on && Math.hypot(placed.x - kartX, placed.y - kartY) < SEEN;
       if (near && !placed.placed && check && this.loaded(placed.x, placed.y)) {

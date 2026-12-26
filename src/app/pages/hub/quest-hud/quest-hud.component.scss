@@ -1,0 +1,47 @@
+@use "../../../../styles/rr" as *;
+
+// (les quêtes : dorées, les défis violets)
+.eyebrow {
+  color: $rr-gold;
+}
+
+.prompt {
+  border-color: rgba(255, 207, 58, 0.75);
+  box-shadow: 0 0 18px rgba(255, 207, 58, 0.28);
+
+  small {
+    color: $rr-text-2;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+}
+
+.tracked {
+  border-color: rgba(255, 207, 58, 0.6);
+}
+
+// (une réplique : plus grande, sur deux lignes s'il le faut)
+.tracked.remark {
+  max-width: 300px;
+  border-color: $rr-gold;
+  border-radius: 18px;
+
+  small {
+    color: #fff;
+    font-size: 13px;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+}
+
+.mark {
+  width: 22px;
+  color: $rr-gold;
+  font-size: 20px;
+  text-align: center;
+}
+
+:host(.under) .tracked {
+  margin-top: 54px;
+}

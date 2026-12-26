@@ -6,7 +6,8 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { HubService, SITE_RANGE } from "../hub.service";
+import { HubService } from "../hub.service";
+import { movedStarts } from "./challenge-starts";
 import { CarnetService } from "../carnet/carnet.service";
 import { NoticeService } from "../notices/notice.service";
 import { CoinGain, addGain } from "../notices/coin-gain";
@@ -26,7 +27,15 @@ import { SettingsService } from "../../../shared/services/settings.service";
 import { HubClockService } from "../hub-clock.service";
 import { I18nService, TextKey } from "../../../shared/i18n/i18n.service";
 import { ThemeRules, ThemeState, ThemeText } from "./theme-rules";
+import {
+  REMATCHES,
+  championPaint,
+  courseIdOf,
+  isRematch,
+  rematchIn,
+} from "./rematch";
 import { closedReason, themeRules } from "./theme-run";
+import { StyleRewardsService } from "../../../menu/style-rewards.service";
 import {
   EXAM_CHALLENGES,
   WEAPON_NAMES,
@@ -59,24 +68,20 @@ import {
 export const CHALLENGES_STORAGE_KEY = "retro-ng-kart.challenges.v1";
 
 /**
- * Every challenge the save knows: the zones' (CHALLENGES) and the weapons' school's
- * exams (étape 3: school/exam-specs.ts, their medals kept here as the others')
+ * Every challenge the save knows: the zones' (CHALLENGES), the weapons' school's
+ * exams (étape 3: school/exam-specs.ts, their medals kept here as the others') and the
+ * champions' rematches (rematch.ts)
  */
 export const ALL_CHALLENGES: readonly Challenge[] = [
   ...CHALLENGES,
   ...EXAM_CHALLENGES,
+  ...REMATCHES,
 ];
 /** An exam's start (its weapon's pad on the range): the kart this close to it (px) */
 export const EXAM_RADIUS = 20;
 
 /** A challenge's start: the kart within this distance of it (map px) */
 export const START_RADIUS = 130;
-/**
- * A start this close to a race's, an arena's or the village's entrance (map px) moved
- * away from it this far: Enter there is the entrance's
- */
-export const SITE_CLEAR = SITE_RANGE + 60;
-const SITE_SHIFT = SITE_RANGE + 160;
 /** The countdown before a run (s) */
 const COUNTDOWN = 3;
 /** A time trial given up past its bronze time this many times */
@@ -355,8 +360,11 @@ export class ChallengeService {
   /** Gold, silver, bronze medals won */
   readonly medalCounts = computed(() => {
     const counts = [0, 0, 0, 0];
-    for (const medal of Object.values(this.medals())) {
-      counts[medal]++;
+    for (const [id, medal] of Object.entries(this.medals())) {
+      // (une revanche se gagne ou se perd : pas une médaille de plus)
+      if (!isRematch({ id })) {
+        counts[medal]++;
+      }
     }
     return { gold: counts[3], silver: counts[2], bronze: counts[1] };
   });
@@ -367,6 +375,7 @@ export class ChallengeService {
   readonly total = CHALLENGES.length;
 
   private readonly school = inject(WeaponSchoolService);
+  private readonly style = inject(StyleRewardsService);
   /**
    * The weapons' permits (étape 3): those given elsewhere (the prelude), then each
    * exam won with a bronze, in order (school/weapon-school.ts)
@@ -375,7 +384,7 @@ export class ChallengeService {
     permitLevels(this.medals(), this.school.grants())
   );
   /** The starts where the kart really goes (moved off the entrances, taken there) */
-  private readonly starts = new Map<string, { x: number; y: number }>();
+  private starts = new Map<string, { x: number; y: number }>();
   private startsReady = false;
   private frame = 0;
   private last = 0;
@@ -445,6 +454,19 @@ export class ChallengeService {
       const challenge = duels.find((c) => c.region === zone);
       if (!challenge) {
         return duels.map((c) => `${c.region} : ${c.name}`).join("\n");
+      }
+      if (await this.travel(challenge)) {
+        this.begin(challenge);
+        return `${challenge.name} (${challenge.id})`;
+      }
+      return "Pas possible ici (une course en cours ?)";
+    });
+    // (`hubDebug.revanche()` les liste, `hubDebug.revanche("desert")` la lance, même
+    // sans avoir gagné le duel)
+    addHubDebug("revanche", async (zone?: string) => {
+      const challenge = REMATCHES.find((c) => c.region === zone);
+      if (!challenge) {
+        return REMATCHES.map((c) => `${c.region} : ${c.name}`).join("\n");
       }
       if (await this.travel(challenge)) {
         this.begin(challenge);
@@ -546,12 +568,23 @@ export class ChallengeService {
     });
   }
 
-  /** Les répliques d'un champion une fois son duel gagné (l'argent), null : les siennes */
+  /**
+   * Les répliques d'un champion une fois son duel gagné (l'argent) : il propose sa
+   * revanche ; sa revanche gagnée aussi, il s'incline. null : les siennes
+   */
   private beatenLines(id: string): readonly string[] | null {
     const duel = CHALLENGES.find((c) => c.id === id && c.kind === "duel");
-    return duel && (this.medals()[id] ?? 0) >= 2
-      ? (duel.theme?.entry.giver.beaten ?? null)
-      : null;
+    const giver = duel?.theme?.entry.giver;
+    if (!duel || !giver || (this.medals()[id] ?? 0) < 2) {
+      return null;
+    }
+    const english = this.i18n.language() === "en";
+    const beaten = (english ? giver.beatenEn : null) ?? giver.beaten ?? [];
+    if (this.medals()[`rematch-${duel.region}`] !== 3) {
+      return [this.i18n.t("th.rematch.ask"), ...beaten];
+    }
+    const crowned = english ? giver.crownedEn : giver.crowned;
+    return crowned ? [crowned, ...beaten] : beaten;
   }
 
   private static loadGhosts(): Record<string, unknown> {
@@ -671,35 +704,16 @@ export class ChallengeService {
 
   /** Where a challenge starts on this island (null: the notebook's) */
   startOf(challenge: Challenge): { x: number; y: number } | null {
-    return this.starts.get(challenge.id) ?? challenge.start;
+    return this.starts.get(courseIdOf(challenge)) ?? challenge.start;
   }
 
-  /** The starts moved off the entrances, once the island is known */
+  /** The starts moved off the entrances, once the island is known (challenge-starts.ts) */
   private placeStarts() {
     const sites = this.hub.islandInfo()?.sites;
     if (!sites) {
       return;
     }
-    for (const challenge of CHALLENGES) {
-      const start = challenge.start;
-      if (!start) {
-        continue;
-      }
-      const site = sites.find(
-        (s) =>
-          s.kind !== "place" &&
-          Math.hypot(s.x - start.x, s.y - start.y) < SITE_CLEAR
-      );
-      if (site) {
-        const dx = start.x - site.x;
-        const dy = start.y - site.y;
-        const length = Math.hypot(dx, dy) || 1;
-        this.starts.set(challenge.id, {
-          x: site.x + ((dx || length) / length) * SITE_SHIFT,
-          y: site.y + (dy / length) * SITE_SHIFT,
-        });
-      }
-    }
+    this.starts = movedStarts(CHALLENGES, sites);
     this.startsReady = true;
     this.markStarts(this.medals());
   }
@@ -715,6 +729,55 @@ export class ChallengeService {
           : [];
       })
     );
+  }
+
+  // ---- Les deux boutons (un duel, sa revanche) ----
+
+  /**
+   * Ce que propose le départ où est le kart : le défi, puis ce que fait le second
+   * bouton — un champion battu : sa revanche d'abord, son duel en second ; un duel :
+   * « Plus tard » (`second` null, `later`) ; les autres : un seul bouton
+   */
+  readonly offer = computed(() => {
+    const near = this.nearby();
+    if (!near) {
+      return null;
+    }
+    const rematch =
+      near.kind === "duel" && this.medals()[near.id] >= 2
+        ? rematchIn(near.region)
+        : null;
+    return {
+      first: rematch ?? near,
+      second: rematch ? near : null,
+      later: near.kind === "duel" && !rematch,
+    };
+  });
+
+  /** Le départ remis à plus tard : plus proposé tant que le kart n'en est pas parti */
+  private putOff: string | null = null;
+
+  /** Le premier bouton : le défi proposé, lancé */
+  accept() {
+    const offer = this.offer();
+    if (offer) {
+      this.begin(offer.first);
+    }
+  }
+
+  /** Le second bouton : le duel d'origine, ou « Plus tard » ; false : il n'y en a pas */
+  other(): boolean {
+    const offer = this.offer();
+    if (offer?.second) {
+      this.begin(offer.second);
+      return true;
+    }
+    if (offer?.later) {
+      this.putOff = offer.first.id;
+      this.nearby.set(null);
+      return true;
+    }
+    return false;
   }
 
   // ---- A run ----
@@ -964,7 +1027,7 @@ export class ChallengeService {
       );
       // (a few times a second: the start the kart is on)
       if (++this.ticks % 6 === 0) {
-        this.nearby.set(
+        const near =
           away || this.result()
             ? null
             : ([...CHALLENGES, ...this.extras()].find((c) => {
@@ -973,8 +1036,11 @@ export class ChallengeService {
                   !!start &&
                   Math.hypot(kart.x - start.x, kart.y - start.y) < START_RADIUS
                 );
-              }) ?? this.padNear(kart.x, kart.y))
-        );
+              }) ?? this.padNear(kart.x, kart.y));
+        if (near?.id !== this.putOff) {
+          this.putOff = null;
+        }
+        this.nearby.set(this.putOff ? null : near);
       }
       return;
     }
@@ -1385,6 +1451,16 @@ export class ChallengeService {
         })
       );
     }
+    // (la revanche gagnée la première fois : les couleurs du champion)
+    if (
+      isRematch(challenge) &&
+      medal === 3 &&
+      this.style.award(championPaint(challenge.region)) &&
+      detail &&
+      "lines" in detail
+    ) {
+      detail.lines.push(this.i18n.t("th.rematch.paint"));
+    }
     const coins =
       medal > medalBefore ? MEDAL_COINS[medal] - MEDAL_COINS[medalBefore] : 0;
     if (record || coins > 0) {
@@ -1417,16 +1493,19 @@ export class ChallengeService {
       next: won < 3 ? { medal: won + 1, goal: challenge.medals[won] } : null,
       detail,
     });
+    if (medal > medalBefore) {
+      this.hub.challengeWon();
+    }
   }
 
   /**
    * A success won elsewhere (a boss beaten the first time: boss.service.ts): its coins
-   * added, its card in the pile
+   * added, its card in the pile (`eyebrow`: what it is, « Quête réussie »)
    */
-  award(name: string, coins: number) {
+  award(name: string, coins: number, eyebrow?: string) {
     const save = this.save();
     this.save.set({ ...save, coins: save.coins + coins });
-    this.toast(name, coins);
+    this.toast(name, coins, eyebrow);
   }
 
   /** Coins won elsewhere (a race's place: the scores show them): added to the purse */
@@ -1437,12 +1516,14 @@ export class ChallengeService {
   }
 
   /** A notebook's medal won: its success in the pile, its coins counted up */
-  private toast(name: string, coins: number) {
+  private toast(name: string, coins: number, eyebrow?: string) {
     this.notices.push({
       kind: "success",
-      eyebrow: this.i18n.t("hud.ch.successEyebrow"),
+      eyebrow: eyebrow ?? this.i18n.t("hud.ch.successEyebrow"),
       name,
-      waiting: this.i18n.t("hud.ch.successWaiting", { name }),
+      waiting: eyebrow
+        ? `${eyebrow} : ${name}`
+        : this.i18n.t("hud.ch.successWaiting", { name }),
       gain: coins,
     });
     this.coinGain.set(
