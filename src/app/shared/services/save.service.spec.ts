@@ -28,6 +28,8 @@ import { LavaFindService } from "../../engine/hub/progression/lava-find.service"
 import { GhostFindService } from "../../engine/hub/progression/ghost-find.service";
 import { CLIMB_WALLS } from "../../engine/hub/progression/climb-places";
 import { DeepService } from "../../engine/hub/deep/deep.service";
+import { ArchipelService } from "../../engine/hub/archipel/archipel.service";
+import { StyleRewardsService } from "../../menu/style-rewards.service";
 import { TreasureService } from "../../engine/hub/treasures/treasure.service";
 
 describe("SaveService (Options › Données)", () => {
@@ -39,7 +41,12 @@ describe("SaveService (Options › Données)", () => {
   beforeEach(() => {
     localStorage.clear();
     hub = new Proxy(
-      { kart: () => kart, teleport: vi.fn(async () => null) },
+      // (`archipel` : null tant que l'île n'est pas chargée, comme dans le jeu)
+      {
+        kart: () => kart,
+        teleport: vi.fn(async () => null),
+        archipel: null,
+      },
       {
         get: (target: Record<string | symbol, unknown>, key) =>
           key in target ? target[key] : (target[key] = vi.fn()),
@@ -276,6 +283,24 @@ describe("SaveService (Options › Données)", () => {
     ).toBe(0);
     saves.reset("all");
     expect(deep.found().zones).toEqual([]);
+  });
+
+  it("garde les îles de l'archipel et les récompenses de style dans le fichier", () => {
+    const archipel = TestBed.inject(ArchipelService);
+    const style = TestBed.inject(StyleRewardsService);
+    archipel.rename("Mon atoll");
+    style.award("champion-ville");
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    saves.reset("all");
+    expect(archipel.plots()[0].name).not.toBe("Mon atoll");
+    expect(style.won()).toEqual([]);
+    expect(saves.importData(file)).toBe(true);
+    expect(archipel.plots()[0].name).toBe("Mon atoll");
+    expect(style.won()).toEqual(["champion-ville"]);
+    // (un fichier d'avant l'archipel : les îles restent)
+    delete file.archipel;
+    saves.importData(file);
+    expect(archipel.plots()[0].name).toBe("Mon atoll");
   });
 
   it("un fichier d'avant la boutique et le fond : ses pièces, donc ni achats ni coffres", () => {

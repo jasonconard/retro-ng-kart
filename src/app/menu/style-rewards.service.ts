@@ -9,7 +9,9 @@ export const STYLE_REWARDS_STORAGE_KEY = "retro-ng-kart.style-rewards.v1";
  */
 @Injectable({ providedIn: "root" })
 export class StyleRewardsService {
-  private readonly saved = signal<readonly string[]>(StyleRewardsService.load());
+  private readonly saved = signal<readonly string[]>(
+    StyleRewardsService.load()
+  );
 
   readonly won = this.saved.asReadonly();
 

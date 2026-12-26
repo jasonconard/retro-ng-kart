@@ -10,6 +10,7 @@ import { ProgressionService } from "../../engine/hub/progression/progression.ser
 import { AbilityService } from "../../engine/hub/progression/ability.service";
 import { IsletService } from "../../engine/hub/islets/islet.service";
 import { StyleRewardsService } from "../../menu/style-rewards.service";
+import { ArchipelService } from "../../engine/hub/archipel/archipel.service";
 import { DeepService } from "../../engine/hub/deep/deep.service";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
 import { TinyService } from "../../engine/hub/tiny/tiny.service";
@@ -60,6 +61,7 @@ export class SaveService {
   private readonly school = inject(WeaponSchoolService);
   private readonly bosses = inject(BossService);
   private readonly prelude = inject(PreludeService);
+  private readonly archipel = inject(ArchipelService);
 
   /** The save as its file has it */
   snapshot() {
@@ -77,6 +79,8 @@ export class SaveService {
       bosses: this.bosses.snapshot(),
       // (the prelude: where the player is in it, its permit)
       prelude: this.prelude.snapshot(),
+      // (l'archipel : ses îles et tout ce qu'on y a construit)
+      archipel: this.archipel.snapshot(),
       // (étape 2 des défis : les échanges de sceaux, les capacités gagnées)
       progression: this.progression.snapshot(),
       abilities: this.abilities.owned(),
@@ -188,6 +192,7 @@ export class SaveService {
         this.school.import(save["school"]);
       }
       this.prelude.import(save["prelude"]);
+      this.archipel.import(save["archipel"]);
       if (save["settings"]) {
         this.settings.import(save["settings"]);
       }
@@ -228,6 +233,7 @@ export class SaveService {
       this.bosses.reset();
       // (a new game: the prelude again, the kart in its basin)
       this.prelude.reset();
+      this.archipel.reset();
     }
   }
 }

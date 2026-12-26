@@ -945,6 +945,42 @@ export class ArchipelService {
     }
   }
 
+  // ---- Le fichier de sauvegarde (Options › Données) ----
+
+  /** Ses îles telles qu'elles s'écrivent (chez un ami : les siennes, pas celles qu'on voit) */
+  snapshot(): unknown {
+    return JSON.parse(writeArchipel(this.home?.plots ?? this.plots()));
+  }
+
+  /**
+   * Les îles du fichier à la place des siennes, copiées à part avant. Un fichier d'avant
+   * l'archipel, ou qu'on ne sait pas lire : les siennes restent, rien n'est effacé
+   */
+  import(data: unknown) {
+    if (data === undefined || data === null) {
+      return;
+    }
+    const { plots, known } = readArchipel(JSON.stringify(data), (at) =>
+      this.nameAt(at)
+    );
+    if (known) {
+      this.exchange(plots);
+    }
+  }
+
+  /** Une nouvelle partie : une seule île, nue ; les anciennes copiées à part */
+  reset() {
+    this.exchange([newPlot(this.nameAt(0))]);
+  }
+
+  private exchange(plots: readonly PlotSave[]) {
+    this.leave();
+    this.close();
+    this.replace(plots, 0);
+    this.unread = true;
+    this.save();
+  }
+
   /** Le tracé d'une de ses pistes (son `id`), pour ses temps */
   trackOf(id: string): string {
     const at = PLOTS.findIndex((plot) => plot.id === id);
