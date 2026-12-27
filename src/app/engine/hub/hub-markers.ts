@@ -355,15 +355,22 @@ export class HubMarkers {
     // circuit : OWN_ARCH_SIGN)
     const sign = this.sign(site.name, color, archHalf);
     if (sign) {
-      sign.position.set(0, 0, site.ownArch ? OWN_ARCH_SIGN : ARCH_HEIGHT + 12);
+      sign.position.set(
+        0,
+        0,
+        site.signAt?.[2] ?? (site.ownArch ? OWN_ARCH_SIGN : ARCH_HEIGHT + 12)
+      );
       group.add(sign);
     }
-    const [dx, dy] = road.direction;
+    const [dx, dy] = site.signAt
+      ? [site.signAt[3], site.signAt[4]]
+      : road.direction;
     // (the arch's y along the road, its x across: map y down)
     group.rotation.z = Math.atan2(-dx, -dy);
     // (its exported height: its region may not be loaded yet)
-    group.position.set(site.x, -site.y, site.h);
-    this.holder(site.x, site.y, site.h).add(group);
+    const [x, y] = site.signAt ?? [site.x, site.y];
+    group.position.set(x, -y, site.h);
+    this.holder(x, y, site.h).add(group);
   }
 
   /**

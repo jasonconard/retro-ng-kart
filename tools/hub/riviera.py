@@ -714,8 +714,8 @@ MARKS = (520, 1000, 1470, 1950, 2480, 2950, 3560, 4060, 4480)
 ROWS, BOXES, SPACING = (360, 1180, 2060, 3010, 4150), 4, 12.0
 GRID_FIRST, GRID_STEP, GRID_ASIDE = 14.0, 13.0, 13.0
 DOME = [(3440, 10725), (3700, 10700), (3860, 10640), (3995, 10540), (3995, 10360),
-        (3900, 10230), (3500, 10220), (3080, 10170), (2820, 10190), (2620, 10310),
-        (2510, 10520), (2500, 11600), (2620, 11850), (2800, 11930), (3310, 11890),
+        (3900, 10230), (3500, 10200), (3080, 10140), (2780, 10150), (2540, 10260),
+        (2400, 10500), (2380, 11640), (2560, 11890), (2780, 11960), (3320, 11910),
         (3420, 11620), (3420, 11280), (3330, 10820), (3340, 10740)]
 
 
@@ -853,7 +853,9 @@ def build(base, out):
         *(np.asarray(laid[0]["line"])[:, :2] - START).T)))
     info["decks"] = [d for d in info["decks"] if d["id"] != DECK] + laid
     site = {"id": ID, "name": NAME, "kind": "race", "x": SITE[0], "y": SITE[1], "h": QUAY_Z,
-            "unsigned": True, "ownArch": True}
+            "unsigned": True, "ownArch": True,
+            # (son enseigne sur l'arche de départ, au-dessus de son soleil)
+            "signAt": [3185, 11300, 96, -.14, -.99]}
     info["sites"] = [s for s in info["sites"] if s["id"] != ID] + [site]
     info["halls"] = info.get("halls", [])
     h = layers[0] * .1
