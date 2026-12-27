@@ -7028,3 +7028,30 @@ has them, or running it would lose them.**
 Then `far_terrain.py`, `horizon.py` and `painted_map.py`. The track is one deck, `riviera-circuit`, from the jump's landing to
 its lip (its look: `hub-decks.ts` RIVIERA_STONE); the slab, the palace, the gallery, the stands and the harbour are
 built by the game (`src/app/engine/hub/riviera/`).
+
+## La cité des forges (Vallée des forges)
+
+Dessinée par le jeu (`src/app/engine/hub/forges/`) ; la grande fonderie, puis la cité autour :
+rues pavées, Place du Marteau, cinq ateliers ouverts sur la rue, quais, second pont. Le plan de la
+cité (rues, ateliers, quais, hauteurs) est dans `forge_streets.py` ; `forge_city.py` aplanit le sol
+dessous (la lave et ses berges gardent leur hauteur), écrit ce plan pour le jeu
+(`forges/city.data.ts`, à ne pas retoucher à la main), retire les anciennes forges, leurs creusets et les rails, déplace les salamandres
+qui gênent et pose les nappes de lumière de la nuit. Il repart toujours de `BASE` et réécrit
+toute l'île exportée à partir d'elle : si l'île change ailleurs, avancer `BASE` d'abord.
+Ensuite : `far_terrain.py`, `horizon.py`, `painted_map.py` (ne garder que les tuiles touchées :
+son grain change à chaque passage). Essai en jeu : `hubDebug.lieu("forges", "fonderie")`
+(`nef`, `passerelle`, `fourneau`, `sortie`, `derriere`, `pont`, `pont2`, `place`,
+`quai`, `cloches`, `roues`, `chaudrons`, `armures`, `lanternes`).
+
+`forge_city.py` lance aussi `forge_lava.py` : la lave vivante (`lava.data.ts`), calculée d'après les
+cases de lave de l'île, qui ne changent pas. Sa nappe suit les facettes du sol coupées comme
+`hub-shore.ts` ; son courant va de la source (`SOURCE`) aux deux bassins (`BASINS`) ; ses rives, le
+chemin des croûtes et sa lueur dans `glow.png` en découlent. Si la rivière change de forme, revoir ces
+deux constantes et `BOX`.
+
+`forge_city.py` lance aussi `forge_train.py` : la voie du petit train de minerai (`LINE`, sa boucle ;
+`VIADUCT`, la part portée par le pont de fer à la hauteur `HIGH`), écrite dans `train.data.ts` avec les
+piles, la gare et les machines (`SITES`, dont le tour est dégagé des décors). Le relief ne bouge pas.
+Le jeu dessine le reste : `train.ts` (marche, arrêt en gare, freinage, kart emporté par un wagon plat),
+`train-layout.ts` (voitures, quai, ce qui arrête le kart), `machines.ts` (marteau-pilon, grue, roue à
+godets). `hubDebug.lieu("forges", "gare" | "depart" | "pilon" | "grue" | "godets" | "viaduc")`.

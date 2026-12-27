@@ -54,9 +54,19 @@ export function setLanternGlows(glows: readonly LanternGlow[]) {
  * pas ; null : aucune
  */
 export type RoomSource = (x: number, y: number, z: number) => number;
-let lampRoom: RoomSource | null = null;
-export function setLampRoom(source: RoomSource | null) {
-  lampRoom = source;
+const lampRooms = new Set<RoomSource>();
+export function addLampRoom(source: RoomSource) {
+  lampRooms.add(source);
+}
+export function removeLampRoom(source: RoomSource) {
+  lampRooms.delete(source);
+}
+function roomLight(x: number, y: number, z: number): number {
+  let most = 0;
+  for (const source of lampRooms) {
+    most = Math.max(most, source(x, y, z));
+  }
+  return most;
 }
 /** Sa lumière sur un kart : l'ambiante chaude, la directe (d'en haut) */
 const ROOM_AMBIENT = [1.75, 1.6, 1.36] as const;
@@ -104,7 +114,7 @@ const KART_SHADE = "hubKartShade";
 interface KartShade {
   frame: number;
   value: number;
-  /** La part de la lumière d'une salle (lampRoom) */
+  /** La part de la lumière d'une salle (lampRooms) */
   room: number;
 }
 
@@ -432,7 +442,7 @@ export class HubKartLights {
         ? this.shadeSource(m[12], -m[13], m[14] + KART_MIDDLE)
         : 0;
       state.value += (target - state.value) * KART_SHADE_EASE;
-      state.room = lampRoom ? lampRoom(m[12], -m[13], m[14] + KART_MIDDLE) : 0;
+      state.room = roomLight(m[12], -m[13], m[14] + KART_MIDDLE);
     }
     return state;
   }

@@ -8,6 +8,7 @@ import {
   Vector3,
 } from "three";
 import { HubQuests, QuestMarks } from "./hub-quests";
+import { REAR } from "./quest-burden";
 import { DEFLATES, RIDES, ROPE } from "./quest-ride";
 import type { QuestThing } from "./quest-table";
 
@@ -176,5 +177,38 @@ describe("ce qu'on transporte", () => {
     });
     expect(gone).toBeGreaterThan(40);
     expect(new Set(seen.filter(Boolean)).size).toBe(2);
+  });
+
+  it("l'enclume cabre le kart, saute sur les bosses et retombe en sonnant", () => {
+    // (une route plate, puis un dos d'âne tous les 300 px)
+    const { view, kart, shown, ride } = make();
+    const hits: number[] = [];
+    view.burden.onHit = (force) => hits.push(force);
+    ride("anvil", 2, 0);
+    expect(hits).toHaveLength(0);
+    const rest = main(shown()).position.z;
+    expect(view.burden.rear).toBeCloseTo(REAR, 2);
+    // (lancé sur du plat : les ornières, doucement)
+    ride("anvil", 3, 200);
+    expect(hits.length).toBeGreaterThan(1);
+    const soft = Math.max(...hits);
+    hits.length = 0;
+    // (un vrai saut : elle décolle plus haut que lui, le nez se lève en retombant)
+    let [high, nose] = [0, 0];
+    for (let k = 0; k < 90; k++) {
+      kart.h = GROUND + Math.max(0, 12 * Math.sin((k / 45) * Math.PI));
+      ride("anvil", 1 / 60, 200, (list) => {
+        high = Math.max(high, main(list).position.z - rest - (kart.h - GROUND));
+        nose = Math.max(nose, view.burden.rear);
+      });
+    }
+    expect(high).toBeGreaterThan(1.5);
+    expect(high).toBeLessThan(8);
+    expect(nose).toBeGreaterThan(REAR + 0.03);
+    expect(nose).toBeLessThan(0.55);
+    expect(Math.max(...hits)).toBeGreaterThan(soft);
+    // (rendue : le kart retombe sur ses roues)
+    ride(null, 0.1, 0);
+    expect(view.burden.rear).toBe(0);
   });
 });

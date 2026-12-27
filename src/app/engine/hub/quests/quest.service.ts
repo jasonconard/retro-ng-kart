@@ -4,6 +4,7 @@ import { I18nService } from "../../../shared/i18n/i18n.service";
 import { CARNET_PLACES } from "../carnet/carnet-catalog";
 import { ChallengeService } from "../challenges/challenge.service";
 import { themeNpcs } from "../challenges/hub-theme-courses";
+import { forgeNpcs } from "../forges/forge-folk";
 import { addHubDebug } from "../hub-debug-views";
 import { TALK_FAR } from "../hub-talk";
 import { HubService } from "../hub.service";
@@ -227,6 +228,7 @@ export class QuestService {
     return (
       villageNpcs().find((npc) => npc.id === id) ??
       themeNpcs().find((npc) => npc.id === id) ??
+      forgeNpcs().find((npc) => npc.id === id) ??
       null
     );
   }

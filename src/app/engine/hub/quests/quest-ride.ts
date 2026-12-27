@@ -1,6 +1,7 @@
 import { BufferAttribute, Matrix4, Mesh, Object3D } from "three";
 import { PUFF_MODELS, PuffKind, ROPE_PARTS, ropeModel } from "./quest-models";
 import type { LowPolyBuilder } from "../../world/lowpoly";
+import { Burden } from "./quest-burden";
 import { Sidecar, sidecarArm } from "./quest-sidecar";
 import type { QuestThing } from "./quest-table";
 
@@ -16,6 +17,8 @@ export type RideWay =
   | "kite"
   /** Il roule, accroché au flanc du kart comme la roue d'un side-car (quest-sidecar.ts) */
   | "roll"
+  /** Posé à l'arrière du kart, trop lourd (quest-burden.ts) */
+  | "burden"
   /** Il flotte à côté */
   | "hover"
   /** Il saute à côté */
@@ -42,6 +45,7 @@ export const RIDES: Record<QuestThing, Ride> = {
   hat: { way: "hop" },
   mitten: { way: "hop", sway: 0.45 },
   bucket: { way: "hop", puff: "water" },
+  anvil: { way: "burden" },
   lantern: { way: "hover" },
   carpet: { way: "hover" },
   gear: { way: "roll", size: 6 },
@@ -122,6 +126,8 @@ export class QuestRides {
   private freed = 0;
   private freedMesh: Mesh | null = null;
   private readonly sidecar: Sidecar;
+  /** Ce qui pèse sur le kart : son nez levé, ses « ding » */
+  readonly burden = new Burden();
   /** La pose du kart dessiné : son repère, sa taille (rapetissé), la route sous lui */
   private readonly frame = new Matrix4();
   private size = 1;
@@ -159,6 +165,7 @@ export class QuestRides {
   stop(now: number, freed = false) {
     this.rope.visible = false;
     this.sidecar.hide();
+    this.burden.drop();
     this.hidePuffs();
     if (freed && this.thing && RIDES[this.thing].way === "balloon") {
       this.freed = now || 1;
@@ -218,12 +225,29 @@ export class QuestRides {
     this.kart.x = x;
     this.kart.y = y;
     this.pose(kart);
-    if (ride.way === "balloon" || ride.way === "kite") {
-      this.tethered(now, dt, mesh, kart, ride);
-    } else if (ride.way === "roll") {
-      this.towed(dt, mesh, kart, ride);
-    } else {
-      this.beside(now, dt, mesh, kart, ride);
+    switch (ride.way) {
+      case "balloon":
+      case "kite": {
+        this.tethered(now, dt, mesh, kart, ride);
+
+        break;
+      }
+      case "burden": {
+        this.rope.visible = false;
+        this.at.on = true;
+        const pace = Math.hypot(this.kart.vx, this.kart.vy);
+        this.burden.place(mesh, this.frame, dt, pace);
+
+        break;
+      }
+      case "roll": {
+        this.towed(dt, mesh, kart, ride);
+
+        break;
+      }
+      default: {
+        this.beside(now, dt, mesh, kart, ride);
+      }
     }
     this.breathe(now, mesh, ride.puff);
   }

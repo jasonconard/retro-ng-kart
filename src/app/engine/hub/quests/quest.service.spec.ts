@@ -3,6 +3,7 @@ import { TestBed } from "@angular/core/testing";
 import { StyleRewardsService } from "../../../menu/style-rewards.service";
 import { SettingsService } from "../../../shared/services/settings.service";
 import { CARNET_PLACES } from "../carnet/carnet-catalog";
+import { forgeNpcs } from "../forges/forge-folk";
 import type { FaunaSighting } from "../carnet/carnet-detect";
 import { ChallengeService } from "../challenges/challenge.service";
 import type { HubTalkShown } from "../hub-talk";
@@ -18,7 +19,9 @@ import { QUESTS_STORAGE_KEY, QuestService, REMARK_TIME } from "./quest.service";
 
 const questOf = (id: string) => QUESTS.find((q) => q.id === id)!;
 const npcOf = (id: string): IslandNpc =>
-  [...villageNpcs(), ...themeNpcs()].find((npc) => npc.id === id)!;
+  [...villageNpcs(), ...themeNpcs(), ...forgeNpcs()].find(
+    (npc) => npc.id === id
+  )!;
 
 describe("les petites quêtes : leur déroulé", () => {
   const kart = { x: 0, y: 0, h: 0, rotation: 0, airborne: false };

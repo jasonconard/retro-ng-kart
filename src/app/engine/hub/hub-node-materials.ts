@@ -303,6 +303,14 @@ export interface PaintUniforms extends Record<string, IUniform> {
   uRed: IUniform<Color>;
 }
 
+/** forges/lava-view.ts : la lave vivante de la Vallée des forges */
+export interface LavaUniforms extends Record<string, IUniform> {
+  /** Les plaques (forges/lava-plates.ts) : loin d'une fente, leur teinte, un bruit doux */
+  tPlates: IUniform<Texture>;
+  uLavaTime: IUniform<number>;
+  uLava: IUniform<Color>;
+}
+
 /** The island's TSL materials (hub/tsl/hub-materials.tsl.ts) */
 export interface HubNodeMaterials {
   /**
@@ -382,6 +390,8 @@ export interface HubNodeMaterials {
    * grid's texture thresholded: round blobs, ragged edges, a gloss)
    */
   paint(uniforms: PaintUniforms): HubUniformsMaterial<PaintUniforms>;
+  /** forges/lava-view.ts : la lave qui coule (hub/tsl/hub-lava.tsl.ts) */
+  lava(uniforms: LavaUniforms): HubUniformsMaterial<LavaUniforms>;
   /** hub-shadows.ts : les ombres au sol des décors (des taches douces instanciées) */
   shadows(uniforms: ShadowUniforms): HubUniformsMaterial<ShadowUniforms>;
   /**

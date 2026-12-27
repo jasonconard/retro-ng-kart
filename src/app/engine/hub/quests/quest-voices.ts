@@ -52,6 +52,7 @@ export const FOUND: Partial<Record<QuestThing, QuestVoice>> = {
 };
 export const GIVEN: Partial<Record<QuestThing, QuestVoice>> = {
   sheep: once("kart-bouee-degonfle", 0.9),
+  anvil: once("lieu-forge", 0.6),
 };
 
 /** Une voix de temps en temps : l'heure de la prochaine */

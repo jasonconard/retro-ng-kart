@@ -23,6 +23,7 @@ import { Dam } from "../../src/app/engine/hub/dam/dam";
 import { EastCoast } from "../../src/app/engine/hub/eastcoast/east-coast";
 import { HubFair } from "../../src/app/engine/hub/fair/hub-fair";
 import { Frogs } from "../../src/app/engine/hub/frogs/frogs";
+import { HubForges } from "../../src/app/engine/hub/forges/hub-forges";
 import { HubGala } from "../../src/app/engine/hub/gala/hub-gala";
 import { GolfRound } from "../../src/app/engine/hub/golf/golf-round";
 import { GolfView } from "../../src/app/engine/hub/golf/golf-view";
@@ -74,6 +75,7 @@ const places = (ground: Ground, decks: Decks): Record<string, Raise> => ({
   sanctuaire: (n, f) => new HubSanctuary(mute()).show(n, f, REACH),
   riviera: (n, f) => new HubRiviera().show(n, f, REACH, decks),
   gala: (n, f) => new HubGala().show(n, f, REACH, true),
+  forges: (n, f) => new HubForges().show(n, f, REACH, true),
   foire: (n, f) => new HubFair(mute()).show(n, f, REACH),
   toriis: (n, f) => new HubToriis(mute()).show(n, f, REACH),
   relais: (n, f) => new HubRelay(mute()).show(n, f, REACH),

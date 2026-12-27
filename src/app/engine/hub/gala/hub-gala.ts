@@ -1,6 +1,6 @@
 import type { Scene } from "three";
 import type { Racer } from "../../models/racer";
-import { setLampRoom } from "../hub-kart3d";
+import { addLampRoom, removeLampRoom } from "../hub-kart3d";
 import type { WildSpot } from "../oldtree/wild-places";
 import { DOMAIN } from "./gala-layout";
 import {
@@ -21,14 +21,14 @@ export class HubGala {
   show(scene: Scene, farScene: Scene, reach: number, here: boolean) {
     if (here) {
       this.view = new GalaView(scene, farScene, reach);
-      setLampRoom(galaLight);
+      addLampRoom(galaLight);
     }
   }
 
   hide() {
     this.view?.dispose();
     this.view = null;
-    setLampRoom(null);
+    removeLampRoom(galaLight);
   }
 
   blocks(racer: Racer, x: number, y: number, race?: string): boolean {

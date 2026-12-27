@@ -1,4 +1,6 @@
 import { heardAt, propsAround } from "../animal-sounds";
+import { SHOPS } from "../forges/city.data";
+import { HALL, toMap } from "../forges/foundry-layout";
 import { GORGE_STEAM, LAVA_WORKS, USINE } from "../hub-props";
 import type { Island } from "../island";
 import { GameShot, GameSoundId, gameSound } from "./game-sounds";
@@ -58,6 +60,12 @@ export const PLACE_PROPS: readonly PlaceProp[] = [
 ];
 
 const TYPES = [...new Set(PLACE_PROPS.map((one) => one.type))];
+
+/** Les ateliers de la Vallée des forges, dessinés par le jeu (forges/) : on y frappe aussi */
+const FORGE_SPOTS = [
+  toMap(HALL.long / 2, 0),
+  ...Object.values(SHOPS).map(({ x, y }) => [x, y] as const),
+];
 /** La portée d'un décor proche : au-delà, seulement le bateau (sa seule prise au port) */
 const NEAR = 420;
 
@@ -137,6 +145,9 @@ export function indoors(x: number, y: number): number {
 
 /** Le dirigeable s'entend d'aussi loin (px, en l'air compris) */
 const AIRSHIP_REACH = 900;
+/** Le petit train des forges : sa portée, sa part de volume */
+const TRAIN_REACH = 380;
+const TRAIN_LEVEL = 0.8;
 /** Une voiture qui passe : aussi près (px), aussi vite (px/s) ; l'écart entre deux (s) */
 const CAR_REACH = 75;
 const CAR_SPEED = 35;
@@ -162,6 +173,8 @@ export interface PlaceView {
   apart: boolean;
   /** Du kart au dirigeable (px), null : aucun */
   airship: number | null;
+  /** Du kart au petit train des forges qui roule (px), null : on ne l'entend pas */
+  train?: number | null;
   cars: readonly PlaceCar[];
   /** Le kart est sur un tapis roulant */
   belt?: boolean;
@@ -236,11 +249,21 @@ export class PlaceSounds {
         loud(one.every ? this.near : this.targets, one.id, share);
       }
     }
+    for (const [fx, fy] of FORGE_SPOTS) {
+      loud(this.near, "lieu-forge", heardAt(Math.hypot(fx - x, fy - y), NEAR));
+    }
     for (const place of PLACE_BOXES) {
       loud(this.targets, place.id, boxShare(place, x, y));
     }
     if (view.belt) {
       loud(this.targets, "lava-tapis", 1);
+    }
+    if (view.train !== undefined && view.train !== null) {
+      loud(
+        this.targets,
+        "lieu-wagonnet",
+        heardAt(view.train, TRAIN_REACH) * TRAIN_LEVEL
+      );
     }
     if (view.airship !== null) {
       loud(

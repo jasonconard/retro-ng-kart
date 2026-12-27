@@ -603,6 +603,13 @@ import { type FairNews, HubFair } from "./fair/hub-fair";
 import { waiterFigure } from "./gala/gala-folk";
 import { hopStrips } from "./gala/gala-hops";
 import { HubGala } from "./gala/hub-gala";
+import { shopStrips } from "./forges/city-layout";
+import { forgeNpcs } from "./forges/forge-folk";
+import { applyForgeSky } from "./forges/forge-sky";
+import { lavaPostBlocks } from "./progression/obsidian-places";
+import { forgeStrips } from "./forges/foundry-layout";
+import { railStrips, stationStrips } from "./forges/train-layout";
+import { HubForges } from "./forges/hub-forges";
 import { HubRiviera } from "./riviera/hub-riviera";
 import {
   IXCALUNE_GRASSLESS,
@@ -1014,6 +1021,8 @@ const SEA_DROP_SMOOTHING = 80;
 const SEA_CALM_SMOOTHING = 400;
 /** px: another player's kart this close to the ground is on it */
 const REMOTE_ON_GROUND = 3;
+/** px : cabré d'un radian, de combien il monte pour garder ses roues arrière sur la route */
+const REAR_LIFT = 2.2;
 /** A kart not tilted */
 const LEVEL: Tilt = { pitch: 0, roll: 0 };
 /** The camera's rise and fall with the waves (ms) */
@@ -1883,6 +1892,10 @@ export class HubService implements HubDebugHost {
               ...fairStrips(),
               leapStrip(),
               ...hopStrips(),
+              ...forgeStrips(),
+              ...shopStrips(),
+              ...railStrips(),
+              ...stationStrips(),
             ]
           : []),
       ];
@@ -1912,6 +1925,7 @@ export class HubService implements HubDebugHost {
                   this.sanctuary,
                   this.fair,
                   this.riviera,
+                  this.forges,
                 ]) {
                   const top = place.at(x, y, level);
                   if (!Number.isNaN(top)) {
@@ -1977,6 +1991,9 @@ export class HubService implements HubDebugHost {
         this.i18n.language() === "en";
       // (ce qu'on transporte est accroché au kart tel qu'il est dessiné)
       this.challengeCourses.kartFrame = (out) => this.kart3d.frame(out);
+      // (l'enclume retombe : « ding »)
+      this.challengeCourses.burden.onHit = (force) =>
+        this.playGame("lieu-forge", 0.4 + 0.8 * force, 1.75 - 0.35 * force);
       // (the challenges' starts: their circles, the prelude's columns; compiled with
       // the rest, a witness triangle in each scene)
       this.challengeStarts = new HubChallengeStarts(
@@ -2186,6 +2203,8 @@ export class HubService implements HubDebugHost {
         this.fair.blocks(racer, x, y) ||
         this.riviera.blocks(racer, x, y) ||
         this.gala.blocks(racer, x, y, this.race?.course.id) ||
+        this.forges.blocks(racer, x, y) ||
+        lavaPostBlocks(racer, x, y) ||
         this.toriis.blocks(racer, x, y) ||
         this.relay.blocks(racer, x, y) ||
         this.treasures.blocks(racer, x, y) ||
@@ -3263,6 +3282,7 @@ export class HubService implements HubDebugHost {
     this.fair.hide();
     this.riviera.hide();
     this.gala.hide();
+    this.forges.hide();
     this.toriis.hide();
     this.relay.hide();
     this.treasures.hide();
@@ -3779,6 +3799,12 @@ export class HubService implements HubDebugHost {
         far * LANDMARK_NEAR_REACH,
         island.info.id === "island1"
       );
+      this.forges.show(
+        scene,
+        farScene,
+        far * LANDMARK_NEAR_REACH,
+        island.info.id === "island1"
+      );
       this.toriis.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.relay.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.treasures.show(scene, farScene, far * LANDMARK_NEAR_REACH);
@@ -4086,6 +4112,7 @@ export class HubService implements HubDebugHost {
     this.nudge(player, this.oldTree.tick(player));
     this.nudge(player, this.sanctuary.tick(player));
     this.fairTick(player);
+    this.forgeTick(player);
     this.toriis.tick(player);
     this.relayTick(player);
     this.treasures.tick(player, !this.race && this.challengeMarks === null);
@@ -4525,6 +4552,7 @@ export class HubService implements HubDebugHost {
       ...villageNpcs(),
       ...isletNpcs(),
       ...climbNpcs(),
+      ...forgeNpcs(),
     ];
     const npc = npcs.find((one) => one.id === id);
     if (!npc || !this.player) {
@@ -5323,6 +5351,34 @@ export class HubService implements HubDebugHost {
   readonly riviera = new HubRiviera();
   /** Le palais de la Soirée de Gala (gala/) : ses ailes, sa cour, son jardin */
   readonly gala = new HubGala();
+  /** Où l'on est dans la Vallée des forges : la fonderie, un atelier, la place */
+  private forgeName(x: number, y: number): string | null {
+    const place = this.forges.place(x, y, this.player?.h ?? 0);
+    return place && this.i18n.t(`hud.place.forges.${place}`);
+  }
+
+  /** La Vallée des forges (forges/) : sa grande fonderie, son pont de lave */
+  readonly forges = new HubForges({
+    play: (id, volume, rate, delay) => this.playGame(id, volume, rate, delay),
+    tell: (what) =>
+      this.notices.push({
+        kind: "hint",
+        eyebrow: this.i18n.t("hud.place.forges.train"),
+        name: this.i18n.t(
+          what === "aboard" ? "hud.forges.aboard" : "hud.forges.brake"
+        ),
+        waiting: this.i18n.t("hud.place.forges.train"),
+      }),
+  });
+  /** Le wagon plat du petit train : le kart posé dessus va avec lui */
+  private forgeTick(player: Racer) {
+    const ride = this.forges.tick(player);
+    if (ride) {
+      this.nudge(player, ride);
+      player.rotation = (player.rotation + ride.turn + 360) % 360;
+      player.heading = (player.heading + ride.turn + 360) % 360;
+    }
+  }
   private galaName(x: number, y: number): string | null {
     const place = this.gala.place(x, y, this.player?.h ?? 0);
     return place && this.i18n.t(`hud.place.gala.${place}`);
@@ -6884,6 +6940,8 @@ export class HubService implements HubDebugHost {
     return flood > z - 3 ? flood + 0.6 : this.rideSea(x, -y, z);
   };
 
+  /** Son nez levé par ce qui pèse à l'arrière, tel qu'on le voit (rad) */
+  private rear = 0;
   /** The kart's tilt on the ground and the waves as shown */
   private readonly tilt: Tilt = { pitch: 0, roll: 0 };
   /** The same, the other karts of a race */
@@ -7637,6 +7695,7 @@ export class HubService implements HubDebugHost {
             ? this.i18n.t("hud.place.riviera")
             : null) ??
           this.galaName(x, y) ??
+          this.forgeName(x, y) ??
           (this.toriis.inside ? this.i18n.t("hud.place.toriis") : null) ??
           (this.relay.inside ? this.i18n.t("hud.place.relay") : null) ??
           (this.treasures.inside ? this.i18n.t("hud.place.museum") : null) ??
@@ -8003,6 +8062,7 @@ export class HubService implements HubDebugHost {
                 ...relayNpcs(),
                 ...treasureNpcs(),
                 ...orreryNpcs(),
+                ...forgeNpcs(),
               ]
             : []),
         ],
@@ -8356,6 +8416,13 @@ export class HubService implements HubDebugHost {
         this.player,
         this.race?.course.id
       );
+      this.forges.render(
+        Math.min(0.1, delta / 1000),
+        alpha,
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.player
+      );
       this.toriis.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
@@ -8461,6 +8528,11 @@ export class HubService implements HubDebugHost {
         driftSide = 1;
       }
     }
+    // (une enclume à l'arrière : il se cabre, ses roues arrière au sol)
+    this.rear +=
+      ((this.challengeCourses?.burden.rear ?? 0) - this.rear) *
+      Math.min(1, dt * 14);
+    const rear = this.rear;
     this.kart3d.update(
       player,
       dt,
@@ -8475,7 +8547,7 @@ export class HubService implements HubDebugHost {
         size,
         top: this.shrinking.top,
         flip,
-        lift: party?.lift ?? 0,
+        lift: (party?.lift ?? 0) + rear * REAR_LIFT,
         arm: party?.arm ?? 0,
         float: this.floatShown,
         sail: this.glider.show(player, this.paused ? 0 : delta),
@@ -8483,7 +8555,7 @@ export class HubService implements HubDebugHost {
         studs: this.studs.animate(player, this.mayStud(), this.icy, delta),
         obsidian: this.obsidian.animate(this.mayBurn(), delta),
         lantern: this.lantern.animate(this.paused ? 0 : delta),
-        pitch: this.tilt.pitch,
+        pitch: this.tilt.pitch + rear,
         // (banked in its turns under the sail)
         roll: this.tilt.roll + glideRoll(this.lean, this.glider.shown),
       }
@@ -9067,6 +9139,7 @@ export class HubService implements HubDebugHost {
         y,
         apart,
         airship: away,
+        train: player ? this.forges.rolling(x, y) : null,
         cars: this.traffic?.sim.vehicles ?? [],
         belt: (player?.belt ?? 1) !== 1,
         lavaWarn: this.lavaNow(performance.now())?.phase === "warn",
@@ -9196,6 +9269,8 @@ export class HubService implements HubDebugHost {
     this.ambienceSound(Math.min(0.1, delta / 1000) || 1 / 60, x, y, local);
     applyWeather(sky, local, day, this.events.flash, weather.front);
     applyCraterSky(sky, smoke, day);
+    // (la Vallée des forges : la nuit y rougeoie)
+    applyForgeSky(sky, this.forges.warmth(camera.x, -camera.y));
     // (la Station orbitale : le ciel noir étoilé de l'espace)
     applySpaceSky(sky, this.station?.shown ? 1 : 0);
     // (un combat de boss la nuit : une lueur dans l'arène, venue en douceur)
@@ -14150,6 +14225,7 @@ export class HubService implements HubDebugHost {
         foire: HubFair.spots(),
         riviera: HubRiviera.spots(),
         gala: HubGala.spots(),
+        forges: HubForges.spots(),
         toriis: HubToriis.spots(),
         relais: HubRelay.spots(),
         barrage: DAM_SPOTS,
