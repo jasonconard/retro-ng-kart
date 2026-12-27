@@ -9954,9 +9954,11 @@ export class HubService implements HubDebugHost {
     const kart: TrafficKart = {
       x: player.x,
       y: player.y,
-      above: player.airborne
-        ? player.h - (this.island?.heightAt(player.x, player.y) ?? player.h)
-        : 0,
+      // (sur un pont aussi : les voitures de la rue passent dessous)
+      above: Math.max(
+        0,
+        player.h - (this.island?.heightAt(player.x, player.y) ?? player.h)
+      ),
       dx: Math.sin(player.angle) * Math.sign(player.speed),
       dy: Math.cos(player.angle) * Math.sign(player.speed),
       move: (dx, dy) => {

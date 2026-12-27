@@ -129,6 +129,11 @@ export interface IslandDeck {
    */
   piers: number[][];
   /**
+   * A stone deck's piers (their ranks) standing on two columns, a street running
+   * between them: not a wall from foot to foot
+   */
+  columns?: number[];
+  /**
    * A stone deck's: the ground under its two edges at each point (px: the left of
    * its way, the right). Where a kart cannot drive under it, its side is drawn down
    * to the ground (hub-decks.ts)
@@ -207,6 +212,8 @@ export const DECK_PIER = {
   shaft: 16,
   beyond: 4,
   column: 8,
+  /** Une pile de pierre sur deux colonnes (IslandDeck.columns) : leur côté */
+  pillar: 11,
 } as const;
 
 /** px: a straight post `side` px a side stops a kart this far from its axis */
@@ -551,7 +558,13 @@ export class PlatformSet {
           ? DECK_PIER.column
           : DECK_PIER.leg
       );
-      for (const pier of deck.piers) {
+      for (const [n, pier] of deck.piers.entries()) {
+        if (deck.columns?.includes(n)) {
+          const reach = postReach(DECK_PIER.pillar);
+          this.post(pier[3], pier[4], pier[2], reach);
+          this.post(pier[6], pier[7], pier[2], reach);
+          continue;
+        }
         if (deck.style === "stone") {
           this.shafts.push(pier[3], pier[4], pier[6], pier[7], pier[2]);
           for (const k of [3, 6]) {

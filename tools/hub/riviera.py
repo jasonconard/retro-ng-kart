@@ -240,7 +240,8 @@ def relief(info, layers, line):
     rock = np.where(d < 54, z - LIFT, np.minimum(rock, z + 40))
     rock = np.where(cape < 30, np.minimum(rock, 4 + cape * 3.2), rock)
     h = np.where(on, np.maximum(h, rock), h)
-    bi[on] = names.index("rock")
+    # (un sol de plage : la roche prendrait la météo de la montagne, et sa neige)
+    bi[on] = names.index("beach")
 
     # Le quai et le môle : plats, au ras de la dalle
     # (rentré sous la dalle, INSET : ses murs finissent le bord, hub-riviera.ts)
@@ -567,10 +568,17 @@ def spliced(ring, olds, near):
     """Un contour retaillé, remis sur l'ancien partout où la piste ne le coupe pas (`near` :
     ce qui est près de la coupe) : le retracé, au pas de sa grille, l'abîmerait ailleurs"""
     far = ~near(ring[:, 0], ring[:, 1])
-    trees = [(o, cKDTree(o)) for o in olds]
+    # (chaque ancien contour au pas de 2 px, le rang de l'arête de chaque point : une
+    # reprise au milieu d'une arête ne revient pas à son coin)
+    trees = []
+    for o in olds:
+        loop = np.vstack([o, o[:1]])
+        at = along(loop)
+        t = np.arange(0, at[-1], 2.0)
+        dense = np.column_stack([np.interp(t, at, loop[:, c]) for c in (0, 1)])
+        trees.append((o, cKDTree(dense), t, at[:-1]))
     if far.all():
-        o, tree = min(trees, key=lambda t: t[1].query(ring)[0].mean())
-        return o
+        return min(trees, key=lambda t: t[1].query(ring)[0].mean())[0]
     out, n = [], len(ring)
     first = int(np.argmin(far))
     ring, far = np.roll(ring, -first, axis=0), np.roll(far, -first)
@@ -583,9 +591,10 @@ def spliced(ring, olds, near):
         e = k
         while e + 1 < n and far[e + 1]:
             e += 1
-        o, tree = min(trees, key=lambda t: t[1].query(ring[k:e + 1])[0].mean())
-        a, b = (int(tree.query(ring[m])[1]) for m in (k, e))
-        chain = o[a:b + 1] if a <= b else np.vstack([o[a:], o[:b + 1]])
+        o, tree, t, at = min(trees, key=lambda t: t[1].query(ring[k:e + 1])[0].mean())
+        a, b = (t[int(tree.query(ring[m])[1])] for m in (k, e))
+        corners = o[(at > a) & (at < b)] if a <= b else np.vstack([o[at > a], o[at < b]])
+        chain = np.vstack([ring[k:k + 1], corners, ring[e:e + 1]])
         # (une pointe d'un ou deux points : l'aller, jamais le tour entier)
         size = np.hypot(*np.diff(ring[k:e + 1], axis=0).T).sum() if e > k else 0
         out.append(chain if along(chain)[-1] < 1.3 * size + 40 else ring[k:e + 1])
@@ -593,7 +602,42 @@ def spliced(ring, olds, near):
     return np.vstack(out)
 
 
-def streets(base, out, line, low, gardens):
+#: Le trottoir au bout des rues que le circuit ferme (px) ; la place laissée aux voitures
+WALK, LANE, AVENUE = 16.0, 21.0, 36.0
+
+
+def closing(info, layers, line, low, roads):
+    """Le trottoir qui ferme les rues le long du circuit et du quai : une fonction de
+    (X, Y), vraie là où paver"""
+    rim = corridor(line, HALF + RIM + 3, low)
+    lanes = [np.column_stack([np.interp(t, s, p[:, k]) for k in (0, 1)])
+             for r in roads for p in [np.reshape(r["p"], (-1, 2))] for s in [along(p)]
+             for t in [np.arange(0, s[-1] + 4, 4)]]
+    cars = cKDTree(np.vstack(lanes))
+    from city_life import road_points
+    avenues = cKDTree(road_points(info["roads"]))
+    names = [b["id"] for b in info["biomes"]]
+    city = layers[2] == names.index("city")
+    shut = ~city | ((layers[1] & (WATER | ROAD | 0x40)) != 0)
+
+    def walk(X, Y):
+        side = rim(X, Y).reshape(X.shape)
+        quay = -signed(QUAY, X, Y)
+        band = ((side > 0) & (side < WALK) & (quay > 0)) | ((quay > 0) & (quay < WALK))
+        out = np.zeros(X.shape, bool)
+        if not band.any():
+            return out
+        x, y = X[band], Y[band]
+        free = cars.query(np.stack([x, y], 1))[0] > LANE
+        free &= avenues.query(np.stack([x, y], 1))[0] > AVENUE
+        free &= ~shut[np.round(y / CELL).astype(int), np.round(x / CELL).astype(int)]
+        out[band] = free
+        return out
+    walk.shut = shut
+    return walk
+
+
+def streets(base, out, line, low, gardens, walk):
     """Les trottoirs, les lignes, les bateaux coupés au bord de la piste et du quai"""
     from city_sidewalks import LEAST, STEP, TOLERANCE, polygons, raster
     data = json.load(open(os.path.join(base, "streets.json")))
@@ -607,6 +651,61 @@ def streets(base, out, line, low, gardens):
         palace = np.minimum(np.minimum(X - 3585, 3855 - X), np.minimum(Y - 10378, 10518 - Y))
         return np.maximum(np.maximum(-cut(X, Y).reshape(X.shape), quay + 2), palace)
 
+    def merge(entries, kept):
+        """Les blocs que la piste touche et les trottoirs qui ferment les rues, réunis"""
+        rings = [[np.reshape(r, (-1, 2)) / unit for r in e["r"]] for e in entries]
+        lo = np.floor(np.minimum(np.min([r[0].min(0) for r in rings], 0), [x0, y0])) - 8
+        hi = np.ceil(np.maximum(np.max([r[0].max(0) for r in rings], 0), [x1, y1])) + 8
+        nx, ny = (np.ceil((hi - lo) / STEP)).astype(int) + 1
+        X, Y = np.meshgrid(lo[0] + np.arange(nx) * STEP, lo[1] + np.arange(ny) * STEP)
+        mask = raster(rings, lo[0], lo[1], STEP, nx, ny)
+        added = np.zeros(mask.shape, bool)
+        a, b = ((np.array([[x0, y0], [x1, y1]]) - lo) / STEP).astype(int)
+        part = np.s_[a[1]:b[1], a[0]:b[0]]
+        added[part] = walk(X[part], Y[part])
+        # (un bout de rue trop étroit pour un kart : pavé aussi)
+        near = ndimage.distance_transform_edt(~added) * STEP < 60
+        street = ~(mask | added)
+        core = ndimage.distance_transform_edt(street) * STEP > 9
+        wide = ndimage.distance_transform_edt(~core) * STEP <= 10
+        zone = np.zeros(mask.shape, bool)
+        zone[part] = True
+        gone = removed(X, Y)
+        added |= street & near & ~wide & zone & (gone <= 0) & open_land(X, Y)
+        added &= ~mask
+        whole = mask | added
+        # (pas de fente entre un trottoir posé et le bloc d'à côté)
+        whole |= ndimage.binary_closing(whole, iterations=3) & \
+            (ndimage.distance_transform_edt(~added) * STEP < 9)
+        field = (ndimage.distance_transform_edt(~whole) -
+                 ndimage.distance_transform_edt(whole)) * STEP
+        # (les raccords arrondis)
+        close = ndimage.distance_transform_edt(~added) * STEP < 9
+        field = np.where(close, ndimage.gaussian_filter(field, 2.5), field)
+        field = np.maximum(field, gone)
+        reach = ndimage.distance_transform_edt((gone <= 0) & ~added) * STEP
+        olds = [r for e in rings for r in e]
+        for poly in polygons(field, lo[0], lo[1], STEP, TOLERANCE, LEAST):
+            new = {"s": 0, "r": [], "c": []}
+            for ring in poly:
+                ring = spliced(np.asarray(ring, float), olds, lambda x, y: ndimage.
+                               map_coordinates(reach, [(y - lo[1]) / STEP,
+                                                       (x - lo[0]) / STEP], order=0,
+                                               mode="nearest") < 10)
+                p = np.round(ring * unit).astype(int)
+                p = p[np.any(p != np.roll(p, 1, axis=0), axis=1)]
+                if len(p) >= 3:
+                    new["r"].append(p.ravel().tolist())
+                    new["c"].append("1" * len(p))
+            if new["r"]:
+                kept.append(new)
+        print("rues fermées par un trottoir : %d px²" % (added.sum() * STEP * STEP))
+
+    def open_land(X, Y):
+        """Hors du quai, ni dans l'eau ni sur une route de l'île"""
+        j, i = np.round(Y / CELL).astype(int), np.round(X / CELL).astype(int)
+        return (signed(QUAY, X, Y) < 0) & ~walk.shut[j, i]
+
     def redo(entries, edges):
         kept, touched = [], []
         for e in entries:
@@ -618,7 +717,11 @@ def streets(base, out, line, low, gardens):
             gx = np.arange(lo[0], hi[0] + 4, 4)
             gy = np.arange(lo[1], hi[1] + 4, 4)
             X, Y = np.meshgrid(gx, gy)
-            (touched if (removed(X, Y) > 0).any() else kept).append(e)
+            near = edges and e["s"] == 0 and walk(X, Y).any()
+            (touched if near or (removed(X, Y) > 0).any() else kept).append(e)
+        if edges:
+            merge([e for e in touched if e["s"] == 0], kept)
+            touched = [e for e in touched if e["s"] != 0]
         for e in touched:
             rings = [np.reshape(r, (-1, 2)) / unit for r in e["r"]]
             lo, hi = rings[0].min(0) - 8, rings[0].max(0) + 8
@@ -666,6 +769,14 @@ def streets(base, out, line, low, gardens):
         x, y = (np.reshape(c["r"][0], (-1, 2)) / unit).mean(0)
         if (int(x // LOT), int(y // LOT)) in gardens:
             c["g"] = 1
+    # (une ligne sous un trottoir posé, un bout compris)
+    def under(m):
+        a = math.radians(m[2])
+        t = np.linspace(-.5, .5, 5) * m[3]
+        return walk(m[0] + np.cos(a) * t, m[1] + np.sin(a) * t).any() or \
+            walk(m[0] + np.sin(a) * t, m[1] + np.cos(a) * t).any()
+    data["marks"] = [m for m in data["marks"] if not (
+        x0 < m[0] < x1 and y0 < m[1] < y1 and under(m))]
     # (une ligne au ras d'un bord repris)
     from contours import contains
     fresh = [[np.reshape(r, (-1, 2)) / unit for r in e["r"]] for e in data["blocks"]
@@ -674,6 +785,9 @@ def streets(base, out, line, low, gardens):
         contains(e[0], m[0], m[1]) and not any(contains(o, m[0], m[1]) for o in e[1:])
         for e in fresh)]
     data["marks"], data["drops"] = free(data["marks"]), free(data["drops"])
+    # (plus de bateau là où la rue est fermée)
+    xy = np.array([d[:2] for d in data["drops"]], float)
+    data["drops"] = [d for d, w in zip(data["drops"], walk(xy[:, 0], xy[:, 1])) if not w]
     dump(os.path.join(out, "streets.json"), data)
 
 
@@ -713,6 +827,84 @@ def traffic(base, out, line, height):
     data["roads"] = roads
     print("circulation : %d tronçons sur %d fermés" % (len(before) - len(roads), len(before)))
     dump(os.path.join(out, "traffic.json"), data)
+    return roads
+
+
+def columns(info, layers, line, out):
+    """Les piles de la ville sur deux colonnes, jamais sur une chaussée : la rue passe
+    entre elles (IslandDeck.columns)"""
+    from boost_pads import height_at
+    from city_sidewalks import raster
+    from decks import PIER_MIN, _frame, ground_under
+    deck = next(d for d in info["decks"] if d["id"] == DECK)
+    pts = np.asarray(deck["line"], float)
+    s = along(pts)
+    h = layers[0] * .1
+    _, normal = _frame(pts[:, :2])
+    x0, y0, step_ = 2900.0, 10150.0, 2.0
+    data = json.load(open(os.path.join(out, "streets.json")))
+    rings = [[np.reshape(r, (-1, 2)) / data["unit"] for r in e["r"]] for e in data["blocks"]]
+    rings = [r for r in rings if r[0][:, 0].max() > x0 and r[0][:, 0].min() < 4100 and
+             r[0][:, 1].max() > y0 and r[0][:, 1].min() < 10900]
+    paved = raster(rings, x0, y0, step_, 600, 375)
+    inside_ = ndimage.distance_transform_edt(paved) * step_
+
+    def clear_by(p):
+        j, i = int(round((p[1] - y0) / step_)), int(round((p[0] - x0) / step_))
+        return inside_[j, i] if 0 <= j < 375 and 0 <= i < 600 else 99.0
+
+    high, _, _ = ground_under(pts[:, :2], HALF, h, CELL)
+    town = (pts[:, 0] > 3040) & (pts[:, 2] - high >= PIER_MIN)
+    kept = [p for p in deck["piers"] if p[0] <= 3040]
+    first = len(kept)
+    k = 0
+    while k < len(s):
+        if not town[k]:
+            k += 1
+            continue
+        end = k
+        while end + 1 < len(s) and town[end + 1]:
+            end += 1
+        # (chaque pile possible, son défaut ; puis la meilleure suite, 60 à 140 px)
+        spots = [(s[k], 0.0, None)]
+        for at in np.arange(s[k] + 20, s[end] - 16, 4.0):
+            p = np.array([np.interp(at, s, pts[:, c]) for c in range(3)])
+            w = normal[int(np.argmin(np.abs(s - at)))]
+            feet, cost = [], 0.0
+            for side in (1, -1):
+                options = []
+                for off in np.arange(18, 47, 2.0):
+                    f = p[:2] + w * side * off
+                    short = max(0.0, 8 - clear_by(f))
+                    options.append((short * 40 + abs(off - 32) / 8, tuple(f)))
+                best = min(options)
+                cost += best[0]
+                feet.append(best[1])
+            spots.append((at, cost, (p, feet)))
+        spots.append((s[end], 0.0, None))
+        best = [(0.0, -1)] + [(math.inf, -1)] * (len(spots) - 1)
+        for b in range(1, len(spots)):
+            for a in range(b):
+                gap = spots[b][0] - spots[a][0]
+                # (le bout du côté de l'éperon : une pile tout près)
+                if gap > (146 if spots[b][2] or pts[end, 0] > 3100 else 70) or \
+                        gap < 56 and spots[b][2] and spots[a][2]:
+                    continue
+                total = best[a][0] + spots[b][1] + ((gap - 100) / 30) ** 2
+                if total < best[b][0]:
+                    best[b] = (total, a)
+        b = best[-1][1]
+        while b > 0:
+            p, feet = spots[b][2]
+            kept.append([round(float(v), 1) for v in (*p, *(v for f in feet for v in (
+                *f, height_at(h, CELL, *f))))])
+            if min(clear_by(f) for f in feet) < 5:
+                print("pile sur une chaussée en (%d, %d)" % tuple(p[:2]))
+            b = best[b][1]
+        k = end + 1
+    deck["piers"] = kept
+    deck["columns"] = list(range(first, len(kept)))
+    print("piles : %d sur deux colonnes" % (len(kept) - first))
 
 
 # ---- La course ----
@@ -876,10 +1068,12 @@ def build(base, out):
     from boost_pads import height_at
     gap = line[:, 2] - np.array([height_at(h, CELL, x, y) for x, y in line[:, :2]])
     gardens = dress(info, props, layers, line)
-    streets(base, out, line, gap < 26, gardens)
+    roads = traffic(base, out, line, layers[0])
+    streets(base, out, line, gap < 26, gardens,
+            closing(info, layers, line, gap < 26, roads))
+    columns(info, layers, line, out)
     asphalt(info, base, out, layers)
     glow(info, base, out, props, line, gap < 26)
-    traffic(base, out, line, layers[0])
     write(info, layers, props, out)
     shore_image(base, out, layers)
     races = json.load(open(os.path.join(base, "races.json")))

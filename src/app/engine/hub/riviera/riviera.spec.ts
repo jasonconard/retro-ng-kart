@@ -409,4 +409,24 @@ describe("le Grand Prix Riviera", () => {
     }
     expect(GATE.clear).toBeGreaterThan(HEAD);
   });
+
+  it("le quai porte jusqu'à son arête, au sud aussi", () => {
+    // (là où le relief descend déjà vers l'eau)
+    expect(quayTop(2886, 11_885, PAVE)).toBe(PAVE);
+    expect(quayTop(2886, 11_900, PAVE)).toBeNaN();
+  });
+
+  it("les piles de la ville laissent passer la rue entre leurs colonnes", async () => {
+    const { PlatformSet } = await import("../hub-platforms");
+    const island = deck as IslandDeck;
+    expect(island.columns?.length).toBeGreaterThan(5);
+    const floors = new PlatformSet([], [island]);
+    for (const n of island.columns!) {
+      const pier = island.piers[n];
+      const [lx, ly, lz, rx, ry, rz] = pier.slice(3);
+      expect(floors.pier(lx, ly, lz)).toBe(true);
+      expect(floors.pier(rx, ry, rz)).toBe(true);
+      expect(floors.pier((lx + rx) / 2, (ly + ry) / 2, lz)).toBe(false);
+    }
+  });
 });

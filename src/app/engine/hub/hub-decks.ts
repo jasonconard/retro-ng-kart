@@ -84,6 +84,8 @@ const LEG_INSET = 8;
 const SUNK = 3;
 /** A stone pier's thickness along the deck (px); an arch's rise: this share of its span */
 const SHAFT = DECK_PIER.shaft;
+/** Le chapeau d'une pile sur deux colonnes (px de haut) */
+const PILLAR_CAP = 7;
 const ARCH_RISE = 0.45;
 
 /** A colour as it is drawn: its sRGB values, 0..1 (the hub's colours are not managed) */
@@ -1049,6 +1051,20 @@ function stone(deck: IslandDeck, b: DeckBuilder, look: StoneLook = STONE) {
       );
     }
   }
+  // A parapet's own end where it stops along the way (an opening: the paddock's)
+  for (let k = 1; k < segments; k++) {
+    for (const side of [1, -1]) {
+      if (((rails[k - 1] ^ rails[k]) & (side > 0 ? 1 : 2)) !== 0) {
+        b.quad(
+          b.at(k, side * deck.half, 0),
+          b.at(k, side * wide, 0),
+          b.at(k, side * wide, parapet),
+          b.at(k, side * deck.half, parapet),
+          look.side
+        );
+      }
+    }
+  }
   // Its two ends: the deck's section under the roadway, and each parapet's own end.
   // Nothing across the roadway (what is drawn there would be a wall driven through)
   for (const k of [0, segments]) {
@@ -1097,7 +1113,7 @@ function stone(deck: IslandDeck, b: DeckBuilder, look: StoneLook = STONE) {
       );
     }
   }
-  for (const pier of deck.piers) {
+  for (const [n, pier] of deck.piers.entries()) {
     const k = b.nearest(pier[0], pier[1]);
     const across = unit(sub(b.at(k, 1, 0), b.at(k, 0, 0)));
     const along = cross(across, [0, 0, 1]);
@@ -1109,9 +1125,45 @@ function stone(deck: IslandDeck, b: DeckBuilder, look: StoneLook = STONE) {
     const length =
       Math.hypot(pier[6] - pier[3], pier[7] - pier[4]) + 2 * DECK_PIER.beyond;
     const top = pier[2] - thick - 1;
-    b.beam(mid, [mid[0], mid[1], top], SHAFT, length, look.shaft, along);
+    const open = deck.columns?.includes(n) ?? false;
+    if (open) {
+      // (deux colonnes, un chapeau sous le tablier : la rue passe entre elles)
+      const side = DECK_PIER.pillar;
+      const cap = top - PILLAR_CAP;
+      for (const foot of [3, 6]) {
+        const [x, y] = [pier[foot], -pier[foot + 1]];
+        const low = pier[foot + 2] - SUNK;
+        b.beam([x, y, low], [x, y, cap], side, side, look.shaft, along);
+        b.beam(
+          [x, y, low],
+          [x, y, low + SUNK + 3],
+          side + 3,
+          side + 3,
+          look.brass,
+          along
+        );
+        b.beam(
+          [x, y, cap - 3],
+          [x, y, cap],
+          side + 3,
+          side + 3,
+          look.brass,
+          along
+        );
+      }
+      b.beam(
+        [mid[0], mid[1], cap],
+        [mid[0], mid[1], top],
+        SHAFT,
+        length + 4,
+        look.shaft,
+        along
+      );
+    } else {
+      b.beam(mid, [mid[0], mid[1], top], SHAFT, length, look.shaft, along);
+    }
     // (a collar of brass under the deck; a medallion on each side over the pier)
-    if (top - mid[2] > 14) {
+    if (!open && top - mid[2] > 14) {
       b.beam(
         [mid[0], mid[1], top - 5],
         [mid[0], mid[1], top - 2.5],

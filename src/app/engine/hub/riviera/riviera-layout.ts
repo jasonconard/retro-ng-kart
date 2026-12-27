@@ -33,6 +33,8 @@ export const QUAY: readonly Spot[] = [
   [3400, 11_300],
   [3400, 11_600],
   [3300, 11_860],
+  // (à l'ouest de ce point, le bord sud donne sur l'eau)
+  [2930, 11_889.6],
   [2800, 11_900],
   [2640, 11_800],
   [2555, 11_600],
@@ -49,9 +51,9 @@ export const QUAY: readonly Spot[] = [
   [3045, 10_900],
 ];
 /** Ses bords sur l'eau (de tel point au suivant) : le large, le bassin */
-export const SEA_EDGES: readonly number[] = [6, 7, 8];
+export const SEA_EDGES: readonly number[] = [6, 7, 8, 9];
 export const BASIN_EDGES: readonly number[] = [
-  9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+  10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
 ];
 export const WET_EDGES: readonly number[] = [...SEA_EDGES, ...BASIN_EDGES];
 
