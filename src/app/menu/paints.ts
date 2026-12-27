@@ -262,6 +262,17 @@ export const PAINTS: readonly Paint[] = [
     cup: "neon",
   },
   {
+    id: "coupe-prestige",
+    name: "Grand yacht",
+    nameEn: "Superyacht",
+    description:
+      "Bleu nuit, ivoire, liserés or. Les voituriers se battent pour la garer.",
+    descriptionEn:
+      "Midnight blue, ivory, gold trim. The valets fight over the keys.",
+    price: 0,
+    cup: "prestige",
+  },
+  {
     id: "coupe-sauvage",
     name: "Coup de griffe",
     nameEn: "Claw Mark",

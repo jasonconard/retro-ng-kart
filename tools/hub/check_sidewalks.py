@@ -35,7 +35,7 @@ def check(base, load):
     if not os.path.exists(path):
         return {}, ["streets.json missing (city_sidewalks.py)"]
     data = json.load(open(path))
-    info, _, attrs, _, props = load(base)
+    info, heights, attrs, _, props = load(base)
     cell = info["cell"]
     streets = kit.Streets(data)
     problems = []
@@ -75,7 +75,17 @@ def check(base, load):
             blocked.append(("road %d" % n, *found[0].round()))
     races = json.load(open(os.path.join(base, "races.json")))
     for race in races["circuits"]:
-        found = across(np.reshape(race["line"], (-1, 2)), RACE_HALF + ROAD_SLACK)
+        line = np.reshape(race["line"], (-1, 2))
+        # (une piste en viaduc : la ville dessous garde ses trottoirs)
+        if race.get("heights") and heights is not None:
+            j, i = (np.round(line[:, c] / cell).astype(int) for c in (1, 0))
+            low = np.asarray(race["heights"]) - heights[j, i] < 14
+            cuts = np.nonzero(np.diff(low.astype(int)))[0] + 1
+            parts = [p for p, k in zip(np.split(line, cuts), np.split(low, cuts))
+                     if k[0] and len(p) > 1]
+        else:
+            parts = [line]
+        found = [f for p in parts for f in across(p, RACE_HALF + ROAD_SLACK)]
         if len(found):
             blocked.append(("race %s" % race["id"], *found[0].round()))
     if blocked:

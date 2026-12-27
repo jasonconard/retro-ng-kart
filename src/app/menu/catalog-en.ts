@@ -219,6 +219,15 @@ export const NICKNAMES_EN: Record<string, string> = {
   "dj-neon": "The Mixer",
 };
 
+/** The circuits that have an English name (the others keep theirs), by id */
+export const CIRCUIT_NAMES_EN: Record<string, string> = {
+  riviera: "Riviera Grand Prix",
+};
+
+/** A circuit's name in this language */
+export const circuitName = (id: string, name: string, language: string) =>
+  (language === "en" && CIRCUIT_NAMES_EN[id]) || name;
+
 /** The cylinder classes' names, by id */
 export const DIFFICULTY_NAMES_EN: Record<string, string> = {
   cc50: "Easy",

@@ -7,6 +7,7 @@ export const PLACE_HINTS: Readonly<Record<string, string>> = {
   "toit-neon": "Une arène tout en haut",
   "visite-urbaine": "Des balcons et des kiosques",
   "neon-harbour": "Vingt et une grues",
+  riviera: "Des yachts au pied d'un palace",
   village: "Un puits au milieu",
   moulins: "Ça tourne même sans vent",
   fermes: "Des granges rouges",

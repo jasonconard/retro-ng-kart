@@ -200,6 +200,7 @@ export const FR_HUD = {
 
   // ---- Le choix du jeu d'une arène ----
   "cup.name.neon": "Coupe Néon",
+  "cup.name.prestige": "Coupe Prestige",
   "cup.name.wild": "Coupe Sauvage",
   "cup.name.galaxy": "Coupe Galaxie",
   "cup.name.mystery": "Coupe Mystère",
@@ -631,6 +632,7 @@ export const FR_HUD = {
   "hud.frogs.lost": "À l'eau ! Regardez vers le tambour suivant",
   "hud.place.grotto": "La Grotte engloutie",
   "hud.place.fair": "La Foire aux Mille Ampoules",
+  "hud.place.riviera": "Grand Prix Riviera",
   "hud.fair.aboard": "En route ! Les barres s'ouvrent tout en haut, et en bas",
   "hud.fair.strike": "Strike ! Les dix quilles d'un coup",
   "hud.fair.pins": "{count} quilles sur dix",

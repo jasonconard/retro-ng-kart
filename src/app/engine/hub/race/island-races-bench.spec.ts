@@ -140,6 +140,14 @@ const BENCHED: readonly [string, number, number][] = [
   // (la Visite Urbaine : ses boulevards, sa galerie, son restaurant, son tour
   // ~3 300 px ; tools/hub/visite_urbaine.py)
   ["urban-tour", 9000, 6500],
+  // (le Grand Prix Riviera : son quai, son épingle du palace, son grand saut au-dessus
+  // du port, son tour ~4 750 px ; tools/hub/riviera.py)
+  ["riviera", 9500, 6800],
+];
+/** Le saut du Grand Prix Riviera : franchi à toutes les cylindrées, les lentes aussi */
+const SLOW: readonly (readonly [string, Difficulty, number])[] = [
+  ["50cc", Difficulty.cc50, 13_500],
+  ["100cc", Difficulty.cc100, 11_500],
 ];
 
 /** A volcano's luck, the same at every run: a seeded draw in [0, 1) */
@@ -233,6 +241,22 @@ describe("The races on the island: seven opponents round two laps", () => {
         // (60 s : 24 s pour Lava Works sous charge, la suite et eslint en même temps)
       }, 240_000);
     }
+  }
+
+  for (const [name, difficulty, most] of SLOW) {
+    it(`riviera at ${name}: every one over the harbour`, async () => {
+      const course = present
+        ? courses.find((c) => c.id === "riviera")
+        : undefined;
+      if (!course) {
+        return;
+      }
+      const result = await bench(course, difficulty, most);
+      expect(result.home).toBe(7);
+      expect(
+        result.carried.map(([r, why]) => `${r.driver.id}: ${why}`)
+      ).toEqual([]);
+    }, 240_000);
   }
 
   /** The race run: its ticks, the opponents home, the karts carried back */

@@ -289,6 +289,7 @@ export const CIRCUIT_AMBIENCE: Record<string, AmbienceLoop[]> = {
   "frost-peak": ["snow"],
   "lava-works": ["lava"],
   "urban-tour": ["wind"],
+  riviera: ["waves"],
   "soup-forest": ["forest"],
   "ninja-maze": ["forest"],
   "volcano-jungle": ["lava", "jungle"],

@@ -61,6 +61,7 @@ export const PAINT_HUES: Readonly<Record<string, [string, string, string]>> = {
   "quetes-ile": ["#cda26a", "#fbf3df", "#c8432f"],
   // (l'or d'une coupe)
   "coupe-neon": ["#14101f", "#ff2fa0", "#25e6ff"],
+  "coupe-prestige": ["#14213f", "#f6ecd6", "#d9a63a"],
   "coupe-sauvage": ["#ff8a1f", "#2a1c14", "#5fd13a"],
   "coupe-galaxie": ["#3a2a9c", "#ffd23f", "#f4f0ff"],
   "coupe-mystere": ["#0b6f66", "#d79bff", "#ffe9a8"],

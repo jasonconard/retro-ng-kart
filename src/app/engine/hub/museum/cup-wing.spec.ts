@@ -167,6 +167,14 @@ describe("l'aile des coupes, sur la vraie île", () => {
         expect(tris(cupTrophyModel(cup, medal)), cup).toBeLessThan(600);
       }
     }
+    // (chaque coupe a le sien, dans les limites de son socle)
+    expect([...TROPHIES].sort()).toEqual(CUPS.map(({ id }) => id).sort());
+    const yacht = cupTrophyModel("prestige", "gold");
+    yacht.computeBoundingBox();
+    const { min, max } = yacht.boundingBox!;
+    expect(min.z).toBeGreaterThanOrEqual(0);
+    expect(max.z).toBeLessThan(20);
+    expect(Math.max(-min.x, max.x, -min.y, max.y)).toBeLessThan(8.5);
     const [scene, far] = [new Scene(), new Scene()];
     const places: Record<string, number> = {};
     const view = new CupWingView(scene, far, 900, (cup) => places[cup] ?? 0);
@@ -228,7 +236,9 @@ describe("l'or d'une coupe", () => {
     style.award("pois");
     cups.debug();
     expect(CUPS.every(({ id }) => progress.bestPlace(id) === 1)).toBe(true);
-    expect(style.won()).toHaveLength(5);
+    // (les cinq peintures des coupes, et la sienne)
+    expect(style.won()).toHaveLength(6);
+    expect(style.won()).toContain("coupe-prestige");
     cups.debug(3);
     expect(progress.bestPlace("wild")).toBe(3);
     expect(progress.bestPlace("neon")).toBe(1);

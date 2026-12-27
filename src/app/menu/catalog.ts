@@ -163,7 +163,7 @@ export const CIRCUITS: CircuitInfo[] = [
     "illusions",
     "Route des illusions",
     "Faux murs · Fausses routes · 3 tours",
-    "Coupe Prestige · Circuit 3",
+    "Hors coupe",
     [
       { icon: "sparkles", label: "Illusions" },
       { icon: "circle-off", label: "Vide" },
@@ -175,12 +175,27 @@ export const CIRCUITS: CircuitInfo[] = [
     "gala",
     "Soirée de Gala",
     "Salle de bal · Banquet · Jardin · 3 tours",
-    "Coupe Prestige · Circuit 4",
+    "Coupe Prestige · Circuit 3",
     [
       { icon: "sparkles", label: "Lustres" },
       { icon: "moon", label: "Nuit" },
     ]
   ),
+  // (le Grand Prix Riviera : un circuit nouveau, couru sur l'île seulement, dans la baie
+  // entre Neon Harbour et Retro City ; tools/hub/riviera.py)
+  {
+    ...circuit(
+      "riviera",
+      "Grand Prix Riviera",
+      "Port · Corniche · Grand saut · 3 tours",
+      "Coupe Prestige · Circuit 4",
+      [
+        { icon: "waves", label: "Port" },
+        { icon: "mountain", label: "Corniche" },
+      ]
+    ),
+    length: "4,9 km",
+  },
   // (la Forêt des Champignons : un circuit nouveau, couru dans l'île au sud-est de la
   // forêt de champignons lumineux ; pas encore dans une coupe (les quatre sont
   // pleines) ; tools/hub/mushroom_forest.py)
@@ -315,7 +330,7 @@ export const CUPS: CupInfo[] = [
     id: "prestige",
     name: "Coupe Prestige",
     icon: "crown",
-    races: ["tina", "urban-tour", "illusions", "gala"],
+    races: ["tina", "urban-tour", "gala", "riviera"],
   },
   {
     id: "wild",

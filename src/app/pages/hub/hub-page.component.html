@@ -575,7 +575,7 @@
             }
           }
         </span>
-        <b>{{ site.name }}</b>
+        <b>{{ siteName(site) }}</b>
       </span>
       @if (entrance() && !showTouch()) {
         <button class="go" type="button" data-sfx="confirm" (click)="enter()">
@@ -601,7 +601,7 @@
         data-sfx="confirm"
         [attr.aria-label]="
           (proposing() ? 'island.site.proposeLabel' : 'island.site.playLabel')
-            | t: { name: site.name }
+            | t: { name: siteName(site) }
         "
         (click)="enter()"
       >

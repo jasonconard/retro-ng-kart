@@ -34,7 +34,7 @@ export interface CourseGroundExtras {
  * Les circuits courus sur l'île dans un domaine bâti et fermé (la halle de l'usine, le
  * palais et le jardin de la Soirée de Gala, la Forêt des Champignons, le bunker et le
  * souterrain du Labo Toxique, la caverne de la Mine de cristaux, le vaisseau mère du
- * Vaisseau alien) : aucun défi dedans. Les autres boîtes de races.json sont larges (le
+ * Vaisseau alien, le port et la corniche du Grand Prix Riviera) : aucun défi dedans. Les autres boîtes de races.json sont larges (le
  * circuit ouvert et ses abords) et n'en sont pas. Un circuit en l'air ne ferme au sol
  * que sa boîte au sol (`groundBox` : le cercle du rayon tracteur sous le vaisseau).
  */
@@ -48,6 +48,7 @@ const CLOSED_RACES = new Set([
   "orbital-station",
   "city",
   "urban-tour",
+  "riviera",
 ]);
 
 /** Les boîtes (x0, y0, x1, y1) des circuits fermés de races.json */

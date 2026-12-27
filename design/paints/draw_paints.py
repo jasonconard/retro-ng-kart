@@ -1089,6 +1089,32 @@ def coupe_neon(base, band, pin):
     return sheet
 
 
+def coupe_prestige(base, band, pin):
+    sheet = Sheet(base)
+
+    def trimmed(edge, far, color):
+        # (un aplat, son liseré or, puis un filet or à l'écart)
+        sheet.poly(edge + far, color)
+        sheet.line(edge, 20, pin)
+
+    # (le flanc : une coque ivoire qui monte de la poupe à l'étrave)
+    def swoop(low, high, k=30):
+        return [(-40 + 1104 * i / k, low + (high - low) * (i / k) ** 2.2) for i in range(k + 1)]
+
+    trimmed(swoop(84, 214), [(1064, -40), (-40, -40)], band)
+    sheet.line(swoop(124, 254), 9, pin)
+    # (le capot : une large bande ivoire, en pointe vers le nez, deux filets or)
+    trimmed([(-40, 432), (560, 432), (900, 490), (1064, 498)], [(1064, 560), (-40, 560)], band)
+    sheet.line([(-40, 396), (560, 396), (900, 458), (1064, 466)], 9, pin)
+    # (au milieu, le bleu nuit revient d'un trait)
+    sheet.rect(-10, 497, 470, 520, base)
+    # (trois chevrons or sur l'arrière du flanc, comme des galons de capitaine)
+    for i in range(3):
+        s = 150 + i * 74
+        sheet.poly([(s, 200), (s + 34, 200), (s + 84, 272), (s + 34, 344), (s, 344), (s + 50, 272)], pin)
+    return sheet
+
+
 def coupe_sauvage(base, band, pin):
     sheet = Sheet(base, whole=True)
     leaf = [(0, 1.15), (0.36, 0.5), (0.42, 0), (0.28, -0.6), (0, -1), (-0.28, -0.6), (-0.42, 0), (-0.36, 0.5)]

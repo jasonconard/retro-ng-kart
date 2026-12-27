@@ -7005,3 +7005,20 @@ the axis and 10 px off it) and fall at 0.9.
 - `check_locality.py`: the random numbers stay local (see "Local random numbers").
 - `check_streets.py`: the city's streets against the water and the roads (see "The
   city's streets"); `check_island.py` runs it.
+
+## Grand Prix Riviera (`riviera.py`)
+
+The fourth race of the Prestige Cup, in the bay north of Retro City. Unlike the other circuits, it is laid **over the
+exported island**, not by `island1_map.py`: the generator and the published island have drifted apart, a full export
+would rewrite the whole city. It reads the base island (`BASE`, a commit, from git), then rewrites its zone only: the
+quay and the cape (heights, flags, biome, shore), the props, the sidewalks (`streets.json`, spliced where the track cuts
+them), the traffic, the painted street, the glow, `island.json` (site, deck), `races.json`. Always from the base:
+running it twice changes nothing. **Island data changed after `BASE`: move `BASE` to a commit without the circuit that
+has them, or running it would lose them.**
+
+    .venv/bin/python tools/hub/riviera.py            # lay the circuit
+    .venv/bin/python tools/hub/riviera.py --check    # the check alone (also in check_island.py)
+
+Then `far_terrain.py`, `horizon.py` and `painted_map.py`. The track is one deck, `riviera-circuit`, from the jump's landing to
+its lip (its look: `hub-decks.ts` RIVIERA_STONE); the slab, the palace, the gallery, the stands and the harbour are
+built by the game (`src/app/engine/hub/riviera/`).

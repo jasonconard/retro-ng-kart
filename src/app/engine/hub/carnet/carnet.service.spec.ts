@@ -7,6 +7,7 @@ import {
   CarnetService,
   PLACE_TOAST_TIME,
   TOAST_TIME,
+  PLACE_PHOTOS_AWAITED,
   placeThumb,
   speciesImage,
   zoneProgress,
@@ -51,11 +52,11 @@ describe("Carnet de l'île", () => {
     vi.useRealTimers();
   });
 
-  it("has 123 places in 13 regions and 48 species (and two curiosities)", () => {
-    expect(carnet.placesTotal).toBe(123);
+  it("has 124 places in 13 regions and 48 species (and two curiosities)", () => {
+    expect(carnet.placesTotal).toBe(124);
     expect(Object.keys(carnet.regionCounts()).length).toBe(13);
     expect(carnet.speciesTotal).toBe(48);
-    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(123);
+    expect(new Set(CARNET_PLACES.map((p) => p.id)).size).toBe(124);
   });
 
   describe("places", () => {
@@ -86,7 +87,7 @@ describe("Carnet de l'île", () => {
         "Village du hub",
       ]);
       expect(carnet.toast()?.name).toBe("Circuit Tina");
-      expect(carnet.toast()?.count).toBe("2 / 123");
+      expect(carnet.toast()?.count).toBe("2 / 124");
       expect(PLACE_TOAST_TIME).toBe(NOTICE_TIME);
       vi.advanceTimersByTime(PLACE_TOAST_TIME);
       expect(carnet.toast()).toBeNull();
@@ -488,6 +489,10 @@ describe("Carnet de l'île : les photos des lieux", () => {
         : [`${path} : ${width} × ${height}, ${file.length} octets`];
     });
     expect(wrong, wrong.join("\n")).toEqual([]);
+    // (une photo arrivée : sa ligne d'attente à retirer)
+    for (const id of Object.keys(PLACE_PHOTOS_AWAITED)) {
+      expect(fs.existsSync(`src/assets/img/carnet/${id}.webp`), id).toBe(false);
+    }
   });
 
   it("gives every animal its picture, a light one (src/assets/img/carnet/faune)", async () => {

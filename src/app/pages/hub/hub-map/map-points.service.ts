@@ -24,6 +24,7 @@ import {
   SCHOOL_SITE,
 } from "../../../engine/hub/school/exam-specs";
 import { I18nService } from "../../../shared/i18n/i18n.service";
+import { circuitName } from "../../../menu/catalog-en";
 import { MapPoi, challengePois, islandPois, loadHiddenKinds } from "./map-poi";
 import { secretPois } from "./map-secrets";
 import { cupPois } from "./map-cups";
@@ -108,7 +109,13 @@ export class MapPointsService {
       relays
     );
     const found = this.carnet.places();
-    const pois = islandPois(info, undefined, (place) => place in found);
+    const language = this.i18n.language();
+    const pois = islandPois(info, undefined, (place) => place in found).map(
+      (poi) => ({
+        ...poi,
+        name: circuitName(poi.id.replace(/^site-/, ""), poi.name, language),
+      })
+    );
     const secrets =
       info.id === "island1"
         ? secretPois(

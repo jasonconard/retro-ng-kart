@@ -51,6 +51,11 @@ export interface IslandSite {
    */
   ownArch?: boolean;
   /**
+   * Son enseigne ailleurs qu'à son entrée (le Grand Prix Riviera : sur son arche de
+   * départ) : x, y, sa hauteur au-dessus de `h` (px), le sens de la route dessous
+   */
+  signAt?: [number, number, number, number, number];
+  /**
    * No column of light over it: a place found by driving round (Gorge rouage's
    * hamlet, spring, lookout, foundry and mill, tools/hub/gorge_places.py)
    */
