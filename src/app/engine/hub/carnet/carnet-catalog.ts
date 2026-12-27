@@ -206,6 +206,18 @@ export const CARNET_PLACES: readonly CarnetPlace[] = [
     points: [p(2649, 9142), p(1900, 8700)],
     radius: L,
   },
+  {
+    id: "riviera",
+    name: "Grand Prix Riviera",
+    region: "ville",
+    biome: "city",
+    description:
+      "Un port de yachts, un palace, une corniche au-dessus de la mer. Le circuit grimpe en ville, passe un tunnel, puis saute par-dessus le port. Les propriétaires des bateaux ferment les yeux.",
+    // (la ligne de départ sur le quai, la terrasse du palace, le phare du môle :
+    // docs/nuit/circuit-riviera/contrat.md)
+    points: [p(3240, 11_300), p(3720, 10_450), p(2592, 11_060)],
+    radius: M,
+  },
   // ---- La campagne ----
   {
     id: "village",

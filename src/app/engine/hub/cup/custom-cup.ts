@@ -74,6 +74,7 @@ export const CUP_TRACKS: readonly { id: string; name: string }[] = [
   { id: "tina", name: "Circuit Tina" },
   { id: "urban-tour", name: "Visite Urbaine" },
   { id: "gala", name: "Soirée de Gala" },
+  { id: "riviera", name: "Grand Prix Riviera" },
 ];
 
 export const isCupTrack = (id: unknown): id is string =>
@@ -82,8 +83,16 @@ export const isCupTrack = (id: unknown): id is string =>
 export const trackName = (id: string): string =>
   CUP_TRACKS.find((track) => track.id === id)?.name ?? id;
 
+/**
+ * Les circuits dont la photo reste à prendre (coupes/<id>.webp, 400 × 225), et celle
+ * montrée en attendant. La photo prise : retirer sa ligne (custom-cup.spec.ts y veille)
+ */
+export const TRACK_PHOTOS_AWAITED: Readonly<Record<string, string>> = {
+  riviera: "city",
+};
+
 export const trackPhoto = (id: string): string =>
-  `./assets/img/coupes/${id}.webp`;
+  `./assets/img/coupes/${TRACK_PHOTOS_AWAITED[id] ?? id}.webp`;
 
 /** Deux coupes qui se courent pareil : la meilleure place reste */
 export const cupKey = ({ races, settings: s }: CupDraft): string =>

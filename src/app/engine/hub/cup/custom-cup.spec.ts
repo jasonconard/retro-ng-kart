@@ -9,6 +9,8 @@ import {
   CUP_NAME_LENGTH,
   CUP_SETTINGS,
   CUP_TRACKS,
+  TRACK_PHOTOS_AWAITED,
+  trackPhoto,
   CUSTOM_CUP,
   cleanCustom,
   cupLaps,
@@ -43,13 +45,17 @@ describe("la coupe à composer, en données", () => {
       existsSync(path: string): boolean;
     };
     for (const { id } of CUP_TRACKS) {
-      expect(fs.existsSync(`src/assets/img/coupes/${id}.webp`), id).toBe(true);
+      expect(fs.existsSync(`src/${trackPhoto(id)}`), id).toBe(true);
+    }
+    // (une photo arrivée : sa ligne d'attente à retirer)
+    for (const id of Object.keys(TRACK_PHOTOS_AWAITED)) {
+      expect(fs.existsSync(`src/assets/img/coupes/${id}.webp`), id).toBe(false);
     }
   });
 
-  it("propose les 19 circuits de l'île, tous connus", () => {
-    expect(CUP_TRACKS).toHaveLength(19);
-    expect(new Set(CUP_TRACKS.map(({ id }) => id)).size).toBe(19);
+  it("propose les 20 circuits de l'île, tous connus", () => {
+    expect(CUP_TRACKS).toHaveLength(20);
+    expect(new Set(CUP_TRACKS.map(({ id }) => id)).size).toBe(20);
     for (const { id } of CUP_TRACKS) {
       expect(
         ["gear-city", "sunken-city"].includes(id) ||

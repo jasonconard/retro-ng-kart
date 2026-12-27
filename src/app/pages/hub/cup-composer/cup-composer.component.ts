@@ -31,6 +31,7 @@ import { CustomCupService } from "../../../engine/hub/cup/custom-cup.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { GamepadService, PAD } from "../../../engine/services/gamepad.service";
 import { DIFFICULTIES } from "../../../menu/catalog";
+import { circuitName } from "../../../menu/catalog-en";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import {
   I18nService,
@@ -116,10 +117,15 @@ export class CupComposerComponent implements OnDestroy {
   readonly max = MAX_RACES;
   readonly cup = this.customs.cup;
 
+  private trackName(id: string): string {
+    return circuitName(id, trackName(id), this.i18n.language());
+  }
+
   readonly tracks = computed(() => {
     const races = this.cup()?.races ?? [];
     return CUP_TRACKS.map((track) => ({
-      ...track,
+      id: track.id,
+      name: this.trackName(track.id),
       photo: trackPhoto(track.id),
       times: races.filter((id) => id === track.id).length,
     }));
@@ -131,7 +137,7 @@ export class CupComposerComponent implements OnDestroy {
       const id = cup?.races[k];
       return id
         ? {
-            name: trackName(id),
+            name: this.trackName(id),
             photo: trackPhoto(id),
             laps: cupLaps(id, cup!.settings.length),
           }

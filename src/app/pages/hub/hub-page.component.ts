@@ -34,6 +34,7 @@ import {
 } from "../../shared/services/settings.service";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { ARENAS, CIRCUITS, CUPS } from "../../menu/catalog";
+import { circuitName } from "../../menu/catalog-en";
 import { HubMinimapComponent } from "./hub-minimap.component";
 import { DeepHudComponent } from "./deep/deep-hud.component";
 import { DiveHudComponent } from "./deep/dive-hud.component";
@@ -628,7 +629,7 @@ export class HubPageComponent implements OnDestroy {
           : this.i18n.t(
               this.hub.inDeep() ? "hud.deep.name" : "island.islandOne"
             )),
-      name: hud.site?.name ?? hud.biome,
+      name: hud.site ? this.siteName(hud.site) : hud.biome,
     };
   });
   readonly place = computed(() => {
@@ -743,7 +744,9 @@ export class HubPageComponent implements OnDestroy {
     }
     return {
       eyebrow: [hud.biome, hud.clock].filter(Boolean).join(" · "),
-      name: hud.site?.name ?? this.i18n.t("island.islandOne"),
+      name: hud.site
+        ? this.siteName(hud.site)
+        : this.i18n.t("island.islandOne"),
     };
   });
 
@@ -1611,10 +1614,15 @@ export class HubPageComponent implements OnDestroy {
   }
 
   private courseName(id: string | null): string {
-    return (
+    const name =
       (id && this.hub.raceCourse(id)?.name) ||
-      (CIRCUITS.find((circuit) => circuit.id === id)?.name ?? "")
-    );
+      (CIRCUITS.find((circuit) => circuit.id === id)?.name ?? "");
+    return this.siteName({ id: id ?? "", name });
+  }
+
+  /** The name of a circuit, of a place, as this language says it */
+  siteName({ id, name }: { id: string; name: string }): string {
+    return circuitName(id, name, this.i18n.language());
   }
 
   /** Chez un commissaire : sa coupe reprise où elle en est, ou neuve (`fresh`) */

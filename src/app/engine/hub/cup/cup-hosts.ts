@@ -35,6 +35,18 @@ const NEON = {
   gesture: "call",
 } as const;
 
+const PRESTIGE = {
+  cup: "prestige",
+  scale: ADULT,
+  look: {
+    tunic: "#1d2f5c",
+    tunicDark: "#121d3b",
+    hat: "#f6ecd6",
+    hatDark: "#d9a63a",
+  },
+  gesture: "call",
+} as const;
+
 const WILD = {
   cup: "wild",
   scale: ADULT,
@@ -146,6 +158,83 @@ export const CUP_HOSTS: readonly CupHost[] = [
       "Last stop of the Neon Cup! If my jacket smokes, that's fine. If it burns, tell me.",
       "The chequered flag used to be cloth. This one is sheet metal. A long story, very short.",
       "Sign up here, the cup starts in Retro City. I hear it's cool there.",
+    ],
+  },
+  {
+    ...PRESTIGE,
+    id: "coupe-prestige",
+    circuit: "tina",
+    name: "Honoré Gazon",
+    x: 6736,
+    y: 12_070,
+    rotation: 158,
+    lines: [
+      "La Coupe Prestige part d'ici ! Essuie tes pneus : l'herbe a été coiffée ce matin, brin par brin.",
+      "Ma veste a des boutons dorés. Une vache en a mangé deux. Une vache très chic, maintenant.",
+      "Un circuit, une ville, un palais, un port : prévois un nœud papillon et de l'essence.",
+    ],
+    linesEn: [
+      "The Prestige Cup starts here! Wipe your tyres: the grass was combed this morning, blade by blade.",
+      "My jacket has gold buttons. A cow ate two of them. A very classy cow, now.",
+      "A track, a city, a palace, a harbour: bring a bow tie, and some petrol.",
+    ],
+  },
+  {
+    ...PRESTIGE,
+    id: "coupe-prestige-ville",
+    circuit: "urban-tour",
+    name: "Blanche Trottoir",
+    x: 4031,
+    y: 14_056,
+    rotation: 150,
+    lines: [
+      "La Coupe Prestige traverse le restaurant. Le chef demande de klaxonner avant le dessert.",
+      "J'ai agité mon drapeau à damier au café. On m'a apporté une nappe et la carte.",
+      "Inscris-toi ici, la coupe commence au Circuit Tina. Je garde ta table en terrasse.",
+    ],
+    linesEn: [
+      "The Prestige Cup goes through the restaurant. The chef asks you to honk before dessert.",
+      "I waved my chequered flag at the café. They brought me a tablecloth and the menu.",
+      "Sign up here, the cup starts at Circuit Tina. I'll keep your table outside.",
+    ],
+  },
+  {
+    ...PRESTIGE,
+    id: "coupe-prestige-gala",
+    circuit: "gala",
+    name: "Aristide Courbette",
+    x: 9654,
+    y: 15_104,
+    rotation: 338,
+    lines: [
+      "Bienvenue à la Coupe Prestige ! Je fais la révérence depuis ce matin. Mon dos est resté en bas.",
+      "Au bal, on valse à gauche. En kart, on évite les valseurs. C'est tout le règlement.",
+      "Inscris-toi ici, la coupe commence au Circuit Tina. Ton carrosse est avancé, il a un moteur.",
+    ],
+    linesEn: [
+      "Welcome to the Prestige Cup! I've been bowing since this morning. My back stayed down there.",
+      "At the ball, waltz to the left. In a kart, dodge the waltzers. Those are all the rules.",
+      "Sign up here, the cup starts at Circuit Tina. Your carriage awaits, and it has an engine.",
+    ],
+  },
+  {
+    ...PRESTIGE,
+    id: "coupe-prestige-riviera",
+    circuit: "riviera",
+    name: "Capucine Bouée-d'Or",
+    // (sur le quai, derrière les tribunes, du côté du paddock)
+    x: 3310,
+    y: 11_180,
+    rotation: 300,
+    lines: [
+      "Dernière course de la Coupe Prestige ! Le grand saut passe au-dessus des yachts. Rentre les roues.",
+      "Un yacht m'appartient, là-bas. Enfin, la bouée du yacht. Enfin, elle est à louer.",
+      "Inscris-toi ici, la coupe commence au Circuit Tina. Si tu tombes à l'eau, reste élégant.",
+    ],
+    linesEn: [
+      "Last race of the Prestige Cup! The big jump goes over the yachts. Tuck your wheels in.",
+      "One of those yachts is mine. Well, its lifebuoy is. Well, I'm renting it.",
+      "Sign up here, the cup starts at Circuit Tina. If you fall in the water, stay elegant.",
     ],
   },
   {
