@@ -46,6 +46,7 @@ import {
   URNS,
   WALLS,
 } from "./gala-grounds-layout";
+import { drawHop, HOPS } from "./gala-hops";
 import { DOMAIN, type Spot } from "./gala-layout";
 import { bouquet } from "./gala-room";
 import { ribbon } from "./gala-track";
@@ -642,6 +643,7 @@ export function gardenModel(far: boolean): BufferGeometry {
       GREEN.marble
     );
     goldenKart(kit, f, MAZE_HEART, 0.8, 5);
+    HOPS.forEach((hop) => drawHop(kit, f, hop));
     hedgeLights(kit, f);
     CAFES.forEach((at, k) => cafe(kit, f, at, k));
     lightStrings(kit, f);

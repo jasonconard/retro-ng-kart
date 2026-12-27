@@ -601,6 +601,7 @@ import { fairNpcs } from "./fair/fair-folk";
 import { FAIR_GRASSLESS, FAIR_PRIZES, fairStrips } from "./fair/fair-layout";
 import { type FairNews, HubFair } from "./fair/hub-fair";
 import { waiterFigure } from "./gala/gala-folk";
+import { hopStrips } from "./gala/gala-hops";
 import { HubGala } from "./gala/hub-gala";
 import { HubRiviera } from "./riviera/hub-riviera";
 import {
@@ -1881,6 +1882,7 @@ export class HubService implements HubDebugHost {
               ...canyonSurfaces(),
               ...fairStrips(),
               leapStrip(),
+              ...hopStrips(),
             ]
           : []),
       ];

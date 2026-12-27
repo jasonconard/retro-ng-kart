@@ -18,6 +18,7 @@ import {
   HubFeaturesHost,
   loadFeatures,
 } from "../hub-features";
+import { hopStrips } from "../gala/gala-hops";
 import { TunnelTerrain } from "../hub-tunnels";
 import { Island } from "../island";
 import { HubRace, HubRaceHost, HubRaceNotice } from "./hub-race";
@@ -295,6 +296,13 @@ describe("The races on the island: seven opponents round two laps", () => {
     });
     const racerService = TestBed.inject(RacerService);
     const driverService = TestBed.inject(DriverService);
+    // (les mini-tremplins du palais, ajoutés par le jeu : HubService)
+    if (course.id === "gala") {
+      island.info.platforms = [
+        ...(island.info.platforms ?? []),
+        ...hopStrips(),
+      ];
+    }
     const terrain = new TunnelTerrain(island);
     racerService.terrain = terrain;
     const scene = new Scene();

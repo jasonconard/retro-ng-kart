@@ -1,4 +1,11 @@
 import { type BufferGeometry, Object3D, Scene } from "three";
+import {
+  GRAVITY,
+  MAX_RISE,
+  TAKE_OFF_GAP,
+  TRICK_MIN_AIR_TICKS,
+} from "../../models/racer";
+import { PlatformSet } from "../hub-platforms";
 import { tinyMaterial } from "../tiny/tiny-village-view";
 import { COURT_MIDDLE, courtModel, standCrowd } from "./gala-court";
 import { Donuts, GalaCrowd } from "./gala-crowd";
@@ -9,7 +16,8 @@ import { dinersModel, figureModel } from "./gala-folk";
 import { GARDEN_MIDDLE, gardenModel } from "./gala-garden";
 import { BASIN, MAZE_HEART, STROLLERS } from "./gala-grounds-layout";
 import { hallModel } from "./gala-hall";
-import { DOMAIN, GUESTS, MIDDLE } from "./gala-layout";
+import { HOP, HOPS, hopStrips, onHop } from "./gala-hops";
+import { DOMAIN, GUESTS, MIDDLE, TRACK } from "./gala-layout";
 import {
   ALL_BARS,
   ALL_POSTS,
@@ -186,7 +194,8 @@ describe("Le palais de la Soirée de Gala", () => {
     const through = new Set<string>();
     for (const key of where) {
       const [u, v] = [(key % 500) * 3, Math.floor(key / 500) * 3];
-      if (seen[cell(u, v)]) {
+      // (les mini-tremplins : on roule dessus)
+      if (seen[cell(u, v)] && !onHop(u, v, 1)) {
         through.add(`${u},${v}`);
       }
     }
@@ -348,5 +357,40 @@ describe("Le palais de la Soirée de Gala", () => {
     expect(gates()).toBeCloseTo(0);
     view.dispose();
     expect(scene.children.length + far.children.length).toBe(0);
+  });
+
+  it("fait décoller sur ses mini-tremplins, assez pour la figure, sans gêner la piste", () => {
+    const set = new PlatformSet(hopStrips());
+    for (const { u, v, way } of HOPS) {
+      // (sur la piste, jamais plus de la moitié de sa largeur, une ligne droite après)
+      expect(offLoop(u, v) + HOP.half).toBeLessThan(TRACK.half);
+      expect(HOP.half * 2).toBeLessThan(TRACK.half);
+      // (de 50cc à 200cc en plein turbo, px par pas)
+      for (const speed of [1, 1.5, 2, 3, 4]) {
+        let [y, height, vz, ticks]: number[] = [v - 40 * way, h, 0, -1];
+        for (let k = 0; k < 400; k++) {
+          y += speed * way;
+          const on = set.floor(DOMAIN.x + u, DOMAIN.y + y, height);
+          const ground = on?.h ?? h;
+          const fall = Math.min(vz, MAX_RISE) - GRAVITY;
+          if (ticks >= 0) {
+            vz -= GRAVITY;
+            height += vz;
+            ticks++;
+            if (height <= ground) {
+              break;
+            }
+          } else if (ground - height < fall - TAKE_OFF_GAP) {
+            [vz, ticks] = [fall, 0];
+            height += vz;
+          } else {
+            vz = Math.min(ground - height, MAX_RISE);
+            height = ground;
+          }
+        }
+        expect(ticks).toBeGreaterThan(TRICK_MIN_AIR_TICKS * 2);
+        expect(offLoop(u, y)).toBeLessThan(TRACK.half);
+      }
+    }
   });
 });
