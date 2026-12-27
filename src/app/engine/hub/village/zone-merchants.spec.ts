@@ -19,6 +19,11 @@ import { ISLAND_FOLK } from "./hub-village";
 import { SHOP_KEEPERS, ZONE_MERCHANTS, shopZone } from "./zone-merchants";
 
 const DIR = "src/assets/hub/island1/";
+/**
+ * (en attente : le quai du Grand Prix Riviera et son site ne sont pas encore dans les
+ * données de l'île ; sa commissaire est relue dès que le site `riviera` y est)
+ */
+const AWAITED = "riviera";
 /** Ceux que l'on place par les mêmes règles : les marchands, les commissaires de coupe */
 const PLACED = [
   ...ZONE_MERCHANTS,
@@ -91,7 +96,11 @@ describe("les marchands de zone", () => {
       who,
       d: Math.min(...points.map(([a, b]) => Math.hypot(a - x, b - y))),
     });
+    const built = island.info.sites.some((site) => site.id === AWAITED);
     for (const folk of PLACED) {
+      if (!built && "cup" in folk && folk.circuit === AWAITED) {
+        continue;
+      }
       const { id, x, y } = folk;
       const host = "cup" in folk ? folk : null;
       if ("zone" in folk) {

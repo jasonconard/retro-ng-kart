@@ -200,6 +200,7 @@ export const FR_HUD = {
 
   // ---- Le choix du jeu d'une arène ----
   "cup.name.neon": "Coupe Néon",
+  "cup.name.prestige": "Coupe Prestige",
   "cup.name.wild": "Coupe Sauvage",
   "cup.name.galaxy": "Coupe Galaxie",
   "cup.name.mystery": "Coupe Mystère",

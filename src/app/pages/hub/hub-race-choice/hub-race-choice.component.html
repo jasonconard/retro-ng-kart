@@ -22,7 +22,7 @@
           ? ("cup.eyebrow" | t: { n: races().length })
           : ("hud.raceChoice.laps" | t: { n: laps() ?? 3 })
       }}</span>
-      <h2 id="race-choice-title">{{ course().name }}</h2>
+      <h2 id="race-choice-title">{{ name() }}</h2>
     </div>
 
     @if (races().length > 0) {

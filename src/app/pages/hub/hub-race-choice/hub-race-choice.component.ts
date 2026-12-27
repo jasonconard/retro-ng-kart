@@ -10,7 +10,7 @@ import {
   output,
 } from "@angular/core";
 import { CIRCUITS, DIFFICULTIES } from "../../../menu/catalog";
-import { DIFFICULTY_NAMES_EN } from "../../../menu/catalog-en";
+import { DIFFICULTY_NAMES_EN, circuitName } from "../../../menu/catalog-en";
 import { MenuStateService } from "../../../menu/menu-state.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { KeyCapComponent } from "../../../shared/pad-key/pad-key.component";
@@ -56,6 +56,10 @@ export class HubRaceChoiceComponent implements OnDestroy {
         info.name,
     }))
   );
+  readonly name = computed(() => {
+    const { id, name } = this.course();
+    return circuitName(id, name, this.i18n.language());
+  });
   readonly laps = computed(
     () =>
       CIRCUITS.find((circuit) => circuit.id === this.course().id)?.laps ??

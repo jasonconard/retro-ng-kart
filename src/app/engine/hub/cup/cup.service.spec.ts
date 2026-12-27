@@ -2,6 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { AudioService } from "../../services/audio.service";
 import { CupProgressService } from "../../../menu/cup-progress.service";
 import { CUPS, CIRCUITS } from "../../../menu/catalog";
+import { circuitName } from "../../../menu/catalog-en";
 import { ISLAND_FOLK } from "../village/hub-village";
 import { CITY_RACE } from "../deep/city/city-course";
 import { CUP_HOSTS, cupHostAt, cupOfHost } from "./cup-hosts";
@@ -75,6 +76,35 @@ describe("CupService", () => {
   });
 });
 
+describe("la Coupe Prestige", () => {
+  it("Tina, la Visite Urbaine, le Gala, puis la Riviera : jouable, sans la Route des illusions", () => {
+    localStorage.clear();
+    provideAudio();
+    const cups = TestBed.inject(CupService);
+    expect(cups.start("prestige", "cc100")).toBe(true);
+    expect(cups.run()?.races).toEqual([
+      "tina",
+      "urban-tour",
+      "gala",
+      "riviera",
+    ]);
+    cups.reset();
+    const label = (id: string) => CIRCUITS.find((c) => c.id === id)?.cup;
+    expect(cups.start("prestige", "cc50")).toBe(true);
+    for (const [k, id] of cups.run()!.races.entries()) {
+      expect(label(id)).toBe(`Coupe Prestige · Circuit ${k + 1}`);
+    }
+    expect(label("illusions")).toBe("Hors coupe");
+    // (son nom dans les deux langues ; les autres circuits gardent le leur)
+    const said = (id: string, language: string) =>
+      circuitName(id, CIRCUITS.find((c) => c.id === id)!.name, language);
+    expect(said("riviera", "fr")).toBe("Grand Prix Riviera");
+    expect(said("riviera", "en")).toBe("Riviera Grand Prix");
+    expect(said("gala", "en")).toBe("Soirée de Gala");
+    cups.reset();
+  });
+});
+
 describe("les commissaires", () => {
   it("chacun sa coupe, dont chaque course existe, et des répliques courtes", () => {
     for (const host of CUP_HOSTS) {
@@ -98,13 +128,11 @@ describe("les commissaires", () => {
         expect(line.length, line).toBeLessThanOrEqual(125);
       }
     }
-    // (quatre coupes, un commissaire à chaque circuit ; Prestige attend le sien)
+    // (cinq coupes, un commissaire à chaque circuit)
     expect(CUP_HOSTS.map((host) => host.circuit).sort()).toEqual(
-      CUPS.filter(({ id }) => id !== "prestige")
-        .flatMap(({ races }) => races)
-        .sort()
+      CUPS.flatMap(({ races }) => races).sort()
     );
-    expect(new Set(CUP_HOSTS.map(({ id }) => id)).size).toBe(16);
+    expect(new Set(CUP_HOSTS.map(({ id }) => id)).size).toBe(20);
     expect(new Set(ISLAND_FOLK.map(({ name }) => name)).size).toBe(
       ISLAND_FOLK.length
     );
