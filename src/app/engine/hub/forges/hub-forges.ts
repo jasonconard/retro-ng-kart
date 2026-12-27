@@ -20,16 +20,20 @@ import {
   shopToMap,
 } from "./city-layout";
 import { CityView } from "./city-view";
+import { forgeWarmth } from "./forge-sky";
+import { LavaView } from "./lava-view";
 
 /** La Vallée des forges tenue pour HubService : sa fonderie, sa cité, ses ponts */
 export class HubForges {
   private view: FoundryView | null = null;
   private city: CityView | null = null;
+  private lava: LavaView | null = null;
 
   show(scene: Scene, farScene: Scene, reach: number, here: boolean) {
     if (here) {
       this.view = new FoundryView(scene, farScene, reach);
       this.city = new CityView(scene, farScene, reach);
+      this.lava = new LavaView(scene, reach);
       addLampRoom(foundryLight);
       addLampRoom(shopLight);
     }
@@ -40,6 +44,8 @@ export class HubForges {
     this.view = null;
     this.city?.dispose();
     this.city = null;
+    this.lava?.dispose();
+    this.lava = null;
     removeLampRoom(foundryLight);
     removeLampRoom(shopLight);
   }
@@ -68,6 +74,12 @@ export class HubForges {
     const [x, y] = [kart?.x ?? 1e6, kart?.y ?? 1e6];
     this.view?.render(dt, cameraX, cameraY, x, y);
     this.city?.render(dt, cameraX, cameraY, x, y);
+    this.lava?.render(dt, cameraX, cameraY);
+  }
+
+  /** 0 … 1 : la chaleur de la vallée où est la caméra (forge-sky.ts) */
+  warmth(cameraX: number, cameraY: number): number {
+    return this.view ? forgeWarmth(cameraX, cameraY) : 0;
   }
 
   /** Où poser le kart d'essai (hubDebug.lieu("forges", …)) ; `way` : degrés, 0 au sud */

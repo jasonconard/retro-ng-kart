@@ -16,6 +16,7 @@ import sys
 import numpy as np
 from scipy import ndimage
 
+import forge_lava as lava_flow
 import forge_streets as city
 import riviera
 from riviera import CELL, OUT, read, write
@@ -184,7 +185,7 @@ def lights():
     return spots + [(*p, lamp, .5, 2.4) for p in (a, b)]
 
 
-def glow(info, base, out):
+def glow(info, base, out, lava):
     from PIL import Image
     from neon_rooftop import splash_light
     tiles = info["glow"]["tiles"]
@@ -197,7 +198,7 @@ def glow(info, base, out):
             y, x = i // tiles["columns"] * k, i % tiles["columns"] * k
             v, u = t // ac * side + g, t % ac * side + g
             full[y:y + k, x:x + k] = old[v:v + k, u:u + k]
-    light, (i, j, w, h) = splash_light(lights(), 16, 1.6, .55, 5)
+    light, (i, j, w, h) = splash_light(lights() + lava, 16, 1.6, .55, 5)
     now = (full[j:j + h, i:i + w] / 255.) ** 2.2
     lit = 1 - (1 - now) * (1 - light)
     full[j:j + h, i:i + w] = np.where(light > 1e-4, np.round(lit ** (1 / 2.2) * 255),
@@ -242,7 +243,9 @@ def build(out=OUT):
         lambda X, Y: ndimage.map_coordinates(
             cold, [(Y - BOX[1]) / CELL, (X - BOX[0]) / CELL], order=1), to_hall)
     print("retirés :", clear(info, props))
-    glow(info, base, out)
+    found = lava_flow.survey(layers)
+    lava_flow.write_data(found, lambda x, y: height_at(h, CELL, x, y))
+    glow(info, base, out, lava_flow.lights(found))
     write(info, layers, props, out)
     marks(info, base, out)
 

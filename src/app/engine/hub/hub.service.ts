@@ -604,6 +604,7 @@ import { waiterFigure } from "./gala/gala-folk";
 import { hopStrips } from "./gala/gala-hops";
 import { HubGala } from "./gala/hub-gala";
 import { shopStrips } from "./forges/city-layout";
+import { applyForgeSky } from "./forges/forge-sky";
 import { lavaPostBlocks } from "./progression/obsidian-places";
 import { forgeStrips } from "./forges/foundry-layout";
 import { HubForges } from "./forges/hub-forges";
@@ -9226,6 +9227,8 @@ export class HubService implements HubDebugHost {
     this.ambienceSound(Math.min(0.1, delta / 1000) || 1 / 60, x, y, local);
     applyWeather(sky, local, day, this.events.flash, weather.front);
     applyCraterSky(sky, smoke, day);
+    // (la Vallée des forges : la nuit y rougeoie)
+    applyForgeSky(sky, this.forges.warmth(camera.x, -camera.y));
     // (la Station orbitale : le ciel noir étoilé de l'espace)
     applySpaceSky(sky, this.station?.shown ? 1 : 0);
     // (un combat de boss la nuit : une lueur dans l'arène, venue en douceur)

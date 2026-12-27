@@ -7042,3 +7042,9 @@ Ensuite : `far_terrain.py`, `horizon.py`, `painted_map.py` (ne garder que les tu
 son grain change à chaque passage). Essai en jeu : `hubDebug.lieu("forges", "fonderie")`
 (`nef`, `passerelle`, `fourneau`, `sortie`, `derriere`, `pont`, `pont2`, `place`,
 `quai`, `cloches`, `roues`, `chaudrons`, `armures`, `lanternes`).
+
+`forge_city.py` lance aussi `forge_lava.py` : la lave vivante (`lava.data.ts`), calculée d'après les
+cases de lave de l'île, qui ne changent pas. Sa nappe suit les facettes du sol coupées comme
+`hub-shore.ts` ; son courant va de la source (`SOURCE`) aux deux bassins (`BASINS`) ; ses rives, le
+chemin des croûtes et sa lueur dans `glow.png` en découlent. Si la rivière change de forme, revoir ces
+deux constantes et `BOX`.

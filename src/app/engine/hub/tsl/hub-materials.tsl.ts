@@ -79,6 +79,7 @@ import { wakeMaterial, waterNodes } from "./hub-water.tsl";
 import { HUB_PROP_NODES } from "./hub-props.tsl";
 // (a cycle too: the paint's builder reads uniformOf, called once both are loaded)
 import { paintMaterial } from "./hub-paint.tsl";
+import { lavaMaterial } from "./hub-lava.tsl";
 // (un cycle aussi : bareMaterial et uniformOf lus à la construction)
 import { shadowsMaterial } from "./hub-shadows.tsl";
 // (un cycle aussi : le grand fond, ses matières lues à la construction)
@@ -601,6 +602,7 @@ export const HUB_NODE_MATERIALS: HubNodeMaterials = {
   water: waterNodes,
   wake: wakeMaterial,
   paint: paintMaterial,
+  lava: lavaMaterial,
   shadows: shadowsMaterial,
   shadedLight: shadedLightColor,
   deep: {
