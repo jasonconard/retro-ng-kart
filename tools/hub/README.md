@@ -7028,3 +7028,14 @@ has them, or running it would lose them.**
 Then `far_terrain.py`, `horizon.py` and `painted_map.py`. The track is one deck, `riviera-circuit`, from the jump's landing to
 its lip (its look: `hub-decks.ts` RIVIERA_STONE); the slab, the palace, the gallery, the stands and the harbour are
 built by the game (`src/app/engine/hub/riviera/`).
+
+## La cité des forges (Vallée des forges)
+
+Dessinée par le jeu (`src/app/engine/hub/forges/`) ; première étape, la grande fonderie et son
+pont de lave. `forge_city.py` aplanit le sol dessous (la lave et ses berges gardent leur
+hauteur), retire l'ancienne grande forge, ses creusets et les rails, déplace les salamandres
+qui gênent et pose les nappes de lumière de la nuit. Il repart toujours de `BASE` et réécrit
+toute l'île exportée à partir d'elle : si l'île change ailleurs, avancer `BASE` d'abord.
+Ensuite : `far_terrain.py`, `horizon.py`, `painted_map.py` (ne garder que les tuiles touchées :
+son grain change à chaque passage). Essai en jeu : `hubDebug.lieu("forges", "fonderie")`
+(`nef`, `passerelle`, `fourneau`, `sortie`, `derriere`, `pont`).

@@ -613,6 +613,7 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.frogs.lost": "Splash! Look towards the next drum",
   "hud.place.grotto": "The Sunken Grotto",
   "hud.place.fair": "The Thousand Bulbs Fair",
+  "hud.place.forges.foundry": "Great foundry",
   "hud.place.gala.ballroom": "Ballroom",
   "hud.place.gala.banquet": "Banquet hall",
   "hud.place.gala.mirrors": "Hall of mirrors",

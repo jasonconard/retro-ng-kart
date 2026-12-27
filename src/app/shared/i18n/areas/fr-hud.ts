@@ -632,6 +632,7 @@ export const FR_HUD = {
   "hud.frogs.lost": "À l'eau ! Regardez vers le tambour suivant",
   "hud.place.grotto": "La Grotte engloutie",
   "hud.place.fair": "La Foire aux Mille Ampoules",
+  "hud.place.forges.foundry": "Grande fonderie",
   "hud.place.gala.ballroom": "Salle de bal",
   "hud.place.gala.banquet": "Salle de banquet",
   "hud.place.gala.mirrors": "Galerie des glaces",

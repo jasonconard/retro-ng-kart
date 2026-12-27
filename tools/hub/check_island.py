@@ -297,7 +297,7 @@ FORMATS = (1, 2)
 #: of their middle (not the crater's) one network (the spring and both canals into
 #: their pools, nothing cut on the way), at least this many points; its pieces (forges, crucibles, lampposts, wagons, slag) on
 #: dry ground: no lava within their radius (px, model units * the hub's scale)
-VALLEY_FORGES = 6
+VALLEY_FORGES = 5
 VALLEY_REACH = 1100
 VALLEY_LAVA_MIN = 300
 VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock": 6,
