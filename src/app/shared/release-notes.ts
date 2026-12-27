@@ -15,6 +15,17 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.72",
+    date: "2026-12-27",
+    notes: [
+      "Nouveau circuit : le Grand Prix Riviera, au bord de la mer, avec son palace, sa galerie et son grand saut au-dessus du port.",
+      "La Coupe Prestige est complète, avec son trophée et sa peinture de kart.",
+      "La ville : le quartier du port est réaménagé, avec une promenade, des jardins et un parking devant le palace.",
+      "Deux nouveaux ponts mènent plus vite au port.",
+      "Toit Néon : les voies lumineuses qui grimpent sur la façade sont de nouveau visibles.",
+    ],
+  },
+  {
     version: "0.1.71",
     date: "2026-12-27",
     notes: [
