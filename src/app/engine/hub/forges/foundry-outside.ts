@@ -42,6 +42,8 @@ import {
  */
 
 const { long, half: W, nave, wall } = HALL;
+/** Ce qui se pose sur un mur s'y enfonce un peu : son dos ne vibre pas avec la pierre */
+const SUNK = wall - 0.4;
 /** Le haut de la grande cheminée, au-dessus du haut-fourneau */
 export const STACK = { r: 15, top: 186 } as const;
 
@@ -124,11 +126,19 @@ function endWall(
     const s = door.v + side * door.half;
     kit.slab(
       g,
-      [s, s + side * 5],
-      [-wall, wall + 1],
+      [s + side * 0.05, s + side * 5],
+      [-wall + 0.6, wall + 1],
       [0, door.spring],
       ORE.trimDark,
       ORE.trim
+    );
+    // (l'ébrasement va jusqu'au mur de dedans ; le montant s'arrête avant lui)
+    kit.quad(
+      g(s, -wall, 0),
+      g(s, wall + 1, 0),
+      g(s, wall + 1, door.spring),
+      g(s, -wall, door.spring),
+      ORE.trimDark
     );
   }
 }
@@ -139,7 +149,7 @@ function face(kit: Kit, f: Frame) {
   for (const side of [-1, 1]) {
     const eye: Spot = [side * 25, 77];
     kit.window(side + 3, () => disc(kit, g, eye, 13, wall + 1.6, ORE.glass));
-    ring(kit, g, eye, [12.4, 17], [wall, wall + 6], ORE.copper, ORE.copperDark);
+    ring(kit, g, eye, [12.4, 17], [SUNK, wall + 6], ORE.copper, ORE.copperDark);
     if (kit.far) {
       continue;
     }
@@ -148,7 +158,7 @@ function face(kit: Kit, f: Frame) {
       g,
       eye,
       [16.6, 18.4],
-      [wall, wall + 3.4],
+      [SUNK, wall + 3.4],
       ORE.brass,
       ORE.copperDark
     );
@@ -181,7 +191,7 @@ function face(kit: Kit, f: Frame) {
     kit.slab(
       g,
       [side * 41, side * 60],
-      [wall, wall + 1.6],
+      [SUNK, wall + 1.6],
       [72, 82],
       ORE.woodDark,
       ORE.wood
@@ -189,7 +199,7 @@ function face(kit: Kit, f: Frame) {
     kit.slab(
       g,
       [side * 47, side * 53],
-      [wall, wall + 2.4],
+      [SUNK, wall + 2.4],
       [70.6, 83.4],
       ORE.brass
     );
@@ -217,7 +227,7 @@ function face(kit: Kit, f: Frame) {
     );
   }
   // (le pont des lunettes, le museau de fourrure, le nez rose)
-  kit.slab(g, [-9, 9], [wall, wall + 5], [75, 80], ORE.copperDark, ORE.copper);
+  kit.slab(g, [-9, 9], [SUNK, wall + 5], [75, 80], ORE.copperDark, ORE.copper);
   const { b } = kit;
   b.prism(
     g(0, wall, 61),
@@ -238,7 +248,7 @@ function face(kit: Kit, f: Frame) {
     g,
     [0, 108],
     [7, 9],
-    [wall, wall + 2],
+    [SUNK, wall + 2],
     ORE.copper,
     ORE.copperDark,
     14
@@ -291,14 +301,14 @@ function wings(
     }
     kit.panel(g, [s - 0.6, s + 0.6], wall + 1, [16, 38], ORE.iron);
     kit.panel(g, [s - 8, s + 8], wall + 1, [24, 25.2], ORE.iron);
-    kit.slab(g, [s - 12, s + 12], [wall, wall + 2.4], [13, 15], ORE.trim);
+    kit.slab(g, [s - 12, s + 12], [SUNK, wall + 2.4], [13, 15], ORE.trim);
   }
   for (const side of [-1, 1]) {
     const edge = side * (W - 1);
     kit.slab(
       g,
       [edge - 4, edge + 4],
-      [wall, wall + 2.6],
+      [SUNK, wall + 2.6],
       [0, 56],
       ORE.trimDark,
       ORE.trim
@@ -307,7 +317,7 @@ function wings(
       kit.slab(
         g,
         [edge - 4.6, edge + 4.6],
-        [wall, wall + 3.2],
+        [SUNK, wall + 3.2],
         [z, z + 2],
         ORE.copper
       );
@@ -316,7 +326,7 @@ function wings(
     kit.slab(
       g,
       [inner - 3, inner + 3],
-      [wall, wall + 2],
+      [SUNK, wall + 2],
       [54, 86],
       ORE.trimDark,
       ORE.trim
@@ -324,7 +334,7 @@ function wings(
     kit.slab(
       g,
       [inner - 3.6, inner + 3.6],
-      [wall, wall + 2.6],
+      [SUNK, wall + 2.6],
       [70, 72],
       ORE.copper
     );
@@ -332,7 +342,7 @@ function wings(
     kit.slab(
       g,
       [side * (nave + 4), side * (W - 5)],
-      [wall, wall + 1.2],
+      [SUNK, wall + 1.2],
       [48, 50],
       ORE.copper
     );
@@ -398,7 +408,7 @@ function flank(kit: Kit, f: Frame, side: number) {
       kit.slab(
         h,
         [s - 12.4, s + 12.4],
-        [wall, wall + 1.8],
+        [SUNK, wall + 1.8],
         [z, z + 1.4],
         ORE.copper
       );
@@ -437,17 +447,17 @@ function flank(kit: Kit, f: Frame, side: number) {
     }
     kit.panel(g, [s - 0.5, s + 0.5], wall + 0.8, [11, 32], ORE.iron);
     kit.panel(g, [s - 7, s + 7], wall + 0.8, [18.5, 19.5], ORE.iron);
-    kit.slab(g, [s - 9.6, s + 9.6], [wall, wall + 2], [8.6, 10], ORE.trim);
+    kit.slab(g, [s - 9.6, s + 9.6], [SUNK, wall + 2], [8.6, 10], ORE.trim);
   }
   if (kit.far) {
     return;
   }
   // (le soubassement, la corniche)
-  kit.slab(g, [0, long], [wall, wall + 1.4], [0, 6], ORE.trimDark, ORE.trim);
+  kit.slab(g, [0, long], [SUNK, wall + 1.4], [0, 6], ORE.trimDark, ORE.trim);
   kit.slab(
     g,
-    [-3, long + 3],
-    [wall, wall + 2.4],
+    [-SUNK, long + SUNK],
+    [SUNK, wall + 2.4],
     [TALL.eave - 2.4, TALL.eave],
     ORE.copperDark,
     ORE.copper
@@ -663,7 +673,7 @@ function yard(kit: Kit, f: Frame) {
     );
     kit.slab(
       f,
-      [from, -3],
+      [from, -SUNK],
       [side * half, side * (half + 2.4)],
       [0, 1.2],
       ORE.trimDark,
@@ -713,7 +723,7 @@ export function outsideModel(far: boolean): BufferGeometry {
     wings(kit, f, long, 1, [6]);
     // (au dos : une grande roue dentée, et son œil allumé)
     const back = cross(f, long, 1);
-    const sign: Frame = (x, o, z) => back(x, wall + o, 86 + z);
+    const sign: Frame = (x, o, z) => back(x, wall + 0.3 + o, 86 + z);
     gear(kit, sign, 21, 14, ORE.copper, 3);
     kit.window(4, () => disc(kit, sign, [0, 0], 14.8, 0.8, ORE.glass));
   });

@@ -366,7 +366,14 @@ function shell(kit: Kit, f: Frame, id: ShopId) {
     }
     // (le pilier de la façade, ses bandes de cuivre, son fanal)
     const v = side * (half - 3);
-    kit.slab(f, [-2, 5], [v - 4, v + 4], [0, EAVE], ORE.trimDark, ORE.trim);
+    kit.slab(
+      f,
+      [-2, 5],
+      [v - 4, v + 4],
+      [0, EAVE - 0.3],
+      ORE.trimDark,
+      ORE.trim
+    );
     if (!kit.far) {
       for (const z of [3, EAVE - 9]) {
         kit.slab(f, [-2.6, 5.6], [v - 4.6, v + 4.6], [z, z + 2], ORE.copper);
@@ -724,7 +731,14 @@ function room(kit: Kit, id: ShopId) {
   const v = PLANS[id].hearth;
   const { half: wide, deep: long } = HEARTH;
   const [u0, u1] = [back - long, back];
-  kit.slab(f, [u0, u1], [v - wide, v + wide], [0, 15], ORE.trimDark, ORE.trim);
+  kit.slab(
+    f,
+    [u0, u1 + 0.4],
+    [v - wide, v + wide],
+    [0, 15],
+    ORE.trimDark,
+    ORE.trim
+  );
   const mouth: Frame = (s, o, z) => f(u0 - o, v + s, z);
   ring(kit, mouth, [0, 6], [6, 7.6], [0, 1], ORE.copper, ORE.copperDark, 14);
   disc(kit, mouth, [0, 6], 6, 0.3, ORE.hot, true, 14);

@@ -36,7 +36,12 @@ import { above, arch, flat, gear, masonry, ORE, ring } from "./foundry-shapes";
  */
 
 const { long, half: W, nave, wall } = HALL;
+/** Ce qui se pose sur un mur s'y enfonce un peu : son dos ne vibre pas avec la pierre */
+const SUNK = wall - 0.4;
 const PAD: Spot = [WALK.u - 13, WALK.u + 13];
+
+/** Le sol, un rien au-dessus du pavé des rues qui passe sous le pied des murs (0.2) */
+const FLOOR = 0.4;
 
 function floor(kit: Kit, f: Frame) {
   const [nu, nv] = [20, 14];
@@ -45,16 +50,22 @@ function floor(kit: Kit, f: Frame) {
       const [a, b] = [(i * long) / nu, ((i + 1) * long) / nu];
       const [c, d] = [(j / nv) * 2 * W - W, ((j + 1) / nv) * 2 * W - W];
       const color = pickOf(ORE.slab, chance(i, j + 40) * 9);
-      kit.quad(f(a, c, 0.2), f(b, c, 0.2), f(b, d, 0.2), f(a, d, 0.2), color);
+      kit.quad(
+        f(a, c, FLOOR),
+        f(b, c, FLOOR),
+        f(b, d, FLOOR),
+        f(a, d, FLOOR),
+        color
+      );
     }
   }
   // (deux filets de cuivre, de la porte aux ponts)
   for (const v of [-16, 16]) {
     kit.quad(
-      f(2, v - 0.8, 0.35),
-      f(HUMP.from, v - 0.8, 0.35),
-      f(HUMP.from, v + 0.8, 0.35),
-      f(2, v + 0.8, 0.35),
+      f(2, v - 0.8, FLOOR + 0.15),
+      f(HUMP.from, v - 0.8, FLOOR + 0.15),
+      f(HUMP.from, v + 0.8, FLOOR + 0.15),
+      f(2, v + 0.8, FLOOR + 0.15),
       ORE.copper
     );
   }
@@ -91,8 +102,8 @@ function shell(kit: Kit, f: Frame) {
     });
     kit.slab(
       g,
-      [wall, long - wall],
-      [wall, wall + 1],
+      [SUNK, long - SUNK],
+      [SUNK, wall + 1],
       [36, 38],
       ORE.copper,
       ORE.copperLight
@@ -208,7 +219,7 @@ function furnace(kit: Kit, f: Frame) {
     ring(kit, g, [side * 9, 41], [3.4, 5], [-6, -1], ORE.brass, ORE.copperDark);
     // (ses tuyaux d'air, vers les murs)
     kit.bar(f(u, side * 20, 35), f(u, side * 72, 35), 3.4, ORE.copperDark, 8);
-    kit.bar(f(u, side * 72, 35), f(u, side * 97, 35), 2.6, ORE.patina, 8);
+    kit.bar(f(u, side * 72, 35), f(u, side * 97.4, 35), 2.6, ORE.patina, 8);
     kit.drum(f, [u, side * 40], [31, 39], 4.2, 4.2, 8, ORE.brass);
   }
 }
@@ -310,6 +321,10 @@ function walkway(kit: Kit, f: Frame) {
         ORE.iron
       );
       for (const s of [-1, 1]) {
+        // (contre le mur : pas de flanc, il vibrerait avec la pierre)
+        if (!across[0] && s === Math.sign(a[1])) {
+          continue;
+        }
         kit.quad(
           at(t, s, -1.6),
           at(n, s, -1.6),
@@ -344,7 +359,7 @@ function walkway(kit: Kit, f: Frame) {
     rail(kit, f(start, s, lift), f(up, s, high), 7);
     // (le bout du palier et ses pieds)
     const last = way < 0 ? PAD[1] : PAD[0];
-    rail(kit, f(last, s, high), f(last, way * 97, high), 2);
+    rail(kit, f(last, s, high), f(last, way * 97.4, high), 2);
     kit.quad(
       f(last, s, 0),
       f(last, way * 97, 0),
@@ -431,7 +446,7 @@ function hammerFrame(kit: Kit, f: Frame, [u, v]: Spot) {
 function gearAndGoods(kit: Kit, f: Frame) {
   const { b } = kit;
   const m = MOULDS;
-  kit.slab(f, [m.u0, m.u1], [m.v0, m.v1], [0, 6], ORE.trimDark, ORE.trim);
+  kit.slab(f, [m.u0, m.u1], [m.v0 - 0.4, m.v1], [0, 6], ORE.trimDark, ORE.trim);
   for (let k = 0; k < 9; k++) {
     const a = COAL.u + (chance(k, 1) - 0.5) * 15;
     const c = COAL.v + (chance(k, 2) - 0.5) * 15;

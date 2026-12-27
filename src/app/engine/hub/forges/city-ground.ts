@@ -66,7 +66,9 @@ function street(kit: Kit, n: number) {
 /** Les carrefours comblés, sous les rues qui s'y rejoignent ; la bordure de l'ensemble */
 function seams(kit: Kit) {
   JOINTS.forEach((points, n) => {
-    const at = points.map(([x, y, z]) => kit.at(x, y, z));
+    const at = points.map(([x, y, z]) =>
+      kit.at(x, y, z - LIFT - (n % 3) * 0.05)
+    );
     const color = pickOf(ORE.slab, chance(n, 3) * 99);
     for (let k = 2; k < at.length; k++) {
       kit.tri(at[0], at[k - 1], at[k], color);
