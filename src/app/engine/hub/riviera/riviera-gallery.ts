@@ -1,7 +1,8 @@
 import type { BufferGeometry } from "three";
 import type { Vec } from "../../world/lowpoly";
-import { type Spot, TUNNEL, vaultAt } from "./riviera-layout";
+import { type Spot, type Spot3, TUNNEL, vaultAt } from "./riviera-layout";
 import type { RivieraPlan } from "./riviera-plan";
+import { sun } from "./riviera-race";
 import {
   FLOWERS,
   INK,
@@ -96,8 +97,54 @@ export function galleryModel(plan: RivieraPlan, far = false): BufferGeometry {
       portal(kit, at, long, end);
     }
     garden(kit, at, long);
+    prow(kit, plan);
   });
 }
+
+/** Sous le tremplin, face au saut : trois arches aveugles et le soleil du Grand Prix */
+function prow(kit: Kit, plan: RivieraPlan) {
+  const [x, y, top] = plan.track.line.at(-1) as Spot3;
+  const f = kit.frame(x, y);
+  const face = 0.8;
+  kit.slab(f, [-47, 47], [0, 2.2], [top - 13, top - 9], INK.gold);
+  kit.slab(f, [-47, 47], [0, 1.6], [40, 43], INK.stone);
+  if (kit.far) {
+    return;
+  }
+  for (const u of [-29, 0, 29]) {
+    kit.panel(f, [u - 10, u + 10], face, [10, 26], "#8d7a5c");
+    kit.slab(f, [u - 13, u - 10], [0, 2], [4, 26], INK.ivory);
+    kit.slab(f, [u + 10, u + 13], [0, 2], [4, 26], INK.ivory);
+    for (let k = 0; k < 8; k++) {
+      const [a, b] = [(k / 8) * Math.PI, ((k + 1) / 8) * Math.PI];
+      const on = (angle: number, r: number, v: number): Vec =>
+        f(u + Math.cos(angle) * r, v, 26 + Math.sin(angle) * r);
+      kit.tri(f(u, face, 26), on(a, 10, face), on(b, 10, face), "#8d7a5c");
+      kit.quad(
+        on(a, 10, 2),
+        on(b, 10, 2),
+        on(b, 13, 2),
+        on(a, 13, 2),
+        k % 2 ? INK.ivory : INK.stone
+      );
+    }
+  }
+  // (deux bandes de toile, le soleil au milieu)
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 4; k++) {
+      const u = s * (25 + k * 5);
+      kit.panel(
+        f,
+        [u - 2.5, u + 2.5],
+        face,
+        [50 + (k % 2) * 3, top - 14],
+        k % 2 ? INK.white : INK.red
+      );
+    }
+  }
+  sun(kit, f, [0, 67], 1.2, 9.5);
+}
+
 type Across = (s: number, off: number, h: number) => Vec;
 
 /** La voûte, vue de dedans : le mur du fond, l'arc, ses nervures, les trottoirs */

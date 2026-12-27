@@ -246,7 +246,7 @@ def relief(info, layers, line):
     # (rentré sous la dalle, INSET : ses murs finissent le bord, hub-riviera.ts)
     quay = signed(QUAY, X, Y)
     sea = ndimage.distance_transform_edt((fl & WATER) == 0) * CELL < 60
-    quay = np.where(sea, quay - INSET, quay)
+    quay = np.where(sea & (d > 54), quay - INSET, quay)
     flat = quay > 0
     h = np.where(flat, QUAY_Z - .3, h)
     bi[flat] = names.index("city")
@@ -506,6 +506,41 @@ def glow(info, base, out, props, line, low):
         index[y * tiles["columns"] + x] = t
     Image.fromarray(atlas).save(os.path.join(out, "glow.png"), optimize=True)
     tiles["across"], tiles["index"] = ac, index
+
+
+def asphalt(info, base, out, layers):
+    """La rue peinte jusqu'au quai et à l'éperon : là où la mer était, le sol peint de la
+    ville (decals-N.png) n'avait rien"""
+    from PIL import Image
+    pages = {}
+    count = 0
+    for d in info["decals"]:
+        x0, y0, size = d["x"], d["y"], d["size"]
+        if x0 > 3700 or x0 + size < 2950 or y0 > 11950 or y0 + size < 10250:
+            continue
+        n = d["page"]
+        name = info["decalPages"][n]["image"]
+        if n not in pages:
+            pages[n] = np.array(Image.open(os.path.join(base, name)))
+        u, v, w, h = d["rect"]
+        part = pages[n][v:v + h, u:u + w]
+        X, Y = np.meshgrid(x0 + (np.arange(w) + .5) * size / w,
+                           y0 + (np.arange(h) + .5) * size / h)
+        box = (X > 2950) & (X < 3700) & (Y > 10250) & (Y < 11950)
+        if not box.any():
+            continue
+        solid = part[box & (part[..., 3] > 250)][:, :3]
+        colours, many = np.unique(solid // 4, axis=0, return_counts=True)
+        tone = colours[many.argmax()] * 4 + 2
+        side = np.maximum(signed(QUAY, X, Y), signed(smooth(CAPE), X, Y))
+        wet = layers[1][np.round(Y / CELL).astype(int), np.round(X / CELL).astype(int)] & WATER
+        bare = box & (side > -130) & (side < 30) & (part[..., 3] < 250) & (wet == 0)
+        a = part[..., 3:4][bare] / 255.
+        part[..., :3][bare] = np.round(part[..., :3][bare] * a + tone * (1 - a))
+        part[..., 3][bare] = 255
+        count += int(bare.sum())
+        print("sol peint : page %d, ton %s, %d texels" % (n, tone.tolist(), int(bare.sum())))
+        Image.fromarray(pages[n]).save(os.path.join(out, name), optimize=True)
 
 
 def corridor(line, reach, low=None):
@@ -818,7 +853,7 @@ def build(base, out):
         *(np.asarray(laid[0]["line"])[:, :2] - START).T)))
     info["decks"] = [d for d in info["decks"] if d["id"] != DECK] + laid
     site = {"id": ID, "name": NAME, "kind": "race", "x": SITE[0], "y": SITE[1], "h": QUAY_Z,
-            "unsigned": True}
+            "unsigned": True, "ownArch": True}
     info["sites"] = [s for s in info["sites"] if s["id"] != ID] + [site]
     info["halls"] = info.get("halls", [])
     h = layers[0] * .1
@@ -826,6 +861,7 @@ def build(base, out):
     gap = line[:, 2] - np.array([height_at(h, CELL, x, y) for x, y in line[:, :2]])
     gardens = dress(info, props, layers, line)
     streets(base, out, line, gap < 26, gardens)
+    asphalt(info, base, out, layers)
     glow(info, base, out, props, line, gap < 26)
     traffic(base, out, line, layers[0])
     write(info, layers, props, out)

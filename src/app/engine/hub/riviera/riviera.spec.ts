@@ -149,7 +149,8 @@ describe("le Grand Prix Riviera", () => {
         }
         if (
           Math.abs(x - ENTRY.x) < ROAD &&
-          y > lip[1] &&
+          // (la face du tremplin, habillée : 3 px au plus)
+          y > lip[1] + 3 &&
           y < land[1] &&
           z > YACHT_TOP
         ) {

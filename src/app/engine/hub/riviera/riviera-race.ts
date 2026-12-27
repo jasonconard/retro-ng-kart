@@ -211,7 +211,7 @@ export function crowdModel(part: 0 | 1): BufferGeometry {
 }
 
 /** Un soleil d'or à douze rayons, dans le plan (u, z) d'un cadre */
-function sun(kit: Kit, f: Frame, [u, z]: Spot, v: number, r: number) {
+export function sun(kit: Kit, f: Frame, [u, z]: Spot, v: number, r: number) {
   const at = (k: number, d: number) =>
     f(u + Math.cos((k / 12) * TAU) * d, v, z + Math.sin((k / 12) * TAU) * d);
   for (let k = 0; k < 12; k++) {
