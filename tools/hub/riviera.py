@@ -51,6 +51,8 @@ START = (3185.0, 11300.0)
 QUAY_Z = 7.0
 #: La piste au-dessus du sol qu'on lui prépare
 LIFT = 1.5
+#: Le terre-plein du quai rentré sous sa dalle, au bord de l'eau (px)
+INSET = 14.0
 
 #: L'axe : x, y, hauteur, depuis la ligne de départ
 AXIS = [
@@ -241,7 +243,10 @@ def relief(info, layers, line):
     bi[on] = names.index("rock")
 
     # Le quai et le môle : plats, au ras de la dalle
+    # (rentré sous la dalle, INSET : ses murs finissent le bord, hub-riviera.ts)
     quay = signed(QUAY, X, Y)
+    sea = ndimage.distance_transform_edt((fl & WATER) == 0) * CELL < 60
+    quay = np.where(sea, quay - INSET, quay)
     flat = quay > 0
     h = np.where(flat, QUAY_Z - .3, h)
     bi[flat] = names.index("city")
@@ -252,7 +257,7 @@ def relief(info, layers, line):
     # La rampe de la réception : le môle monte sous la piste
     ground = flat & (Y < 11330)
     h = np.where(ground & (X < 2745), np.maximum(
-        h, (z - LIFT) * (1 - step(50, 68, d)) + h * step(50, 68, d)), h)
+        h, (z - LIFT) * (1 - step(30, 46, d)) + h * step(30, 46, d)), h)
 
     # La montée : la rue refaite sous la piste, raccordée aux trottoirs
     fresh = flat | on
@@ -348,7 +353,8 @@ def dress(info, props, layers, line):
     encore, sinon un jardin de palmiers ; les façades du quartier rhabillées ; une
     promenade plantée le long du quai et du môle. Renvoie les îlots en jardin"""
     from boost_pads import height_at
-    from city_life import HOMES, LOOSE, MODULE, SLOTS, UNIT, facing
+    from city_life import (HOMES, LOOSE, MODULE, ROAD_CLEAR, SLOTS, UNIT, facing,
+                           road_points)
     types = info["propTypes"]
     kind = {n: types.index(n) for n in ("homeprop", "palm", "flowers", "hedge",
                                         "streetprop", "lamppost", "bush")}
@@ -356,6 +362,7 @@ def dress(info, props, layers, line):
     loose = {types.index(n) for n in LOOSE if n in types}
     h, flags = layers[0] * .1, layers[1]
     tree = cKDTree(line[:, :2])
+    avenues = cKDTree(road_points(info["roads"]))
     rng = np.random.default_rng(SEED + 1)
     n = info["region"] * CELL
     quay, cape = np.array(QUAY, float), smooth(CAPE)
@@ -370,7 +377,8 @@ def dress(info, props, layers, line):
 
     def add(name, x, y, scale, rot=0, *variant):
         x, y = int(round(x)), int(round(y))
-        if flags[int(round(y / CELL)), int(round(x / CELL))] & (WATER | 0x40):
+        if flags[int(round(y / CELL)), int(round(x / CELL))] & (
+                WATER | 0x40 | (0 if name == "lamppost" else ROAD)):
             return
         new.append([kind[name], x, y, int(scale), int(rot) % 360, *variant])
         props[x // n, y // n].append(new[-1])
@@ -411,6 +419,7 @@ def dress(info, props, layers, line):
             if palace or min(room(*q) for q in spots) < 62 or np.ptp(grounds) > 4 or \
                     any(math.hypot(p[1] - x, p[2] - y) < 46 for p in here) or \
                     small.query([x, y])[0] < 24 or \
+                    avenues.query([x, y])[0] < ROAD_CLEAR + 4 or \
                     max(signed(quay, *q) for q in spots) > -10:
                 continue
             add("homeprop", x, y, 100, facing(*front),
@@ -507,6 +516,36 @@ def corridor(line, reach, low=None):
     return lambda x, y: tree.query(np.stack([np.ravel(x), np.ravel(y)], 1))[0] - reach
 
 
+def spliced(ring, olds, near):
+    """Un contour retaillé, remis sur l'ancien partout où la piste ne le coupe pas (`near` :
+    ce qui est près de la coupe) : le retracé, au pas de sa grille, l'abîmerait ailleurs"""
+    far = ~near(ring[:, 0], ring[:, 1])
+    trees = [(o, cKDTree(o)) for o in olds]
+    if far.all():
+        o, tree = min(trees, key=lambda t: t[1].query(ring)[0].mean())
+        return o
+    out, n = [], len(ring)
+    first = int(np.argmin(far))
+    ring, far = np.roll(ring, -first, axis=0), np.roll(far, -first)
+    k = 0
+    while k < n:
+        if not far[k]:
+            out.append(ring[k:k + 1])
+            k += 1
+            continue
+        e = k
+        while e + 1 < n and far[e + 1]:
+            e += 1
+        o, tree = min(trees, key=lambda t: t[1].query(ring[k:e + 1])[0].mean())
+        a, b = (int(tree.query(ring[m])[1]) for m in (k, e))
+        chain = o[a:b + 1] if a <= b else np.vstack([o[a:], o[:b + 1]])
+        # (une pointe d'un ou deux points : l'aller, jamais le tour entier)
+        size = np.hypot(*np.diff(ring[k:e + 1], axis=0).T).sum() if e > k else 0
+        out.append(chain if along(chain)[-1] < 1.3 * size + 40 else ring[k:e + 1])
+        k = e + 1
+    return np.vstack(out)
+
+
 def streets(base, out, line, low, gardens):
     """Les trottoirs, les lignes, les bateaux coupés au bord de la piste et du quai"""
     from city_sidewalks import LEAST, STEP, TOLERANCE, polygons, raster
@@ -541,11 +580,17 @@ def streets(base, out, line, low, gardens):
             X, Y = np.meshgrid(lo[0] + np.arange(nx) * STEP, lo[1] + np.arange(ny) * STEP)
             field = (ndimage.distance_transform_edt(~mask) -
                      ndimage.distance_transform_edt(mask)) * STEP
-            field = np.maximum(field, removed(X, Y))
+            gone = removed(X, Y)
+            field = np.maximum(field, gone)
+            reach = ndimage.distance_transform_edt(gone <= 0) * STEP
             for poly in polygons(field, lo[0], lo[1], STEP, TOLERANCE, LEAST):
                 new = {"s": e["s"], "r": []}
                 flags = []
                 for ring in poly:
+                    ring = spliced(np.asarray(ring, float), rings, lambda x, y: ndimage.
+                                   map_coordinates(reach, [(y - lo[1]) / STEP,
+                                                           (x - lo[0]) / STEP], order=0,
+                                                   mode="nearest") < 10)
                     p = np.round(ring * unit).astype(int)
                     p = p[np.any(p != np.roll(p, 1, axis=0), axis=1)]
                     if len(p) < 3:
@@ -567,12 +612,20 @@ def streets(base, out, line, low, gardens):
         bad = removed(xy[:, 0], xy[:, 1]) > -margin
         return [i for i, b in zip(items, bad) if not b]
 
+    old = {id(e) for e in data["blocks"]}
     data["blocks"] = redo(data["blocks"], True)
     data["courts"] = redo(data["courts"], False)
     for c in data["courts"]:
         x, y = (np.reshape(c["r"][0], (-1, 2)) / unit).mean(0)
         if (int(x // LOT), int(y // LOT)) in gardens:
             c["g"] = 1
+    # (une ligne au ras d'un bord repris)
+    from contours import contains
+    fresh = [[np.reshape(r, (-1, 2)) / unit for r in e["r"]] for e in data["blocks"]
+             if id(e) not in old]
+    data["marks"] = [m for m in data["marks"] if not any(
+        contains(e[0], m[0], m[1]) and not any(contains(o, m[0], m[1]) for o in e[1:])
+        for e in fresh)]
     data["marks"], data["drops"] = free(data["marks"]), free(data["drops"])
     dump(os.path.join(out, "streets.json"), data)
 
@@ -625,7 +678,7 @@ MARGIN, PAST, EASE_LINE = 6.0, 10.0, 1.5
 MARKS = (520, 1000, 1470, 1950, 2480, 2950, 3560, 4060, 4480)
 ROWS, BOXES, SPACING = (360, 1180, 2060, 3010, 4150), 4, 12.0
 GRID_FIRST, GRID_STEP, GRID_ASIDE = 14.0, 13.0, 13.0
-DOME = [(3440, 10725), (3700, 10700), (3860, 10640), (4020, 10540), (4020, 10360),
+DOME = [(3440, 10725), (3700, 10700), (3860, 10640), (3995, 10540), (3995, 10360),
         (3900, 10230), (3500, 10220), (3080, 10170), (2820, 10190), (2620, 10310),
         (2510, 10520), (2500, 11600), (2620, 11850), (2800, 11930), (3310, 11890),
         (3420, 11620), (3420, 11280), (3330, 10820), (3340, 10740)]
