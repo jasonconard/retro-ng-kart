@@ -28,6 +28,7 @@ export type QuestThing =
   | "hat"
   | "mitten"
   | "bucket"
+  | "anvil"
   | "lantern"
   | "carpet"
   | "gear"
@@ -561,6 +562,34 @@ export const QUESTS: readonly Quest[] = [
     reward: COINS.find,
     thing: "bucket",
     place: "lava-works",
+  },
+  // ---- La Vallée des forges : Marteline Ducreuset (forges/forge-folk.ts) ----
+  {
+    id: "enclume-trop-lourde",
+    kind: "carry",
+    zone: "volcan",
+    giver: "forgeronne",
+    name: ["L'enclume trop lourde", "The heavy anvil"],
+    ask: [
+      "Zélie, au sud, en a assez de ce qui roule. Elle a commandé une enclume. Doucement sur les bosses !",
+      "Zélie, to the south, is sick of things that roll. She ordered an anvil. Easy on the bumps!",
+    ],
+    wait: [
+      "Zélie est au sud. L'enclume aussi, bientôt. Ton kart, on verra.",
+      "Zélie is to the south. So is the anvil, soon. Your kart, we'll see.",
+    ],
+    thanks: [
+      "Enfin un objet qui reste où on le pose ! Tiens, il s'enfonce. Il reste, mais plus bas.",
+      "At last, something that stays put! Oh, it's sinking. It stays put, only lower.",
+    ],
+    aside: [
+      "Ding. Ton kart regarde le ciel. Il demande pourquoi.",
+      "Ding. Your kart stares at the sky. It's asking why.",
+    ],
+    reward: COINS.carry,
+    thing: "anvil",
+    to: "indice-volcan",
+    toward: "sud",
   },
   // ---- Côte de basalte : Loïc Casier ----
   {

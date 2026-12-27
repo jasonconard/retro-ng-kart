@@ -13,6 +13,7 @@ import {
 import { clearDisk, planWay, trialStarts } from "../challenges/course-planner";
 import { themeNpcs } from "../challenges/hub-theme-courses";
 import { drivenPoints } from "../challenges/testing/driven-points";
+import { forgeNpcs } from "../forges/forge-folk";
 import { Island } from "../island";
 import { villageNpcs } from "../village/hub-village";
 import { Compass, ZONE_FOLK } from "../village/zone-folk";
@@ -39,7 +40,9 @@ const SIDES: Record<Compass, number> = {
 };
 
 const npcOf = (id: string) =>
-  [...villageNpcs(), ...themeNpcs()].find((npc) => npc.id === id);
+  [...villageNpcs(), ...themeNpcs(), ...forgeNpcs()].find(
+    (npc) => npc.id === id
+  );
 const placeOf = (id: string) => CARNET_PLACES.find((place) => place.id === id);
 
 /** Où elle mène d'abord */
@@ -55,6 +58,8 @@ function goal(quest: Quest): Point {
   return QUEST_SPOTS[quest.id];
 }
 
+const FORGES = forgeNpcs()[0].id;
+
 describe("les petites quêtes : la table", () => {
   beforeAll(async () => {
     fs = (await import(/* @vite-ignore */ "node:fs" as string)) as typeof fs;
@@ -66,9 +71,12 @@ describe("les petites quêtes : la table", () => {
       const own = QUESTS.filter((q) => q.zone === id);
       expect(own.length, id).toBeGreaterThanOrEqual(2);
       expect(own.length, id).toBeLessThanOrEqual(3);
-      expect(new Set(own.map((q) => q.giver)).size, id).toBe(1);
+      // (au volcan, Marteline des forges en a une aussi)
+      const givers = new Set(own.map((q) => q.giver));
+      givers.delete(FORGES);
+      expect(givers.size, id).toBe(1);
     }
-    for (const giver of QUEST_GIVERS) {
+    for (const giver of QUEST_GIVERS.filter((id) => id !== FORGES)) {
       const zones = QUESTS.filter((q) => q.giver === giver).map((q) => q.zone);
       const folk = ZONE_FOLK.find((f) => f.id === giver);
       expect(folk, giver).toBeDefined();

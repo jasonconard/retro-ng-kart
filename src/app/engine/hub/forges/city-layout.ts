@@ -1,3 +1,4 @@
+import { FOREWOMAN, SPARES } from "./forge-folk";
 import type { Racer } from "../../models/racer";
 import { type Bar, offBar, type Post, Solids } from "../eastcoast/solids";
 import type { IslandStrip } from "../hub-platforms";
@@ -291,6 +292,13 @@ export const CITY_BARS: readonly Bar[] = [
   ),
 ];
 export const CITY_POSTS: readonly Post[] = [
+  { x: FOREWOMAN.x, y: FOREWOMAN.y, r: 3.4, over: SQUARE.z + 13 },
+  ...SPARES.map(([dx, dy]): Post => ({
+    x: FOREWOMAN.x + dx,
+    y: FOREWOMAN.y + dy,
+    r: 4,
+    over: SQUARE.z + 8,
+  })),
   ...SHOP_SOLIDS.flatMap(({ posts }) => posts),
   ...BRIDGE_PIERS,
   ...STREET_LANTERNS.map(([x, y, z]): Post => ({ x, y, r: 1.6, over: z + 26 })),

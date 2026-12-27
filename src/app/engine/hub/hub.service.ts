@@ -604,6 +604,7 @@ import { waiterFigure } from "./gala/gala-folk";
 import { hopStrips } from "./gala/gala-hops";
 import { HubGala } from "./gala/hub-gala";
 import { shopStrips } from "./forges/city-layout";
+import { forgeNpcs } from "./forges/forge-folk";
 import { applyForgeSky } from "./forges/forge-sky";
 import { lavaPostBlocks } from "./progression/obsidian-places";
 import { forgeStrips } from "./forges/foundry-layout";
@@ -1020,6 +1021,8 @@ const SEA_DROP_SMOOTHING = 80;
 const SEA_CALM_SMOOTHING = 400;
 /** px: another player's kart this close to the ground is on it */
 const REMOTE_ON_GROUND = 3;
+/** px : cabré d'un radian, de combien il monte pour garder ses roues arrière sur la route */
+const REAR_LIFT = 2.2;
 /** A kart not tilted */
 const LEVEL: Tilt = { pitch: 0, roll: 0 };
 /** The camera's rise and fall with the waves (ms) */
@@ -1988,6 +1991,9 @@ export class HubService implements HubDebugHost {
         this.i18n.language() === "en";
       // (ce qu'on transporte est accroché au kart tel qu'il est dessiné)
       this.challengeCourses.kartFrame = (out) => this.kart3d.frame(out);
+      // (l'enclume retombe : « ding »)
+      this.challengeCourses.burden.onHit = (force) =>
+        this.playGame("lieu-forge", 0.4 + 0.8 * force, 1.75 - 0.35 * force);
       // (the challenges' starts: their circles, the prelude's columns; compiled with
       // the rest, a witness triangle in each scene)
       this.challengeStarts = new HubChallengeStarts(
@@ -4546,6 +4552,7 @@ export class HubService implements HubDebugHost {
       ...villageNpcs(),
       ...isletNpcs(),
       ...climbNpcs(),
+      ...forgeNpcs(),
     ];
     const npc = npcs.find((one) => one.id === id);
     if (!npc || !this.player) {
@@ -6933,6 +6940,8 @@ export class HubService implements HubDebugHost {
     return flood > z - 3 ? flood + 0.6 : this.rideSea(x, -y, z);
   };
 
+  /** Son nez levé par ce qui pèse à l'arrière, tel qu'on le voit (rad) */
+  private rear = 0;
   /** The kart's tilt on the ground and the waves as shown */
   private readonly tilt: Tilt = { pitch: 0, roll: 0 };
   /** The same, the other karts of a race */
@@ -8053,6 +8062,7 @@ export class HubService implements HubDebugHost {
                 ...relayNpcs(),
                 ...treasureNpcs(),
                 ...orreryNpcs(),
+                ...forgeNpcs(),
               ]
             : []),
         ],
@@ -8518,6 +8528,11 @@ export class HubService implements HubDebugHost {
         driftSide = 1;
       }
     }
+    // (une enclume à l'arrière : il se cabre, ses roues arrière au sol)
+    this.rear +=
+      ((this.challengeCourses?.burden.rear ?? 0) - this.rear) *
+      Math.min(1, dt * 14);
+    const rear = this.rear;
     this.kart3d.update(
       player,
       dt,
@@ -8532,7 +8547,7 @@ export class HubService implements HubDebugHost {
         size,
         top: this.shrinking.top,
         flip,
-        lift: party?.lift ?? 0,
+        lift: (party?.lift ?? 0) + rear * REAR_LIFT,
         arm: party?.arm ?? 0,
         float: this.floatShown,
         sail: this.glider.show(player, this.paused ? 0 : delta),
@@ -8540,7 +8555,7 @@ export class HubService implements HubDebugHost {
         studs: this.studs.animate(player, this.mayStud(), this.icy, delta),
         obsidian: this.obsidian.animate(this.mayBurn(), delta),
         lantern: this.lantern.animate(this.paused ? 0 : delta),
-        pitch: this.tilt.pitch,
+        pitch: this.tilt.pitch + rear,
         // (banked in its turns under the sail)
         roll: this.tilt.roll + glideRoll(this.lean, this.glider.shown),
       }

@@ -162,6 +162,10 @@ export class HubChallengeCourses {
   set kartFrame(frame: KartFrame) {
     this.quests.kartFrame = frame;
   }
+  /** Ce qui pèse à l'arrière du kart (quests/quest-burden.ts) */
+  get burden() {
+    return this.quests.burden;
+  }
   private frame = 0;
 
   constructor(

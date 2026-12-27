@@ -86,6 +86,11 @@ export class HubQuests {
     this.rides.kartFrame = frame;
   }
 
+  /** Ce qui pèse à l'arrière du kart (quest-burden.ts) */
+  get burden() {
+    return this.rides.burden;
+  }
+
   constructor(
     parent: Object3D,
     private readonly material: MeshBasicMaterial,

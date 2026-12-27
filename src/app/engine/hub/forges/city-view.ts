@@ -20,6 +20,7 @@ import {
   STATUE_AT,
 } from "./city-layout";
 import { ShopGears } from "./city-gears";
+import { Forewoman } from "./forewoman";
 import { roomsModel, shopsModel } from "./city-shops";
 import { BRIDGE, NORTH_BRIDGE, type Worker } from "./foundry-layout";
 import { plain } from "./foundry-view";
@@ -72,6 +73,7 @@ export class CityView {
   private readonly rooms: Mesh;
   private readonly smoke: Smoke;
   private readonly gears: ShopGears;
+  private readonly boss: Forewoman;
   private readonly crews: readonly MoleCrew[];
   private time = 0;
 
@@ -110,6 +112,7 @@ export class CityView {
       );
     this.crews = [crew(true), crew(false)];
     this.gears = new ShopGears(stone, room);
+    this.boss = new Forewoman(stone, CITY[0], CITY[1]);
     this.near.add(
       this.gears.group,
       this.mesh(groundModel(), paving, "rues"),
@@ -117,6 +120,8 @@ export class CityView {
       this.mesh(statueModel(), stone, "marteau-statue"),
       this.rooms,
       this.smoke.mesh,
+      this.boss.mesh,
+      ...this.boss.spares,
       ...this.crews.flatMap(({ meshes }) => meshes)
     );
     this.far.add(this.mesh(shopsModel(true), stone, "ateliers-loin"));
@@ -169,6 +174,7 @@ export class CityView {
     }
     if (away < ALIVE) {
       this.gears.render(this.time);
+      this.boss.render(dt, this.time, kartX, kartY);
       for (const crew of this.crews) {
         crew.render(dt, this.time, kartX, kartY);
       }
@@ -180,6 +186,7 @@ export class CityView {
     this.far.removeFromParent();
     this.smoke.dispose();
     this.gears.dispose();
+    this.boss.dispose();
     for (const crew of this.crews) {
       crew.dispose();
     }

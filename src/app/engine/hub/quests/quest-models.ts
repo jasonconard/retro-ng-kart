@@ -61,6 +61,21 @@ export const QUEST_MODELS: Record<QuestThing, Draw> = {
     b.box([3.3, 0, 6], 0.5, 0.5, 3, 0, "#5f717d");
     b.box([0, 0, 8.6], 7, 0.5, 0.5, 0, "#5f717d", true);
   },
+  anvil: (b) => {
+    // (en long le long de x : sa corne d'un côté, son talon de l'autre)
+    b.box([0, 0, 0], 8.4, 5.6, 1.7, 0, "#3d3b47", true);
+    b.box([0, 0, 1.6], 5.6, 3.8, 1, 0, "#4a4856", true);
+    b.box([0, 0, 2.5], 4, 2.8, 2.4, 0, "#3d3b47");
+    b.box([-0.4, 0, 4.8], 10, 4.4, 2.9, 0, "#4a4856", true);
+    b.box([-0.4, 0, 7.6], 9.6, 4, 0.35, 0, "#8b8898", true);
+    b.prism([4.4, 0, 6.3], [9.6, 0, 6.9], 1.7, 0.25, 8, "#5c5a68");
+    // (« 1 T », pour qui en douterait)
+    for (const y of [-2.35, 2.35]) {
+      b.box([-2, y, 5.3], 0.6, 0.3, 1.9, 0, "#e3a24c", true);
+      b.box([0.6, y, 5.3], 0.6, 0.3, 1.9, 0, "#e3a24c", true);
+      b.box([0.6, y, 6.7], 2.2, 0.3, 0.55, 0, "#e3a24c", true);
+    }
+  },
   lantern: (b) => {
     b.prism([0, 0, 0], [0, 0, 1.2], 2.6, 2.6, 6, "#3b2b25", undefined, true);
     b.blob([0, 0, 4.2], 2.7, 3, "#ffb03a", 0.04, true);
