@@ -1,5 +1,10 @@
 import { Mesh, Scene } from "three";
-import { LAVA_PASSAGES } from "../progression/obsidian-places";
+import {
+  LAVA_PASSAGES,
+  LAVA_POSTS,
+  lavaPostBlocks,
+} from "../progression/obsidian-places";
+import { SIGN_GEARS, wheelAngle } from "./city-gears";
 import { SHOPS, SQUARE, STREETS } from "./city.data";
 import {
   cityBlocks,
@@ -10,6 +15,7 @@ import {
   shopStrips,
   shopToMap,
   STREET_LANTERNS,
+  BRIDGE_PIERS,
 } from "./city-layout";
 import { CityView } from "./city-view";
 import {
@@ -57,8 +63,51 @@ describe("La cité autour de la fonderie", () => {
             z,
           ];
         });
-        expect(free(side, 0)).toBeNull();
+        // (les piliers des ponts tiennent les coins, jamais le milieu)
+        const clear = ([x, y]: readonly number[]) =>
+          share === 0 ||
+          BRIDGE_PIERS.every((p) => Math.hypot(p.x - x, p.y - y) > 14);
+        for (let k = 1; k < side.length; k++) {
+          const pair = [side[k - 1], side[k]];
+          expect(pair.every(clear) ? free(pair, 0) : null).toBeNull();
+        }
       }
+    }
+  });
+
+  it("arrête le kart aux piliers des ponts et aux bornes de lave", () => {
+    expect(BRIDGE_PIERS).toHaveLength(8);
+    for (const { x, y, over } of BRIDGE_PIERS) {
+      expect(
+        free(
+          [
+            [x + 14, y],
+            [x, y],
+          ],
+          over - 18
+        )
+      ).not.toBeNull();
+    }
+    for (const { x, y, r, over } of LAVA_POSTS) {
+      const racer = { x: x + 20, y, h: over - 20 };
+      expect(lavaPostBlocks(racer, x, y)).toBe(true);
+      // (une petite touche la grande, plus haute)
+      expect(lavaPostBlocks({ ...racer, h: over + 1 }, x, y)).toBe(r < 5);
+    }
+  });
+
+  it("engrène les deux roues de l'enseigne : une dent face à un creux", () => {
+    const [big, small] = SIGN_GEARS;
+    expect(big.r / big.teeth).toBeCloseTo(small.r / small.teeth);
+    const toward = Math.atan2(small.z - big.z, small.v - big.v);
+    const phase = (wheel: (typeof SIGN_GEARS)[number], to: number, t: number) =>
+      (((((to - wheelAngle(wheel, t)) * wheel.teeth) / (Math.PI * 2)) % 1) +
+        1) %
+      1;
+    for (const t of [0, 1.7, 40]) {
+      // (dans le même sens de lecture, les deux restent décalées d'une demi-dent)
+      const sum = phase(big, toward, t) + phase(small, toward + Math.PI, t);
+      expect(Math.abs((sum % 1) - 0.5)).toBeLessThan(1e-6);
     }
   });
 

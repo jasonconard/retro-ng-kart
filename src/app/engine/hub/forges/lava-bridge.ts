@@ -36,6 +36,16 @@ export function bridgeModel(span: Span, far: boolean): BufferGeometry {
           pickOf(ORE.slab, chance(k, n) * 9)
         );
       }
+      if (!far) {
+        // (le filet de cuivre des rues continue sur le tablier)
+        kit.quad(
+          at(t0, -0.8, 0.24),
+          at(t1, -0.8, 0.24),
+          at(t1, 0.8, 0.24),
+          at(t0, 0.8, 0.24),
+          ORE.copperDark
+        );
+      }
       for (const way of [-1, 1]) {
         const [near, out] = [way * half, way * (half + 4)];
         kit.quad(
@@ -80,6 +90,16 @@ export function bridgeModel(span: Span, far: boolean): BufferGeometry {
     }
     if (far) {
       return;
+    }
+    // (les bouts du tablier : pas de jour entre lui et la rue)
+    for (const t of [0, 1]) {
+      kit.quad(
+        at(t, -half - 4, 0.1),
+        at(t, half + 4, 0.1),
+        at(t, half + 4, -12),
+        at(t, -half - 4, -12),
+        ORE.trimDark
+      );
     }
     for (const t of [0.02, 0.98]) {
       for (const way of [-1, 1]) {

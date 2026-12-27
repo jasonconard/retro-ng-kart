@@ -19,6 +19,7 @@ import {
   STATUE,
   STATUE_AT,
 } from "./city-layout";
+import { ShopGears } from "./city-gears";
 import { roomsModel, shopsModel } from "./city-shops";
 import { BRIDGE, NORTH_BRIDGE, type Worker } from "./foundry-layout";
 import { plain } from "./foundry-view";
@@ -70,6 +71,7 @@ export class CityView {
   private readonly far = new Group();
   private readonly rooms: Mesh;
   private readonly smoke: Smoke;
+  private readonly gears: ShopGears;
   private readonly crews: readonly MoleCrew[];
   private time = 0;
 
@@ -107,7 +109,9 @@ export class CityView {
         local
       );
     this.crews = [crew(true), crew(false)];
+    this.gears = new ShopGears(stone, room);
     this.near.add(
+      this.gears.group,
       this.mesh(groundModel(), paving, "rues"),
       this.mesh(shopsModel(false), stone, "ateliers"),
       this.mesh(statueModel(), stone, "marteau-statue"),
@@ -164,6 +168,7 @@ export class CityView {
       this.smoke.render(this.time);
     }
     if (away < ALIVE) {
+      this.gears.render(this.time);
       for (const crew of this.crews) {
         crew.render(dt, this.time, kartX, kartY);
       }
@@ -174,6 +179,7 @@ export class CityView {
     this.near.removeFromParent();
     this.far.removeFromParent();
     this.smoke.dispose();
+    this.gears.dispose();
     for (const crew of this.crews) {
       crew.dispose();
     }

@@ -604,6 +604,7 @@ import { waiterFigure } from "./gala/gala-folk";
 import { hopStrips } from "./gala/gala-hops";
 import { HubGala } from "./gala/hub-gala";
 import { shopStrips } from "./forges/city-layout";
+import { lavaPostBlocks } from "./progression/obsidian-places";
 import { forgeStrips } from "./forges/foundry-layout";
 import { HubForges } from "./forges/hub-forges";
 import { HubRiviera } from "./riviera/hub-riviera";
@@ -2192,6 +2193,7 @@ export class HubService implements HubDebugHost {
         this.riviera.blocks(racer, x, y) ||
         this.gala.blocks(racer, x, y, this.race?.course.id) ||
         this.forges.blocks(racer, x, y) ||
+        lavaPostBlocks(racer, x, y) ||
         this.toriis.blocks(racer, x, y) ||
         this.relay.blocks(racer, x, y) ||
         this.treasures.blocks(racer, x, y) ||

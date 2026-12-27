@@ -235,7 +235,12 @@ def build(out=OUT):
     print("rues : de %.1f à %.1f px" % (moved.min(), moved.max()))
     from boost_pads import height_at
     h = layers[0] * .1
-    city.write_data(lambda x, y: height_at(h, CELL, x, y))
+    cold = ndimage.distance_transform_edt((layers[1] & LAVA)[
+        BOX[1] // CELL:BOX[3] // CELL, BOX[0] // CELL:BOX[2] // CELL] == 0) * CELL
+    city.write_data(
+        lambda x, y: height_at(h, CELL, x, y),
+        lambda X, Y: ndimage.map_coordinates(
+            cold, [(Y - BOX[1]) / CELL, (X - BOX[0]) / CELL], order=1), to_hall)
     print("retirés :", clear(info, props))
     glow(info, base, out)
     write(info, layers, props, out)

@@ -4,6 +4,7 @@ import type { IslandStrip } from "../hub-platforms";
 import { PAVING, QUAYS, SHOPS, SQUARE, STREETS } from "./city.data";
 import {
   BRIDGE,
+  bridgeAt,
   type Job,
   NORTH_BRIDGE,
   type Spot,
@@ -143,12 +144,7 @@ export const offLine = (line: readonly (readonly number[])[], [x, y]: Spot) => {
   return best;
 };
 /** À `more` px de tout ce qui se roule, des murs et des quais */
-export function openGround(
-  at: Spot,
-  street: number,
-  more: number,
-  quays = true
-): boolean {
+export function openGround(at: Spot, street: number, more: number): boolean {
   const [u, v] = toHall(...at);
   return (
     !(u > -118 && u < 294 && Math.abs(v) < 122) &&
@@ -164,7 +160,7 @@ export function openGround(
       const { deep, half } = SHOPS[id];
       return !(su > -APRON - 10 && su < deep + 8 && Math.abs(sv) < half + 8);
     }) &&
-    (!quays || QUAYS.every((line) => offLine(line, at) > 5))
+    QUAYS.every((line) => offLine(line, at) > 5)
   );
 }
 /** Tous les 9 points d'une rue, d'un côté puis de l'autre, là où il y a la place */
@@ -225,6 +221,25 @@ export function shopStrips(): IslandStrip[] {
 
 // ---- Ce qui arrête le kart ----
 
+/** Les quatre piliers de chaque pont */
+export const BRIDGE_PIERS: readonly Post[] = [BRIDGE, NORTH_BRIDGE].flatMap(
+  (span) =>
+    [0.02, 0.98].flatMap((t) =>
+      [-1, 1].map((way): Post => {
+        const { a, b, half } = span;
+        const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const [x, y, z] = bridgeAt(t, span);
+        const off = (way * (half + 2)) / long;
+        return {
+          x: x - (b[1] - a[1]) * off,
+          y: y + (b[0] - a[0]) * off,
+          r: 3,
+          over: z + 18,
+        };
+      })
+    )
+);
+
 function shopSolids(id: ShopId): { bars: Bar[]; posts: Post[] } {
   const { deep, half, z } = SHOPS[id];
   const over = z + EAVE + 16;
@@ -277,6 +292,7 @@ export const CITY_BARS: readonly Bar[] = [
 ];
 export const CITY_POSTS: readonly Post[] = [
   ...SHOP_SOLIDS.flatMap(({ posts }) => posts),
+  ...BRIDGE_PIERS,
   ...STREET_LANTERNS.map(([x, y, z]): Post => ({ x, y, r: 1.6, over: z + 26 })),
   { x: STATUE_AT[0], y: STATUE_AT[1], r: STATUE.r, over: SQUARE.z + 40 },
   {

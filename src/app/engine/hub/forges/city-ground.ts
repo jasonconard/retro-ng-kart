@@ -1,14 +1,16 @@
 import type { BufferGeometry } from "three";
 import type { Vec } from "../../world/lowpoly";
 import { chance, type Kit, model, pickOf } from "../riviera/riviera-shapes";
-import { COLUMNS, PAVING, QUAYS, SQUARE, STREETS } from "./city.data";
 import {
-  openGround,
-  QUAY,
-  STATUE,
-  STATUE_AT,
-  STREET_LANTERNS,
-} from "./city-layout";
+  COLUMNS,
+  CURBS,
+  JOINTS,
+  PAVING,
+  QUAYS,
+  SQUARE,
+  STREETS,
+} from "./city.data";
+import { QUAY, STATUE, STATUE_AT, STREET_LANTERNS } from "./city-layout";
 import type { Spot } from "./foundry-layout";
 import { lantern, ORE } from "./foundry-shapes";
 
@@ -47,7 +49,7 @@ function street(kit: Kit, n: number) {
         pickOf(ORE.slab, chance(k * 7 + n, m) * 99)
       );
     }
-    // (un filet de cuivre au milieu, et la bordure là où la rue touche la terre)
+    // (un filet de cuivre au milieu, d'un bout à l'autre)
     const mid = (COLUMNS - 1) / 2;
     const thin = (q: number, o: number) =>
       kit.at(...spot(q, o), high(q, mid) + 0.14);
@@ -58,28 +60,41 @@ function street(kit: Kit, n: number) {
       thin(k, 0.8),
       ORE.copperDark
     );
-    for (const way of [-1, 1]) {
-      const m = way < 0 ? 0 : COLUMNS - 1;
-      if (
-        ![k, k + 1].every((q) => openGround(spot(q, way * half), n, 0, false))
-      ) {
-        continue;
-      }
-      const edge = (q: number, more: number, dz: number) =>
-        kit.at(...spot(q, way * (half + more)), high(q, m) + dz);
+  }
+}
+
+/** Les carrefours comblés, sous les rues qui s'y rejoignent ; la bordure de l'ensemble */
+function seams(kit: Kit) {
+  JOINTS.forEach((points, n) => {
+    const at = points.map(([x, y, z]) => kit.at(x, y, z));
+    const color = pickOf(ORE.slab, chance(n, 3) * 99);
+    for (let k = 2; k < at.length; k++) {
+      kit.tri(at[0], at[k - 1], at[k], color);
+    }
+  });
+  for (const line of CURBS) {
+    const edge = line.map(([x, y, z], k) => {
+      const [a, b] = [
+        line[Math.max(0, k - 1)],
+        line[Math.min(line.length - 1, k + 1)],
+      ];
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const [nx, ny] = [(b[1] - a[1]) / long, -(b[0] - a[0]) / long];
+      return (more: number, dz: number) =>
+        kit.at(x + nx * more, y + ny * more, z + dz);
+    });
+    for (let k = 1; k < edge.length; k++) {
+      const [p, q] = [edge[k - 1], edge[k]];
+      const tone = Math.floor(k / 2);
+      const top = tone % 2 ? ORE.trim : ORE.trimDark;
+      kit.quad(p(-0.8, 0.8), q(-0.8, 0.8), q(2.4, 0.8), p(2.4, 0.8), top);
+      kit.quad(p(-0.8, 0.8), q(-0.8, 0.8), q(-0.8, -1), p(-0.8, -1), top);
       kit.quad(
-        edge(k, -0.4, 0.5),
-        edge(k + 1, -0.4, 0.5),
-        edge(k + 1, 2.6, 0.5),
-        edge(k, 2.6, 0.5),
-        k % 2 ? ORE.trim : ORE.trimDark
-      );
-      kit.quad(
-        edge(k, 2.6, 0.5),
-        edge(k + 1, 2.6, 0.5),
-        edge(k + 1, 4, -8),
-        edge(k, 4, -8),
-        ORE.stones[k % 5]
+        p(2.4, 0.8),
+        q(2.4, 0.8),
+        q(3.8, -9),
+        p(3.8, -9),
+        ORE.stones[tone % 5]
       );
     }
   }
@@ -101,29 +116,6 @@ function square(kit: Kit) {
         at(rings[n], k + 1),
         at(rings[n - 1], k + 1),
         n === 3 ? ORE.copper : pickOf(ORE.slab, chance(n, k) * 99)
-      );
-    }
-  }
-  for (let k = 0; k < parts; k++) {
-    const a = ((k + 0.5) / parts) * Math.PI * 2;
-    const edge: Spot = [
-      SQUARE.x + Math.cos(a) * (SQUARE.r + 1),
-      SQUARE.y + Math.sin(a) * (SQUARE.r + 1),
-    ];
-    if (openGround(edge, -1, 0)) {
-      kit.quad(
-        at(SQUARE.r, k, 0.4),
-        at(SQUARE.r, k + 1, 0.4),
-        at(SQUARE.r + 3, k + 1, 0.4),
-        at(SQUARE.r + 3, k, 0.4),
-        k % 2 ? ORE.trim : ORE.trimDark
-      );
-      kit.quad(
-        at(SQUARE.r + 3, k, 0.4),
-        at(SQUARE.r + 3, k + 1, 0.4),
-        at(SQUARE.r + 4, k + 1, -8),
-        at(SQUARE.r + 4, k, -8),
-        ORE.stones[k % 5]
       );
     }
   }
@@ -186,6 +178,7 @@ function quay(kit: Kit, line: (typeof QUAYS)[number], n: number) {
 export const groundModel = (): BufferGeometry =>
   model(CITY, false, (kit) => {
     STREETS.forEach((_, n) => street(kit, n));
+    seams(kit);
     square(kit);
     QUAYS.forEach((line, n) => quay(kit, line, n));
     for (const [x, y, z] of STREET_LANTERNS) {

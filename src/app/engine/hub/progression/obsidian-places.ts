@@ -1,4 +1,6 @@
 import type { Point } from "../../models/point";
+import type { Racer } from "../../models/racer";
+import { type Post, Solids } from "../eastcoast/solids";
 import { ISLET, LAKE, TITAN_ARENA } from "../boss/titan-crater";
 
 /**
@@ -140,3 +142,25 @@ export function lavaBound(x: number, y: number): boolean {
     Math.hypot(x - LAVA_TREASURE.x, y - LAVA_TREASURE.y) < ISLET.r + 30
   );
 }
+
+/** Les bornes arrêtent le kart : la grande et ses deux petites (obsidian-view.ts lavaMarks) */
+export const LAVA_POSTS: readonly Post[] = LAVA_PASSAGES.flatMap(({ gates }) =>
+  gates.flatMap(([x, y, z], k): Post[] => [
+    { x, y, r: 5, over: z + 30 },
+    ...[0, 1].map((n): Post => {
+      const a = k * 1.9 + n * 2.3;
+      return {
+        x: x + Math.cos(a) * 6,
+        y: y - Math.sin(a) * 6,
+        r: 3.4,
+        over: z + 9 + n * 5,
+      };
+    }),
+  ])
+);
+const posts = new Solids([], LAVA_POSTS);
+export const lavaPostBlocks = (
+  racer: Pick<Racer, "x" | "y" | "h">,
+  x: number,
+  y: number
+): boolean => posts.blocks(racer, x, y);

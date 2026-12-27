@@ -20,6 +20,7 @@ import {
   type ShopId,
   WALL,
 } from "./city-layout";
+import { SIGN_GEARS, WALL_GEARS } from "./city-gears";
 import type { Spot } from "./foundry-layout";
 import { bakeFire, type Fire, HOT, LAMP } from "./foundry-light";
 import {
@@ -27,7 +28,6 @@ import {
   cauldron,
   disc,
   flat,
-  gear,
   lathe,
   masonry,
   ORE,
@@ -189,13 +189,11 @@ const ROOFS: Record<ShopId, Draw> = {
         }
       }
     }
-    // (l'enseigne : un engrenage plus grand que la porte, un petit qui s'y prend)
-    const g =
-      (v: number, z: number): Frame =>
-      (s, o, h) =>
-        f(-4.5 - o, v + s, z + h);
-    gear(kit, g(-10, EAVE + 24), 24, 14, ORE.copper, 4);
-    gear(kit, g(24, EAVE + 13), 12, 8, ORE.brass, 4);
+    // (l'enseigne : deux engrenages qui tournent l'un dans l'autre, city-gears.ts)
+    for (const { v, z } of SIGN_GEARS) {
+      kit.bar(f(-9.4, v, z), f(4, v, z), 1.3, ORE.iron, 6);
+      kit.bar(f(0, v, EAVE), f(0, v, z), 1.2, ORE.iron);
+    }
   },
   chaudrons: (kit, f) => {
     terrace(kit, f, SHOPS.chaudrons);
@@ -405,7 +403,7 @@ function shell(kit: Kit, f: Frame, id: ShopId) {
     }
   }
   const at: Spot = [deep - WALL - HEARTH.deep / 2, PLANS[id].hearth];
-  kit.drum(f, at, [EAVE - 2, CHIMNEY - 4], 6.6, 5, 8, ORE.stones[1]);
+  kit.drum(f, at, [EAVE + 0.2, CHIMNEY - 4], 6.6, 5, 8, ORE.stones[1]);
   kit.drum(f, at, [CHIMNEY - 4, CHIMNEY], 6.4, 6.8, 8, ORE.copper, ORE.coal);
 }
 
@@ -422,9 +420,8 @@ const THINGS: Record<
   ],
   roues: [
     (kit, f) => {
-      // (l'établi : une grande roue en cours, debout dans son bâti)
-      const g: Frame = (s, o, z) => f(s, o - 1.5, z + 12.5);
-      gear(kit, g, 11.5, 12, ORE.copperLight, 3);
+      // (l'établi : le bâti de la grande roue qui tourne, city-gears.ts)
+      kit.bar(f(0, -4.6, 12.5), f(0, 5.4, 12.5), 0.9, ORE.iron, 6);
       for (const u of [-7, 7]) {
         kit.bar(f(u, -4, 0), f(0, -4, 12.5), 0.9, ORE.wood);
         kit.bar(f(u, 5, 0), f(0, 5, 12.5), 0.9, ORE.wood);
@@ -515,7 +512,8 @@ function wheels(kit: Kit, f: Frame, r: number, count: number) {
 }
 function grindstone(kit: Kit, f: Frame) {
   const g: Frame = (s, o, z) => f(s, o - 1.4, z + 6.4);
-  ring(kit, g, [0, 0], [0.8, 4.6], [0, 2.8], "#a79c94", "#8f857e", 16);
+  ring(kit, g, [0, 0], [0.1, 4.6], [0, 2.8], "#a79c94", "#8f857e", 16);
+  disc(kit, g, [0, 0], 4.6, 0, "#a79c94", false, 16);
   for (const v of [-2.6, 2.6]) {
     kit.bar(f(-4.4, v, 0), f(0, v, 6.4), 0.6, ORE.wood);
     kit.bar(f(4.4, v, 0), f(0, v, 6.4), 0.6, ORE.wood);
@@ -613,14 +611,10 @@ const HANGINGS: Record<ShopId, Draw> = {
     });
   },
   roues: (kit, f) => {
-    const back = SHOPS.roues.deep - WALL - 0.6;
-    for (const [v, z, r] of [
-      [-6, 18, 8],
-      [-30, 21, 5],
-      [-18, 9, 4.6],
-    ]) {
-      const g: Frame = (s, o, h) => f(back - o, v + s, z + h);
-      gear(kit, g, r, 10, r > 6 ? ORE.brass : ORE.copper, 1.2);
+    // (les moyeux des trois roues du mur, city-gears.ts)
+    const back = SHOPS.roues.deep - WALL;
+    for (const { v, z } of WALL_GEARS) {
+      kit.bar(f(back - 2.6, v, z), f(back, v, z), 0.7, ORE.iron, 6);
     }
   },
   chaudrons: (kit, f) => {
@@ -736,28 +730,30 @@ function room(kit: Kit, id: ShopId) {
   disc(kit, mouth, [0, 6], 6, 0.3, ORE.hot, true, 14);
   disc(kit, mouth, [0, 5], 3.8, 0.6, ORE.hotter, true, 10);
   disc(kit, mouth, [0, 4.4], 2, 0.9, ORE.white, true, 8);
+  // (la hotte posée sur l'âtre : fermée dessous, décollée du mur et du plafond)
+  const [w0, w1] = [u1 - 0.4, EAVE - 0.8];
   const low = [
-    f(u0 - 2, v - wide - 1, 17),
-    f(u1, v - wide - 1, 17),
-    f(u1, v + wide + 1, 17),
-    f(u0 - 2, v + wide + 1, 17),
+    f(w0, v - wide - 1, 15.2),
+    f(u0 - 2, v - wide - 1, 15.2),
+    f(u0 - 2, v + wide + 1, 15.2),
+    f(w0, v + wide + 1, 15.2),
   ];
   const high = [
-    f(u0 + 4, v - 5, EAVE),
-    f(u1, v - 5, EAVE),
-    f(u1, v + 5, EAVE),
-    f(u0 + 4, v + 5, EAVE),
+    f(w0, v - 5, w1),
+    f(u0 + 4, v - 5, w1),
+    f(u0 + 4, v + 5, w1),
+    f(w0, v + 5, w1),
   ];
-  for (let k = 0; k < 4; k++) {
-    const n = (k + 1) % 4;
+  for (let k = 0; k < 3; k++) {
     kit.quad(
       low[k],
-      low[n],
-      high[n],
+      low[k + 1],
+      high[k + 1],
       high[k],
-      k % 2 ? ORE.copper : ORE.copperDark
+      k === 1 ? ORE.copper : ORE.copperDark
     );
   }
+  kit.quad(low[0], low[1], low[2], low[3], ORE.copperDark);
   if (id !== "lanternes") {
     kit.bar(f(26, 0, EAVE), f(26, 0, 25), 0.25, ORE.iron);
     kit.drum(f, [26, 0], [24.6, 26.4], 3, 0.6, 8, ORE.copper);

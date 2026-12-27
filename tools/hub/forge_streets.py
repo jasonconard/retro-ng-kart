@@ -61,7 +61,8 @@ QUAYS = [
     [(25476, 6744), (25436, 6764)],
     [(25356, 6788), (25318, 6796), (25280, 6812)],
 ]
-#: Le second pont, au-dessus de la Coulée (x, y, hauteur)
+#: Les deux ponts : sur la rivière (foundry-layout.ts BRIDGE), puis au-dessus de la Coulée (x, y, hauteur)
+BRIDGE1 = ((25474, 7322, 71), (25533, 7172, 59.4), 21)
 BRIDGE2 = ((25416, 6926, 62.6), (25390, 6772, 74.6), 19)
 #: Rien ne bouge autour de ça : les bornes et piquets des passages de lave, la cachette
 KEEP = [(25312, 7212), (25372, 7232), (25363, 7086), (25410, 7132), (25500, 6860),
@@ -110,6 +111,143 @@ def nearest(line, X, Y):
     return best, high
 
 
+#: Le palier pavé devant un pont (px)
+LANDING = 16
+
+
+def landings():
+    """Les quatre bouts de pont : le point, le sens où l'on en sort, la moitié du tablier"""
+    for a, b, half in (BRIDGE1, BRIDGE2):
+        for p, q in ((a, b), (b, a)):
+            yield p, math.atan2(p[1] - q[1], p[0] - q[0]), half
+
+
+def to_landing(at, way, X, Y):
+    c, s = math.cos(way), math.sin(way)
+    return (X - at[0]) * c + (Y - at[1]) * s, (Y - at[1]) * c - (X - at[0]) * s
+
+
+def box(u, v, u0, u1, half):
+    """La distance (négative dedans) à un rectangle"""
+    a, b = np.maximum(u0 - u, u - u1), np.abs(v) - half
+    return np.hypot(np.maximum(a, 0), np.maximum(b, 0)) + np.minimum(np.maximum(a, b), 0)
+
+
+def surfaces(X, Y, to_hall):
+    """Tout ce qui est pavé : (distance signée, ce qui le couvre déjà, sans bordure)"""
+    for half, points in STREETS.values():
+        yield nearest(path(points), X, Y)[0] - half, True, False
+    x, y, r, _ = SQUARE
+    yield np.hypot(X - x, Y - y) - r, True, False
+    # (la route de l'île, d'où l'on arrive)
+    a, b = STREETS["entree"][1][:2]
+    u, v = to_landing(a[:2], math.atan2(a[1] - b[1], a[0] - b[0]), X, Y)
+    yield box(u, v, -2, 60, 25), True, True
+    u, v = to_hall(X, Y)
+    yield box(u, v, -112, 0, 66), True, True
+    yield box(u, v, 0, 280, 103), True, True
+    for shop in SHOPS.values():
+        yield box(*to_shop(shop, X, Y), -12, shop[4], shop[5] + 1), True, True
+    for a, b, half in (BRIDGE1, BRIDGE2):
+        u, v = to_landing(a[:2], math.atan2(b[1] - a[1], b[0] - a[0]), X, Y)
+        yield box(u, v, 0, math.hypot(b[0] - a[0], b[1] - a[1]), half + 5), True, True
+    for (x, y, _), way, half in landings():
+        u, v = to_landing((x, y), way, X, Y)
+        yield box(u, v, -4, LANDING, half + 5), False, False
+
+
+#: Les creux entre deux pavages se comblent jusqu'à deux fois ça ; le pas du maillage
+FILL, MESH = 26, 8
+
+
+def joints(height, away, to_hall):
+    """Ce qui comble les carrefours (des polygones), et la bordure autour de tout"""
+    x0, y0, x1, y1, step = 24960, 6512, 26080, 7632, 2
+    Y, X = np.mgrid[y0:y1 + 1:step, x0:x1 + 1:step].astype(float)
+    shapes = list(surfaces(X, Y, to_hall))
+    union = np.min([d for d, _, _ in shapes], axis=0)
+    # (fermeture : on enfle de FILL, on dégonfle d'autant ; les angles rentrants s'arrondissent)
+    swollen = union <= FILL
+    closed = FILL - ndimage.distance_transform_edt(swollen) * step
+    # (ni sur la lave, ni sur ce qui ne bouge pas)
+    keep = 16 - away(X, Y)
+    for gx, gy in KEEP:
+        keep = np.maximum(keep, 16 - np.hypot(X - gx, Y - gy))
+    for line in QUAYS:
+        keep = np.maximum(keep, 3 - nearest(path([(*p, 0) for p in line]), X, Y)[0])
+    field = ndimage.gaussian_filter(np.minimum(np.maximum(closed, keep), 40), 1.5)
+    field = np.minimum(field, union)
+    n = MESH // step
+    F, GX, GY = field[::n, ::n], X[::n, ::n], Y[::n, ::n]
+    # (une rue s'arrête net : au-delà de ses bouts, rien n'est encore pavé)
+    drawn = [d for d, over, _ in shapes[len(STREETS):] if over]
+    for (half, points), (d, _, _) in zip(STREETS.values(), shapes):
+        line = path(points)
+        for end, before in ((line[0], line[1]), (line[-1], line[-2])):
+            u, v = to_landing(end, math.atan2(end[1] - before[1], end[0] - before[0]), X, Y)
+            d = np.where(np.hypot(u, v) < half + 8, np.maximum(d, u), d)
+        drawn.append(d)
+    covered = np.min(drawn, axis=0)
+    bare = np.min([d for d, _, plain in shapes if plain], axis=0)
+    spots = {}
+
+    def high(x, y):
+        key = round(x, 1), round(y, 1)
+        if key not in spots:
+            spots[key] = max(height(x + a, y + b) for a in (-5, 0, 5) for b in (-5, 0, 5)) + .25
+        return spots[key]
+
+    def at(d, p):
+        return d[int(round((p[1] - y0) / step)), int(round((p[0] - x0) / step))]
+    fill, links = [], {}
+    for j, i in np.ndindex(F.shape[0] - 1, F.shape[1] - 1):
+        ring = [(j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i)]
+        f = [F[c] for c in ring]
+        if min(f) >= 0:
+            continue
+        shape, cuts = [], []
+        for k in range(4):
+            a, b = ring[k], ring[(k + 1) % 4]
+            fa, fb = f[k], f[(k + 1) % 4]
+            if fa < 0:
+                shape.append((GX[a], GY[a]))
+            if (fa < 0) != (fb < 0):
+                t = fa / (fa - fb)
+                p = (round(GX[a] + (GX[b] - GX[a]) * t, 1), round(GY[a] + (GY[b] - GY[a]) * t, 1))
+                shape.append(p)
+                cuts.append((p, fa < 0))
+        if len(cuts) == 2:
+            # (le pavé à gauche du sens de marche)
+            out, back = (cuts if cuts[0][1] else cuts[::-1])
+            if out[0] != back[0]:
+                links[out[0]] = back[0]
+        # (un seul point nu dans la case, et elle est comblée)
+        case = np.s_[j * n:(j + 1) * n + 1, i * n:(i + 1) * n + 1]
+        if len(shape) > 2 and np.any((covered[case] > .3) & (field[case] < .5)):
+            fill.append([(x, y, high(x, y)) for x, y in shape])
+    curbs, starts = [], set(links) - set(links.values())
+    while links:
+        p = next(iter(starts)) if starts else next(iter(links))
+        starts.discard(p)
+        chain = [p]
+        while p in links:
+            p = links.pop(p)
+            chain.append(p)
+        # (pas de bordure contre un pont, un atelier, le parvis)
+        run = []
+        for q in [*chain, None]:
+            if q is not None and at(bare, q) > 2.5:
+                run.append((*q, high(*q)))
+            else:
+                if len(run) > 2:
+                    (ax, ay, _), (bx, by, _) = run[0], run[2]
+                    long = math.hypot(bx - ax, by - ay) or 1
+                    side = run[1][0] + (by - ay) / long * 5, run[1][1] - (bx - ax) / long * 5
+                    curbs.append(run if at(field, side) > 0 else run[::-1])
+                run = []
+    return fill, curbs
+
+
 def fields(X, Y):
     """Ce qu'il faut niveler : (distance au bord, hauteur), rue par rue, atelier par atelier"""
     for half, points in STREETS.values():
@@ -117,6 +255,11 @@ def fields(X, Y):
         yield d - half - 9, z
     x, y, r, z = SQUARE
     yield np.hypot(X - x, Y - y) - r - 8, np.full(X.shape, z)
+    # (devant chaque pont, à la hauteur du tablier)
+    for (x, y, z), way, half in landings():
+        u, v = to_landing((x, y), way, X, Y)
+        yield np.hypot(np.maximum(np.maximum(-u, u - LANDING), 0),
+                       np.maximum(np.abs(v) - half - 5, 0)), np.full(X.shape, float(z))
     for shop in SHOPS.values():
         _, _, z, _, deep, half = shop
         u, v = to_shop(shop, X, Y)
@@ -154,7 +297,7 @@ def paving(line, half, height):
     return high[::fine, ::fine] + .35
 
 
-def write_data(height, path_out=DATA):
+def write_data(height, away, to_hall, path_out=DATA):
     """Le plan pour le jeu ; `height(x, y)` : le sol nivelé"""
     def points(line, digits=1):
         return "[" + ", ".join("[%s]" % ", ".join(
@@ -179,6 +322,14 @@ def write_data(height, path_out=DATA):
         name, x, y, z, math.radians(way), deep, half)
         for name, (x, y, z, way, deep, half) in SHOPS.items()]
     rows += ["} as const;", "",
+             "/** Ce qui comble les carrefours, polygone par polygone */",
+             "export const JOINTS: readonly (readonly P3[])[] = ["]
+    fill, curbs = joints(height, away, to_hall)
+    rows += ["  %s," % points(p) for p in fill]
+    rows += ["];", "", "/** La bordure ; en la suivant (x, y), le dehors est du côté (dy, -dx) */",
+             "export const CURBS: readonly (readonly P3[])[] = ["]
+    rows += ["  %s," % points(p) for p in curbs]
+    rows += ["];", "",
              "/** Les murets des quais, sur le sol nivelé */",
              "export const QUAYS: readonly (readonly P3[])[] = ["]
     rows += ["  %s," % points([(x, y, height(x, y)) for x, y in path(
