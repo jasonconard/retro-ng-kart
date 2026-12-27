@@ -182,6 +182,7 @@ def deck_spec():
 
 def signed(polygon, X, Y):
     """La distance au contour (px), positive dedans"""
+    X, Y = np.asarray(X, float), np.asarray(Y, float)
     p = np.asarray(polygon, float)
     q = np.roll(p, -1, axis=0)
     far = np.full(X.shape, 1e9)
@@ -260,11 +261,20 @@ def relief(info, layers, line):
     h = np.where(climb, h + (z - LIFT - h) * share, h)
     h = np.where(~on & (d < 58) & (h > z - LIFT), z - LIFT, h)
 
+    # (les flaques prises entre le quai et la ville : comblées)
+    label, count = ndimage.label(((fl & WATER) != 0) & ~fresh)
+    for k in range(1, count + 1):
+        pool = label == k
+        if pool.sum() < 60 and (quay[pool] > -160).any():
+            fresh |= pool
+            h[pool] = QUAY_Z - .3
+            bi[pool] = names.index("city")
     fl[fresh] &= 0xFF ^ (WATER | WADE)
     # Le rivage : le contour même, au pixel
     line_ = np.maximum(quay, cape)
     v = np.clip(-line_ * 4, -127, 127)
     wet = (fl & WATER) != 0
+    v = np.where(fresh, np.minimum(v, -20), v)
     close = (np.abs(line_) < 90) | fresh
     mixed = np.where(wet, np.maximum(np.minimum(v, sh), 4), np.minimum(v, -4))
     sh = np.where(close & (fresh | wet), mixed, sh).astype(np.int8)
@@ -330,6 +340,165 @@ def clear(info, props, line):
     print("décors retirés :", dict(sorted(gone.items(), key=lambda g: -g[1])))
 
 
+LOT = 150.0
+
+
+def dress(info, props, layers, line):
+    """La ville refaite autour : aux îlots vidés, des immeubles clairs là où ils tiennent
+    encore, sinon un jardin de palmiers ; les façades du quartier rhabillées ; une
+    promenade plantée le long du quai et du môle. Renvoie les îlots en jardin"""
+    from boost_pads import height_at
+    from city_life import HOMES, LOOSE, MODULE, SLOTS, UNIT, facing
+    types = info["propTypes"]
+    kind = {n: types.index(n) for n in ("homeprop", "palm", "flowers", "hedge",
+                                        "streetprop", "lamppost", "bush")}
+    built = {types.index(n) for n in BUILDINGS if n in types}
+    loose = {types.index(n) for n in LOOSE if n in types}
+    h, flags = layers[0] * .1, layers[1]
+    tree = cKDTree(line[:, :2])
+    rng = np.random.default_rng(SEED + 1)
+    n = info["region"] * CELL
+    quay, cape = np.array(QUAY, float), smooth(CAPE)
+    before = [p for listed in props.values() for p in listed
+              if 2300 < p[1] < 4300 and 9900 < p[2] < 12200]
+    solid = [p for p in before if p[0] in built]
+    small = cKDTree([(p[1], p[2]) for p in before if p[0] not in loose])
+    new = []
+
+    def room(x, y):
+        return float(tree.query([x, y])[0])
+
+    def add(name, x, y, scale, rot=0, *variant):
+        x, y = int(round(x)), int(round(y))
+        if flags[int(round(y / CELL)), int(round(x / CELL))] & (WATER | 0x40):
+            return
+        new.append([kind[name], x, y, int(scale), int(rot) % 360, *variant])
+        props[x // n, y // n].append(new[-1])
+
+    # Les façades : crème et balcons à moins de 420 px de la piste
+    faces = {HOMES[k] for k in ("loft", "cat", "walkup", "midrise", "office")}
+    changed = 0
+    for p in before:
+        if p[0] == kind["homeprop"] and p[5] in faces and room(p[1], p[2]) < 420 and \
+                rng.random() < .72:
+            p[5] = HOMES["hauss"] if rng.random() < .6 else HOMES["balcony"]
+            changed += 1
+
+    gardens, homes, parks = set(), 0, 0
+    old = json.load(open(os.path.join(base_dir(), "streets.json")))
+    lots = set()
+    for c in old["courts"]:
+        ring = np.reshape(c["r"][0], (-1, 2)) / old["unit"]
+        x, y = ring.mean(0)
+        if 2900 < x < 4160 and 10050 < y < 12000:
+            lots.add((int(x // LOT), int(y // LOT)))
+    for a, b in sorted(lots):
+        cx, cy = (a + .5) * LOT, (b + .5) * LOT
+        if room(cx, cy) > 230 or signed(quay, cx, cy) > -30 or signed(cape, cx, cy) > -30:
+            continue
+        here = [p for p in solid if p[1] // LOT == a and p[2] // LOT == b]
+        if len(here) >= 2:
+            continue
+        placed = len(here)
+        palace = 3560 < cx < 3880 and 10360 < cy < 10540
+        for sx, sy, front in SLOTS:
+            x, y = cx + sx * UNIT, cy + sy * UNIT
+            wide = [(u * MODULE[0] * UNIT, v * MODULE[1] * UNIT) if front[0] == 0 else
+                    (v * MODULE[1] * UNIT, u * MODULE[0] * UNIT)
+                    for u in (-1, 0, 1) for v in (-1, 0, 1)]
+            spots = [(x + dx, y + dy) for dx, dy in wide]
+            grounds = [height_at(h, CELL, *q) for q in spots]
+            if palace or min(room(*q) for q in spots) < 62 or np.ptp(grounds) > 4 or \
+                    any(math.hypot(p[1] - x, p[2] - y) < 46 for p in here) or \
+                    small.query([x, y])[0] < 24 or \
+                    max(signed(quay, *q) for q in spots) > -10:
+                continue
+            add("homeprop", x, y, 100, facing(*front),
+                HOMES["hauss"] if rng.random() < .55 else HOMES["balcony"])
+            placed += 1
+            homes += 1
+        if placed or palace:
+            continue
+        # (un jardin : quatre palmiers, des massifs, deux bancs)
+        gardens.add((a, b))
+        parks += 1
+        for u, v in ((-36, -36), (36, -36), (36, 36), (-36, 36), (0, 0)):
+            x, y = cx + u + rng.uniform(-5, 5), cy + v + rng.uniform(-5, 5)
+            if room(x, y) > 66:
+                add("palm", x, y, rng.uniform(88, 118), rng.uniform(0, 360))
+        for _ in range(9):
+            x, y = cx + rng.uniform(-44, 44), cy + rng.uniform(-44, 44)
+            if room(x, y) > 56:
+                add("flowers" if rng.random() < .65 else "bush", x, y,
+                    rng.uniform(80, 120), rng.uniform(0, 360))
+        for side in (-1, 1):
+            if room(cx + side * 20, cy) > 58:
+                add("streetprop", cx + side * 20, cy, 100, 90 * side, 1)
+
+    # La promenade : palmiers et réverbères au bord du quai, dehors et le long du bassin
+    s = along(np.vstack([quay, quay[:1]]))
+    ring = np.vstack([quay, quay[:1]])
+    for k, at in enumerate(np.arange(20, s[-1], 62)):
+        x, y = (float(np.interp(at, s, ring[:, c])) for c in (0, 1))
+        q = min(((x + 20 * math.cos(t), y + 20 * math.sin(t)) for t in np.arange(0, 6.3, .2)),
+                key=lambda o: -float(signed(quay, *o)))
+        x, y = q
+        west_gate = x < 2760 and y < 11060
+        if room(x, y) < 60 or west_gate or (3215 < x < 3305 and 11020 < y < 11460) or \
+                y < 10700 or small.query([x, y])[0] < 16:
+            continue
+        if k % 3 == 1:
+            add("lamppost", x, y, 100, 0)
+        else:
+            add("palm", x, y, rng.uniform(92, 116), rng.uniform(0, 360))
+    print("ville : %d façades rhabillées, %d immeubles, %d jardins, %d décors posés" % (
+        changed, homes, parks, len(new)))
+    return gardens
+
+
+def glow(info, base, out, props, line, low):
+    """La nuit : la lumière des lanternes sur la chaussée basse, sur le quai et sous les
+    réverbères posés, ajoutée à la carte des lueurs (glow.png, en tuiles)"""
+    from PIL import Image
+    from neon_rooftop import splash_light
+    tiles = info["glow"]["tiles"]
+    k, g, ac = tiles["size"] // CELL, tiles["gutter"], tiles["across"]
+    side = k + 2 * g
+    atlas = np.asarray(Image.open(os.path.join(base, "glow.png")).convert("RGB"))
+    H, W = tiles["rows"] * k, tiles["columns"] * k
+    full = np.zeros((H, W, 3), np.uint8)
+    for i, t in enumerate(tiles["index"]):
+        if t:
+            y, x = i // tiles["columns"] * k, i % tiles["columns"] * k
+            v, u = t // ac * side + g, t % ac * side + g
+            full[y:y + k, x:x + k] = atlas[v:v + k, u:u + k]
+    warm = (255, 214, 150)
+    d = along(line[:, :2])
+    spots = [(float(np.interp(at, d, line[:, 0])), float(np.interp(at, d, line[:, 1])),
+              warm, .85, 2.2) for at in np.arange(30, d[-1], 72)
+             if low[int(np.searchsorted(d, at))]]
+    post = info["propTypes"].index("lamppost")
+    spots += [(p[1], p[2], warm, .7, 1.8) for listed in props.values() for p in listed
+              if p[0] == post and signed(QUAY, p[1], p[2]) > 0]
+    light, (i, j, w, h) = splash_light(spots, CELL, 1.6, .55, 5)
+    now = (full[j:j + h, i:i + w] / 255.) ** 2.2
+    lit = 1 - (1 - now) * (1 - light)
+    full[j:j + h, i:i + w] = np.where(light > 1e-4, np.round(lit ** (1 / 2.2) * 255),
+                                      full[j:j + h, i:i + w])
+    pad = np.pad(full, ((g, g), (g, g), (0, 0)))
+    cells = [(y, x) for y in range(tiles["rows"]) for x in range(tiles["columns"])
+             if pad[y * k:y * k + side, x * k:x * k + side].any()]
+    ac = math.ceil(math.sqrt(len(cells) + 1))
+    atlas = np.zeros((math.ceil((len(cells) + 1) / ac) * side, ac * side, 3), np.uint8)
+    index = [0] * len(tiles["index"])
+    for t, (y, x) in enumerate(cells, 1):
+        v, u = t // ac * side, t % ac * side
+        atlas[v:v + side, u:u + side] = pad[y * k:y * k + side, x * k:x * k + side]
+        index[y * tiles["columns"] + x] = t
+    Image.fromarray(atlas).save(os.path.join(out, "glow.png"), optimize=True)
+    tiles["across"], tiles["index"] = ac, index
+
+
 def corridor(line, reach, low=None):
     """Un champ (px, négatif dedans) : à moins de `reach` de l'axe, là où la piste est à
     moins de `low` px du sol (None : partout)"""
@@ -338,7 +507,7 @@ def corridor(line, reach, low=None):
     return lambda x, y: tree.query(np.stack([np.ravel(x), np.ravel(y)], 1))[0] - reach
 
 
-def streets(base, out, line, low):
+def streets(base, out, line, low, gardens):
     """Les trottoirs, les lignes, les bateaux coupés au bord de la piste et du quai"""
     from city_sidewalks import LEAST, STEP, TOLERANCE, polygons, raster
     data = json.load(open(os.path.join(base, "streets.json")))
@@ -400,6 +569,10 @@ def streets(base, out, line, low):
 
     data["blocks"] = redo(data["blocks"], True)
     data["courts"] = redo(data["courts"], False)
+    for c in data["courts"]:
+        x, y = (np.reshape(c["r"][0], (-1, 2)) / unit).mean(0)
+        if (int(x // LOT), int(y // LOT)) in gardens:
+            c["g"] = 1
     data["marks"], data["drops"] = free(data["marks"]), free(data["drops"])
     dump(os.path.join(out, "streets.json"), data)
 
@@ -597,20 +770,20 @@ def build(base, out):
     h = layers[0] * .1
     from boost_pads import height_at
     gap = line[:, 2] - np.array([height_at(h, CELL, x, y) for x, y in line[:, :2]])
-    streets(base, out, line, gap < 26)
+    gardens = dress(info, props, layers, line)
+    streets(base, out, line, gap < 26, gardens)
+    glow(info, base, out, props, line, gap < 26)
     traffic(base, out, line, layers[0])
     write(info, layers, props, out)
     shore_image(base, out, layers)
     races = json.load(open(os.path.join(base, "races.json")))
     races["circuits"] = [c for c in races["circuits"] if c["id"] != ID] + [race(info, start)]
     dump(os.path.join(out, "races.json"), races, ensure_ascii=False)
-    kinds = {info["propTypes"].index(t) for t in ("portcrane",)}
     marks = json.load(open(os.path.join(base, "landmarks.json")))
     there = {(p[0], p[1], p[2]) for listed in props.values() for p in listed}
     dump(os.path.join(out, "landmarks.json"), [
         m for m in marks if not (2300 < m[1] < 4160 and 10000 < m[2] < 12080) or
         tuple(m[:3]) in there])
-    return kinds
 
 
 def check(out=OUT):
