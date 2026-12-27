@@ -17,6 +17,7 @@ import {
   ENTRY,
   GATE,
   MOORED,
+  PALACE_FOUNTAIN,
   PALMS,
   PAVE,
   QUAY,
@@ -303,6 +304,15 @@ describe("le Grand Prix Riviera", () => {
         }
       }
     }
+  });
+
+  it("la fontaine du palace arrête le kart, entre la façade et le viaduc", () => {
+    const { x, y, r, z } = PALACE_FOUNTAIN;
+    const from = { x: x - 40, y, h: z };
+    expect(plan.stops(from, x - r + 2, y)).toBe(true);
+    expect(plan.stops(from, x - r - 6, y)).toBe(false);
+    // (sa vasque sort de l'ombre du tablier)
+    expect(plan.track.near(x, y).away).toBeGreaterThan(ROAD + r);
   });
 
   it("le bord du quai porte le kart jusqu'à l'arête, pas la piste au-dessus", () => {

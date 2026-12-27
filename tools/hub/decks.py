@@ -215,6 +215,10 @@ MOUTH_NEAR = 20.0
 #: where it is less than TALL px over the ground, and round its piers' feet (FOOT px)
 UNDER = 10.0
 TALL = 150.0
+#: px: under a deck this high over the ground, the low things may stand: the hedges, the
+#: parked cars (city_life.py CARS)
+LOW_CLEAR = 18.0
+PARKED = (64, 128, 256)
 FOOT = 22.0
 #: The props that count for nothing under a deck (low, soft, the animals, the water's)
 IGNORED = ("grass", "flowers", "pebbles", "deadwood", "fern", "bones", "reeds",
@@ -803,7 +807,7 @@ def lay_decks(props, prop_types, h, attrs, cell, seed, decks=None):
         if np.abs(bank).max() > 0:
             laid["bank"] = [round(float(b), 3) for b in bank]
         laid["rails"] = _rails(deck, s)
-        for key in ("lip", "land", "catch", "bare", "poison", "apart"):
+        for key in ("lip", "land", "catch", "bare", "poison", "apart", "river"):
             if key in deck:
                 laid[key] = deck[key]
         if deck.get("rings"):
@@ -1091,7 +1095,8 @@ def deck_faults(decks, h, attrs, props, prop_types, cell, tunnels=(), platforms=
                 if flag & (A_ROAD | A_BRIDGE):
                     faults.append("%s: a pier on a road at (%d, %d)" % (name, fx, fy))
                 if (flag & A_LAVA and not deck.get("poison")) or \
-                        (flag & A_WATER and not flag & A_WADE):
+                        (flag & A_WATER and not flag & A_WADE and
+                         not deck.get("river")):
                     faults.append("%s: a pier in deep water at (%d, %d)" % (name, fx, fy))
                 for other in decks:
                     under = None if other is deck else deck_at(other, fx, fy)
@@ -1172,9 +1177,14 @@ def deck_faults(decks, h, attrs, props, prop_types, cell, tunnels=(), platforms=
         name = prop_types[prop[0]]
         if name in IGNORED:
             continue
+        # (a hedge, a parked car: under a viaduct, as in any town)
+        low = name == "hedge" or name == "homeprop" and prop[5] in PARKED
         for deck in decks:
             at = _near(deck, prop[1], prop[2], 0.0)
-            if at is not None and 0 < at - height_at(h, cell, prop[1], prop[2]) < TALL / 2:
+            if at is None:
+                continue
+            gap = at - height_at(h, cell, prop[1], prop[2])
+            if 0 < gap < (LOW_CLEAR if low else TALL / 2):
                 faults.append("a %s under %s at (%d, %d)" % (name, deck["id"], prop[1],
                                                              prop[2]))
     return faults

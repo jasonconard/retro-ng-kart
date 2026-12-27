@@ -61,7 +61,7 @@ AXIS = [
     (3790, 10555, 29), (3882, 10534, 33), (3932, 10450, 36), (3884, 10358, 39.5),
     (3800, 10335, 45), (3690, 10330, 51), (3540, 10370, 58), (3390, 10330, 64),
     (3230, 10290, 70), (3060, 10310, 75), (2900, 10350, 79), (2770, 10440, 82),
-    (2690, 10580, 85), (2655, 10720, 88), (2650, 10830, 92), (2650, 10910, 104),
+    (2690, 10580, 85), (2655, 10720, 91), (2650, 10830, 101), (2650, 10910, 104),
     (2650, 11000, 25), (2650, 11160, 20), (2650, 11350, 12.5), (2672, 11455, 9.5),
     (2680, 11530, 8.5), (2656, 11610, 8.5), (2672, 11690, 8.5), (2752, 11765, 8.5),
     (2850, 11785, 8.5), (2960, 11770, 8.5), (3020, 11690, 8.5), (3030, 11600, 8.5),
@@ -178,6 +178,96 @@ def deck_spec():
             "line": [tuple(p) for p in line], "profile": profile, "ease": 60.0,
             "lip": "end", "catch": "start", "land": DECK,
             "open": [(min(a, b), max(a, b), "right")]}, start
+
+
+# ---- Les deux ponts vers le port ----
+
+#: id, départ, arrivée (dans l'axe d'une rue de chaque côté), le tablier (px depuis le
+#: départ), sa bosse au-dessus des rives (px)
+BRIDGES = [("riviera-pont-port", (3000, 9760), (3000, 10188), (36, 276), 13.0),
+           ("riviera-pont-ville", (3464, 9000), (3738, 9000), (6, 252), 7.0)]
+#: La moitié de la rue qui y mène, de son tablier avec ses parapets
+LANE_HALF, BRIDGE_WIDE = 16.0, 24.0
+
+
+def bridge_specs(h):
+    """Leurs tabliers : de la rue d'une rive à celle d'en face, en dos d'âne doux"""
+    from boost_pads import height_at
+    out = []
+    for name, a, b, (s0, s1), hump in BRIDGES:
+        a, b = np.array(a, float), np.array(b, float)
+        u = (b - a) / np.hypot(*(b - a))
+        p, q = a + u * s0, a + u * s1
+        top = max(height_at(h, CELL, *p), height_at(h, CELL, *q)) + hump
+        half = (s1 - s0) / 2
+        out.append({"id": name, "style": "stone", "half": LANE_HALF, "rim": 6.0,
+                    "span": 64.0, "river": True, "line": [tuple(p), tuple(q)], "ease": 70.0,
+                    "profile": [(0, "ground"), (8, "ground"), (half, top), (-8, "ground"),
+                                (-1, "ground")]})
+    return out
+
+
+def bridge_field(X, Y, under=True):
+    """La rue des ponts dans les trottoirs (px, positif dedans) ; `under` : sous leurs
+    tabliers aussi, ou seulement jusqu'à eux"""
+    out = np.full(np.shape(X), -1e9)
+    for _, a, b, (s0, s1), _ in BRIDGES:
+        a, b = np.array(a, float), np.array(b, float)
+        long = np.hypot(*(b - a))
+        u = (b - a) / long
+        s = (X - a[0]) * u[0] + (Y - a[1]) * u[1]
+        off = np.abs((Y - a[1]) * u[0] - (X - a[0]) * u[1])
+        way = np.minimum(np.minimum(s, long - s), LANE_HALF - off)
+        deck = np.minimum(np.minimum(s - s0, s1 - s), BRIDGE_WIDE - off)
+        out = np.maximum(out, np.maximum(way, deck) if under else
+                         np.minimum(way, np.maximum(s0 + 5 - s, s - s1 + 5)))
+    return out
+
+
+# ---- Les abords du palace ----
+
+#: Les places de parking sous le viaduc (x, x, y, y), au bord de la rue
+BAYS = [(3628, 3690, 10364, 10384), (3734, 3796, 10364, 10384)]
+STALL = 62 / 6
+#: La rue qui longe la façade ouest
+PALACE_LANE = (3584, 3606, 10360, 10509)
+#: L'esplanade pavée, ses pelouses
+ESPLANADE = (3600, 3857, 10366, 10520)
+#: Son angle, au bout de la rue
+CORNER = (3606, 3624, 10505, 10556)
+#: Le trottoir en face du pont du port, au pied de l'éperon
+FOOT = (2972, 3028, 10215, 10264)
+LAWNS = [(3624, 3688, 10391, 10409), (3736, 3800, 10391, 10409),
+         (3621, 3663, 10495, 10513), (3722, 3764, 10495, 10509),
+         (3833, 3852, 10424, 10478)]
+#: La fontaine, au milieu de la façade nord (riviera-layout.ts PALACE_FOUNTAIN)
+BASIN = (3712, 10394, 18.0)
+
+
+def box_field(box, X, Y):
+    x0, x1, y0, y1 = box
+    return np.minimum(np.minimum(X - x0, x1 - X), np.minimum(Y - y0, y1 - Y))
+
+
+def level_palace(layers, line):
+    """Le sol de l'esplanade : des pentes douces, plat sous la fontaine"""
+    height = layers[0]
+    x0, x1, y0, y1 = 3536 // 16, 3872 // 16, 10368 // 16, 10560 // 16
+    at = np.s_[y0:y1 + 1, x0:x1 + 1]
+    X, Y = np.meshgrid(np.arange(x0, x1 + 1) * 16., np.arange(y0, y1 + 1) * 16.)
+    h = height[at] * .1
+    d, z, _ = near_deck(line, X, Y)
+    north = np.interp(X, [3568, 3616, 3648, 3728, 3808, 3856], [12.5, 16, 18, 18.5, 25, 26.5])
+    south = np.interp(X, [3568, 3616, 3728, 3856], [12, 13.5, 14, 29])
+    want = north + (south - north) * step(10416, 10480, Y)
+    want = np.where(np.hypot(X - BASIN[0], Y - BASIN[1]) < 30, BASIN[2], want)
+    share = step(-8, 12, box_field((3568, 3856, 10376, 10512), X, Y))
+    # (la piste au ras du sol garde le sien)
+    share = np.where((z - h < 12) & (d < 66), share * step(50, 66, d), share)
+    h = h + (want - h) * share
+    # (les creux de la rue, à l'ouest)
+    h = np.where((Y > 10500) & (X < 3600) & (d > 54), np.maximum(h, 11.5), h)
+    height[at] = np.round(h * 10).astype(np.int16)
 
 
 # ---- Le relief ----
@@ -469,6 +559,63 @@ def dress(info, props, layers, line):
     return gardens
 
 
+def palace_props(info, props):
+    """Le jardin et le parking du palace"""
+    from city_life import CARS, facing
+    types, n = info["propTypes"], info["region"] * CELL
+    rng = np.random.default_rng(SEED + 2)
+
+    def add(name, x, y, scale, rot=0, *variant):
+        x, y = int(round(x)), int(round(y))
+        props[x // n, y // n].append([types.index(name), x, y, int(scale), int(rot) % 360,
+                                      *variant])
+    for b, (x0, x1, y0, y1) in enumerate(BAYS):
+        for k in range(6):
+            # (des places libres)
+            if (b, k) in ((0, 2), (0, 5), (1, 1), (1, 4)):
+                continue
+            add("homeprop", x0 + (k + .5) * STALL, (y0 + y1) / 2 + 1, 100,
+                90 if rng.random() < .7 else 270, CARS[int(rng.integers(3))])
+    for x0, x1, y0, y1 in LAWNS[:2]:
+        for x in (x0 + 13, (x0 + x1) / 2, x1 - 13):
+            add("hedge", x, y0 + 3, 78, 0)
+            add("flowers", x, y1 - 5, 100, rng.uniform(0, 360))
+        for x in (x0 + 5, x1 - 5):
+            add("bush", x, y1 - 6, 82, rng.uniform(0, 360))
+    for x0, x1, y0, y1 in LAWNS[2:4]:
+        for x in (x0 + 8, x1 - 8):
+            add("palm", x, y1 - 6, 84, rng.uniform(0, 360))
+        for u in (.32, .5, .68):
+            add("flowers", x0 + (x1 - x0) * u, y0 + 6, 96, rng.uniform(0, 360))
+        add("hedge", (x0 + x1) / 2, y1 - 3, 70, 0)
+    x0, x1, y0, y1 = LAWNS[4]
+    for y in (y0 + 7, y1 - 7):
+        add("palm", (x0 + x1) / 2, y, 86, rng.uniform(0, 360))
+    for u in (.3, .5, .7):
+        add("flowers", (x0 + x1) / 2, y0 + (y1 - y0) * u, 100, rng.uniform(0, 360))
+    x, y, _ = BASIN
+    for side in (-1, 1):
+        add("streetprop", x + side * 19, y + 2, 100, facing(-side, 0), 1)
+    for x, y in ((3691, 10387), (3733, 10387), (3617, 10416), (3806, 10388),
+                 (3617, 10492), (3667, 10513), (3717, 10513)):
+        add("lamppost", x, y, 100, 0)
+
+
+def bridge_ways(info, props):
+    """La rue des ponts dégagée"""
+    types, gone = info["propTypes"], {}
+    for key, listed in props.items():
+        kept = []
+        for p in listed:
+            near = float(bridge_field(np.float64(p[1]), np.float64(p[2])))
+            if near > (-14 if types[p[0]] in BUILDINGS else -3):
+                gone[types[p[0]]] = gone.get(types[p[0]], 0) + 1
+            else:
+                kept.append(p)
+        props[key] = kept
+    print("ponts : décors retirés", gone)
+
+
 def glow(info, base, out, props, line, low):
     """La nuit : la lumière des lanternes sur la chaussée, sur le quai et sous les
     réverbères posés, ajoutée à la carte des lueurs (glow.png, en tuiles)"""
@@ -493,7 +640,11 @@ def glow(info, base, out, props, line, low):
              for at in np.arange(16, d[-1], 32)]
     post = info["propTypes"].index("lamppost")
     spots += [(p[1], p[2], warm, .7, 1.8) for listed in props.values() for p in listed
-              if p[0] == post and signed(QUAY, p[1], p[2]) > 0]
+              if p[0] == post and (signed(QUAY, p[1], p[2]) > 0 or
+                                   box_field(ESPLANADE, p[1], p[2]) > 0)]
+    for _, a, b, _, _ in BRIDGES:
+        spots += [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, warm, .5, 2.0)
+                  for t in np.linspace(.04, .96, 9)]
     light, (i, j, w, h) = splash_light(spots, CELL, 1.6, .55, 5)
     now = (full[j:j + h, i:i + w] / 255.) ** 2.2
     lit = 1 - (1 - now) * (1 - light)
@@ -522,7 +673,11 @@ def asphalt(info, base, out, layers):
     near_sea = ndimage.binary_dilation((layers[1] & WATER) != 0, iterations=4)
     for d in info["decals"]:
         x0, y0, size = d["x"], d["y"], d["size"]
-        if x0 > 3700 or x0 + size < 2950 or y0 > 11950 or y0 + size < 10250:
+        ways = any(x0 < max(a[0], b[0]) + 40 and x0 + size > min(a[0], b[0]) - 40 and
+                   y0 < max(a[1], b[1]) + 40 and y0 + size > min(a[1], b[1]) - 40
+                   for _, a, b, _, _ in BRIDGES)
+        if not ways and (x0 > 3700 or x0 + size < 2950 or y0 > 11950 or
+                         y0 + size < 10250):
             continue
         n = d["page"]
         name = info["decalPages"][n]["image"]
@@ -533,6 +688,15 @@ def asphalt(info, base, out, layers):
         X, Y = np.meshgrid(x0 + (np.arange(w) + .5) * size / w,
                            y0 + (np.arange(h) + .5) * size / h)
         box = (X > 2950) & (X < 3700) & (Y > 10250) & (Y < 11950)
+        if ways:
+            # (les abords des ponts, d'un seul enrobé ; rien sous l'eau)
+            way = np.clip(bridge_field(X, Y, False) + 2, 0, 2) / 2
+            way *= (layers[1] & WATER)[np.round(Y / CELL).astype(int),
+                                       np.round(X / CELL).astype(int)] == 0
+            way = way[..., None]
+            part[..., :3] = np.round(part[..., :3] * (1 - way) + np.array([74, 74, 82]) * way)
+            part[..., 3:] = np.round(np.maximum(part[..., 3:], 255 * way))
+            Image.fromarray(pages[n]).save(os.path.join(out, name), optimize=True)
         if not box.any():
             continue
         solid = part[box & (part[..., 3] > 250)][:, :3]
@@ -551,6 +715,9 @@ def asphalt(info, base, out, layers):
         a = part[..., 3:4][bare] / 255.
         part[..., :3][bare] = np.round(part[..., :3][bare] * a + tone * (1 - a))
         part[..., 3][bare] = 255
+        # (la rue d'avant l'éperon ne monte pas sur sa falaise)
+        rock = np.clip(signed(smooth(CAPE), X, Y) / 8, 0, 1) * (X < 3080) * (Y < 10700)
+        part[..., 3] = np.round(part[..., 3] * (1 - rock))
         count += int(bare.sum())
         print("sol peint : page %d, ton %s, %d texels" % (n, tone.tolist(), int(bare.sum())))
         Image.fromarray(pages[n]).save(os.path.join(out, name), optimize=True)
@@ -578,7 +745,10 @@ def spliced(ring, olds, near):
         dense = np.column_stack([np.interp(t, at, loop[:, c]) for c in (0, 1)])
         trees.append((o, cKDTree(dense), t, at[:-1]))
     if far.all():
-        return min(trees, key=lambda t: t[1].query(ring)[0].mean())[0]
+        best = min(trees, key=lambda t: t[1].query(ring)[0].mean())[0]
+        # (un petit trou au ras d'un contour n'est pas ce contour)
+        size, whole = (along(np.vstack([r, r[:1]]))[-1] for r in (ring, best))
+        return best if .6 < whole / size < 1.5 else ring
     out, n = [], len(ring)
     first = int(np.argmin(far))
     ring, far = np.roll(ring, -first, axis=0), np.roll(far, -first)
@@ -648,8 +818,16 @@ def streets(base, out, line, low, gardens, walk):
     def removed(x, y):
         X, Y = np.asarray(x, float), np.asarray(y, float)
         quay = np.maximum(signed(QUAY, X, Y), signed(smooth(CAPE), X, Y))
-        palace = np.minimum(np.minimum(X - 3585, 3855 - X), np.minimum(Y - 10378, 10518 - Y))
-        return np.maximum(np.maximum(-cut(X, Y).reshape(X.shape), quay + 2), palace)
+        out = np.maximum(np.maximum(-cut(X, Y).reshape(X.shape), quay + 2),
+                         bridge_field(X, Y))
+        # (la rue et les places de parking du palace ; le reste est pavé)
+        for box in (PALACE_LANE, *BAYS):
+            out = np.maximum(out, box_field(box, X, Y))
+        return out
+
+    def lawn(x, y):
+        """Un ancien îlot sous l'esplanade"""
+        return box_field(ESPLANADE, x, y)
 
     def merge(entries, kept):
         """Les blocs que la piste touche et les trottoirs qui ferment les rues, réunis"""
@@ -662,7 +840,9 @@ def streets(base, out, line, low, gardens, walk):
         added = np.zeros(mask.shape, bool)
         a, b = ((np.array([[x0, y0], [x1, y1]]) - lo) / STEP).astype(int)
         part = np.s_[a[1]:b[1], a[0]:b[0]]
-        added[part] = walk(X[part], Y[part])
+        added[part] = walk(X[part], Y[part]) | (box_field(ESPLANADE, X[part], Y[part]) > 0) | \
+            (box_field(CORNER, X[part], Y[part]) > 0) | \
+            (box_field(FOOT, X[part], Y[part]) > 0)
         # (un bout de rue trop étroit pour un kart : pavé aussi)
         near = ndimage.distance_transform_edt(~added) * STEP < 60
         street = ~(mask | added)
@@ -672,7 +852,7 @@ def streets(base, out, line, low, gardens, walk):
         zone[part] = True
         gone = removed(X, Y)
         added |= street & near & ~wide & zone & (gone <= 0) & open_land(X, Y)
-        added &= ~mask
+        added &= ~mask & (gone <= 0)
         whole = mask | added
         # (pas de fente entre un trottoir posé et le bloc d'à côté)
         whole |= ndimage.binary_closing(whole, iterations=3) & \
@@ -707,21 +887,27 @@ def streets(base, out, line, low, gardens, walk):
         return (signed(QUAY, X, Y) < 0) & ~walk.shut[j, i]
 
     def redo(entries, edges):
-        kept, touched = [], []
+        kept, touched, apart = [], [], []
         for e in entries:
             ring = np.reshape(e["r"][0], (-1, 2)) / unit
             lo, hi = ring.min(0), ring.max(0)
             if hi[0] < x0 or lo[0] > x1 or hi[1] < y0 or lo[1] > y1:
-                kept.append(e)
+                X, Y = np.meshgrid(np.arange(lo[0], hi[0] + 4, 4),
+                                   np.arange(lo[1], hi[1] + 4, 4))
+                (apart if (bridge_field(X, Y) > 0).any() else kept).append(e)
                 continue
             gx = np.arange(lo[0], hi[0] + 4, 4)
             gy = np.arange(lo[1], hi[1] + 4, 4)
             X, Y = np.meshgrid(gx, gy)
-            near = edges and e["s"] == 0 and walk(X, Y).any()
+            paved = (lawn(X, Y) > 0).any()
+            if not edges and paved:
+                continue
+            near = edges and e["s"] == 0 and (paved or walk(X, Y).any())
             (touched if near or (removed(X, Y) > 0).any() else kept).append(e)
         if edges:
             merge([e for e in touched if e["s"] == 0], kept)
             touched = [e for e in touched if e["s"] != 0]
+        touched += apart
         for e in touched:
             rings = [np.reshape(r, (-1, 2)) / unit for r in e["r"]]
             lo, hi = rings[0].min(0) - 8, rings[0].max(0) + 8
@@ -762,13 +948,20 @@ def streets(base, out, line, low, gardens, walk):
         bad = removed(xy[:, 0], xy[:, 1]) > -margin
         return [i for i, b in zip(items, bad) if not b]
 
-    old = {id(e) for e in data["blocks"]}
+    # (gardés en vie : un objet neuf reprendrait leur identité)
+    before = data["blocks"]
+    old = {id(e) for e in before}
     data["blocks"] = redo(data["blocks"], True)
     data["courts"] = redo(data["courts"], False)
     for c in data["courts"]:
         x, y = (np.reshape(c["r"][0], (-1, 2)) / unit).mean(0)
         if (int(x // LOT), int(y // LOT)) in gardens:
             c["g"] = 1
+    # Les pelouses du palace
+    for a, b, c, d in LAWNS:
+        ring = np.array([(a + 3, c), (b - 3, c), (b, c + 3), (b, d - 3), (b - 3, d),
+                         (a + 3, d), (a, d - 3), (a, c + 3)]) * unit
+        data["courts"].append({"s": 0, "r": [ring.astype(int).ravel().tolist()], "g": 1})
     # (une ligne sous un trottoir posé, un bout compris)
     def under(m):
         a = math.radians(m[2])
@@ -782,12 +975,26 @@ def streets(base, out, line, low, gardens, walk):
     fresh = [[np.reshape(r, (-1, 2)) / unit for r in e["r"]] for e in data["blocks"]
              if id(e) not in old]
     data["marks"] = [m for m in data["marks"] if not any(
-        contains(e[0], m[0], m[1]) and not any(contains(o, m[0], m[1]) for o in e[1:])
-        for e in fresh)]
+        contains(e[0], m[0] + u, m[1] + v) and
+        not any(contains(o, m[0] + u, m[1] + v) for o in e[1:])
+        for e in fresh for u in (-2.5, 0, 2.5) for v in (-2.5, 0, 2.5))]
     data["marks"], data["drops"] = free(data["marks"]), free(data["drops"])
     # (plus de bateau là où la rue est fermée)
     xy = np.array([d[:2] for d in data["drops"]], float)
     data["drops"] = [d for d, w in zip(data["drops"], walk(xy[:, 0], xy[:, 1])) if not w]
+    # Les lignes des places, le tireté des rues des ponts
+    for a, b, c, d in BAYS:
+        data["marks"] += [[round(a + k * STALL, 1), (c + d) / 2 + 1, 90.0, 17.0, 1.0, 0]
+                          for k in range(1, 6)]
+    for _, a, b, (s0, s1), _ in BRIDGES:
+        long = math.hypot(b[0] - a[0], b[1] - a[1])
+        way = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+        for at in np.arange(14, long - 8, 26):
+            if s0 - 10 < at < s1 + 10:
+                continue
+            data["marks"].append([round(a[0] + (b[0] - a[0]) * at / long, 1),
+                                  round(a[1] + (b[1] - a[1]) * at / long, 1),
+                                  way, 12.0, 1.4, 0])
     dump(os.path.join(out, "streets.json"), data)
 
 
@@ -1048,16 +1255,18 @@ def build(base, out):
     xy, z, _, _ = sample(spec, layers[0] * .1, CELL)
     line = np.column_stack([xy, z])
     relief(info, layers, line)
+    level_palace(layers, line)
     clear(info, props, line)
+    bridge_ways(info, props)
     flat = [p for listed in props.values() for p in listed]
     flat, laid = lay_decks(flat, info["propTypes"], layers[0] * .1, layers[1], CELL, SEED,
-                           decks=[spec])
+                           decks=[spec, *bridge_specs(layers[0] * .1)])
     left = {id(p) for p in flat}
     for key in props:
         props[key] = [p for p in props[key] if id(p) in left]
     laid[0]["finish"] = int(np.argmin(np.hypot(
         *(np.asarray(laid[0]["line"])[:, :2] - START).T)))
-    info["decks"] = [d for d in info["decks"] if d["id"] != DECK] + laid
+    info["decks"] = [d for d in info["decks"] if not d["id"].startswith("riviera-")] + laid
     site = {"id": ID, "name": NAME, "kind": "race", "x": SITE[0], "y": SITE[1], "h": QUAY_Z,
             "unsigned": True, "ownArch": True,
             # (son enseigne sur l'arche de départ, au-dessus de son soleil)
@@ -1068,6 +1277,7 @@ def build(base, out):
     from boost_pads import height_at
     gap = line[:, 2] - np.array([height_at(h, CELL, x, y) for x, y in line[:, :2]])
     gardens = dress(info, props, layers, line)
+    palace_props(info, props)
     roads = traffic(base, out, line, layers[0])
     streets(base, out, line, gap < 26, gardens,
             closing(info, layers, line, gap < 26, roads))
@@ -1092,7 +1302,15 @@ def check(out=OUT):
     info, layers, props = read(out)
     flat = [p for listed in props.values() for p in listed]
     deck = [d for d in info["decks"] if d["id"] == DECK]
-    faults = deck_faults(deck, layers[0] * .1, layers[1], flat, info["propTypes"], CELL)
+    ours = [d for d in info["decks"] if d["id"].startswith("riviera-")]
+    faults = deck_faults(ours, layers[0] * .1, layers[1], flat, info["propTypes"], CELL)
+    # Le grand saut : on retombe sur la piste, au pas comme lancé à fond en 200cc
+    from decks import lip_landing
+    for speed in np.arange(1, 7.1, .5):
+        land = lip_landing(deck[0], deck, layers[0] * .1, layers[1], CELL, float(speed))
+        if land[0] != "deck":
+            faults.append("riviera : le saut à %.1f px par pas finit hors de la piste (%s)" % (
+                speed, land[0]))
     races = json.load(open(os.path.join(out, "races.json")))["circuits"]
     if not any(c["id"] == ID for c in races):
         faults.append("riviera : pas de course dans races.json")

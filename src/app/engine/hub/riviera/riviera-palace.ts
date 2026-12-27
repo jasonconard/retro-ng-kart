@@ -1,5 +1,6 @@
 import type { BufferGeometry } from "three";
-import { PALACE, type Spot } from "./riviera-layout";
+import { PALACE, PALACE_FOUNTAIN, type Spot } from "./riviera-layout";
+import { fountain } from "./riviera-quay";
 import {
   CLOTHS,
   FLOWERS,
@@ -883,5 +884,6 @@ export function palaceModel(far = false): BufferGeometry {
     turret(kit, f, [ENDS[0] + 2, HALF - 2], 8);
     terracePart(kit, f);
     entrance(kit, f);
+    fountain(kit, PALACE_FOUNTAIN, PALACE_FOUNTAIN.z);
   });
 }

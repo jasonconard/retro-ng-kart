@@ -201,6 +201,8 @@ export const LIGHT = {
 
 /** Le pavillon du yacht-club et la fontaine, sur l'esplanade du sud */
 export const CLUB = { x: 3262, y: 11_708, u: 54, v: 26 } as const;
+/** Celle du palace, devant sa façade nord (tools/hub/riviera.py BASIN) */
+export const PALACE_FOUNTAIN = { x: 3712, y: 10_394, r: 12, z: 19 } as const;
 export const FOUNTAIN = { x: 3140, y: 11_690, r: 17 } as const;
 
 /** Les kiosques des cafés : leur comptoir regarde `way` */

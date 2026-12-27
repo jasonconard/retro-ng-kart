@@ -11,6 +11,7 @@ import {
   LAMP_TALL,
   LIGHT,
   PALACE,
+  PALACE_FOUNTAIN,
   PALMS,
   PALM_TALL,
   PAVE,
@@ -306,6 +307,7 @@ export class RivieraPlan {
       turned("podium", { ...PODIUM, way: 0 }, PODIUM.v, PODIUM.u, 26),
       turned("yacht-club", { ...CLUB, way: 0 }, CLUB.u, CLUB.v, 44),
       around("fontaine", FOUNTAIN, 16),
+      around("fontaine du palace", PALACE_FOUNTAIN, PALACE_FOUNTAIN.z + 9),
       ...CAFES.map((one) => turned("café", one, KIOSK.u, KIOSK.v, 26)),
       ...[-1, 1].map((side) =>
         turned(

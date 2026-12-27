@@ -246,6 +246,9 @@ const RIVIERA_ROAD: BuiltLook = {
   edge: [rgb("#d8453a"), rgb("#f4f0e6")],
   middle: rgb("#e8e6dc"),
 };
+/** Les deux ponts vers le port : la même pierre, sans muret de course ni vibreurs */
+const RIVIERA_BRIDGE: StoneLook = { ...RIVIERA_STONE, barrier: undefined };
+const RIVIERA_WAY: BuiltLook = { ...IRON, middle: rgb("#e8e6dc") };
 /** px: a stone deck's soffit this far over the ground where a kart drives under it */
 const UNDER_CLEAR = 20;
 /** px: the slabs' edge lifted this much at most over a ground a hair above them */
@@ -1745,8 +1748,9 @@ export function deckMesh(
   switch (deck.style) {
     case "stone": {
       if (deck.id.startsWith("riviera-")) {
-        stone(deck, builder, RIVIERA_STONE);
-        builtLines(deck, builder, RIVIERA_ROAD);
+        const bridge = deck.id.startsWith("riviera-pont");
+        stone(deck, builder, bridge ? RIVIERA_BRIDGE : RIVIERA_STONE);
+        builtLines(deck, builder, bridge ? RIVIERA_WAY : RIVIERA_ROAD);
         if (deck.finish !== undefined) {
           finishLine(deck, builder, deck.finish);
         }

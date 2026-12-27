@@ -134,7 +134,13 @@ def check(base):
 
     # Streets into the water
     wet_d = ndimage.distance_transform_edt(~water_t) * texel
-    wet = places(asphalt & (wet_d < WET_NEAR), X, Y)
+    # (one that goes on over the water, a town bridge's deck: decks.py `river`)
+    onto = np.zeros(asphalt.shape, bool)
+    for deck in info["decks"]:
+        if deck.get("river"):
+            for x, y, _ in (deck["line"][0], deck["line"][-1]):
+                onto |= np.hypot(X - x, Y - y) < deck["half"] + deck["rim"] + 8
+    wet = places(asphalt & (wet_d < WET_NEAR) & ~onto, X, Y)
     # Orphans: the carriageway's pieces joined to no road
     lab, n = ndimage.label(asphalt | road_t, structure=np.ones((3, 3)))
     has_road = np.zeros(n + 1, bool)

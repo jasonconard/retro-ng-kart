@@ -448,9 +448,12 @@ function club(kit: Kit) {
 }
 
 /** La fontaine : trois vasques, l'eau qui retombe */
-function fountain(kit: Kit) {
-  const { x, y, r } = FOUNTAIN;
-  const f = kit.frame(x, y, 0, PAVE);
+export function fountain(
+  kit: Kit,
+  { x, y, r }: { x: number; y: number; r: number },
+  z = PAVE
+) {
+  const f = kit.frame(x, y, 0, z);
   const sides = kit.far ? 8 : 16;
   dome(
     kit,
@@ -749,7 +752,7 @@ export function cellModel(
     }
     if (own(CLUB.x, CLUB.y)) {
       club(kit);
-      fountain(kit);
+      fountain(kit, FOUNTAIN);
     }
     if (own(LIGHT.x, LIGHT.y)) {
       lighthouse(kit);
