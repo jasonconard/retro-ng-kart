@@ -57,8 +57,8 @@ HEIGHT_UNIT = 0.1
 #: The façades' pieces taken out of the gaps: `roofshell` sections and half sections
 GAP_VARIANTS = 1 | 2 | 8
 #: Its image (served path, file), its size (px), its colours
-TEXTURE = "assets/img/maps/rooftop-arena-climb.png"
-TEXTURE_FILE = os.path.join(ASSETS, "img", "maps", "rooftop-arena-climb.png")
+TEXTURE = "assets/img/maps/neon-tower-climb.png"
+TEXTURE_FILE = os.path.join(ASSETS, "img", "maps", "neon-tower-climb.png")
 TEXTURE_SIZE = (64, 640)
 NEON = "#28e0ff"
 ASPHALT = [(28, 30, 64), (32, 34, 70), (36, 38, 78), (30, 32, 68)]
