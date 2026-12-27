@@ -275,6 +275,8 @@ def relief(info, layers, line):
             h[pool] = QUAY_Z - .3
             bi[pool] = names.index("city")
     fl[fresh] &= 0xFF ^ (WATER | WADE)
+    # (le ponceau de la route du port : son bras de mer est comblé, une rue comme une autre)
+    fl[(np.abs(X - 3400) < 60) & (np.abs(Y - 11460) < 130)] &= 0xFF ^ 0x40
     # Le rivage : le contour même, au pixel
     line_ = np.maximum(quay, cape)
     v = np.clip(-line_ * 4, -127, 127)
@@ -335,7 +337,8 @@ def clear(info, props, line):
             over = max(float(signed(c, np.array([[x]]), np.array([[y]]))[0, 0])
                        for c in (quay, cape))
             room = 82 if name in BUILDINGS else 66
-            old_port = name in ("portcrane", "pier") and x < 3500
+            old_port = name == "bridgestone" and math.hypot(x - 3415, y - 11414) < 40 \
+                or name in ("portcrane", "pier") and x < 3500
             palace = 3575 < x < 3865 and 10370 < y < 10525
             if d < room or over > -14 or old_port or palace:
                 gone[name] = gone.get(name, 0) + 1
@@ -466,7 +469,7 @@ def dress(info, props, layers, line):
 
 
 def glow(info, base, out, props, line, low):
-    """La nuit : la lumière des lanternes sur la chaussée basse, sur le quai et sous les
+    """La nuit : la lumière des lanternes sur la chaussée, sur le quai et sous les
     réverbères posés, ajoutée à la carte des lueurs (glow.png, en tuiles)"""
     from PIL import Image
     from neon_rooftop import splash_light
@@ -483,9 +486,10 @@ def glow(info, base, out, props, line, low):
             full[y:y + k, x:x + k] = atlas[v:v + k, u:u + k]
     warm = (255, 214, 150)
     d = along(line[:, :2])
+    # (une nappe continue le long de la piste, au viaduc aussi : la nuit reste lisible)
     spots = [(float(np.interp(at, d, line[:, 0])), float(np.interp(at, d, line[:, 1])),
-              warm, .85, 2.2) for at in np.arange(30, d[-1], 72)
-             if low[int(np.searchsorted(d, at))]]
+              warm, .5 if low[int(np.searchsorted(d, at))] else .42, 2.3)
+             for at in np.arange(16, d[-1], 32)]
     post = info["propTypes"].index("lamppost")
     spots += [(p[1], p[2], warm, .7, 1.8) for listed in props.values() for p in listed
               if p[0] == post and signed(QUAY, p[1], p[2]) > 0]
@@ -514,6 +518,7 @@ def asphalt(info, base, out, layers):
     from PIL import Image
     pages = {}
     count = 0
+    near_sea = ndimage.binary_dilation((layers[1] & WATER) != 0, iterations=4)
     for d in info["decals"]:
         x0, y0, size = d["x"], d["y"], d["size"]
         if x0 > 3700 or x0 + size < 2950 or y0 > 11950 or y0 + size < 10250:
@@ -533,8 +538,15 @@ def asphalt(info, base, out, layers):
         colours, many = np.unique(solid // 4, axis=0, return_counts=True)
         tone = colours[many.argmax()] * 4 + 2
         side = np.maximum(signed(QUAY, X, Y), signed(smooth(CAPE), X, Y))
-        wet = layers[1][np.round(Y / CELL).astype(int), np.round(X / CELL).astype(int)] & WATER
+        # (jamais au ras de l'eau : une rue s'arrête avant)
+        wet = near_sea[np.round(Y / CELL).astype(int), np.round(X / CELL).astype(int)]
         bare = box & (side > -130) & (side < 30) & (part[..., 3] < 250) & (wet == 0)
+        # (l'enrobé brun de l'ancien ponceau : refait comme la rue)
+        rgb = part[..., :3].astype(int)
+        brown = (np.abs(X - 3405) < 60) & (np.abs(Y - 11320) < 340) & (wet == 0) & \
+            (rgb[..., 0] >= rgb[..., 2] - 4) & (rgb[..., 0] < 150) & \
+            (rgb[..., 1] - rgb[..., 0] < 12)
+        part[..., :3][brown] = [72, 75, 82]
         a = part[..., 3:4][bare] / 255.
         part[..., :3][bare] = np.round(part[..., :3][bare] * a + tone * (1 - a))
         part[..., 3][bare] = 255

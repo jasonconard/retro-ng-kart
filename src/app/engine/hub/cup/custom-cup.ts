@@ -87,9 +87,7 @@ export const trackName = (id: string): string =>
  * Les circuits dont la photo reste à prendre (coupes/<id>.webp, 400 × 225), et celle
  * montrée en attendant. La photo prise : retirer sa ligne (custom-cup.spec.ts y veille)
  */
-export const TRACK_PHOTOS_AWAITED: Readonly<Record<string, string>> = {
-  riviera: "city",
-};
+export const TRACK_PHOTOS_AWAITED: Readonly<Record<string, string>> = {};
 
 export const trackPhoto = (id: string): string =>
   `./assets/img/coupes/${TRACK_PHOTOS_AWAITED[id] ?? id}.webp`;

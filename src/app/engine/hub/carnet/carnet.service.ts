@@ -192,9 +192,7 @@ export interface CarnetMoment {
  * Les lieux dont la photo reste à prendre (carnet/<id>.webp, 1 280 × 720), et celle
  * montrée en attendant. La photo prise : retirer sa ligne (carnet.service.spec.ts y veille)
  */
-export const PLACE_PHOTOS_AWAITED: Readonly<Record<string, string>> = {
-  riviera: "retro-city",
-};
+export const PLACE_PHOTOS_AWAITED: Readonly<Record<string, string>> = {};
 
 /** A place's picture (taken in the game, the same for every player) */
 export function placeThumb(id: string): string {
