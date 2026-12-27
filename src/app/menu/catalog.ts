@@ -182,8 +182,7 @@ export const CIRCUITS: CircuitInfo[] = [
     ]
   ),
   // (le Grand Prix Riviera : un circuit nouveau, couru sur l'île seulement, dans la baie
-  // entre Neon Harbour et Retro City ; docs/nuit/circuit-riviera/contrat.md. Sa photo,
-  // track-riviera.jpg, reste à prendre : la ville en attendant)
+  // entre Neon Harbour et Retro City ; tools/hub/riviera.py)
   {
     ...circuit(
       "riviera",
@@ -195,7 +194,6 @@ export const CIRCUITS: CircuitInfo[] = [
         { icon: "mountain", label: "Corniche" },
       ]
     ),
-    image: IMG + "skyline.jpg",
     length: "4,9 km",
   },
   // (la Forêt des Champignons : un circuit nouveau, couru dans l'île au sud-est de la
