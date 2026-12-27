@@ -675,13 +675,10 @@ CIRCUITS = [
         # climbing lanes up the door's face (`climb`, facade_climb.py: the island's
         # west face; `lanes`: their middles px along the face from the tower's middle,
         # either side of the door (halfway between them, its spur road straight in
-        # there), through gaps in the façades; `corridors`: where each
-        # lane's unfolded road lies on the map, its start's middle px off the tower's
-        # middle, in the meadow north of the tower)
+        # there), through gaps in the façades)
         "roof": {"height": 520, "edge": 328, "fall": 8, "door": True,
                  "walls": "crystalwaste",
-                 "climb": {"face": "W", "lanes": [-64, 64],
-                           "corridors": [[-256, -528], [-256, -400]]}},
+                 "climb": {"face": "W", "lanes": [-64, 64]}},
         # Its ground drawn up to its parapet
         "yard": 324,
         # (its Bataille played on the island, on its deck: a square dome on its parapet,

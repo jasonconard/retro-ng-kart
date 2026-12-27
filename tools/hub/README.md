@@ -1415,8 +1415,8 @@ clearing and its check are `wall_fold.py`'s `WallFold` now, for any straight edg
 Lava Works' furnace tower is one more, `lava_tower.py`; the gorge's wall's numbers and
 exported data are unchanged.)
 
-- **No hidden corridor.** The tower's sheets lie unfolded in a corridor of a meadow;
-  the plateau behind this wall is driven (the cornice). The wall's sheet lies unfolded
+- **No hidden corridor** (the tower's sheets had one in a meadow until 2026-12-27; they
+  lie under its deck the same way now). The plateau behind this wall is driven (the cornice). The wall's sheet lies unfolded
   where it stands, UNDER the plateau: from the fold's edge at the wall's foot (EDGE_X
   19 296, RADIUS px out from the foot's column) straight west at the terrace's height
   (`base` 50). The fold is `under`: only a kart whose ground is within
@@ -4751,19 +4751,19 @@ Today (base px, props, the export's summary):
     laid: it folds the race's void, here the ground in front of the tower. Each lane
     is an anti-gravity `fold` (angle -90, up) with the island's fields: `rise` (the
     wall's height: 538 and 537 px; past it the profile bends back flat over the same
-    `radius` 16 and goes on flat), `before` (40 px flat before its edge), `shift` (where
-    it is drawn from its place on the map) and `base` (its flat start's level, 37.1 and
-    37.8 px: the ground there levelled, eased over 32 px). Its unfolded road is a
-    straight corridor of the map (`corridors`, 64 px wide, ~680 px long) in the meadow
-    north of the tower, starts at (4 800, 9 872) and (4 800, 10 000) heading east: no
-    prop there nor in CLIMB_ROOM 40 px past its ends and CLIMB_SIDE 16 px beside it; the
-    engine gives it its own ground (`TunnelTerrain.overlay`: the lane's `base`, road
-    grip, no water), walls its sides and lets no kart in from outside (`blocks`). Its two
-    ends are seams (`HubClimbs.seam`, in `hub.service.ts` `tick` after the height): past
-    one the kart is moved on the map to where it is drawn (onto the ground at the foot,
-    onto the deck), drawn where it was (its height reset; the chase camera's smoothed
-    ground and shift moved back as much: `AntiGravityRig.rebase`); driving onto a lane's
-    flat start at the foot (or its flat end on the deck) moves it into the corridor.
+    `radius` 16 and goes on flat), `before` (40 px flat before its edge), `under` and
+    `base` (its flat start's level, 37.1 and 37.8 px: the ground there levelled, eased
+    over 32 px). Its unfolded road lies where it stands, under the deck (as Gorge
+    rouage's wall under its plateau, step 5 of its track), from its edge at x 4 696
+    east: only a kart at its foot's level is on it, so the ground at the foot goes on
+    into it; its sides are walls past its foot's quarter pipe (`HubClimbs.blocks`).
+    Its top is a seam (`HubClimbs.seam`, in `hub.service.ts` `tick` after the height):
+    past it the kart is moved on the map to where it is drawn (onto the deck), drawn
+    where it was (its height reset; the chase camera's smoothed ground and shift moved
+    back as much: `AntiGravityRig.rebase`); driving onto its flat end on the deck
+    moves it into its sheet. (Until 2026-12-27 the sheets lay in corridors of the
+    meadow north of the tower, walls whatever the kart's height, a hedge round them:
+    unseen walls in the air for the karts driving off the roof.)
     The kart and the camera pitch with the wall as in the race; on a lane the camera
     turns with the kart at once (its shift and pitch, AntiGravityRig `follow`) and is
     kept out of the tower along its profile (HubClimbs.keepOut: 6 px off the wall, the
@@ -4771,27 +4771,19 @@ Today (base px, props, the export's summary):
     its sprite the same size all the way down. The export (`lay_climbs`,
     last before `flatten_zones`) levels the flat starts' ground, takes the façades'
     sections across the lanes out (4 `roofshell`: the parapet's gaps) and removes the
-    props in the corridors and on the lanes' ends; `write_features` adds the folds
+    props on the lanes' ends; `write_features` adds the folds
     (`folds`, from the heights; read from the island's files when run alone). The
     lanes' image: `src/assets/img/maps/rooftop-arena-climb.png` (64 x 640, `python
     tools/hub/facade_climb.py` writes it: asphalt, chevrons pointing up, neon edges,
     hazard stripes at the seams). `check_island.py` (through `circuit_features.check`)
-    checks each corridor in the square and dry, the flat starts and the deck under the
+    checks each sheet under the deck, the flat starts dry, they and the deck under the
     flat ends at their levels, no prop in their way. Tests: `facade_climb.py --test`,
     `engine/hub/hub-climb.spec.ts`.
-    Finishing touches: the corridors are closed off in the meadow by a hedge
-    (`hedge_runs`, `hedge`: the hub's `hedge` sections, ~24 px each, a rectangle
-    HEDGE_OUT 10 px out from both corridors' rooms, its south side run into the
-    tower's north wall since it comes within HEDGE_GAP 64 px of it, the plants under it
-    removed; `check` fails on an opening in it): the kart is stopped by the hedge before
-    the corridors' unseen walls and never drives into one by chance. A kart only goes
-    into a lane on purpose: going its way (up at the foot, down on the deck) within
+    A kart only goes down a lane from the deck on purpose: going its way within
     CLIMB_AIM 40° and within CLIMB_AXIS 20 px of its middle (`HubClimbs.seam` takes the
-    kart's speed vector); driving past a lane's flat start (the road at the tower's
-    foot) it stays on the island. While climbing, the minimap and the island's map show
-    the kart where it is drawn (on the façade, `HubService.position(true)`,
-    `HubAntiGravity.drawnAt`), not in its corridor. The lanes' image is lit by the hour
-    as the rest (`AntiGravityView.setLight` tints the folds' own images; the neon lines
+    kart's speed vector). While climbing, the minimap and the island's map show the kart
+    where it is drawn (on the façade, `HubService.position(true)`,
+    `HubAntiGravity.drawnAt`). The lanes' image is lit by the hour as the rest (`AntiGravityView.setLight` tints the folds' own images; the neon lines
     stay bright).
   The map's light is the night's: `rooftop_arena_map.baked_light` paints it again, the
   decal divides it out and draws the albedo at `night` 0.9; `night_light` is the deck's

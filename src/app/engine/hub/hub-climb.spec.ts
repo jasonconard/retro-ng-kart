@@ -143,6 +143,41 @@ describe("HubClimbs", () => {
     });
   });
 
+  it("lies under its deck: a kart at its foot's height only, no wall elsewhere", () => {
+    // (Toit Néon's: its edge at the tower's foot, x 312, unfolded under the deck)
+    const fold: AntiGravityFold = {
+      ...lane(),
+      from: [312, 932],
+      to: [312, 868],
+      shift: [0, 0],
+      under: true,
+    };
+    const tower = new HubClimbs([fold]);
+    expect(tower.heightAt(600, 900, 37)).toBe(37);
+    // (the karts on the deck over it, or over the meadow: not on it, never stopped)
+    expect(tower.heightAt(600, 900, 575)).toBeNaN();
+    expect(tower.blocks(600, 1000, 600, 900, 575)).toBe(false);
+    expect(tower.blocks(600, 900, 600, 1000, 300)).toBe(false);
+    // (driven into from its foot without a seam; along the foot, across it)
+    expect(tower.blocks(310, 900, 316, 900, 37)).toBe(false);
+    expect(tower.seam(300, 900, 2, 0, 37)).toBeNull();
+    expect(tower.blocks(320, 960, 320, 940, 37)).toBe(false);
+    expect(tower.blocks(320, 866, 320, 860, 37)).toBe(false);
+    // (up the wall: its sides closed, from inside and from outside)
+    expect(tower.blocks(500, 900, 500, 940, 37)).toBe(true);
+    expect(tower.blocks(500, 900, 510, 910, 37)).toBe(false);
+    expect(tower.blocks(345, 960, 345, 940, 37)).toBe(true);
+    // (its top: onto the deck; back down only going its way, near its middle)
+    const out = tower.seam(312 + fold.depth + 2, 900, 2, 0, 37)!;
+    expect(out.h).toBeCloseTo(575, 6);
+    expect(out.dy).toBeCloseTo(0, 6);
+    const x = 312 + fold.depth + out.dx - 10;
+    expect(x).toBeCloseTo(312 + 32 + 30, 6);
+    expect(tower.seam(x, 900, -2, 0, 575)!.h).toBe(37);
+    expect(tower.seam(x, 900, -1, 2, 575)).toBeNull();
+    expect(tower.seam(x, 900 + CLIMB_AXIS + 4, -2, 0, 575)).toBeNull();
+  });
+
   it("keeps the camera out of the tower: outside its wall or over its deck", () => {
     // (the lane drawn from x 312, its wall at 328, its deck at 37 + 538 px)
     const wall = 312 + 16 - CLIMB_CAMERA_MARGIN;

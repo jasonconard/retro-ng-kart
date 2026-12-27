@@ -7561,7 +7561,10 @@ export class HubService implements HubDebugHost {
       this.hudAt = now;
       const watched = this.compileWatch.read();
       this.hud.set({
-        site: island.siteNear(x, y, SITE_RANGE, this.player?.h),
+        // (up a climbing lane, its sheet lying under a place: not at it)
+        site: this.features?.antiGravity()?.onWall(x, y, this.player?.h)
+          ? null
+          : island.siteNear(x, y, SITE_RANGE, this.player?.h),
         biome:
           this.aloft.zoneName(this.i18n.language() === "en") ??
           this.tiny.zoneName() ??
@@ -8698,6 +8701,12 @@ export class HubService implements HubDebugHost {
     const terrain = this.terrain;
     const island = this.island;
     const camera = this.camera.position;
+    // (up a climbing lane, its sheet under the deck or the plateau: no tube, the lane
+    // keeps the camera; pulled there, it came onto the kart, out of sight)
+    if (this.features?.antiGravity()?.climbs.inLane(x, y, ground)) {
+      this.cameraPull = 0;
+      return;
+    }
     const inTube = (px: number, py: number) =>
       terrain.at(ground, () => terrain.sheltered(px, py));
     // (the kart in a tube, or on its apron under the island's ground: a mouth; afloat
