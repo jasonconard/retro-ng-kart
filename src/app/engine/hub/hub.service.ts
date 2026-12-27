@@ -102,7 +102,6 @@ import {
   ATTR_BRIDGE,
   ATTR_ROAD,
   ATTR_LAVA,
-  HUB_PROP_SCALE,
   Island,
   IslandInfo,
   IslandSite,
@@ -115,7 +114,6 @@ import {
   disposeSignpostSites,
   HubProps,
   lavaLadlePieces,
-  trapFigure,
   setSignpostSites,
 } from "./hub-props";
 import { FarTerrain } from "./hub-far";
@@ -602,6 +600,9 @@ import { CanyonView } from "./canyon/canyon-view";
 import { fairNpcs } from "./fair/fair-folk";
 import { FAIR_GRASSLESS, FAIR_PRIZES, fairStrips } from "./fair/fair-layout";
 import { type FairNews, HubFair } from "./fair/hub-fair";
+import { waiterFigure } from "./gala/gala-folk";
+import { hopStrips } from "./gala/gala-hops";
+import { HubGala } from "./gala/hub-gala";
 import { HubRiviera } from "./riviera/hub-riviera";
 import {
   IXCALUNE_GRASSLESS,
@@ -1881,6 +1882,7 @@ export class HubService implements HubDebugHost {
               ...canyonSurfaces(),
               ...fairStrips(),
               leapStrip(),
+              ...hopStrips(),
             ]
           : []),
       ];
@@ -2183,6 +2185,7 @@ export class HubService implements HubDebugHost {
         this.sanctuary.blocks(racer, x, y) ||
         this.fair.blocks(racer, x, y) ||
         this.riviera.blocks(racer, x, y) ||
+        this.gala.blocks(racer, x, y, this.race?.course.id) ||
         this.toriis.blocks(racer, x, y) ||
         this.relay.blocks(racer, x, y) ||
         this.treasures.blocks(racer, x, y) ||
@@ -3259,6 +3262,7 @@ export class HubService implements HubDebugHost {
     this.sanctuary.hide();
     this.fair.hide();
     this.riviera.hide();
+    this.gala.hide();
     this.toriis.hide();
     this.relay.hide();
     this.treasures.hide();
@@ -3768,6 +3772,12 @@ export class HubService implements HubDebugHost {
         farScene,
         far * LANDMARK_NEAR_REACH,
         island.info.decks
+      );
+      this.gala.show(
+        scene,
+        farScene,
+        far * LANDMARK_NEAR_REACH,
+        island.info.id === "island1"
       );
       this.toriis.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.relay.show(scene, farScene, far * LANDMARK_NEAR_REACH);
@@ -5311,6 +5321,12 @@ export class HubService implements HubDebugHost {
 
   /** Le Grand Prix Riviera (riviera/) : son quai, son port, son palace, sa galerie */
   readonly riviera = new HubRiviera();
+  /** Le palais de la Soirée de Gala (gala/) : ses ailes, sa cour, son jardin */
+  readonly gala = new HubGala();
+  private galaName(x: number, y: number): string | null {
+    const place = this.gala.place(x, y, this.player?.h ?? 0);
+    return place && this.i18n.t(`hud.place.gala.${place}`);
+  }
 
   /** La Foire aux Mille Ampoules (fair/) : sa roue, son manège, ses quilles */
   readonly fair = new HubFair({
@@ -7620,6 +7636,7 @@ export class HubService implements HubDebugHost {
           (this.riviera.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.riviera")
             : null) ??
+          this.galaName(x, y) ??
           (this.toriis.inside ? this.i18n.t("hud.place.toriis") : null) ??
           (this.relay.inside ? this.i18n.t("hud.place.relay") : null) ??
           (this.treasures.inside ? this.i18n.t("hud.place.museum") : null) ??
@@ -8331,6 +8348,13 @@ export class HubService implements HubDebugHost {
         this.camera.position.x,
         -this.camera.position.y,
         this.camera.quaternion
+      );
+      this.gala.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.player,
+        this.race?.course.id
       );
       this.toriis.render(
         Math.min(0.1, delta / 1000),
@@ -11211,8 +11235,8 @@ export class HubService implements HubDebugHost {
       ladle: () => lavaLadlePieces(),
       // (the gala's waiters crossing the banquet hall: their model, traps.ts Walker)
       figure: (kind) => {
-        const geometry = trapFigure(kind);
-        return geometry ? { geometry, scale: HUB_PROP_SCALE } : null;
+        const geometry = kind === "waiter" ? waiterFigure() : null;
+        return geometry && { geometry, scale: 1 };
       },
       sound: (kind, volume) => {
         if (!this.silent) {
@@ -14125,6 +14149,7 @@ export class HubService implements HubDebugHost {
         sanctuaire: HubSanctuary.spots(),
         foire: HubFair.spots(),
         riviera: HubRiviera.spots(),
+        gala: HubGala.spots(),
         toriis: HubToriis.spots(),
         relais: HubRelay.spots(),
         barrage: DAM_SPOTS,

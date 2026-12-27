@@ -34904,21 +34904,6 @@ export function lavaLadlePieces(): {
   return pieces;
 }
 
-/**
- * A walker's figure for the traps (traps.ts Walker, TrapHost.figure): the island's model
- * of it, its vertex colours, facing +y (the gala's waiter); null: none of that kind
- */
-export function trapFigure(kind: string): BufferGeometry | null {
-  if (kind !== "waiter") {
-    return null;
-  }
-  const b = new LowPolyBuilder(() => 0, 43);
-  palaisWaiter(b);
-  // (à la taille des autres serveurs, posés à 62 % : world_scale.json)
-  b.resize(0, 0.62);
-  return b.mesh()?.geometry ?? null;
-}
-
 /** Lava Works' big pieces (LAVA_WORKS.bits; `far`: their poorer models, FAR_MODELS) */
 function lavaWorksParts(b: LowPolyBuilder, part: PropPart, far = false) {
   lavaStack(b, part, far);

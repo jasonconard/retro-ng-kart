@@ -2839,6 +2839,12 @@ Le site de la course est mis sur sa ligne de départ dans island.json seulement.
 plaque de boost de la route du pré (9 493, 15 795) disparaît : elle est à moins de
 SITE_KEEP du nouveau site. `check_island.py` : « gala race ».
 
+**Depuis le 2026-12-27, le jeu dessine tout le domaine** (`src/app/engine/hub/gala/` : les
+deux ailes, la cour, le jardin, leurs obstacles). `gala_hall.py` retire de l'île exportée
+les anciennes pièces du domaine, donne au site sa propre arche (`ownArch`, `signAt`) et
+éclaire la piste du jardin la nuit (`glow.png`) ; le relancer ne change rien. À relancer
+après tout export de l'île, puis `painted_map.py` (le palais y vient de `map_places.ts`).
+
 `.venv/bin/python tools/hub/gala_palace.py [--view out.png]` : le contrôle de la course
 et, avec `--view`, le tracé, sa ligne, ses points de passage et ses boîtes.
 

@@ -38,7 +38,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.abspath(os.path.join(HERE, "../.."))
 OUT = os.path.join(ROOT, "src/assets/hub/island1")
-#: L'île de base : le dernier commit de main sans le circuit
+#: L'île de base : le dernier commit de main sans le circuit. Attention : relancer ce script
+#: repart de cette base et perdrait ce qui a changé depuis (le gala : relancer gala_hall.py)
 BASE = "3174c2f4"
 
 ID, NAME, DECK = "riviera", "Grand Prix Riviera", "riviera-circuit"

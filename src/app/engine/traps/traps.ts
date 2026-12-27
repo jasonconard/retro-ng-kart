@@ -1542,10 +1542,13 @@ class Walker implements Runner {
     this.radius = trap.radius ?? WALKER_RADIUS;
     const figure = fx.host.figure?.(trap.figure ?? "waiter");
     if (figure) {
-      this.body = new Mesh(
-        figure.geometry,
-        new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
-      );
+      const material = new MeshBasicMaterial({
+        vertexColors: true,
+        side: DoubleSide,
+      });
+      // (indoors, its light already in its colours: the night leaves it as it is)
+      material.userData["glow"] = true;
+      this.body = new Mesh(figure.geometry, material);
       this.body.scale.setScalar(figure.scale);
       this.root.add(this.body);
     }
