@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.73",
+    date: "2026-12-27",
+    notes: [
+      "Soirée de Gala : le palais est entièrement refait, dehors et dedans, avec sa salle de bal, son banquet et sa galerie des glaces.",
+      "Le bal bat son plein : un orchestre joue, des couples valsent et les invités s'écartent devant ton kart.",
+      "Les jardins du palais ont des parterres fleuris, des fontaines, des kiosques et un labyrinthe qui cache une surprise.",
+      "Quatre petits tremplins bordent les lignes droites du jardin. Saute au bon moment pour repartir plus vite.",
+      "La nuit, les lustres, les lanternes et la piste du jardin s'illuminent.",
+      "Le nouveau palais apparaît sur la grande carte de l'île.",
+    ],
+  },
+  {
     version: "0.1.72",
     date: "2026-12-27",
     notes: [
