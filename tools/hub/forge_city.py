@@ -16,6 +16,7 @@ import sys
 import numpy as np
 from scipy import ndimage
 
+import forge_streets as city
 import riviera
 from riviera import CELL, OUT, read, write
 
@@ -39,12 +40,10 @@ LAVA = 0x80
 WAY_ROUND = (-20, 150, 0, 152)
 #: Les bornes de sortie de la Coulée (obsidian-places.ts) : leur sol ne bouge pas
 GATES = ((25500, 6860), (25590, 6860))
-#: Ce qui s'en va partout dans la vallée ; près de la fonderie, tout s'en va
-RAILS = ("minecart",)
+#: Ce qui s'en va partout dans la vallée ; dans la cité, tout s'en va
+RAILS = ("minecart", "forge", "crucible")
 #: Des berges tièdes pour les salamandres délogées
-NESTS = ((25648, 6720), (25705, 7170), (25430, 7060))
-#: L'ancienne grande forge et ses creusets
-OLD = ((25803, 6843), (25761, 6940), (25698, 6853))
+NESTS = ((25655, 6735), (25690, 7185), (25425, 7030), (25160, 7262), (25300, 7440))
 
 
 def to_hall(x, y):
@@ -105,6 +104,38 @@ def level(layers):
     return old, new, lava, share
 
 
+def busy(x, y):
+    return outside(*to_hall(x, y)) < 14 or near_bridge(x, y) or city.keep_clear(x, y, 6)
+
+
+def pave(layers):
+    """Le sol nivelé sous les rues, la place et les ateliers ; la lave ne bouge pas"""
+    x0, y0, x1, y1 = (n // CELL for n in BOX)
+    at = np.s_[y0:y1, x0:x1]
+    Y, X = np.mgrid[y0:y1, x0:x1] * float(CELL)
+    lava = (layers[1][at] & LAVA) != 0
+    away = ndimage.distance_transform_edt(~lava) * CELL
+    still = np.clip((away - CELL * 1.2) / CELL, 0, 1)
+    for gx, gy in city.KEEP:
+        still *= np.clip((np.hypot(X - gx, Y - gy) - 18) / 16, 0, 1)
+    # (la fonderie garde son sol)
+    still *= np.clip(outside(*to_hall(X, Y)) / 12, 0, 1)
+    old = layers[0][at] * .1
+    weight, total, most = np.zeros(X.shape), np.zeros(X.shape), np.zeros(X.shape)
+    for d, z in city.fields(X, Y):
+        t = np.clip(1 - np.maximum(d, 0) / 52, 0, 1)
+        share = t * t * (3 - 2 * t)
+        # (au plus près d'une rue, elle l'emporte sur les autres)
+        w = share ** 4 / (1 + np.exp(np.clip(d / 6, -8, 8)))
+        weight, total = weight + w, total + w * z
+        most = np.maximum(most, share)
+    goal = np.where(weight > 0, total / np.maximum(weight, 1e-9), old)
+    most *= still
+    new = old + (goal - .3 - old) * most
+    layers[0][at] = np.where(most > 0, np.round(new * 10), layers[0][at])
+    return new - old
+
+
 def clear(info, props):
     types = info["propTypes"]
     gone, nests = {}, list(NESTS)
@@ -116,14 +147,16 @@ def clear(info, props):
                 kept.append(p)
                 continue
             # (les salamandres qui gênent vont se chauffer un peu plus loin)
-            if name == "salamander" and (outside(*to_hall(x, y)) < 14 or near_bridge(x, y)):
+            if name == "salamander" and busy(x, y):
                 nest = min(nests, key=lambda n: math.hypot(n[0] - x, n[1] - y))
                 nests.remove(nest)
                 p = [p[0], *nest, *p[3:]]
                 kept.append(p)
                 continue
-            if name in RAILS or outside(*to_hall(x, y)) < 14 or near_bridge(x, y) or \
-                    any(math.hypot(x - a, y - b) < 6 for a, b in OLD):
+            if name == "roadlight":
+                kept.append(p)
+                continue
+            if name in RAILS or busy(x, y):
                 gone[name] = gone.get(name, 0) + 1
             else:
                 kept.append(p)
@@ -140,6 +173,14 @@ def lights():
     spots += [(*to_map(u, v), fire, .35, 2.4)
               for u in (40, 110, 180, 250) for v in (-112, 114)]
     a, b, _ = BRIDGE
+    # (devant chaque atelier, le long des rues)
+    for x, y, *_ in city.SHOPS.values():
+        spots.append((x, y, fire, .7, 3.4))
+    for half, points in city.STREETS.values():
+        line = city.path(points)
+        spots += [(x, y, lamp, .4, 2.8) for x, y, _ in line[4::9]]
+    x, y, _, _ = city.SQUARE
+    spots.append((x, y, lamp, .55, 4))
     return spots + [(*p, lamp, .5, 2.4) for p in (a, b)]
 
 
@@ -175,12 +216,13 @@ def glow(info, base, out):
     tiles["across"], tiles["index"] = ac, index
 
 
-def marks(base, out):
-    """Les repères vus de loin : sans l'ancienne grande forge"""
+def marks(info, base, out):
+    """Les repères vus de loin : sans les anciennes forges"""
+    forge = info["propTypes"].index("forge")
     listed = json.load(open(os.path.join(base, "landmarks.json")))
     riviera.dump(os.path.join(out, "landmarks.json"), [
         m for m in listed
-        if not any(math.hypot(m[1] - a, m[2] - b) < 6 for a, b in OLD)])
+        if not (BOX[0] < m[1] < BOX[2] and BOX[1] < m[2] < BOX[3] and m[0] == forge)])
 
 
 def build(out=OUT):
@@ -189,10 +231,15 @@ def build(out=OUT):
     old, new, lava, share = level(layers)
     print("sol : de %.1f à %.1f px, %d points" % (
         (new - old).min(), (new - old).max(), (share > 0).sum()))
+    moved = pave(layers)
+    print("rues : de %.1f à %.1f px" % (moved.min(), moved.max()))
+    from boost_pads import height_at
+    h = layers[0] * .1
+    city.write_data(lambda x, y: height_at(h, CELL, x, y))
     print("retirés :", clear(info, props))
     glow(info, base, out)
     write(info, layers, props, out)
-    marks(base, out)
+    marks(info, base, out)
 
 
 if __name__ == "__main__":

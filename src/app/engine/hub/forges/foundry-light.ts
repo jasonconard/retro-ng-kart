@@ -9,13 +9,13 @@ import { FURNACE, RUN, type Spot } from "./foundry-layout";
  */
 
 type Tone = readonly [number, number, number];
-interface Fire {
+export interface Fire {
   at: readonly [u: number, v: number, z: number];
   reach: number;
   tone: Tone;
 }
-const HOT: Tone = [1.5, 0.62, 0.2];
-const LAMP: Tone = [0.92, 0.7, 0.42];
+export const HOT: Tone = [1.5, 0.62, 0.2];
+export const LAMP: Tone = [0.92, 0.7, 0.42];
 /** Les lampes pendues dans la nef et les bas-côtés */
 export const HANGING: readonly (readonly [number, number, number])[] = [
   [44, 0, 58],

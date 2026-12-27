@@ -1,21 +1,22 @@
 import type { BufferGeometry } from "three";
 import { chance, type Kit, model, pickOf } from "../riviera/riviera-shapes";
-import { BRIDGE, bridgeAt, type Spot } from "./foundry-layout";
+import { BRIDGE_PARTS, bridgeAt, type Span, type Spot } from "./foundry-layout";
 import { ORE } from "./foundry-shapes";
 
-/** Le pont de pierre noire sur la rivière de lave : son tablier, ses parapets, son arche */
-export const BRIDGE_ORIGIN: Spot = [
-  (BRIDGE.a[0] + BRIDGE.b[0]) / 2,
-  (BRIDGE.a[1] + BRIDGE.b[1]) / 2,
+/** Le pont de pierre noire sur la lave : son tablier, ses parapets, son arche */
+export const bridgeOrigin = ({ a, b }: Span): Spot => [
+  (a[0] + b[0]) / 2,
+  (a[1] + b[1]) / 2,
 ];
 
-export function bridgeModel(far: boolean): BufferGeometry {
-  return model(BRIDGE_ORIGIN, far, (kit: Kit) => {
-    const { a, b, half, parts } = BRIDGE;
+export function bridgeModel(span: Span, far: boolean): BufferGeometry {
+  return model(bridgeOrigin(span), far, (kit: Kit) => {
+    const { a, b, half } = span;
+    const parts = BRIDGE_PARTS;
     const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const side: Spot = [-(b[1] - a[1]) / long, (b[0] - a[0]) / long];
     const at = (t: number, off: number, dz = 0) => {
-      const [x, y, z] = bridgeAt(t);
+      const [x, y, z] = bridgeAt(t, span);
       return kit.at(x + side[0] * off, y + side[1] * off, z + dz);
     };
     const under = (t: number) => -7 - 26 * (2 * t - 1) ** 4;
@@ -82,7 +83,7 @@ export function bridgeModel(far: boolean): BufferGeometry {
     }
     for (const t of [0.02, 0.98]) {
       for (const way of [-1, 1]) {
-        const [x, y, z] = bridgeAt(t);
+        const [x, y, z] = bridgeAt(t, span);
         const f = kit.frame(
           x + side[0] * way * (half + 2),
           y + side[1] * way * (half + 2),

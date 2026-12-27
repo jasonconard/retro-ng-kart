@@ -1,4 +1,6 @@
 import { heardAt, propsAround } from "../animal-sounds";
+import { SHOPS } from "../forges/city.data";
+import { HALL, toMap } from "../forges/foundry-layout";
 import { GORGE_STEAM, LAVA_WORKS, USINE } from "../hub-props";
 import type { Island } from "../island";
 import { GameShot, GameSoundId, gameSound } from "./game-sounds";
@@ -58,6 +60,12 @@ export const PLACE_PROPS: readonly PlaceProp[] = [
 ];
 
 const TYPES = [...new Set(PLACE_PROPS.map((one) => one.type))];
+
+/** Les ateliers de la Vallée des forges, dessinés par le jeu (forges/) : on y frappe aussi */
+const FORGE_SPOTS = [
+  toMap(HALL.long / 2, 0),
+  ...Object.values(SHOPS).map(({ x, y }) => [x, y] as const),
+];
 /** La portée d'un décor proche : au-delà, seulement le bateau (sa seule prise au port) */
 const NEAR = 420;
 
@@ -235,6 +243,9 @@ export class PlaceSounds {
         const share = heardAt(Math.hypot(prop.x - x, prop.y - y), one.reach);
         loud(one.every ? this.near : this.targets, one.id, share);
       }
+    }
+    for (const [fx, fy] of FORGE_SPOTS) {
+      loud(this.near, "lieu-forge", heardAt(Math.hypot(fx - x, fy - y), NEAR));
     }
     for (const place of PLACE_BOXES) {
       loud(this.targets, place.id, boxShare(place, x, y));

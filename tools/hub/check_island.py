@@ -297,7 +297,9 @@ FORMATS = (1, 2)
 #: of their middle (not the crater's) one network (the spring and both canals into
 #: their pools, nothing cut on the way), at least this many points; its pieces (forges, crucibles, lampposts, wagons, slag) on
 #: dry ground: no lava within their radius (px, model units * the hub's scale)
-VALLEY_FORGES = 5
+VALLEY_MIDDLE = (25498, 6992)
+#: (the old forges are gone: the moles' city is drawn by the game, forge_city.py)
+VALLEY_FORGES = 0
 VALLEY_REACH = 1100
 VALLEY_LAVA_MIN = 300
 VALLEY_RADII = {"forge": 22, "crucible": 10, "lamppost": 4, "minecart": 5, "rock": 6,
@@ -575,11 +577,9 @@ def forge_valley(lava, props, types, cell):
                    c["y0"] <= y <= c["y0"] + map_size(c) for c in CIRCUITS if "x0" in c)
 
     forge = types.index("forge")
-    forges = [p for p in props if p[0] == forge and not in_circuit(p[1], p[2])]
-    if not forges:
-        return "none", ["forge valley: no forge"]
-    cx = sum(p[1] for p in forges) / len(forges)
-    cy = sum(p[2] for p in forges) / len(forges)
+    cx, cy = VALLEY_MIDDLE
+    forges = [p for p in props if p[0] == forge and
+              math.hypot(p[1] - cx, p[2] - cy) < VALLEY_REACH]
     problems = []
     if len(forges) != VALLEY_FORGES:
         problems.append("forge valley: %d forges (expected %d)" % (len(forges),

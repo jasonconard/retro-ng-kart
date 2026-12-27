@@ -7031,11 +7031,14 @@ built by the game (`src/app/engine/hub/riviera/`).
 
 ## La cité des forges (Vallée des forges)
 
-Dessinée par le jeu (`src/app/engine/hub/forges/`) ; première étape, la grande fonderie et son
-pont de lave. `forge_city.py` aplanit le sol dessous (la lave et ses berges gardent leur
-hauteur), retire l'ancienne grande forge, ses creusets et les rails, déplace les salamandres
+Dessinée par le jeu (`src/app/engine/hub/forges/`) ; la grande fonderie, puis la cité autour :
+rues pavées, Place du Marteau, cinq ateliers ouverts sur la rue, quais, second pont. Le plan de la
+cité (rues, ateliers, quais, hauteurs) est dans `forge_streets.py` ; `forge_city.py` aplanit le sol
+dessous (la lave et ses berges gardent leur hauteur), écrit ce plan pour le jeu
+(`forges/city.data.ts`, à ne pas retoucher à la main), retire les anciennes forges, leurs creusets et les rails, déplace les salamandres
 qui gênent et pose les nappes de lumière de la nuit. Il repart toujours de `BASE` et réécrit
 toute l'île exportée à partir d'elle : si l'île change ailleurs, avancer `BASE` d'abord.
 Ensuite : `far_terrain.py`, `horizon.py`, `painted_map.py` (ne garder que les tuiles touchées :
 son grain change à chaque passage). Essai en jeu : `hubDebug.lieu("forges", "fonderie")`
-(`nef`, `passerelle`, `fourneau`, `sortie`, `derriere`, `pont`).
+(`nef`, `passerelle`, `fourneau`, `sortie`, `derriere`, `pont`, `pont2`, `place`,
+`quai`, `cloches`, `roues`, `chaudrons`, `armures`, `lanternes`).

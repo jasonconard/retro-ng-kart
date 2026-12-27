@@ -265,3 +265,116 @@ export function gear(
     kit.panel(t, [r * 0.24, r * 0.74], deep / 2, [-r * 0.06, r * 0.06], color);
   }
 }
+
+/** Un corps de révolution debout : son profil (rayon, hauteur), de bas en haut */
+export function lathe(
+  kit: Kit,
+  f: Frame,
+  [u, v]: Spot,
+  profile: readonly Spot[],
+  parts: number,
+  color: (row: number, side: number) => string,
+  bright: (row: number, side: number) => boolean = () => false
+) {
+  const sides = kit.far ? Math.min(6, parts) : parts;
+  const at = (k: number, [r, z]: Spot): Vec => {
+    const a = (k / sides) * Math.PI * 2;
+    return f(u + Math.cos(a) * r, v + Math.sin(a) * r, z);
+  };
+  for (let n = 1; n < profile.length; n++) {
+    for (let k = 0; k < sides; k++) {
+      kit.quad(
+        at(k, profile[n - 1]),
+        at(k + 1, profile[n - 1]),
+        at(k + 1, profile[n]),
+        at(k, profile[n]),
+        color(n - 1, k),
+        bright(n - 1, k)
+      );
+    }
+  }
+}
+
+/** Une cloche debout sur sa bouche, de taille `s` (son rayon) */
+export function bell(kit: Kit, f: Frame, at: Spot, z: number, s: number) {
+  const profile = [
+    [1, 0],
+    [0.9, 0.18],
+    [0.66, 0.62],
+    [0.56, 1.05],
+    [0.34, 1.34],
+    [0.05, 1.42],
+  ].map(([r, h]): Spot => [r * s, z + h * s]);
+  const tones = [ORE.brass, ORE.copper, ORE.copperLight, ORE.copper, ORE.brass];
+  lathe(kit, f, at, profile, 12, (n) => tones[n]);
+  if (!kit.far) {
+    kit.b.blob(f(at[0], at[1], z), s * 0.2, s * 0.24, ORE.iron, 0.02);
+  }
+}
+
+/** Un chaudron ventru sur ses pieds, de rayon `s` ; `full` : ce qu'il contient luit */
+export function cauldron(
+  kit: Kit,
+  f: Frame,
+  [u, v]: Spot,
+  z: number,
+  s: number,
+  color: string,
+  full = false
+) {
+  const profile = [
+    [0.45, 0.14],
+    [0.86, 0.38],
+    [1, 0.78],
+    [0.92, 1.14],
+    [0.84, 1.26],
+    [1.02, 1.32],
+    [1.02, 1.42],
+    [0.86, 1.42],
+  ].map(([r, h]): Spot => [r * s, z + h * s]);
+  lathe(kit, f, [u, v], profile, 14, (n) => (n > 3 ? ORE.brass : color));
+  const sides = kit.far ? 6 : 14;
+  for (let k = 0; k < sides; k++) {
+    const p = (n: number) => {
+      const a = (n / sides) * Math.PI * 2;
+      return f(
+        u + Math.cos(a) * 0.9 * s,
+        v + Math.sin(a) * 0.9 * s,
+        z + 1.3 * s
+      );
+    };
+    kit.tri(
+      p(k),
+      p(k + 1),
+      f(u, v, z + 1.34 * s),
+      full ? (k % 2 ? ORE.hotter : ORE.hot) : ORE.coal,
+      full
+    );
+  }
+  if (kit.far) {
+    return;
+  }
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2 + 0.5;
+    const [c, d] = [Math.cos(a) * s, Math.sin(a) * s];
+    kit.bar(
+      f(u + c * 0.62, v + d * 0.62, z + 0.3 * s),
+      f(u + c * 0.78, v + d * 0.78, z),
+      s * 0.09,
+      ORE.iron
+    );
+  }
+  for (const side of [-1, 1]) {
+    const g: Frame = (a, o, h) => f(u + a, v + side * (s + o), h);
+    ring(
+      kit,
+      g,
+      [0, z + 0.86 * s],
+      [s * 0.17, s * 0.27],
+      [0, s * 0.1],
+      ORE.brass,
+      ORE.copperDark,
+      8
+    );
+  }
+}

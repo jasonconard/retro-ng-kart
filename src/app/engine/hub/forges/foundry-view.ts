@@ -36,11 +36,11 @@ import {
 } from "./foundry-layout";
 import { outsideModel, STACK } from "./foundry-outside";
 import { ORE } from "./foundry-shapes";
-import { BRIDGE_ORIGIN, bridgeModel } from "./lava-bridge";
 import { gesture, MoleCrew } from "./moles";
+import { Smoke, type Stack } from "./smoke";
 
 /**
- * La grande fonderie, dessinée : son dehors et le pont dans la lumière de l'île, sa salle
+ * La grande fonderie, dessinée : son dehors dans la lumière de l'île, sa salle
  * dans celle de ses feux. Tout est dans les scènes dès le chargement : rien à compiler ni
  * à allouer en jeu.
  */
@@ -66,21 +66,10 @@ const SPARK_LIFE = 0.55;
 /** Les plaques de croûte sur la coulée, leur vitesse (px/s) */
 const CRUSTS = 16;
 const FLOW = 9;
-/** Les bouffées d'une cheminée, leur vie (s), leur montée (px) */
-const PUFFS = 6;
-const PUFF_LIFE = 7;
-const PUFF_RISE = 74;
 /** Leurs bouches : (u, v, hauteur, taille) */
-const STACKS: readonly (readonly [number, number, number, number])[] = [
+const STACKS: readonly Stack[] = [
   [FURNACE.u, FURNACE.v, STACK.top + 6, 13],
-  ...CHIMNEYS.map(
-    ([u, v, r, top]): readonly [number, number, number, number] => [
-      u,
-      v,
-      top + 5,
-      r * 0.8,
-    ]
-  ),
+  ...CHIMNEYS.map(([u, v, r, top]): Stack => [u, v, top + 5, r * 0.8]),
 ];
 
 /** La hauteur de la masse, `t` s après le début de son coup */
@@ -102,14 +91,12 @@ export class FoundryView {
   private readonly near = new Group();
   private readonly far = new Group();
   private readonly inside = new Group();
-  private readonly bridge: Mesh;
-  private readonly farBridge: Mesh;
   private readonly rams: readonly Mesh[];
   private readonly crane: Mesh;
   private readonly bellows: Mesh;
   private readonly sparks: InstancedMesh;
   private readonly crusts: InstancedMesh;
-  private readonly smoke: InstancedMesh;
+  private readonly smoke: Smoke;
   private readonly crew: MoleCrew;
   private readonly yardCrew: MoleCrew;
   private readonly spot = new Object3D();
@@ -160,18 +147,10 @@ export class FoundryView {
       CRUSTS,
       "croute"
     );
-    this.smoke = this.swarm(
-      model([0, 0], false, (kit) => {
-        kit.b.blob([0, 0, 0], 1, 0.92, "#cfc8d2", 0.04);
-        kit.b.blob([0.6, 0.3, 0.3], 0.75, 0.7, "#e2dce4", 0.04);
-      }),
-      stone,
-      STACKS.length * PUFFS,
-      "fumee"
-    );
+    this.smoke = new Smoke(STACKS, stone);
     this.near.add(
       this.mesh(outsideModel(false), stone, "fonderie"),
-      this.smoke,
+      this.smoke.mesh,
       ...this.yardCrew.meshes
     );
     this.far.add(this.mesh(outsideModel(true), stone, "loin"));
@@ -186,18 +165,12 @@ export class FoundryView {
       this.crusts,
       ...this.crew.meshes
     );
-    this.bridge = this.mesh(bridgeModel(false), stone, "pont");
-    this.farBridge = this.mesh(bridgeModel(true), stone, "pont-loin");
     for (const group of [this.near, this.far, this.inside]) {
       group.position.set(SITE.x, -SITE.y, SITE.floor);
       group.rotation.z = -SITE.way;
     }
-    for (const mesh of [this.bridge, this.farBridge]) {
-      mesh.position.set(BRIDGE_ORIGIN[0], -BRIDGE_ORIGIN[1], 0);
-    }
-    scene.add(this.near, this.inside, this.bridge);
-    farScene.add(this.far, this.farBridge);
-    this.puff();
+    scene.add(this.near, this.inside);
+    farScene.add(this.far);
     this.work();
   }
 
@@ -242,26 +215,6 @@ export class FoundryView {
     spot.scale.setScalar(size);
     spot.updateMatrix();
     mesh.setMatrixAt(k, spot.matrix);
-  }
-
-  /** Les fumées : elles gonflent en montant, penchent dans le vent, s'effilochent */
-  private puff() {
-    for (let k = 0; k < STACKS.length * PUFFS; k++) {
-      const [u, v, z, size] = STACKS[Math.floor(k / PUFFS)];
-      const t = (this.time / PUFF_LIFE + k / PUFFS + k * 0.013) % 1;
-      const grow = size * (0.55 + 0.9 * t) * Math.min(1, (1 - t) * 3);
-      const drift = 30 * t * t;
-      this.set(
-        this.smoke,
-        k,
-        u + drift + Math.sin(k * 5 + t * 4) * 3,
-        v - drift * 0.6,
-        z + PUFF_RISE * t,
-        Math.max(0.001, grow),
-        k * 2 + t
-      );
-    }
-    this.smoke.instanceMatrix.needsUpdate = true;
   }
 
   /** Les marteaux et leurs étincelles, la coulée, le pont roulant, le soufflet */
@@ -326,8 +279,8 @@ export class FoundryView {
   ) {
     const away = Math.hypot(cameraX - this.middle[0], cameraY - this.middle[1]);
     const close = away < this.reach - SIZE;
-    this.near.visible = this.bridge.visible = close;
-    this.far.visible = this.farBridge.visible = !close;
+    this.near.visible = close;
+    this.far.visible = !close;
     this.inside.visible = close && away < ROOM_SEEN;
     if (!close) {
       return;
@@ -335,9 +288,9 @@ export class FoundryView {
     this.time += dt;
     const night = Math.min(1, Math.max(0, HUB_LIGHT.uNight.value));
     this.panes.color.copy(DAY).lerp(NIGHT, night);
-    this.smoke.visible = away < SMOKE_SEEN;
-    if (this.smoke.visible) {
-      this.puff();
+    this.smoke.mesh.visible = away < SMOKE_SEEN;
+    if (this.smoke.mesh.visible) {
+      this.smoke.render(this.time);
     }
     if (away < ALIVE) {
       this.work();
@@ -347,18 +300,13 @@ export class FoundryView {
   }
 
   dispose() {
-    for (const one of [
-      this.near,
-      this.far,
-      this.inside,
-      this.bridge,
-      this.farBridge,
-    ]) {
+    for (const one of [this.near, this.far, this.inside]) {
       one.removeFromParent();
     }
     this.crew.dispose();
     this.yardCrew.dispose();
-    for (const mesh of [this.sparks, this.crusts, this.smoke]) {
+    this.smoke.dispose();
+    for (const mesh of [this.sparks, this.crusts]) {
       mesh.dispose();
     }
     for (const geometry of this.geometries) {
@@ -370,7 +318,7 @@ export class FoundryView {
   }
 }
 
-function plain(name: string): MeshBasicMaterial {
+export function plain(name: string): MeshBasicMaterial {
   const material = new MeshBasicMaterial({
     vertexColors: true,
     side: DoubleSide,

@@ -1,6 +1,7 @@
 import { type Bar, type Post, Solids } from "../eastcoast/solids";
 import type { Racer } from "../../models/racer";
 import type { IslandStrip } from "../hub-platforms";
+import { BRIDGE2 } from "./city.data";
 
 /**
  * La grande fonderie de la Vallée des forges : ses mesures, ce qui arrête le kart, ses
@@ -103,7 +104,7 @@ export const LANTERNS: readonly Spot[] = [
   [-100, -44],
   [-100, 44],
   [304, 32],
-  [304, 90],
+  [290, 94],
 ];
 /** Le parvis (u, v) */
 export const YARD = { from: -112, half: 64 } as const;
@@ -116,6 +117,8 @@ export interface Worker {
   /** Vers où regarde son museau (rad, 0 : +u, un quart de tour : +v) */
   way: number;
   job: Job;
+  /** Son sol au-dessus de l'origine */
+  z?: number;
 }
 const TURN = Math.PI / 2;
 export const WORKERS: readonly Worker[] = [
@@ -130,21 +133,34 @@ export const WORKERS: readonly Worker[] = [
   { u: -70, v: 58, way: -1.9, job: "wave" },
 ];
 
-/** Le pont de pierre sur la rivière de lave, vers la fonderie (carte) */
-export const BRIDGE = {
+/** Un pont de pierre sur la lave : ses deux bouts (carte), leur hauteur, sa bosse */
+export interface Span {
+  a: Spot;
+  b: Spot;
+  za: number;
+  zb: number;
+  half: number;
+  arch: number;
+}
+export const BRIDGE: Span = {
   a: [25_474, 7322],
   b: [25_533, 7172],
   za: 71,
   zb: 59.4,
   half: 21,
   arch: 9,
-  parts: 10,
-} as const;
-/** Son tablier à la part `t` (0 : la rive de la route) */
-export const bridgeAt = (t: number): readonly [number, number, number] => [
-  BRIDGE.a[0] + (BRIDGE.b[0] - BRIDGE.a[0]) * t,
-  BRIDGE.a[1] + (BRIDGE.b[1] - BRIDGE.a[1]) * t,
-  BRIDGE.za + (BRIDGE.zb - BRIDGE.za) * t + BRIDGE.arch * Math.sin(Math.PI * t),
+};
+/** Le second, du plateau au quai du nord : la Coulée passe dessous */
+export const NORTH_BRIDGE: Span = { ...BRIDGE2, arch: 13 };
+export const BRIDGE_PARTS = 10;
+/** Le tablier à la part `t` (0 : la rive de la route) */
+export const bridgeAt = (
+  t: number,
+  { a, b, za, zb, arch }: Span = BRIDGE
+): readonly [number, number, number] => [
+  a[0] + (b[0] - a[0]) * t,
+  a[1] + (b[1] - a[1]) * t,
+  za + (zb - za) * t + arch * Math.sin(Math.PI * t),
 ];
 
 // ---- Ce qui se roule au-dessus du sol ----
@@ -173,13 +189,15 @@ export function forgeStrips(): IslandStrip[] {
       strip([flat[0] - 0.5, at, rise], [flat[1] + 0.5, at, rise], hump),
       strip([flat[1], at, rise], [to, at, 0], hump),
     ]),
-    // (le pont de pierre, dehors)
-    ...Array.from({ length: BRIDGE.parts }, (_, k): IslandStrip => ({
-      a: [...bridgeAt(k / BRIDGE.parts)],
-      b: [...bridgeAt((k + 1) / BRIDGE.parts)],
-      half: BRIDGE.half,
-      rims: [4, 4],
-    })),
+    // (les ponts de pierre, dehors)
+    ...[BRIDGE, NORTH_BRIDGE].flatMap((span) =>
+      Array.from({ length: BRIDGE_PARTS }, (_, k): IslandStrip => ({
+        a: [...bridgeAt(k / BRIDGE_PARTS, span)],
+        b: [...bridgeAt((k + 1) / BRIDGE_PARTS, span)],
+        half: span.half,
+        rims: [4, 4],
+      }))
+    ),
   ];
 }
 

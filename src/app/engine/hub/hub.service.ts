@@ -603,6 +603,7 @@ import { type FairNews, HubFair } from "./fair/hub-fair";
 import { waiterFigure } from "./gala/gala-folk";
 import { hopStrips } from "./gala/gala-hops";
 import { HubGala } from "./gala/hub-gala";
+import { shopStrips } from "./forges/city-layout";
 import { forgeStrips } from "./forges/foundry-layout";
 import { HubForges } from "./forges/hub-forges";
 import { HubRiviera } from "./riviera/hub-riviera";
@@ -1886,6 +1887,7 @@ export class HubService implements HubDebugHost {
               leapStrip(),
               ...hopStrips(),
               ...forgeStrips(),
+              ...shopStrips(),
             ]
           : []),
       ];
@@ -5334,6 +5336,12 @@ export class HubService implements HubDebugHost {
   readonly riviera = new HubRiviera();
   /** Le palais de la Soirée de Gala (gala/) : ses ailes, sa cour, son jardin */
   readonly gala = new HubGala();
+  /** Où l'on est dans la Vallée des forges : la fonderie, un atelier, la place */
+  private forgeName(x: number, y: number): string | null {
+    const place = this.forges.place(x, y, this.player?.h ?? 0);
+    return place && this.i18n.t(`hud.place.forges.${place}`);
+  }
+
   /** La Vallée des forges (forges/) : sa grande fonderie, son pont de lave */
   readonly forges = new HubForges();
   private galaName(x: number, y: number): string | null {
@@ -7650,9 +7658,7 @@ export class HubService implements HubDebugHost {
             ? this.i18n.t("hud.place.riviera")
             : null) ??
           this.galaName(x, y) ??
-          (this.forges.place(x, y, this.player?.h ?? 0)
-            ? this.i18n.t("hud.place.forges.foundry")
-            : null) ??
+          this.forgeName(x, y) ??
           (this.toriis.inside ? this.i18n.t("hud.place.toriis") : null) ??
           (this.relay.inside ? this.i18n.t("hud.place.relay") : null) ??
           (this.treasures.inside ? this.i18n.t("hud.place.museum") : null) ??

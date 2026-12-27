@@ -6,7 +6,7 @@ import {
   Object3D,
 } from "three";
 import { type Frame, type Kit, model } from "../riviera/riviera-shapes";
-import { type Job, SITE, toHall, type Worker } from "./foundry-layout";
+import { type Job, type Spot, toHall, type Worker } from "./foundry-layout";
 import { bakeFire } from "./foundry-light";
 import { ORE } from "./foundry-shapes";
 
@@ -22,7 +22,7 @@ const PINK = "#f0a093";
 const LEATHER = "#a5673a";
 
 /** La hauteur de ses épaules */
-const SHOULDER = 4.4;
+export const SHOULDER = 4.4;
 
 export const moleModel = (lit: boolean): BufferGeometry => {
   const geometry = model([0, 0], false, (kit) => {
@@ -147,7 +147,7 @@ const ARMS: Record<Job, (kit: Kit, f: Frame) => void> = {
     }
   },
 };
-const armsModel = (job: Job, lit: boolean): BufferGeometry => {
+export const armsModel = (job: Job, lit: boolean): BufferGeometry => {
   const geometry = model([0, 0], false, (kit) => {
     const f = kit.frame(0, 0);
     for (const side of [-1, 1]) {
@@ -196,7 +196,9 @@ export class MoleCrew {
   constructor(
     private readonly people: readonly Worker[],
     material: MeshBasicMaterial,
-    lit: boolean
+    lit: boolean,
+    /** Leur repère : celui de la fonderie, ou la carte */
+    private readonly local: (x: number, y: number) => Spot = toHall
   ) {
     const jobs = [...new Set(people.map(({ job }) => job))];
     const make = (geometry: BufferGeometry, count: number) => {
@@ -225,9 +227,9 @@ export class MoleCrew {
   /** `kx`, `ky` : le kart (carte) */
   render(dt: number, time: number, kx: number, ky: number) {
     const { spot, turned } = this;
-    const [ku, kv] = toHall(kx, ky);
+    const [ku, kv] = this.local(kx, ky);
     for (let k = 0; k < this.people.length; k++) {
-      const { u, v, way, job } = this.people[k];
+      const { u, v, way, job, z = 0 } = this.people[k];
       const near = Math.hypot(ku - u, kv - v) < NOTICE;
       const goal = near ? Math.atan2(kv - v, ku - u) : way;
       const gap = Math.atan2(
@@ -237,7 +239,7 @@ export class MoleCrew {
       turned[k] += gap * Math.min(1, dt * 6);
       const t = time + k * 0.7;
       const hop = near ? Math.abs(Math.sin(t * 7)) * 0.7 : 0;
-      spot.position.set(u, -v, 0.3 + hop);
+      spot.position.set(u, -v, z + 0.3 + hop);
       spot.rotation.set(0, 0, -turned[k]);
       spot.updateMatrix();
       this.body.setMatrixAt(k, spot.matrix);
@@ -259,5 +261,3 @@ export class MoleCrew {
     }
   }
 }
-/** Le tour de la scène vers la carte (rad) */
-export const TURNED = -SITE.way;
