@@ -28,6 +28,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 
+from gala_hall import BOX as GALA
 from map_zones import zones
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -267,6 +268,12 @@ def splat(tile, h, cx0, cy0, w, hh):
     return top.reshape(hh, w), color.reshape(hh, w, 3), normal.reshape(hh, w, 3)
 
 
+def palace(point):
+    """Dans le domaine du gala (gala_hall.py BOX)"""
+    x0, y0, x1, y1 = GALA
+    return x0 <= point[0] <= x1 and y0 <= point[1] <= y1
+
+
 def lines(info, cx0, cy0, w, hh):
     """The trails, the roads, the circuits on decks, the tunnels (dashed)"""
     layer = Image.new("RGBA", (w * 2, hh * 2), (0, 0, 0, 0))  # (halved: smooth edges)
@@ -281,6 +288,9 @@ def lines(info, cx0, cy0, w, hh):
             draw.ellipse((x - r, y - r, x + r, y + r), fill=ink)
 
     roads = list(zip(info["roads"], info["roadHalves"], info["roadStyles"]))
+    # (sous le palais du gala et sa cour, le jeu dessine son propre sol)
+    roads = [(p, *how) for points, *how in roads
+             if len(p := [q for q in points if not palace(q)]) > 1]
     trails = [p for p, half, style in roads if style == "trail" and half >= TRAIL_HALF]
     wide = [(p, max(2 * half, ROAD_LEAST) / P) for p, half, style in roads
             if style != "trail"]

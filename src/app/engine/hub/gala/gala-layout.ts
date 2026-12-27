@@ -1,5 +1,4 @@
-import type { Racer } from "../../models/racer";
-import { type Bar, type Post, Solids } from "../eastcoast/solids";
+import type { Bar, Post } from "../eastcoast/solids";
 
 /**
  * La salle de bal de la Soirée de Gala (l'aile ouest du palais) : ses mesures, la piste
@@ -146,6 +145,25 @@ export const STAIR = {
   steps: 14,
 } as const;
 
+/** Le bord des marches à la part `t` d'une volée (0 : le pied) */
+export const stairEdge = (t: number) => STAIR.u[1] + STAIR.flare * (1 - t) ** 2;
+/** L'escalier au sol, du mur au mur : le pied nord, le flanc, le pied sud */
+const STAIR_FOOT: readonly Spot[] = [
+  [WING.u0 + WING.wall, STAIR.feet[0]],
+  ...[0, 0.25, 0.5, 1].map((t): Spot => [
+    stairEdge(t) - 0.6,
+    STAIR.feet[0] + (STAIR.landing[0] - STAIR.feet[0]) * t,
+  ]),
+  ...[1, 0.5, 0.25, 0].map((t): Spot => [
+    stairEdge(t) - 0.6,
+    STAIR.feet[1] + (STAIR.landing[1] - STAIR.feet[1]) * t,
+  ]),
+  [WING.u0 + WING.wall, STAIR.feet[1]],
+];
+/** Les côtés d'une ligne, deux points à la fois */
+const outline = (line: readonly Spot[]) =>
+  line.slice(1).map((b, k) => [line[k], b] as const);
+
 /** L'estrade de l'orchestre, à gauche en entrant */
 export const STAGE = { u: 396, v: 962, r: 42, high: 4 } as const;
 /** La valse : son centre, les demi-axes de sa ronde, ses couples */
@@ -171,7 +189,7 @@ export interface Guest {
 /** Des groupes qui bavardent : leur milieu, combien */
 const GROUPS: readonly (readonly [number, number, number])[] = [
   [40, 926, 2],
-  [118, 928, 3],
+  [90, 928, 3],
   [214, 1272, 3],
   [262, 1268, 2],
   [404, 1276, 3],
@@ -183,17 +201,22 @@ const GROUPS: readonly (readonly [number, number, number])[] = [
   [316, 1006, 2],
   [186, 1046, 2],
 ];
-export const GUESTS: readonly Guest[] = GROUPS.flatMap(([u, v, count], n) =>
-  Array.from({ length: count }, (_, k): Guest => {
-    const a = (k / count) * Math.PI * 2 + n * 1.7;
-    return {
-      u: u + Math.cos(a) * 5.5,
-      v: v + Math.sin(a) * 5.5,
-      way: a + Math.PI,
-      lady: (n + k) % 2 === 0,
-    };
-  })
-);
+/** Des groupes tournés vers leur milieu */
+export const gather = (
+  groups: readonly (readonly [number, number, number])[]
+): Guest[] =>
+  groups.flatMap(([u, v, count], n) =>
+    Array.from({ length: count }, (_, k): Guest => {
+      const a = (k / count) * Math.PI * 2 + n * 1.7;
+      return {
+        u: u + Math.cos(a) * 5.5,
+        v: v + Math.sin(a) * 5.5,
+        way: a + Math.PI,
+        lady: (n + k) % 2 === 0,
+      };
+    })
+  );
+export const GUESTS: readonly Guest[] = gather(GROUPS);
 /** Ceux du balcon, accoudés */
 export const LEANING: readonly Guest[] = [
   ...[44, 92, 148, 226, 254, 330, 384, 436].map((u, k): Guest => ({
@@ -216,6 +239,16 @@ export const LEANING: readonly Guest[] = [
   })),
 ];
 
+/** Les plantes en caisse, dans les coins (leur graine) */
+export const PLANTS = [
+  [15, 978, 1],
+  [15, 1222, 2],
+  [15, 1306, 3],
+  [464, 1306, 4],
+  [286, 1306, 5],
+  [466, 990, 6],
+] as const;
+
 /** Où sont les lustres (u, v, le bas de leur couronne, leur rayon) */
 export const CHANDELIERS: readonly (readonly [
   number,
@@ -235,7 +268,7 @@ export const CHANDELIERS: readonly (readonly [
 
 const TOP = DOMAIN.floor + TALL.eave;
 /** Un mur : son axe d'un bout à l'autre, une porte laissée ouverte en `door` */
-function wall(a: Spot, b: Spot, door?: number): Bar[] {
+export function wallBars(a: Spot, b: Spot, door?: number): Bar[] {
   // (épais : un kart lancé ne le traverse pas)
   const half = 4.5;
   const bar = (p: Spot, q: Spot): Bar => ({ a: p, b: q, half, over: TOP });
@@ -248,26 +281,57 @@ function wall(a: Spot, b: Spot, door?: number): Bar[] {
     : [bar(a, [a[0], door - jamb]), bar([a[0], door + jamb], b)];
 }
 
+/** Les pavillons aux coins d'une aile, tout entiers dehors */
+export const corners = ({
+  u0,
+  u1,
+  v0,
+  v1,
+}: Record<"u0" | "u1" | "v0" | "v1", number>): readonly Spot[] => [
+  [u0 - 12, v0 - 12],
+  [u1 + 12, v0 - 12],
+  [u1 + 12, v1 + 12],
+  [u0 - 12, v1 + 12],
+];
+/** Dehors : les pavillons, les colonnes du portail nord et de celui de la cour (u, v) */
+export function outsidePosts(
+  wing: Parameters<typeof corners>[0],
+  north: number,
+  [u, v]: Spot
+): Post[] {
+  return [
+    ...corners(wing).flatMap(([x, y]): Post[] =>
+      // (un pavillon est carré : quatre ronds, un au milieu)
+      [
+        [0, 0],
+        [-6, -6],
+        [6, -6],
+        [6, 6],
+        [-6, 6],
+      ].map(([a, b]) => ({ x: x + a, y: y + b, r: 7, over: TOP }))
+    ),
+    ...[-1, 1].flatMap((side): Post[] => [
+      { x: north + side * 32, y: wing.v0 - 8, r: 3, over: TOP },
+      { x: u, y: v + side * 32, r: 3, over: TOP },
+    ]),
+  ];
+}
+
 const { u0, u1, v0, v1 } = WING;
 const over = (tall: number) => DOMAIN.floor + tall;
 /** Tout ce qui arrête le kart, dans le repère du domaine */
 export const BARS: readonly Bar[] = [
-  ...wall([u0, v0], [u1, v0], DOORS.north),
-  ...wall([u1, v0], [u1, v1], DOORS.east),
-  ...wall([u0, v0], [u0, v1]),
-  ...wall([u0, v1], [u1, v1]),
+  ...wallBars([u0, v0], [u1, v0], DOORS.north),
+  ...wallBars([u1, v0], [u1, v1], DOORS.east),
+  ...wallBars([u0, v0], [u0, v1]),
+  ...wallBars([u0, v1], [u1, v1]),
   ...RAILS.flatMap((line) =>
     line
       .slice(1)
       .map((b, k): Bar => ({ a: line[k], b, half: 1, over: over(9) }))
   ),
-  // (l'escalier et son palier)
-  {
-    a: [24, STAIR.feet[0] + 14],
-    b: [24, STAIR.feet[1] - 14],
-    half: 20,
-    over: TOP,
-  },
+  // (l'escalier et la cloison derrière lui : le contour qu'on voit)
+  ...outline(STAIR_FOOT).map(([a, b]): Bar => ({ a, b, half: 1, over: TOP })),
   ...BUFFETS.map(([u, v]): Bar => ({
     a: [u - 30, v],
     b: [u + 30, v],
@@ -277,40 +341,19 @@ export const BARS: readonly Bar[] = [
 ];
 export const POSTS: readonly Post[] = [
   ...COLUMNS.map(([x, y]): Post => ({ x, y, r: 2.4, over: TOP })),
-  ...GUESTS.map(({ u, v }): Post => ({ x: u, y: v, r: 1.6, over: over(10) })),
   { x: STAGE.u, y: STAGE.v, r: STAGE.r, over: over(20) },
   { x: PYRAMID[0], y: PYRAMID[1], r: 7, over: over(20) },
-  // (les pavillons des coins, les colonnes des deux portails, dehors)
-  ...[
-    [u0 - 12, v0 - 12],
-    [u1 + 12, v0 - 12],
-    [u1 + 12, v1 + 12],
-    [u0 - 12, v1 + 12],
-  ].map(([x, y]): Post => ({ x, y, r: 14, over: TOP })),
-  ...[-1, 1].flatMap((side): Post[] => [
-    { x: DOORS.north + side * 32, y: v0 - 8, r: 3, over: TOP },
-    { x: u1 + 8, y: DOORS.east + side * 32, r: 3, over: TOP },
-  ]),
+  ...PLANTS.map(([x, y]): Post => ({ x, y, r: 3.6, over: over(20) })),
+  // (les globes au pied de l'escalier, l'urne de sa niche)
+  ...[-1.6, 1.6].map((off, k): Post => ({
+    x: stairEdge(0) - 0.6,
+    y: STAIR.feet[k] + off,
+    r: 2,
+    over: over(20),
+  })),
+  { x: STAIR.u[1] + 3, y: MIDDLE[1] - 10, r: 3.8, over: over(20) },
+  ...outsidePosts(WING, DOORS.north, [u1 + 8, DOORS.east]),
 ];
-
-const solids = new Solids(BARS, POSTS);
-/** Le kart, dans le repère du domaine (réutilisé : rien d'alloué à chaque pas) */
-const here = { x: 0, y: 0, h: 0 };
-
-export function galaBlocks(
-  racer: Pick<Racer, "x" | "y" | "h">,
-  x: number,
-  y: number
-): boolean {
-  const [u, v] = [x - DOMAIN.x, y - DOMAIN.y];
-  if (u < u0 - 40 || u > u1 + 40 || v < v0 - 40 || v > v1 + 40) {
-    return false;
-  }
-  here.x = racer.x - DOMAIN.x;
-  here.y = racer.y - DOMAIN.y;
-  here.h = racer.h;
-  return solids.blocks(here, u, v);
-}
 
 /** Dans la salle (le nom du lieu à l'écran) */
 export function inBallroom(x: number, y: number, h: number): boolean {

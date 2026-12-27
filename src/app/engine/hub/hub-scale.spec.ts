@@ -1,6 +1,7 @@
 import type { BufferGeometry } from "three";
 import { HUB_PROP_SCALE } from "./island";
-import { propModel, propTypeNames, trapFigure, VILLAGER } from "./hub-props";
+import { waiterFigure } from "./gala/gala-folk";
+import { propModel, propTypeNames, VILLAGER } from "./hub-props";
 import { RARE_FOX_SCALE } from "./hub-rare-fox";
 import { WILD_SIZES } from "./hub-wildlife";
 import { ADULT, CHILD } from "./village/village-folk";
@@ -228,9 +229,5 @@ describe("l'échelle de l'île (3,5 px le mètre)", () => {
   });
 });
 
-/** Le serveur qui traverse le banquet (traps.ts), à l'échelle des décors */
-function waiter(): BufferGeometry | null {
-  const figure = trapFigure("waiter");
-  figure?.scale(HUB_PROP_SCALE, HUB_PROP_SCALE, HUB_PROP_SCALE);
-  return figure;
-}
+/** Le serveur qui traverse le banquet (traps.ts), déjà en px de la carte */
+const waiter = (): BufferGeometry => waiterFigure();

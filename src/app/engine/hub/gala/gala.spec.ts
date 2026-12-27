@@ -1,25 +1,25 @@
 import { Mesh, Scene, Vector3 } from "three";
 import { facadeModel } from "./gala-facade";
 import { cut } from "./gala-floor";
-import { bandModel, coupleModel, crowdModel } from "./gala-folk";
+import { balconyModel, bandModel, coupleModel } from "./gala-folk";
 import { hallModel, panesModel } from "./gala-hall";
 import {
   AXIS,
+  ballroomLight,
   COLUMNS,
   DOMAIN,
   DOOR,
   GAP,
   GUESTS,
+  inBallroom,
+  offTrack,
   RAILS,
   STAGE,
   TRACK,
   WALTZ,
-  ballroomLight,
-  galaBlocks,
-  inBallroom,
-  offTrack,
   waltzAt,
 } from "./gala-layout";
+import { galaBlocks } from "./gala-solids";
 import { GalaView } from "./gala-view";
 
 const map = (u: number, v: number) => [DOMAIN.x + u, DOMAIN.y + v] as const;
@@ -180,8 +180,8 @@ describe("La salle de bal de la Soirée de Gala", () => {
     const room =
       count(hallModel()) +
       count(panesModel()) +
-      count(crowdModel(0)) +
-      count(crowdModel(1)) +
+      count(balconyModel(0)) +
+      count(balconyModel(1)) +
       count(bandModel(0)) +
       count(bandModel(1)) +
       count(coupleModel(0)) * WALTZ.couples;
@@ -200,8 +200,8 @@ describe("La salle de bal de la Soirée de Gala", () => {
     const view = new GalaView(scene, far, 2000);
     const seen = (from: Scene) =>
       from.children.filter((one) => one.visible).length;
-    view.render(0.016, ...map(240, 1100), ...map(306, 1090));
-    expect([seen(scene), seen(far)]).toEqual([2, 0]);
+    view.render(0.016, ...map(240, 1100), ...map(306, 1090), false);
+    expect([seen(scene), seen(far)]).toEqual([6, 0]);
     let finite = true;
     scene.traverse((one) => {
       if (one instanceof Mesh) {
@@ -210,8 +210,8 @@ describe("La salle de bal de la Soirée de Gala", () => {
       }
     });
     expect(finite).toBe(true);
-    view.render(0.016, 0, 0, 0, 0);
-    expect([seen(scene), seen(far)]).toEqual([0, 1]);
+    view.render(0.016, 0, 0, 0, 0, false);
+    expect([seen(scene), seen(far)]).toEqual([0, 4]);
     view.dispose();
     expect(scene.children.length + far.children.length).toBe(0);
   });

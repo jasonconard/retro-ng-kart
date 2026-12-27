@@ -613,7 +613,11 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.frogs.lost": "Splash! Look towards the next drum",
   "hud.place.grotto": "The Sunken Grotto",
   "hud.place.fair": "The Thousand Bulbs Fair",
-  "hud.place.ballroom": "Ballroom",
+  "hud.place.gala.ballroom": "Ballroom",
+  "hud.place.gala.banquet": "Banquet hall",
+  "hud.place.gala.mirrors": "Hall of mirrors",
+  "hud.place.gala.palace": "Grand courtyard",
+  "hud.place.gala.garden": "Palace gardens",
   "hud.place.riviera": "Riviera Grand Prix",
   "hud.fair.aboard":
     "Up we go! The bars open at the very top, and at the bottom",

@@ -4,24 +4,36 @@ import {
   type Frame,
   INK,
   type Kit,
-  TAU,
   model,
+  TAU,
 } from "../riviera/riviera-shapes";
+import { EAST_ORIGIN } from "./gala-east";
+import { EAST, EAST_DOORS } from "./gala-east-layout";
 import {
-  HUE,
-  ORIGIN,
-  type Side,
+  BAY,
+  corners,
+  DOOR,
+  GLASS,
+  type Spot,
+  TALL,
+  WING,
+} from "./gala-layout";
+import {
   archLine,
   archTrim,
+  BALL,
   domain,
+  type Hall,
+  HUE,
+  ORIGIN,
   pierced,
+  type Side,
   sides,
   windowAt,
-} from "./gala-hall";
-import { BAY, DOOR, GLASS, type Spot, TALL, WING } from "./gala-layout";
+} from "./gala-room";
 
 /**
- * L'aile ouest vue du dehors : façades crème à pilastres et balcons, portails à colonnes,
+ * Les deux ailes vues du dehors : façades crème à pilastres et balcons, portails à colonnes,
  * pavillons d'angle, toit d'ardoise complet, verrière de fer vert. Les vitres du toit sont
  * à part (gala-view.ts) ; de loin, tout tient dans une silhouette.
  */
@@ -193,7 +205,7 @@ function portal(kit: Kit, g: Frame, s: number) {
   }
 }
 
-function face(kit: Kit, side: Side, seed: number) {
+function face(kit: Kit, side: Side, seed: number, west: boolean) {
   const g = outward(side);
   const { from, to, door, name } = side;
   const count = (to - from) / BAY;
@@ -204,7 +216,8 @@ function face(kit: Kit, side: Side, seed: number) {
       continue;
     }
     kit.panel(g, [a, b], 0, [0, eave], INK.cream);
-    const open = windowAt(k) && !(name === "west" && mid > 990 && mid < 1210);
+    const open =
+      windowAt(k) && !(west && name === "west" && mid > 990 && mid < 1210);
     bay(kit, g, mid, seed + k * 5, open);
     if (!kit.far) {
       kit.slab(g, [a, b], [0, 1.4], [0, 4], INK.stone);
@@ -238,8 +251,9 @@ function face(kit: Kit, side: Side, seed: number) {
 }
 
 /** Le toit : trois rangs d'ardoise, la terrasse de plomb, les lucarnes, les cheminées */
-function roofs(kit: Kit, f: Frame) {
-  const { u0, u1, v0, v1 } = WING;
+function roofs(kit: Kit, f: Frame, hall: Hall) {
+  const { u0, u1, v0, v1 } = hall;
+  const west = hall === BALL;
   const ring = (d: number): readonly Spot[] => [
     [u0 + d, v0 + d],
     [u1 - d, v0 + d],
@@ -272,7 +286,7 @@ function roofs(kit: Kit, f: Frame) {
     }
   }
   // (le dessus monte doucement jusqu'au pied de la verrière)
-  const [a0, a1, b0, b1] = GLASS;
+  const [a0, a1, b0, b1] = west ? GLASS : CROWN;
   const inner: readonly Spot[] = [
     [a0 - 3, b0 - 3],
     [a1 + 3, b0 - 3],
@@ -294,10 +308,13 @@ function roofs(kit: Kit, f: Frame) {
       kit.bar(f(...inner[k], glass), f(...inner[m], glass), 2, INK.ivory);
     }
   }
+  if (!west) {
+    crown(kit, f);
+  }
   if (kit.far) {
     return;
   }
-  sides(f).forEach((side, n) => {
+  sides(f, hall).forEach((side, n) => {
     const g = outward(side);
     const count = (side.to - side.from) / BAY;
     for (let k = 0; k < count; k++) {
@@ -332,10 +349,10 @@ function roofs(kit: Kit, f: Frame) {
     }
   });
   for (const [u, v] of [
-    [60, 960],
-    [420, 960],
-    [60, 1260],
-    [420, 1260],
+    [u0 + 60, 960],
+    [u1 - 60, 960],
+    [u0 + 60, 1260],
+    [u1 - 60, 1260],
   ]) {
     kit.slab(
       f,
@@ -356,6 +373,44 @@ function roofs(kit: Kit, f: Frame) {
       kit.drum(f, [u + d, v], [roof + 16.4, roof + 21], 1.4, 1.1, 6, "#b0674a");
     }
   }
+}
+
+/** Le faîte de l'aile est : un second toit d'ardoise, son lanternon, sa crête dorée */
+const CROWN = [810, 1110, 1010, 1210] as const;
+function crown(kit: Kit, f: Frame) {
+  const [a0, a1, b0, b1] = CROWN;
+  const mid = (b0 + b1) / 2;
+  const top = glass + 24;
+  const [c0, c1] = [a0 + 60, a1 - 60];
+  for (const b of [b0, b1]) {
+    kit.quad(
+      f(a0, b, glass),
+      f(a1, b, glass),
+      f(c1, mid, top),
+      f(c0, mid, top),
+      b === b0 ? INK.slate : INK.slateLight
+    );
+  }
+  kit.tri(f(a0, b0, glass), f(a0, b1, glass), f(c0, mid, top), INK.slateDark);
+  kit.tri(f(a1, b0, glass), f(a1, b1, glass), f(c1, mid, top), INK.slateDark);
+  kit.bar(f(c0, mid, top), f(c1, mid, top), 1, INK.gold);
+  const at: Spot = [(a0 + a1) / 2, mid];
+  const sides = kit.far ? 5 : 10;
+  kit.drum(f, at, [top - 4, top + 5], 13, 13, sides, INK.ivory);
+  kit.window(5, () =>
+    kit.drum(f, at, [top + 5, top + 17], 11, 11, sides, INK.glass)
+  );
+  if (!kit.far) {
+    for (let k = 0; k < sides; k++) {
+      const a = (k / sides) * TAU;
+      const p: Spot = [at[0] + Math.cos(a) * 11.4, at[1] + Math.sin(a) * 11.4];
+      kit.drum(f, p, [top + 5, top + 17], 0.9, 0.9, 5, INK.ivory);
+    }
+    kit.drum(f, at, [top + 17, top + 19], 13.4, 13.4, sides, INK.gold);
+  }
+  kit.drum(f, at, [top + 19, top + 28], 12.4, 6, sides, INK.slate);
+  kit.drum(f, at, [top + 28, top + 34], 6, 0.6, sides, INK.slateDark);
+  kit.bar(f(...at, top + 34), f(...at, top + 46), 0.6, INK.gold);
 }
 
 /** Un pavillon d'angle, tout entier dehors : son dôme d'ardoise à pans */
@@ -490,24 +545,27 @@ function panes(kit: Kit, f: Frame, parts: number, color: string) {
   }
 }
 
-export function facadeModel(far: boolean): BufferGeometry {
-  return model(ORIGIN, far, (kit) => {
+/** L'aile est, comme une salle : ses murs, ses portes */
+const EAST_WING: Hall = { ...EAST, doors: EAST_DOORS };
+
+export function facadeModel(far: boolean, west = true): BufferGeometry {
+  const hall = west ? BALL : EAST_WING;
+  return model(west ? ORIGIN : EAST_ORIGIN, far, (kit) => {
     const f = domain(kit);
-    sides(f).forEach((side, k) => face(kit, side, k * 11));
-    roofs(kit, f);
-    const { u0, u1, v0, v1 } = WING;
-    (
-      [
-        [u0 - 12, v0 - 12],
-        [u1 + 12, v0 - 12],
-        [u1 + 12, v1 + 12],
-        [u0 - 12, v1 + 12],
-      ] as const
-    ).forEach((at, k) => pavilion(kit, f, at, k * 7));
+    const walls = sides(f, hall);
+    walls.forEach((side, k) => face(kit, side, k * 11, west));
+    roofs(kit, f, hall);
+    corners(hall).forEach((at, k) => pavilion(kit, f, at, k * 7));
+    if (west) {
+      if (far) {
+        panes(kit, f, 1, "#86bccb");
+      } else {
+        ironwork(kit, f);
+      }
+    }
     if (far) {
-      panes(kit, f, 1, "#86bccb");
       // (la salle allumée, par les portes)
-      for (const { g, door } of sides(f)) {
+      for (const { g, door } of walls) {
         if (door !== undefined) {
           kit.panel(
             g,
@@ -519,8 +577,6 @@ export function facadeModel(far: boolean): BufferGeometry {
           );
         }
       }
-    } else {
-      ironwork(kit, f);
     }
   });
 }

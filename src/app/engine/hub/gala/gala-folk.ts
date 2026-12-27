@@ -1,26 +1,21 @@
 import type { BufferGeometry } from "three";
 import {
-  type Frame,
-  type Kit,
-  TAU,
   chance,
+  type Frame,
+  Kit,
   model,
   pickOf,
+  TAU,
 } from "../riviera/riviera-shapes";
-import {
-  type Guest,
-  GUESTS,
-  LEANING,
-  PYRAMID,
-  STAGE,
-  TALL,
-} from "./gala-layout";
-import { HUE, ORIGIN, domain } from "./gala-hall";
+import { bakeEast, EAST_ORIGIN, eastFrame } from "./gala-east";
+import { TABLE, TABLES } from "./gala-east-layout";
+import { type Guest, LEANING, PYRAMID, STAGE, TALL } from "./gala-layout";
 import { bakeRoom } from "./gala-light";
+import { domain, HUE, ORIGIN } from "./gala-room";
 
 /**
  * Le monde du bal : les invités et les serveurs, les musiciens, les couples qui valsent.
- * Des personnes d'une dizaine de px, comme partout sur l'île.
+ * Modelées à dix px, dessinées à la taille des adultes de l'île (hub-scale.spec.ts).
  */
 
 const SKINS = ["#f2c7a2", "#dba477", "#a86f48", "#f6d6b8", "#7d5236"];
@@ -43,7 +38,7 @@ export const GOWNS = [
 ] as const;
 const SUITS = ["#26232c", "#2c3350", "#3a2630"];
 
-type Arms = "down" | "glass" | "lean" | "dance" | "tray";
+export type Arms = "down" | "glass" | "lean" | "dance" | "tray";
 
 /** Ses bras, de l'épaule à la main ; le devant est vers +u */
 function arms(kit: Kit, g: Frame, pose: Arms, sleeve: string, skin: string) {
@@ -125,12 +120,34 @@ function gent(kit: Kit, g: Frame, seed: number, suit: string, pose: Arms) {
   b.blob(g(-0.2, 0, 9.5), 0.9, 0.7, hair, 0.05);
 }
 
-function guest(kit: Kit, f: Frame, who: Guest, k: number, pose: Arms, z = 0) {
-  const [c, s] = [Math.cos(who.way), Math.sin(who.way)];
+/** De dix px à la taille d'un adulte de l'île */
+const GROWN = 0.77;
+/** Un atelier où tout rapetisse : les épaisseurs ici, les places par le cadre */
+function small(kit: Kit): Kit {
+  const { b } = kit;
+  const shrunk: Pick<typeof b, "tri" | "prism" | "blob"> = {
+    tri: (...all) => b.tri(...all),
+    prism: (p, q, r0, r1, ...rest) =>
+      b.prism(p, q, r0 * GROWN, r1 * GROWN, ...rest),
+    blob: (c, r, high, ...rest) => b.blob(c, r * GROWN, high * GROWN, ...rest),
+  };
+  return new Kit(shrunk as typeof b, kit.ox, kit.oy, kit.far);
+}
+
+export function guest(
+  whole: Kit,
+  f: Frame,
+  who: Guest,
+  k: number,
+  pose: Arms,
+  z = 0
+) {
+  const kit = small(whole);
+  const [c, s] = [Math.cos(who.way) * GROWN, Math.sin(who.way) * GROWN];
   const g: Frame = (a, o, h) =>
-    f(who.u + a * c - o * s, who.v + a * s + o * c, z + h);
+    f(who.u + a * c - o * s, who.v + a * s + o * c, z + h * GROWN);
   if (who.lady) {
-    lady(kit, g, k, pickOf(GOWNS, chance(k, 9) * 99), pose);
+    lady(kit, g, k, pickOf(GOWNS, k), pose);
   } else {
     gent(kit, g, k, pickOf(SUITS, k), pose);
   }
@@ -147,35 +164,83 @@ function guest(kit: Kit, f: Frame, who: Guest, k: number, pose: Arms, z = 0) {
   }
 }
 
-/** Les serveurs, à leur poste */
-const WAITERS: readonly Guest[] = [
+/** Les serveurs du bal, à leur poste */
+export const WAITERS: readonly Guest[] = [
   { u: PYRAMID[0] + 14, v: PYRAMID[1] - 6, way: 0.6, lady: false },
   { u: 230, v: 1290, way: -Math.PI / 2, lady: false },
   { u: 410, v: 1254, way: -Math.PI / 2, lady: false },
   { u: 330, v: 1036, way: 2.4, lady: false },
 ];
 
-/** La moitié `half` de la foule : chacune se balance à son tour */
-export function crowdModel(half: 0 | 1): BufferGeometry {
+const half = <T>(list: readonly T[], part: 0 | 1) =>
+  list.map((one, k) => [one, k] as const).filter(([, k]) => k % 2 === part);
+
+/** La moitié `part` du balcon, accoudée : chacune se balance à son tour */
+export function balconyModel(part: 0 | 1): BufferGeometry {
   return bakeRoom(
     model(ORIGIN, false, (kit) => {
-      const f = domain(kit);
-      const mine = <T>(list: readonly T[]) =>
-        list
-          .map((one, k) => [one, k] as const)
-          .filter(([, k]) => k % 2 === half);
-      for (const [who, k] of mine(GUESTS)) {
-        guest(kit, f, who, k, k % 3 === 0 ? "down" : "glass");
-      }
-      for (const [who, k] of mine(LEANING)) {
-        guest(kit, f, who, k + 70, "lean", TALL.gallery);
-      }
-      for (const [who, k] of mine(WAITERS)) {
-        guest(kit, f, who, k + 120, "tray");
+      for (const [who, k] of half(LEANING, part)) {
+        guest(kit, domain(kit), who, k + 70, "lean", TALL.gallery);
       }
     })
   );
 }
+
+/** La moitié `part` des convives du banquet, assis à leurs tables */
+export function dinersModel(part: 0 | 1): BufferGeometry {
+  const seats = TABLES.flatMap(([u, v]) =>
+    Array.from({ length: TABLE.seats * 2 }, (_, k): Guest => {
+      const way = k % 2 ? 1 : -1;
+      const n = Math.floor(k / 2);
+      return {
+        u: u - TABLE.half + 5 + (n * (2 * TABLE.half - 10)) / (TABLE.seats - 1),
+        v: v + way * TABLE.chair,
+        way: (-way * Math.PI) / 2,
+        lady: (n + (k % 2)) % 2 === 0,
+      };
+    })
+  );
+  return bakeEast(
+    model(EAST_ORIGIN, false, (kit) => {
+      const f = eastFrame(kit);
+      for (const [who, k] of seats.map((one, n) => [one, n] as const)) {
+        if (k % 4 < 2 !== (part === 0) || chance(k, 8) < 0.12) {
+          continue;
+        }
+        guest(
+          kit,
+          (a, o, z) => f(a, o, Math.max(0, z - 0.9)),
+          who,
+          k + 400,
+          k % 5 === 0 ? "glass" : "lean"
+        );
+      }
+    })
+  );
+}
+
+/** Les silhouettes répétées : dames, messieurs, un serveur (`lit` : peintes pour une salle) */
+export const FIGURES = 7;
+export const WAITER = FIGURES - 1;
+export function figureModel(kind: number, lit: boolean): BufferGeometry {
+  const geometry = model([0, 0], false, (kit) => {
+    const who: Guest = { u: 0, v: 0, way: 0, lady: kind < 4 };
+    guest(
+      kit,
+      kit.frame(0, 0),
+      who,
+      kind * 3 + 1,
+      kind === WAITER ? "tray" : kind % 3 ? "glass" : "down"
+    );
+  });
+  return lit ? bakeRoom(geometry, false) : geometry;
+}
+/** Le serveur qui traverse la piste pendant la course (traps.ts `figure`) : tourné vers +y */
+export const waiterFigure = (): BufferGeometry =>
+  figureModel(WAITER, true).rotateZ(Math.PI / 2);
+/** La silhouette d'un invité, toujours la même */
+export const figureOf = ({ lady: her }: Guest, k: number) =>
+  her ? k % 4 : 4 + (k % 2);
 
 /** Une chaise dorée, tournée comme son musicien */
 function chair(kit: Kit, g: Frame) {
@@ -236,15 +301,16 @@ function instrument(kit: Kit, g: Frame, kind: Player) {
 /** La moitié `half` de l'orchestre ; le chef est de la première */
 export function bandModel(half: 0 | 1): BufferGeometry {
   return bakeRoom(
-    model(ORIGIN, false, (kit) => {
+    model(ORIGIN, false, (whole) => {
+      const kit = small(whole);
       const f = domain(kit);
       const placed = (du: number, dv: number, way: number, lift = 0): Frame => {
-        const [c, s] = [Math.cos(way), Math.sin(way)];
+        const [c, s] = [Math.cos(way) * GROWN, Math.sin(way) * GROWN];
         return (a, o, z) =>
           f(
             STAGE.u + du + a * c - o * s,
             STAGE.v + dv + a * s + o * c,
-            STAGE.high + lift + z
+            STAGE.high + (lift + z) * GROWN
           );
       };
       BAND.forEach(([du, dv, kind], k) => {
@@ -285,14 +351,14 @@ export function bandModel(half: 0 | 1): BufferGeometry {
           STAGE.u + 14 - 240 - 14.6 * Math.cos(0.35),
           STAGE.v - 10 - 1110 - 14.6 * Math.sin(0.35),
         ];
-        const [co, si] = [Math.cos(0.35), Math.sin(0.35)];
+        const [co, si] = [Math.cos(0.35) * GROWN, Math.sin(0.35) * GROWN];
         gent(
           kit,
           (a, o, z) =>
             c(
               du + a * co - o * si,
               dv + a * si + o * co,
-              STAGE.high + Math.max(0, z - 0.9)
+              STAGE.high + Math.max(0, z - 0.9) * GROWN
             ),
           231,
           SUITS[0],
@@ -324,5 +390,5 @@ export function coupleModel(k: number): BufferGeometry {
       );
     }),
     false
-  );
+  ).scale(GROWN, GROWN, GROWN);
 }
