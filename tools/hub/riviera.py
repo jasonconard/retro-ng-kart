@@ -625,7 +625,7 @@ MARGIN, PAST, EASE_LINE = 6.0, 10.0, 1.5
 MARKS = (520, 1000, 1470, 1950, 2480, 2950, 3560, 4060, 4480)
 ROWS, BOXES, SPACING = (360, 1180, 2060, 3010, 4150), 4, 12.0
 GRID_FIRST, GRID_STEP, GRID_ASIDE = 14.0, 13.0, 13.0
-DOME = [(3440, 10560), (3700, 10700), (3860, 10640), (4020, 10540), (4020, 10360),
+DOME = [(3440, 10725), (3700, 10700), (3860, 10640), (4020, 10540), (4020, 10360),
         (3900, 10230), (3500, 10220), (3080, 10170), (2820, 10190), (2620, 10310),
         (2510, 10520), (2500, 11600), (2620, 11850), (2800, 11930), (3310, 11890),
         (3420, 11620), (3420, 11280), (3330, 10820), (3340, 10740)]
@@ -764,7 +764,8 @@ def build(base, out):
     laid[0]["finish"] = int(np.argmin(np.hypot(
         *(np.asarray(laid[0]["line"])[:, :2] - START).T)))
     info["decks"] = [d for d in info["decks"] if d["id"] != DECK] + laid
-    site = {"id": ID, "name": NAME, "kind": "race", "x": SITE[0], "y": SITE[1], "h": QUAY_Z}
+    site = {"id": ID, "name": NAME, "kind": "race", "x": SITE[0], "y": SITE[1], "h": QUAY_Z,
+            "unsigned": True}
     info["sites"] = [s for s in info["sites"] if s["id"] != ID] + [site]
     info["halls"] = info.get("halls", [])
     h = layers[0] * .1
@@ -796,7 +797,21 @@ def check(out=OUT):
     races = json.load(open(os.path.join(out, "races.json")))["circuits"]
     if not any(c["id"] == ID for c in races):
         faults.append("riviera : pas de course dans races.json")
+    # (la piste tout entière, ses parapets compris, dans le dôme)
+    for c in races:
+        if c["id"] == ID:
+            line = np.asarray(deck[0]["line"], float)
+            near = signed(np.reshape(c["dome"], (-1, 2)), line[:, 0], line[:, 1])
+            if near.min() < HALF + RIM:
+                k = int(near.argmin())
+                faults.append("riviera : la piste à %d px du dôme en (%d, %d)" % (
+                    near[k], line[k, 0], line[k, 1]))
     return faults
+
+
+def check_race(base=OUT):
+    """Le même contrôle, comme ceux des autres courses (circuit_races.py check)"""
+    return check(base), ""
 
 
 if __name__ == "__main__":

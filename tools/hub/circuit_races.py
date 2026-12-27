@@ -724,16 +724,17 @@ def check(base, road, water, cell, circuits=CIRCUITS):
     from orbital_station import ID as STATION_RACE, check as check_station_race
     from retro_city import ID as CITY_RACE, check as check_city_race
     from visite_urbaine import ID as URBAN_RACE, check as check_urban_race
+    from riviera import ID as RIVIERA_RACE, check_race as check_riviera_race
     for check_made in (check_gorge_race, check_lava_race, check_factory_race,
                        check_gala_race, check_mushroom_race, check_lab_race,
                        check_mine_race, check_ship_race, check_station_race,
-                       check_city_race, check_urban_race):
+                       check_city_race, check_urban_race, check_riviera_race):
         more, _ = check_made(base) if circuits is CIRCUITS else ([], "")
         problems += more
     extra = sorted(set(groups) - {spec["id"] for spec in wanted} -
                    {GORGE_RACE, LAVA_RACE, FACTORY_RACE, GALA_RACE,
                     MUSHROOM_RACE, LAB_RACE, MINE_RACE, SHIP_RACE, STATION_RACE,
-                    CITY_RACE, URBAN_RACE})
+                    CITY_RACE, URBAN_RACE, RIVIERA_RACE})
     if extra:
         problems.append("races.json: %s not raced on the island" % ", ".join(extra))
     return "%d (%s)" % (len(groups), ", ".join(
