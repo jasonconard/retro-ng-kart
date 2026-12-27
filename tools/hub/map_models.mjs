@@ -37,7 +37,7 @@ const { propModel, propTints, propTypeNames } = await load(
   "map-props.mjs"
 );
 
-const { propTypes, cell, cols } = JSON.parse(readFileSync(resolve(ISLAND, "island.json")));
+const { propTypes, cell, cols, decks } = JSON.parse(readFileSync(resolve(ISLAND, "island.json")));
 const fauna = new Set(propTypeNames().fauna);
 /** Les variantes posées, par type */
 const laid = new Map();
@@ -94,7 +94,7 @@ const floor = new Float32Array(
 );
 const ground = (x, y) =>
   floor[Math.round(y / cell) * (cols + 1) + Math.round(x / cell)] ?? 0;
-const tops = placeTops(ground);
+const tops = placeTops(ground, decks);
 writeFileSync(
   resolve(OUT, "map-places.bin"),
   Buffer.concat(tops.map(({ rows }) => Buffer.from(Float32Array.from(rows).buffer)))

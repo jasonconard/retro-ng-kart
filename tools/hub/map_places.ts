@@ -35,6 +35,7 @@ import { ClimbSitesView } from "../../src/app/engine/hub/progression/climb-sites
 import { HubRelay } from "../../src/app/engine/hub/relay/hub-relay";
 import { HubSanctuary } from "../../src/app/engine/hub/sanctuary/hub-sanctuary";
 import { DuneRun } from "../../src/app/engine/hub/sandworm/sandworm-run";
+import { HubRiviera } from "../../src/app/engine/hub/riviera/hub-riviera";
 import { SandwormView } from "../../src/app/engine/hub/sandworm/sandworm-view";
 import { HubTiny } from "../../src/app/engine/hub/tiny/hub-tiny";
 import { HubToriis } from "../../src/app/engine/hub/torii/hub-toriis";
@@ -51,7 +52,8 @@ const mute = (): never =>
     apply: () => mute(),
   }) as never;
 
-const places = (ground: Ground): Record<string, Raise> => ({
+type Decks = Parameters<HubRiviera["show"]>[3];
+const places = (ground: Ground, decks: Decks): Record<string, Raise> => ({
   ilots: (n, f) => new IsletsView(n, f, REACH, no, ground, null),
   ciel: (n, f) => new AloftView(n, f, REACH, [], no, ground),
   grimpe: (n, f) => new ClimbSitesView(n, f, REACH),
@@ -69,6 +71,7 @@ const places = (ground: Ground): Record<string, Raise> => ({
   "chapeau-bas": (n, f) => new HubTiny(mute()).show(n, f, REACH),
   "vieil-arbre": (n, f) => new HubOldTree(mute()).show(n, f, REACH),
   sanctuaire: (n, f) => new HubSanctuary(mute()).show(n, f, REACH),
+  riviera: (n, f) => new HubRiviera().show(n, f, REACH, decks),
   foire: (n, f) => new HubFair(mute()).show(n, f, REACH),
   toriis: (n, f) => new HubToriis(mute()).show(n, f, REACH),
   relais: (n, f) => new HubRelay(mute()).show(n, f, REACH),
@@ -83,8 +86,8 @@ export interface PlaceTops {
 }
 
 /** Les triangles de chaque lieu vus du ciel */
-export function placeTops(ground: Ground): PlaceTops[] {
-  return Object.entries(places(ground)).map(([name, raise]) => {
+export function placeTops(ground: Ground, decks: Decks): PlaceTops[] {
+  return Object.entries(places(ground, decks)).map(([name, raise]) => {
     const scene = new Scene();
     raise(scene, new Scene());
     scene.updateMatrixWorld(true);
