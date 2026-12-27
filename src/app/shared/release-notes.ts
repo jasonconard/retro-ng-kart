@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.74",
+    date: "2026-12-28",
+    notes: [
+      "Vallée des forges : une cité de taupes forgeronnes s'est installée au pied du volcan, avec ses rues, ses ateliers et sa place.",
+      "Traverse la grande fonderie en kart, entre les fours, les engrenages et les forgeronnes au travail.",
+      "La lave coule, bouillonne et charrie des croûtes de roche. La nuit, toute la vallée rougeoie.",
+      "Monte dans le petit train de minerai à la Gare des Forges : il fait le tour de la vallée et passe sur ses viaducs.",
+      "Nouvelle petite quête : L'enclume trop lourde. Marteline t'attend Place du Marteau, et ton kart va le sentir passer.",
+      "La cité, la lave et la voie ferrée apparaissent sur la grande carte de l'île.",
+    ],
+  },
+  {
     version: "0.1.73",
     date: "2026-12-27",
     notes: [
