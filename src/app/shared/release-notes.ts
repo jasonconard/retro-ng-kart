@@ -15,6 +15,19 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.71",
+    date: "2026-12-27",
+    notes: [
+      "Du haut d'une montagne, l'île se voit jusqu'au loin : arbres, maisons et champignons, avec les fenêtres allumées la nuit.",
+      "Le ciel a de nouveaux nuages de dessin animé. Ils grossissent et s'assombrissent avant la pluie : tu la vois venir.",
+      "La ville est plus fluide, et ses immeubles sont détaillés avant ton arrivée.",
+      "Retro City : des flèches lumineuses annoncent les virages, les rues hors du circuit sont fermées, et la piste est bien éclairée la nuit.",
+      "Au départ d'une course, la jauge du turbo accélère tant que tu tiens l'accélérateur, et ton moteur rugit avec elle.",
+      "Toit Néon : en balade, tu peux sauter du toit de la tour, de tous les côtés.",
+      "Toit Néon : ton kart reste visible pendant toute la montée de la façade.",
+    ],
+  },
+  {
     version: "0.1.70",
     date: "2026-12-26",
     notes: [
