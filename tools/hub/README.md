@@ -4773,7 +4773,7 @@ Today (base px, props, the export's summary):
     sections across the lanes out (4 `roofshell`: the parapet's gaps) and removes the
     props on the lanes' ends; `write_features` adds the folds
     (`folds`, from the heights; read from the island's files when run alone). The
-    lanes' image: `src/assets/img/maps/rooftop-arena-climb.png` (64 x 640, `python
+    lanes' image: `src/assets/img/maps/neon-tower-climb.png` (64 x 640, `python
     tools/hub/facade_climb.py` writes it: asphalt, chevrons pointing up, neon edges,
     hazard stripes at the seams). `check_island.py` (through `circuit_features.check`)
     checks each sheet under the deck, the flat starts dry, they and the deck under the
