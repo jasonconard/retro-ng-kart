@@ -415,9 +415,219 @@ function mystery(b: LowPolyBuilder, metal: Metal) {
   b.box([1, 0, 6.8], 1.5, 0.9, 0.9, 0, mid, true);
 }
 
+type Spot = readonly [number, number];
+
+/** Une vague découpée comme au théâtre : son dos et son creux, son liseré d'écume */
+function billow(
+  b: LowPolyBuilder,
+  [back, hollow]: readonly [readonly Spot[], readonly Spot[]],
+  [y, thick]: readonly [number, number],
+  water: Metal
+) {
+  const from = b.vertexCount;
+  const faces: Spot[][] = [];
+  for (let k = 0; k + 1 < back.length; k++) {
+    faces.push(
+      [back[k], back[k + 1], hollow[k + 1]],
+      [back[k], hollow[k + 1], hollow[k]]
+    );
+  }
+  slab(b, faces, [...back, ...[...hollow].reverse()], thick, 0, water);
+  // (l'écume : un bourrelet sur le dos, plus gros vers la crête)
+  for (let k = 0; k + 1 < back.length; k++) {
+    const [p, q] = [back[k], back[k + 1]];
+    const size = (n: number) => 0.3 + (0.45 * n) / back.length;
+    b.prism([p[0], 0, p[1]], [q[0], 0, q[1]], size(k), size(k + 1), 5, FOAM);
+  }
+  b.shift(from, 0, y);
+}
+
+/** Un étage du yacht : plus court en haut, l'avant couché par le vent */
+function storey(
+  b: LowPolyBuilder,
+  [x0, x1, x2, x3]: readonly [number, number, number, number],
+  [w0, w1]: readonly [number, number],
+  [z0, z1]: readonly [number, number],
+  [side, roof]: readonly [string, string]
+) {
+  const p = (x: number, w: number, z: number): Vec => [x, w, z];
+  for (const s of [-1, 1]) {
+    quad(
+      b,
+      [
+        p(x0, s * w0, z0),
+        p(x1, s * w0, z0),
+        p(x3, s * w1, z1),
+        p(x2, s * w1, z1),
+      ],
+      side
+    );
+  }
+  for (const [low, high] of [
+    [x0, x2],
+    [x1, x3],
+  ]) {
+    quad(
+      b,
+      [p(low, -w0, z0), p(low, w0, z0), p(high, w1, z1), p(high, -w1, z1)],
+      side
+    );
+  }
+  quad(b, [p(x2, -w1, z1), p(x3, -w1, z1), p(x3, w1, z1), p(x2, w1, z1)], roof);
+}
+
+const FOAM = "#f8f3e4";
+const SEA: Metal = ["#1f7fc0", "#176aa8", "#0f4a82"];
+const SWELL: Metal = ["#35a8d6", "#2790c0", "#176a9c"];
+const GLASS = "#14233f";
+
+/** Prestige : un yacht qui saute la vague, l'étrave en l'air */
+function prestige(b: LowPolyBuilder, [light, mid, dark]: Metal) {
+  b.prism([0, 0, 0], [0, 0, 1.4], 5, 4.2, 8, dark, mid);
+  // (derrière lui, la grande vague dont la crête s'enroule ; devant, la petite)
+  billow(
+    b,
+    [
+      [
+        [-6.2, 2.2],
+        [-3.6, 3],
+        [-1, 5],
+        [1, 8],
+        [2.8, 10.6],
+        [5, 11.6],
+        [6.8, 10.6],
+        [7.2, 9],
+      ],
+      [
+        [-5.2, 1],
+        [-2.6, 1],
+        [0.6, 1],
+        [3.2, 1],
+        [3.6, 6],
+        [4.6, 8.8],
+        [5.8, 9.4],
+        [7.2, 9],
+      ],
+    ],
+    [2.5, 0.9],
+    SEA
+  );
+  // Le yacht : sa coque en tronçons, de la poupe à l'étrave
+  const from = b.vertexCount;
+  const hull = [
+    // x, le pont (demi-largeur, hauteur), la quille (de même)
+    [-5.2, 1.5, 2.2, 1, 0.5],
+    [-2, 1.9, 2.1, 1.2, 0],
+    [1.4, 1.8, 2.3, 0.9, 0],
+    [4.2, 1.1, 2.8, 0.35, 0.8],
+    [6.4, 0.08, 3.4, 0.05, 2.7],
+  ] as const;
+  for (let k = 0; k + 1 < hull.length; k++) {
+    const [p, q] = [hull[k], hull[k + 1]];
+    for (const s of [-1, 1]) {
+      const deck = (one: typeof p | typeof q, drop = 0): Vec => [
+        one[0],
+        s * (one[1] + (one[3] - one[1]) * drop),
+        one[2] + (one[4] - one[2]) * drop,
+      ];
+      quad(b, [deck(p), deck(q), deck(q, 0.3), deck(p, 0.3)], light);
+      quad(
+        b,
+        [deck(p, 0.3), deck(q, 0.3), deck(q, 0.45), deck(p, 0.45)],
+        GLASS
+      );
+      quad(
+        b,
+        [deck(p, 0.45), deck(q, 0.45), deck(q, 1), deck(p, 1)],
+        mid,
+        dark
+      );
+    }
+    quad(
+      b,
+      [
+        [p[0], -p[1], p[2]],
+        [q[0], -q[1], q[2]],
+        [q[0], q[1], q[2]],
+        [p[0], p[1], p[2]],
+      ],
+      FOAM
+    );
+  }
+  quad(
+    b,
+    [
+      [-5.2, -1.5, 2.2],
+      [-5.2, 1.5, 2.2],
+      [-5.2, 1, 0.5],
+      [-5.2, -1, 0.5],
+    ],
+    dark
+  );
+  storey(b, [-3.6, 3, -3.5, 2.3], [1.5, 1.4], [2.1, 2.8], [light, light]);
+  storey(b, [-3.4, 2.3, -3.3, 1.5], [1.42, 1.32], [2.8, 3.6], [GLASS, light]);
+  storey(b, [-3.7, 1.7, -3.6, 1.4], [1.5, 1.45], [3.6, 3.95], [light, mid]);
+  storey(b, [-2.6, 0.5, -2.4, -0.3], [1, 0.9], [3.95, 4.8], [GLASS, light]);
+  storey(b, [-3, 0, -2.7, -0.5], [1.15, 1.05], [4.8, 5.15], [light, mid]);
+  // (le mât, son radar ; le pavillon à la poupe)
+  b.prism([-1.8, 0, 5.1], [-2.3, 0, 7.4], 0.4, 0.14, 5, light);
+  b.box([-2, 0, 6.2], 0.5, 1.9, 0.35, 0, mid, true);
+  b.prism([-4.9, 0, 2.2], [-5.5, 0, 4.9], 0.12, 0.12, 4, dark);
+  for (const [k, color] of ["#d8342f", FOAM].entries()) {
+    const x = -5.5 - k;
+    b.tri([x, 0, 4.8], [x - 1, 0.2, 4.7], [x, 0, 3.6], color, true);
+    b.tri([x - 1, 0.2, 4.7], [x - 1, 0.2, 3.5], [x, 0, 3.6], color, true);
+  }
+  b.tilt(from, -0.26);
+  b.lift(from, 6.2);
+  b.shift(from, 0.7, 0);
+  billow(
+    b,
+    [
+      [
+        [-6.4, 2.6],
+        [-4.8, 4.4],
+        [-3, 5],
+        [-1, 4],
+        [1, 3.5],
+        [3, 4.3],
+        [5, 5.6],
+        [6.6, 4.4],
+      ],
+      [
+        [-5.4, 1.8],
+        [-4.4, 1],
+        [-3, 1],
+        [-1, 1],
+        [1, 1],
+        [3, 1],
+        [4.4, 2.6],
+        [6.6, 4.4],
+      ],
+    ],
+    [-2.6, 0.9],
+    SWELL
+  );
+  // (deux reflets sur la petite vague)
+  for (const [x, z, long] of [
+    [-3.6, 3.2, 2.2],
+    [2.2, 2.4, 1.8],
+  ]) {
+    b.box([x, -3.5, z], long, 0.2, 0.35, 0, "#a5e4f4");
+  }
+  // (les gerbes, sous l'étrave)
+  for (const [x, y, z, r] of [
+    [6.4, -1.9, 7.6, 0.6],
+    [7.2, -0.8, 8.9, 0.45],
+    [5.2, -2.4, 8.4, 0.4],
+  ]) {
+    b.blob([x, y, z], r, r, FOAM, 0.05);
+  }
+}
+
 const DRAWN: Readonly<
   Record<string, (b: LowPolyBuilder, metal: Metal) => void>
-> = { neon, wild, galaxy, mystery };
+> = { neon, wild, galaxy, mystery, prestige };
 
 /** Les coupes qui ont leur trophée (les autres : un socle vide) */
 export const TROPHIES: readonly string[] = Object.keys(DRAWN);

@@ -211,6 +211,7 @@ describe("le catalogue des peintures", () => {
     ]);
     expect(PAINTS.filter((p) => p.cup).map((p) => p.cup)).toEqual([
       "neon",
+      "prestige",
       "wild",
       "galaxy",
       "mystery",
