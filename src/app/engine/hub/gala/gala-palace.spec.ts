@@ -17,7 +17,7 @@ import { GARDEN_MIDDLE, gardenModel } from "./gala-garden";
 import { BASIN, MAZE_HEART, STROLLERS } from "./gala-grounds-layout";
 import { hallModel } from "./gala-hall";
 import { HOP, HOPS, hopStrips, onHop } from "./gala-hops";
-import { DOMAIN, GUESTS, MIDDLE, TRACK } from "./gala-layout";
+import { DOMAIN, GUESTS, MIDDLE, STAIR, TALL, TRACK } from "./gala-layout";
 import {
   ALL_BARS,
   ALL_POSTS,
@@ -390,6 +390,35 @@ describe("Le palais de la Soirée de Gala", () => {
         }
         expect(ticks).toBeGreaterThan(TRICK_MIN_AIR_TICKS * 2);
         expect(offLoop(u, y)).toBeLessThan(TRACK.half);
+      }
+    }
+  });
+
+  it("ferme le vide derrière les marches du grand escalier", () => {
+    const at = hallModel().getAttribute("position").array;
+    const u = STAIR.u[0] - MIDDLE[0];
+    for (const side of [0, 1]) {
+      const [foot, head] = [STAIR.feet[side], STAIR.landing[side]];
+      for (let v = Math.min(foot, head) + 1; v < Math.max(foot, head); v += 2) {
+        for (let z = 1; z < TALL.under; z += 2) {
+          let shut = false;
+          for (let k = 0; k < at.length && !shut; k += 9) {
+            if ([0, 3, 6].some((n) => Math.abs(at[k + n] - u) > 0.05)) {
+              continue;
+            }
+            const [y, w] = [MIDDLE[1] - v, z];
+            const turns = [0, 3, 6].map((n) => {
+              const m = (n + 3) % 9;
+              return (
+                (at[k + m + 1] - at[k + n + 1]) * (w - at[k + n + 2]) -
+                (at[k + m + 2] - at[k + n + 2]) * (y - at[k + n + 1])
+              );
+            });
+            shut =
+              turns.every((t) => t >= -1e-3) || turns.every((t) => t <= 1e-3);
+          }
+          expect(shut, `vide en ${v}, à ${z} du sol`).toBe(true);
+        }
       }
     }
   });

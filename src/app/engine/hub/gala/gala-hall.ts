@@ -116,6 +116,48 @@ function gallery(kit: Kit, f: Frame) {
   }
 }
 
+/**
+ * Le mur plein le long d'une volée, du sol à la galerie : aucun vide derrière les
+ * marches. `at` : la place (v) à la part `t` de la volée
+ */
+function stairWall(kit: Kit, f: Frame, at: (t: number) => number) {
+  const u = STAIR.u[0];
+  /** Une bande entre deux parts de la volée, de `low` à `high` (selon la part) */
+  const band = (
+    [t0, t1]: Spot,
+    off: number,
+    low: (t: number) => number,
+    high: (t: number) => number,
+    color: string
+  ) =>
+    kit.quad(
+      f(u + off, at(t0), low(t0)),
+      f(u + off, at(t1), low(t1)),
+      f(u + off, at(t1), high(t1)),
+      f(u + off, at(t0), high(t0)),
+      color
+    );
+  const slope = (lift: number) => (t: number) =>
+    Math.min(TALL.under, t * TALL.gallery + lift);
+  const level = (z: number) => () => z;
+  const parts = 7;
+  for (let k = 0; k < parts; k++) {
+    const part: Spot = [k / parts, (k + 1) / parts];
+    band(part, 0, level(0), level(TALL.under), HUE.cream);
+    // (le soubassement et sa baguette montent avec les marches)
+    band(part, 0.3, level(0), slope(7), HUE.dado);
+    band(part, 0.6, slope(6.6), slope(7.6), HUE.gold);
+  }
+  // (deux cadres dorés, leur bas dans la pente)
+  for (const [t0, t1] of [
+    [0.06, 0.28],
+    [0.34, 0.55],
+  ]) {
+    band([t0, t1], 0.3, slope(10), level(35.5), HUE.gold);
+    band([t0 + 0.015, t1 - 0.015], 0.6, slope(11.4), level(34.5), HUE.panel);
+  }
+}
+
 function staircase(kit: Kit, f: Frame) {
   const { u, feet, landing, steps } = STAIR;
   const [u0, u1] = u;
@@ -166,9 +208,10 @@ function staircase(kit: Kit, f: Frame) {
         6
       );
     }
+    stairWall(kit, f, at);
     // (derrière, jusqu'au mur : une cloison et son miroir, sous la galerie)
     const back: Frame = (s, o, z) => f(s, foot + (foot < head ? -o : o), z);
-    const [w0, w1] = [WING.u0 + WING.wall, u0 + 1];
+    const [w0, w1] = [WING.u0 + WING.wall, u0];
     kit.panel(back, [w0, w1], 0, [0, TALL.under], HUE.cream);
     kit.panel(back, [w0 + 3, w1 - 3], 0.3, [7, 34], HUE.gold);
     kit.panel(back, [w0 + 4, w1 - 4], 0.5, [8, 33], "#c9d9d8");
