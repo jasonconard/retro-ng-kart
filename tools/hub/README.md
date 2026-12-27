@@ -7048,3 +7048,10 @@ cases de lave de l'île, qui ne changent pas. Sa nappe suit les facettes du sol 
 `hub-shore.ts` ; son courant va de la source (`SOURCE`) aux deux bassins (`BASINS`) ; ses rives, le
 chemin des croûtes et sa lueur dans `glow.png` en découlent. Si la rivière change de forme, revoir ces
 deux constantes et `BOX`.
+
+`forge_city.py` lance aussi `forge_train.py` : la voie du petit train de minerai (`LINE`, sa boucle ;
+`VIADUCT`, la part portée par le pont de fer à la hauteur `HIGH`), écrite dans `train.data.ts` avec les
+piles, la gare et les machines (`SITES`, dont le tour est dégagé des décors). Le relief ne bouge pas.
+Le jeu dessine le reste : `train.ts` (marche, arrêt en gare, freinage, kart emporté par un wagon plat),
+`train-layout.ts` (voitures, quai, ce qui arrête le kart), `machines.ts` (marteau-pilon, grue, roue à
+godets). `hubDebug.lieu("forges", "gare" | "depart" | "pilon" | "grue" | "godets" | "viaduc")`.

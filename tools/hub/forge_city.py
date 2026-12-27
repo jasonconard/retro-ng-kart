@@ -18,6 +18,7 @@ from scipy import ndimage
 
 import forge_lava as lava_flow
 import forge_streets as city
+import forge_train as railway
 import riviera
 from riviera import CELL, OUT, read, write
 
@@ -106,7 +107,8 @@ def level(layers):
 
 
 def busy(x, y):
-    return outside(*to_hall(x, y)) < 14 or near_bridge(x, y) or city.keep_clear(x, y, 6)
+    return outside(*to_hall(x, y)) < 14 or near_bridge(x, y) or city.keep_clear(x, y, 6) or \
+        railway.near(x, y)
 
 
 def pave(layers):
@@ -180,6 +182,11 @@ def lights():
     for half, points in city.STREETS.values():
         line = city.path(points)
         spots += [(x, y, lamp, .4, 2.8) for x, y, _ in line[4::9]]
+    # (la gare, le pied du marteau-pilon, le moule de la grue, la roue à godets)
+    for name, force, wide in (("station", .7, 6), ("hammer", .6, 3.6), ("mould", .7, 2.6),
+                              ("wheel", .5, 3)):
+        x, y, _ = railway.SITES[name]
+        spots.append((x, y, lamp if name == "station" else fire, force, wide))
     x, y, _, _ = city.SQUARE
     spots.append((x, y, lamp, .55, 4))
     return spots + [(*p, lamp, .5, 2.4) for p in (a, b)]
@@ -245,6 +252,11 @@ def build(out=OUT):
     print("retirés :", clear(info, props))
     found = lava_flow.survey(layers)
     lava_flow.write_data(found, lambda x, y: height_at(h, CELL, x, y))
+    railway.write_data(railway.survey(
+        lambda x, y: height_at(h, CELL, x, y),
+        lambda x, y: ndimage.map_coordinates(
+            cold, [[(y - BOX[1]) / CELL], [(x - BOX[0]) / CELL]], order=1)[0]),
+        lambda x, y: height_at(h, CELL, x, y))
     glow(info, base, out, lava_flow.lights(found))
     write(info, layers, props, out)
     marks(info, base, out)

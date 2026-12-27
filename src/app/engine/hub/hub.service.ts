@@ -607,6 +607,7 @@ import { shopStrips } from "./forges/city-layout";
 import { applyForgeSky } from "./forges/forge-sky";
 import { lavaPostBlocks } from "./progression/obsidian-places";
 import { forgeStrips } from "./forges/foundry-layout";
+import { railStrips, stationStrips } from "./forges/train-layout";
 import { HubForges } from "./forges/hub-forges";
 import { HubRiviera } from "./riviera/hub-riviera";
 import {
@@ -1890,6 +1891,8 @@ export class HubService implements HubDebugHost {
               ...hopStrips(),
               ...forgeStrips(),
               ...shopStrips(),
+              ...railStrips(),
+              ...stationStrips(),
             ]
           : []),
       ];
@@ -1919,6 +1922,7 @@ export class HubService implements HubDebugHost {
                   this.sanctuary,
                   this.fair,
                   this.riviera,
+                  this.forges,
                 ]) {
                   const top = place.at(x, y, level);
                   if (!Number.isNaN(top)) {
@@ -4102,6 +4106,7 @@ export class HubService implements HubDebugHost {
     this.nudge(player, this.oldTree.tick(player));
     this.nudge(player, this.sanctuary.tick(player));
     this.fairTick(player);
+    this.forgeTick(player);
     this.toriis.tick(player);
     this.relayTick(player);
     this.treasures.tick(player, !this.race && this.challengeMarks === null);
@@ -5346,7 +5351,27 @@ export class HubService implements HubDebugHost {
   }
 
   /** La Vallée des forges (forges/) : sa grande fonderie, son pont de lave */
-  readonly forges = new HubForges();
+  readonly forges = new HubForges({
+    play: (id, volume, rate, delay) => this.playGame(id, volume, rate, delay),
+    tell: (what) =>
+      this.notices.push({
+        kind: "hint",
+        eyebrow: this.i18n.t("hud.place.forges.train"),
+        name: this.i18n.t(
+          what === "aboard" ? "hud.forges.aboard" : "hud.forges.brake"
+        ),
+        waiting: this.i18n.t("hud.place.forges.train"),
+      }),
+  });
+  /** Le wagon plat du petit train : le kart posé dessus va avec lui */
+  private forgeTick(player: Racer) {
+    const ride = this.forges.tick(player);
+    if (ride) {
+      this.nudge(player, ride);
+      player.rotation = (player.rotation + ride.turn + 360) % 360;
+      player.heading = (player.heading + ride.turn + 360) % 360;
+    }
+  }
   private galaName(x: number, y: number): string | null {
     const place = this.gala.place(x, y, this.player?.h ?? 0);
     return place && this.i18n.t(`hud.place.gala.${place}`);
@@ -8383,6 +8408,7 @@ export class HubService implements HubDebugHost {
       );
       this.forges.render(
         Math.min(0.1, delta / 1000),
+        alpha,
         this.camera.position.x,
         -this.camera.position.y,
         this.player
@@ -9098,6 +9124,7 @@ export class HubService implements HubDebugHost {
         y,
         apart,
         airship: away,
+        train: player ? this.forges.rolling(x, y) : null,
         cars: this.traffic?.sim.vehicles ?? [],
         belt: (player?.belt ?? 1) !== 1,
         lavaWarn: this.lavaNow(performance.now())?.phase === "warn",

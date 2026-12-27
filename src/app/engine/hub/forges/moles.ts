@@ -184,6 +184,13 @@ export function gesture(job: Job, t: number): number {
 
 /** Elles se retournent vers un kart à moins de ça (px) */
 const NOTICE = 34;
+/** Un kart lancé (px/s) les fait sursauter d'aussi loin : bras en l'air, ce temps (s) */
+const FAST = 100;
+/** (au-delà, il ne roule pas : il a été posé ailleurs) */
+const PLACED = 600;
+const SCARE = 52;
+const JUMP = 0.9;
+const LEAP = 5;
 
 export class MoleCrew {
   readonly meshes: readonly InstancedMesh[];
@@ -191,6 +198,10 @@ export class MoleCrew {
   private readonly arms: readonly { mesh: InstancedMesh; job: Job }[];
   private readonly slots: readonly (readonly [number, number])[];
   private readonly turned: Float32Array;
+  /** Ce qu'il reste de leur sursaut (s) */
+  private readonly scared: Float32Array;
+  private lastX = 1e6;
+  private lastY = 1e6;
   private readonly spot = new Object3D();
 
   constructor(
@@ -220,6 +231,7 @@ export class MoleCrew {
     }));
     this.meshes = [this.body, ...this.arms.map(({ mesh }) => mesh)];
     this.turned = new Float32Array(people.map(({ way }) => way));
+    this.scared = new Float32Array(people.length);
     this.spot.rotation.order = "ZYX";
     this.render(0, 0, 1e6, 1e6);
   }
@@ -228,9 +240,20 @@ export class MoleCrew {
   render(dt: number, time: number, kx: number, ky: number) {
     const { spot, turned } = this;
     const [ku, kv] = this.local(kx, ky);
+    const pace = dt > 0 ? Math.hypot(kx - this.lastX, ky - this.lastY) / dt : 0;
+    this.lastX = kx;
+    this.lastY = ky;
+    const rush = pace > FAST && pace < PLACED;
     for (let k = 0; k < this.people.length; k++) {
       const { u, v, way, job, z = 0 } = this.people[k];
-      const near = Math.hypot(ku - u, kv - v) < NOTICE;
+      const off = Math.hypot(ku - u, kv - v);
+      const near = off < NOTICE;
+      const { scared } = this;
+      if (scared[k] > 0) {
+        scared[k] = Math.max(0, scared[k] - dt);
+      } else if (rush && off < SCARE) {
+        scared[k] = JUMP;
+      }
       const goal = near ? Math.atan2(kv - v, ku - u) : way;
       const gap = Math.atan2(
         Math.sin(goal - turned[k]),
@@ -238,13 +261,25 @@ export class MoleCrew {
       );
       turned[k] += gap * Math.min(1, dt * 6);
       const t = time + k * 0.7;
-      const hop = near ? Math.abs(Math.sin(t * 7)) * 0.7 : 0;
+      const fright = scared[k] / JUMP;
+      const hop =
+        fright > 0
+          ? Math.sin(fright * Math.PI) * LEAP
+          : near
+            ? Math.abs(Math.sin(t * 7)) * 0.7
+            : 0;
       spot.position.set(u, -v, z + 0.3 + hop);
       spot.rotation.set(0, 0, -turned[k]);
       spot.updateMatrix();
       this.body.setMatrixAt(k, spot.matrix);
       spot.position.z += SHOULDER;
-      spot.rotation.set(0, -gesture(near ? "wave" : job, t), -turned[k]);
+      spot.rotation.set(
+        0,
+        fright > 0
+          ? -1.5 - Math.sin(t * 40) * 0.2
+          : -gesture(near ? "wave" : job, t),
+        -turned[k]
+      );
       spot.updateMatrix();
       const [kind, slot] = this.slots[k];
       this.arms[kind].mesh.setMatrixAt(slot, spot.matrix);
@@ -252,6 +287,11 @@ export class MoleCrew {
     for (const mesh of this.meshes) {
       mesh.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  /** La terre tremble : elles décollent toutes ensemble */
+  jolt() {
+    this.scared.fill(JUMP * 0.75);
   }
 
   dispose() {

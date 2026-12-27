@@ -145,6 +145,9 @@ export function indoors(x: number, y: number): number {
 
 /** Le dirigeable s'entend d'aussi loin (px, en l'air compris) */
 const AIRSHIP_REACH = 900;
+/** Le petit train des forges : sa portée, sa part de volume */
+const TRAIN_REACH = 380;
+const TRAIN_LEVEL = 0.8;
 /** Une voiture qui passe : aussi près (px), aussi vite (px/s) ; l'écart entre deux (s) */
 const CAR_REACH = 75;
 const CAR_SPEED = 35;
@@ -170,6 +173,8 @@ export interface PlaceView {
   apart: boolean;
   /** Du kart au dirigeable (px), null : aucun */
   airship: number | null;
+  /** Du kart au petit train des forges qui roule (px), null : on ne l'entend pas */
+  train?: number | null;
   cars: readonly PlaceCar[];
   /** Le kart est sur un tapis roulant */
   belt?: boolean;
@@ -252,6 +257,13 @@ export class PlaceSounds {
     }
     if (view.belt) {
       loud(this.targets, "lava-tapis", 1);
+    }
+    if (view.train !== undefined && view.train !== null) {
+      loud(
+        this.targets,
+        "lieu-wagonnet",
+        heardAt(view.train, TRAIN_REACH) * TRAIN_LEVEL
+      );
     }
     if (view.airship !== null) {
       loud(
