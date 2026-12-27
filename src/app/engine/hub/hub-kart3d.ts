@@ -2,6 +2,7 @@ import { SHADOW_AMBIENT, SHADOW_DIRECT } from "./hub-shadow-map";
 import {
   AmbientLight,
   Box3,
+  Color,
   DirectionalLight,
   Group,
   Matrix4,
@@ -47,6 +48,20 @@ export function setLanternGlows(glows: readonly LanternGlow[]) {
   lanternGlows = glows;
 }
 
+/**
+ * Une salle éclairée par ses lustres (gala/gala-light.ts) : 0..1, la part de leur lumière
+ * en un point (carte : x, y ; z : sa hauteur). Le soleil et la nuit du dehors n'y entrent
+ * pas ; null : aucune
+ */
+export type RoomSource = (x: number, y: number, z: number) => number;
+let lampRoom: RoomSource | null = null;
+export function setLampRoom(source: RoomSource | null) {
+  lampRoom = source;
+}
+/** Sa lumière sur un kart : l'ambiante chaude, la directe (d'en haut) */
+const ROOM_AMBIENT = [1.75, 1.6, 1.36] as const;
+const ROOM_DIRECT = [1.5, 1.35, 1.05] as const;
+
 /** Le modèle des pilotes des karts à venir (le profil : hub-profile.ts) */
 let pilotDetail: PilotDetail = "full";
 export function setPilotDetail(detail: PilotDetail) {
@@ -89,6 +104,8 @@ const KART_SHADE = "hubKartShade";
 interface KartShade {
   frame: number;
   value: number;
+  /** La part de la lumière d'une salle (lampRoom) */
+  room: number;
 }
 
 /**
@@ -129,6 +146,7 @@ export class HubKart3d {
     this.root.userData[KART_SHADE] = {
       frame: -1,
       value: 0,
+      room: 0,
     } satisfies KartShade;
   }
 
@@ -341,16 +359,27 @@ export class HubKartLights {
   private shadeSource: KartShadeSource | null = null;
   /** Les karts dessinés (leur ombre : hubDebug.shadows) */
   private readonly seen = new Set<KartShade>();
+  /** La lumière d'une salle, par lumière de three */
+  private readonly roomAmbient = new Color().setRGB(...ROOM_AMBIENT);
+  private readonly roomSun = new Color();
+  private readonly roomMoon = new Color();
 
   constructor(scene: Scene) {
     const nodes = hubNodes();
     if (nodes) {
       const shade = (object: Object3D) => this.shadeOf(object);
       const lit = this.ambient as unknown as { colorNode: unknown };
-      lit.colorNode = nodes.shadedLight(this.ambient, shade, SHADOW_AMBIENT);
-      for (const light of [this.sun, this.moon]) {
+      const share = (object: Object3D) => this.stateOf(object)?.room ?? 0;
+      lit.colorNode = nodes.shadedLight(this.ambient, shade, SHADOW_AMBIENT, {
+        color: this.roomAmbient,
+        share,
+      });
+      for (const [light, color] of [
+        [this.sun, this.roomSun],
+        [this.moon, this.roomMoon],
+      ] as const) {
         (light as unknown as { colorNode: unknown }).colorNode =
-          nodes.shadedLight(light, shade, SHADOW_DIRECT);
+          nodes.shadedLight(light, shade, SHADOW_DIRECT, { color, share });
       }
     }
     this.group.add(this.ambient, this.sun, this.moon);
@@ -382,12 +411,17 @@ export class HubKartLights {
    * d'un kart
    */
   shadeOf(object: Object3D): number {
+    return this.stateOf(object)?.value ?? 0;
+  }
+
+  /** La lumière à la place du kart dont `object` fait partie, lue une fois par image */
+  private stateOf(object: Object3D): KartShade | null {
     let root: Object3D | null = object;
     while (root && !root.userData[KART_SHADE]) {
       root = root.parent;
     }
     if (!root) {
-      return 0;
+      return null;
     }
     const state = root.userData[KART_SHADE] as KartShade;
     if (state.frame !== this.frame) {
@@ -398,8 +432,9 @@ export class HubKartLights {
         ? this.shadeSource(m[12], -m[13], m[14] + KART_MIDDLE)
         : 0;
       state.value += (target - state.value) * KART_SHADE_EASE;
+      state.room = lampRoom ? lampRoom(m[12], -m[13], m[14] + KART_MIDDLE) : 0;
     }
-    return state.value;
+    return state;
   }
 
   /**
@@ -428,6 +463,10 @@ export class HubKartLights {
     this.moon.color.copy(L.uMoonColor.value);
     this.moon.intensity = MOON_GAIN;
     this.moon.position.copy(L.uMoonDir.value).multiplyScalar(LIGHT_REACH);
+    // (dans une salle : celle des deux qui vient d'en haut tient lieu de lustre)
+    const day = Math.min(1, Math.max(0, L.uSunDir.value.z * 4));
+    this.roomSun.setRGB(...ROOM_DIRECT).multiplyScalar(day);
+    this.roomMoon.setRGB(...ROOM_DIRECT).multiplyScalar(1 - day);
   }
 
   dispose() {

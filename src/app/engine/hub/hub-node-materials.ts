@@ -391,7 +391,8 @@ export interface HubNodeMaterials {
   shadedLight(
     light: Light,
     shade: (object: Object3D) => number,
-    share: number
+    share: number,
+    room: { readonly color: Color; share(object: Object3D): number }
   ): Node;
   /** deep/deep-uniforms.ts : les matières du grand fond (hub/tsl/hub-deep.tsl.ts) */
   deep: DeepNodes;
