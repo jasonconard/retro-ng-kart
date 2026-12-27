@@ -897,6 +897,8 @@ export class HubPageComponent implements OnDestroy {
   }
 
   constructor() {
+    // (the page opened straight on the island: its loadout, as from the title)
+    this.state.mode.set(GameMode.hub);
     this.deepNews.listen();
     this.archipel.attach();
     // Le kart arrive sur une de ses îles : c'est d'elle qu'on parle

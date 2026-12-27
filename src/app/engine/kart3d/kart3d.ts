@@ -1399,6 +1399,15 @@ export class Kart3d {
     return { w: this.vehicle.foot.w * s, l: this.vehicle.foot.l * s };
   }
 
+  /** Where its pilot's neck is (m, its own axes: +z ahead); null: nobody aboard */
+  headAt(out: Vector3): Vector3 | null {
+    if (!this.pilot) {
+      return null;
+    }
+    this.pilot.head.getWorldPosition(out);
+    return this.group.worldToLocal(out);
+  }
+
   /**
    * One frame: wheels, steering, pilot, flag, effects. `far`: seen from afar (a few
    * px on screen): its effects not drawn (flames, neon, shadow, trails, drift's

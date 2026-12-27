@@ -1,14 +1,9 @@
 import {
-  openPilots,
-  PILOT_LOCKS,
-  pilotOpen,
-} from "../../engine/race/pilot-locks";
-import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
-import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -18,44 +13,49 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
-import { Driver } from "../../engine/models/driver";
-import { DriverService } from "../../engine/services/driver.service";
-import { CARNET_RARE_SPECIES } from "../../engine/hub/carnet/carnet-catalog";
+import { hubProfile } from "../../engine/hub/hub-profile";
 import { SanctuaryService } from "../../engine/hub/sanctuary/sanctuary.service";
-import { CarnetService } from "../../engine/hub/carnet/carnet.service";
-import { STICKERS, stickerUrl } from "../../engine/kart3d/stickers";
-import { pilotLook, portraitUrl } from "../../engine/kart3d/kart3d-looks";
+import { merchantName } from "../../engine/hub/village/zone-merchants";
+import { DriverService } from "../../engine/services/driver.service";
 import {
-  EFFECTS,
-  EFFECT_COLORS,
-  EffectId,
-  EffectInfo,
   GaragePart,
-  PILOT_BIOS,
   STATS,
   TALENTS,
   TYRES,
   VEHICLES,
 } from "../../menu/catalog";
+import { TALENTS_EN } from "../../menu/catalog-en";
 import {
-  EFFECTS_EN,
-  NICKNAMES_EN,
-  PARTS_EN,
-  TALENTS_EN,
-} from "../../menu/catalog-en";
-import { MenuStateService, STAT_LIMIT } from "../../menu/menu-state.service";
+  GARAGE_CATEGORIES,
+  GarageCategory,
+  GarageItem,
+  GarageKind,
+  GarageList,
+  categoryOf,
+} from "../../menu/garage-items";
+import { GarageStockService } from "../../menu/garage-stock.service";
+import {
+  MenuStateService,
+  STAT_LIMIT,
+  sumDeltas,
+} from "../../menu/menu-state.service";
 import { IconComponent } from "../../menu/ui/icon.component";
-import { KartShowroomComponent } from "../../menu/ui/kart-showroom.component";
+import {
+  KartShowroomComponent,
+  ShowroomPose,
+} from "../../menu/ui/kart-showroom.component";
+import { VehicleShopService } from "../../menu/vehicle-shop.service";
 import {
   I18nService,
   TextKey,
   TranslatePipe,
 } from "../../shared/i18n/i18n.service";
-import { PadGlyph } from "../../shared/pad-key/pad-key.component";
 import { StaggerDirective } from "../../shared/motion/stagger.directive";
-import { ShopAislesService } from "../../menu/shop-aisles.service";
-import { VehicleShopService } from "../../menu/vehicle-shop.service";
-import { VehicleShopComponent, actOf, actText } from "./vehicle-shop.component";
+import { PadGlyph } from "../../shared/pad-key/pad-key.component";
+import { MenuSfxService } from "../../shared/services/menu-sfx.service";
+import { SettingsService } from "../../shared/services/settings.service";
+import { StatTrend, cellOf, statTrends } from "./garage-stats";
+import { KartPowersComponent } from "./kart-powers.component";
 
 /** A key's help under the board (the pause's or the workshop's footer) */
 export interface GarageHint {
@@ -64,76 +64,52 @@ export interface GarageHint {
   label: string;
 }
 
-/**
- * The pilot first (Enter: to the vehicle), then the vehicle's lines moved through
- * with ↑ ↓ (← → change them; Escape: back to the pilot)
- */
-export type GarageRow =
-  "pilot" | "vehicle" | "tyres" | "gadget" | "custom" | "shop";
-export const GARAGE_ROWS: GarageRow[] = [
-  "pilot",
-  "vehicle",
-  "tyres",
-  "gadget",
-  "custom",
-  "shop",
-];
-/** The phone's sub-tabs */
-export type GarageSub = "pilot" | "vehicle" | "stats";
+/** Where the camera looks, by kind of item */
+const POSES: Record<GarageKind, ShowroomPose> = {
+  pilot: "face",
+  outfit: "bust",
+  vehicle: "whole",
+  paint: "side",
+  sticker: "side",
+  tyres: "wheel",
+  gadget: "back",
+  flame: "engine",
+  neon: "engine",
+  trail: "engine",
+  color: "engine",
+};
 
-/** A part's line: its category, its name, its place in the list */
-export interface PartRow {
-  row: Exclude<GarageRow, "pilot" | "custom" | "shop">;
-  label: TextKey;
-  icon: string;
-  name: string;
-  position: string;
-}
+const UNLIT = { on: false, color: "#ffffff" };
+const DARK = { flame: UNLIT, neon: UNLIT, trail: UNLIT };
 
-/** A stat's notch: kept (gold), gained (green), lost (red) or empty */
-function cellOf(i: number, base: number, value: number): string {
-  if (i < Math.min(base, value)) {
-    return "on";
-  }
-  if (i < value) {
-    return "gain";
-  }
-  return i < base ? "loss" : "off";
-}
+/** The kinds that change the kart's stats: theirs alone show them */
+const WITH_STATS = new Set<GarageKind>(["pilot", "vehicle", "tyres", "gadget"]);
 
-/** A stat that changed: down or up, and its change's number (to play its tint again) */
-export interface StatTrend {
-  down: boolean;
-  stamp: number;
-}
+/** « ÉQUIPÉ », « ÉQUIPÉE », « ÉQUIPÉES » */
+const ON: Record<GarageKind, "m" | "f" | "fp"> = {
+  pilot: "m",
+  outfit: "f",
+  vehicle: "m",
+  paint: "f",
+  sticker: "m",
+  tyres: "fp",
+  gadget: "m",
+  flame: "f",
+  neon: "m",
+  trail: "fp",
+  color: "f",
+};
 
-/** The stats that went up or down from `before` to `now` (the others: as they were) */
-export function statTrends(
-  before: Record<string, number> | undefined,
-  now: Record<string, number>,
-  last: Record<string, StatTrend | undefined> = {}
-): Record<string, StatTrend | undefined> {
-  const result: Record<string, StatTrend | undefined> = {};
-  for (const key of Object.keys(now)) {
-    const was = before?.[key];
-    result[key] =
-      was === undefined || was === now[key]
-        ? last[key]
-        : { down: now[key] < was, stamp: (last[key]?.stamp ?? 0) + 1 };
-  }
-  return result;
-}
-
-/** The parts of a list that can be chosen (the locked ones skipped) */
-function usable(parts: GaragePart[], locked: (p: GaragePart) => boolean) {
-  return parts.filter((part) => !locked(part));
-}
+/** A merchant's tab: everything, or one category */
+type Aisle = GarageCategory | "all";
 
 /**
- * The Roam Riders garage, one board: the pilots' grid, the kart on its podium (3D),
- * the cylinder class, the parts changed with ‹ ›, the effects, the stats and the pilot's
- * card. Used by the workshop page (first launch, the island's garage building) and by
- * the pause's Garage tab. The keys come from its host (onKey).
+ * The Roam Riders garage (design/roam-riders.pen, « 18 · Garage 2 »): the kart in 3D seen
+ * as the part looked at asks, the categories' band and their tiles. What is owned goes on
+ * the kart as it is chosen; the rest is tried on, its sheet telling where to find it.
+ * At a merchant's (VehicleShopService.open): the same screen, on what they sell, with a
+ * header of its own and a button that buys and equips. Used by the workshop page (first
+ * launch) and by the pause's Garage tab. The keys come from its host (onKey).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -142,294 +118,217 @@ function usable(parts: GaragePart[], locked: (p: GaragePart) => boolean) {
   styleUrls: ["./garage-board.component.scss"],
   imports: [
     IconComponent,
+    KartPowersComponent,
     KartShowroomComponent,
-    TranslatePipe,
     StaggerDirective,
-    VehicleShopComponent,
+    TranslatePipe,
   ],
+  host: {
+    "[class.merchant]": "trading()",
+    "[class.short]": "trading() || !inPause()",
+  },
 })
 export class GarageBoardComponent {
-  private readonly challenges = inject(ChallengeService);
   readonly state = inject(MenuStateService);
-  private readonly i18n = inject(I18nService);
-  private readonly showroom = viewChild(KartShowroomComponent);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-
-  /** In the pause: a note that the changes apply on resuming */
-  readonly inPause = input(false);
-  /** Enter pressed on the board */
-  readonly confirmed = output<void>();
-
-  readonly drivers = inject(DriverService).drivers;
-  readonly driver = this.state.driver;
-  /** Un pilote à gagner (engine/race/pilot-locks.ts) : son ombre, et comment l'avoir */
-  readonly isOpen = (driver: Driver) => pilotOpen(driver.id);
-  readonly lockedPick = signal<string | null>(null);
-  readonly lockHint = computed(() => {
-    const hint = PILOT_LOCKS[this.lockedPick() ?? ""]?.hint;
-    return hint ? (this.english() ? hint.en : hint.fr) : null;
-  });
-  /** The game in English: the catalogue's texts from catalog-en.ts */
-  private readonly english = computed(() => this.i18n.language() === "en");
-  /** The effects, their name and description in the game's language */
-  private readonly shownEffects = computed<EffectInfo[]>(() =>
-    this.english()
-      ? EFFECTS.map((fx) => ({ ...fx, ...EFFECTS_EN[fx.id] }))
-      : EFFECTS
-  );
-  get effects(): EffectInfo[] {
-    return this.shownEffects();
-  }
-  private readonly stock = inject(ShopAislesService);
-  /** The effects' colours: the garage's, then those bought (the shop's, the zones') */
-  readonly colors = computed(() => [
-    ...EFFECT_COLORS,
-    ...this.challenges.extraColors(),
-    ...this.stock.zoneColors().map(({ color }) => color),
-  ]);
-  readonly stats = STATS;
-  readonly notches = Array.from({ length: STAT_LIMIT }, (_, i) => i);
-
-  readonly row = signal<GarageRow>("pilot");
-  readonly sub = signal<GarageSub>("pilot");
-  readonly effectsOpen = signal(false);
-  /** The shop, in place of the parts (vehicle-shop.component.ts), the merchant's zone */
+  readonly stock = inject(GarageStockService);
   readonly shop = inject(VehicleShopService);
-  private readonly shopView = viewChild(VehicleShopComponent);
-  /** The item looked at in the shop (the chosen vehicle first), on the podium */
-  readonly shopPick = linkedSignal<boolean, string>({
-    source: this.shop.open,
-    // (once, as it opens: a purchase does not move it)
-    computation: () => untracked(() => this.shopStart()),
-  });
-  /** A window over the board (the effects, the shop): the keys are its own */
-  readonly windowOpen = computed(() => this.effectsOpen() || this.shop.open());
-  /** Enter opens this line's window (else: it confirms the garage) */
-  readonly rowOpens = computed(
-    () => this.row() === "custom" || this.row() === "shop"
-  );
-  readonly podiumLook = computed(() =>
-    this.shop.open()
-      ? this.state.lookWith(this.stock.preview(this.shopPick()))
-      : this.state.kartLook()
-  );
-  /** The podium shows something that is not the player's yet */
-  readonly podiumLocked = computed(() => {
-    const item = this.shop.open() && this.stock.find(this.shopPick());
-    return !!item && item.state !== "owned";
-  });
-  readonly shopCoins = computed(() =>
-    this.i18n.t("garage2.shop.balance", {
-      n: this.shop.coins().toLocaleString(this.english() ? "en-GB" : "fr-FR"),
-    })
-  );
+  private readonly i18n = inject(I18nService);
+  private readonly sfx = inject(MenuSfxService);
+  private readonly drivers = inject(DriverService).drivers;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly showroom = viewChild(KartShowroomComponent);
 
-  constructor() {
-    // (the pause resumed with the shop open: closed for the next time)
-    inject(DestroyRef).onDestroy(() => this.shop.open.set(false));
-    if (this.shop.open()) {
-      this.row.set("shop");
-      this.sub.set("vehicle");
-    }
-  }
+  /** Enter pressed on something owned */
+  readonly confirmed = output<void>();
+  /** Back from the merchant's to the island */
+  readonly left = output<void>();
+  /** In the pause (its own bar over the board) */
+  readonly inPause = input(false);
 
-  /**
-   * The shop's first line: at a zone's merchant, its own goods'; else the chosen vehicle's,
-   * else the first one for sale
-   */
-  private shopStart(): string {
-    return this.stock.firstOf(this.shop.zone() ? "zone" : "vehicles");
-  }
-
-  /** In the effects' window: the line under the keys (the last one: « Terminé ») */
-  readonly fxIndex = signal(0);
-
-  /**
-   * The keys that do something now, for the line under the board: the pilots' grid,
-   * the parts (↑ from the vehicle: the pilots), the effects' window
-   */
-  readonly hints = computed<GarageHint[]>(() => {
-    const t = (key: string) => this.i18n.t(`garage.hint.${key}` as TextKey);
-    const cross: PadGlyph[] = ["cross"];
-    if (this.effectsOpen()) {
-      return [
-        { key: "↑ ↓", pad: cross, label: t("effect") },
-        { key: "← →", pad: cross, label: t("color") },
-        { key: "↵", pad: ["A"], label: t("toggle") },
-        { key: "Échap", pad: ["B"], label: t("close") },
-      ];
-    }
-    if (this.shop.open()) {
-      return this.shopHints(cross);
-    }
-    return [
-      ...this.rowHints(this.row(), t, cross),
-      { key: "Q E", pad: [], label: t("turn") },
-      { key: "C", pad: ["Y"], label: t("random") },
-    ];
-  });
-
-  /** The shop's keys: its question's, else its lines' */
-  private shopHints(cross: PadGlyph[]): GarageHint[] {
-    const t = (key: string) => this.i18n.t(`garage2.shop.${key}` as TextKey);
-    if (this.shopView()?.asking()) {
-      return [
-        { key: "↵", pad: ["A"], label: t("hint.confirm") },
-        { key: "Échap", pad: ["B"], label: t("cancel") },
-      ];
-    }
-    const item = this.stock.find(this.shopPick());
-    const act = actOf(item);
-    const tiles = this.shopView()?.aisle().tiles;
-    return [
-      { key: tiles ? "← → ↑ ↓" : "↑ ↓", pad: cross, label: t("hint.pick") },
-      { key: "Tab", pad: ["LB", "RB"], label: t("hint.aisle") },
-      ...(act
-        ? [
-            {
-              key: "↵",
-              pad: ["A"],
-              label: this.i18n.t(actText(act, item!.kind)),
-            } satisfies GarageHint,
-          ]
-        : []),
-      { key: "Échap", pad: ["B"], label: t("close") },
-    ];
-  }
-
-  /** The arrows' help: the pilots' grid, else the vehicle's lines */
-  private rowHints(
-    row: GarageRow,
-    t: (key: string) => string,
-    cross: PadGlyph[]
-  ): GarageHint[] {
-    if (row === "pilot") {
-      return [
-        { key: "← → ↑ ↓", pad: cross, label: t("pilot") },
-        { key: "↵", pad: ["A"], label: t("vehicle") },
-      ];
-    }
-    return [
-      { key: "↑ ↓", pad: cross, label: t("rows") },
-      row === "custom" || row === "shop"
-        ? {
-            key: "↵",
-            pad: ["A"],
-            label:
-              row === "shop" ? this.i18n.t("garage2.shop.open") : t("effects"),
-          }
-        : { key: "← →", pad: cross, label: t("change") },
-      { key: "Échap", pad: ["B"], label: t("back") },
-    ];
-  }
-
-  readonly portrait = (driver: Driver) => portraitUrl(driver.id);
-  readonly bio = computed(() => {
-    const id = this.driver().id;
-    const bio = PILOT_BIOS[id];
-    const gabarit = pilotLook(id).gabarit;
+  /** At a merchant's: their goods, their header; the keys are the board's own */
+  readonly trading = this.shop.open.asReadonly();
+  readonly windowOpen = this.trading;
+  readonly merchant = computed(() => {
+    const zone = this.shop.zone() ?? "campagne";
     return {
-      nickname:
-        (this.english() ? NICKNAMES_EN[id] : null) ?? bio?.nickname ?? "",
-      role: bio ? (this.i18n.language() === "en" ? bio.roleEn : bio.role) : "",
-      gabarit: this.i18n.t(`garage.gabarit.${gabarit}` as TextKey),
-      talent: (this.english() ? TALENTS_EN[id] : null) ?? TALENTS[id] ?? null,
+      name: merchantName(zone, this.i18n.language()),
+      zone: this.i18n.t(`garage3.zone.${zone}` as TextKey),
     };
   });
 
-  private readonly carnet = inject(CarnetService);
-  /** Les autocollants gagnés : les animaux rares rencontrés, l'emblème d'abord */
-  readonly stickers = computed(() => {
-    const seen = this.carnet.species();
-    return [
-      {
-        id: null as string | null,
-        name: this.i18n.t("garage.sticker.none"),
-        url: `assets/img/emblems/${this.driver().id}.png`,
-      },
-      ...STICKERS.filter((id) => seen[id]).map((id) => ({
-        id: id as string | null,
-        name: CARNET_RARE_SPECIES.find((s) => s.id === id)?.name ?? id,
-        url: stickerUrl(id),
-      })),
-    ];
-  });
-  /** La livrée légendaire : gagnée quand tous les animaux rares sont rencontrés */
-  readonly raresSeen = computed(
-    () => CARNET_RARE_SPECIES.filter((s) => this.carnet.species()[s.id]).length
-  );
-  readonly raresTotal = CARNET_RARE_SPECIES.length;
-  readonly legendWon = computed(() => this.raresSeen() >= this.raresTotal);
-  readonly legend = computed(
-    () => this.legendWon() && !!this.state.loadout().legend
-  );
-  /** Les roues runiques : gagnées au cœur du sanctuaire des Quatre Sceaux */
-  readonly runesWon = inject(SanctuaryService).done;
-  readonly runes = computed(
-    () => this.runesWon() && !!this.state.loadout().runes
-  );
-  readonly sticker = computed(() => this.state.loadout().sticker ?? null);
+  // ---- the device ----
 
-  /** The effects' line: how many are on */
-  readonly effectsText = computed(() => {
-    const on = EFFECTS.filter((e) => this.state.effects()[e.id].on).length;
-    if (on === 0) {
-      return this.i18n.t("garage.effectsNone");
+  private readonly settings = inject(SettingsService);
+  private readonly profile = computed(() =>
+    hubProfile(this.settings.settings().hubProfile)
+  );
+  /** The models the island already loaded: there at once */
+  readonly detail = computed(() => this.profile().pilots);
+  /** The strong devices: the garage in 3D around the kart */
+  readonly room = computed(() =>
+    ["desktop", "ultra"].includes(this.profile().id)
+  );
+
+  // ---- the categories, the tiles ----
+
+  readonly category = signal<GarageCategory>("pilot");
+  readonly aisle = signal<Aisle>("all");
+  /** The second choice kept for each category (Peinture, Effets) */
+  private readonly parts = signal<Partial<Record<GarageCategory, GarageList>>>(
+    {}
+  );
+  /** The band: every category, or a merchant's own */
+  readonly tabs = computed<{ id: Aisle; icon: string; on: boolean }[]>(() => {
+    if (!this.trading()) {
+      return GARAGE_CATEGORIES.map(({ id, icon }) => ({
+        id,
+        icon,
+        on: id === this.category(),
+      }));
     }
-    return on === 1
-      ? this.i18n.t("garage.effectsOne")
-      : this.i18n.t("garage.effectsOn", { n: on });
-  });
-
-  readonly parts = computed<PartRow[]>(() => {
-    const line = (
-      row: PartRow["row"],
-      label: TextKey,
-      list: GaragePart[],
-      current: GaragePart
-    ): PartRow => {
-      const index = list.findIndex((part) => part.id === current.id);
-      return {
-        row,
-        label,
-        icon: current.icon,
-        name:
-          (this.english() ? PARTS_EN[current.id]?.name : null) ?? current.name,
-        position: `${index + 1}/${list.length}`,
-      };
-    };
+    const kinds = new Set(
+      this.stock.sold().map(({ kind }) => categoryOf(kind))
+    );
     return [
-      line("vehicle", "garage.vehicle", VEHICLES, this.state.vehicle()),
-      line("tyres", "garage.tyres", TYRES, this.state.tyres()),
-      line(
-        "gadget",
-        "garage.gadget",
-        this.state.gadgets(),
-        this.state.gadget()
-      ),
-    ];
+      { id: "all" as Aisle, icon: "layout-grid" },
+      ...GARAGE_CATEGORIES.filter(({ id }) => kinds.has(id)),
+    ].map(({ id, icon }) => ({ id, icon, on: id === this.aisle() }));
+  });
+  /** The lists of the category shown (two or more: the choice over the tiles) */
+  readonly lists = computed(() =>
+    this.trading()
+      ? []
+      : GARAGE_CATEGORIES.find(({ id }) => id === this.category())!.lists
+  );
+  readonly list = computed<GarageList>(
+    () => this.parts()[this.category()] ?? this.lists()[0] ?? "pilot"
+  );
+  readonly items = computed<readonly GarageItem[]>(() => {
+    if (!this.trading()) {
+      return this.stock.lists()[this.list()];
+    }
+    const aisle = this.aisle();
+    return this.stock
+      .sold()
+      .filter(({ kind }) => aisle === "all" || categoryOf(kind) === aisle);
+  });
+  /** The tile looked at: what the kart wears, as a list opens */
+  readonly picked = linkedSignal<string, string>({
+    source: () =>
+      this.trading() ? `sold ${this.aisle()}` : `own ${this.list()}`,
+    computation: () => untracked(() => this.firstOf(this.items())),
+  });
+  readonly item = computed<GarageItem>(() => {
+    const items = this.items();
+    return items.find(({ id }) => id === this.picked()) ?? items[0];
   });
 
+  /** What the kart wears; at a merchant's, the first thing within reach */
+  private firstOf(items: readonly GarageItem[]): string {
+    const first =
+      (this.trading()
+        ? (items.find(({ state }) => state === "buy") ??
+          items.find(({ state }) => state === "short"))
+        : items.find(({ worn }) => worn)) ?? items[0];
+    return first?.id ?? "";
+  }
+
+  // ---- the kart shown ----
+
+  readonly look = computed(
+    () => {
+      const { change, worn, secret } = this.item();
+      const tried = worn ? {} : change;
+      const look = this.state.lookWith(
+        this.runesTried() ? { ...tried, runes: true } : tried
+      );
+      // (a surprise's outline: nothing glows around it)
+      return secret ? { ...look, effects: DARK } : look;
+    },
+    // (the same kart: not built again)
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+  );
+  /** A surprise whose shape shows on the kart: a silhouette */
+  readonly shadow = computed(() => {
+    const { secret, kind } = this.item();
+    return secret && (kind === "vehicle" || kind === "pilot");
+  });
+  readonly pose = computed<ShowroomPose>(() => {
+    const { kind, front } = this.item();
+    return front ? "front" : POSES[kind];
+  });
+  readonly waiting = computed(() => this.showroom()?.waiting?.() ?? false);
+
+  // ---- the sheet ----
+
+  readonly eyebrow = computed(() => {
+    const { kind, worn, secret } = this.item();
+    const what =
+      kind === "color"
+        ? "garage3.kind.color"
+        : ["sticker", "flame", "neon", "trail"].includes(kind)
+          ? `garage3.list.${kind}`
+          : `garage3.cat.${kind}`;
+    const how = secret
+      ? "garage3.secret"
+      : worn
+        ? `garage3.on.${ON[kind]}`
+        : "garage3.try";
+    return `${this.i18n.t(what as TextKey)} · ${this.i18n.t(how as TextKey)}`;
+  });
+
+  /** The pilot looked at: their talent */
+  readonly talent = computed(() => {
+    const { kind, id, secret } = this.item();
+    if (kind !== "pilot" || secret) {
+      return null;
+    }
+    return (
+      (this.i18n.language() === "en" ? TALENTS_EN[id] : null) ??
+      TALENTS[id] ??
+      null
+    );
+  });
+
+  readonly notches = Array.from({ length: STAT_LIMIT }, (_, i) => i);
   /** Each stat: the driver's, the parts' change (gold, green gain, red loss) */
   readonly statLines = computed(() => {
-    const stats = this.driver().stats as unknown as Record<string, number>;
-    const deltas = this.state.deltas() as Record<string, number | undefined>;
+    const { kind, secret, change } = this.item();
+    if (secret || !WITH_STATS.has(kind)) {
+      return [];
+    }
+    const pilot =
+      this.drivers().find((d) => d.id === change.driver) ?? this.state.driver();
+    const stats = pilot.stats as unknown as Record<string, number>;
+    const part = (
+      list: readonly GaragePart[],
+      id: string | undefined,
+      now: GaragePart
+    ) => list.find((one) => one.id === id) ?? now;
+    const deltas = sumDeltas([
+      part(VEHICLES, change.vehicle, this.state.vehicle()),
+      part(TYRES, change.tyres, this.state.tyres()),
+      part(this.state.gadgets(), change.gadget, this.state.gadget()),
+    ]) as Record<string, number | undefined>;
     return STATS.map(({ key }) => {
       const base = Math.min(STAT_LIMIT, stats[key] ?? 0);
-      const delta = deltas[key] ?? 0;
-      const value = Math.max(1, Math.min(STAT_LIMIT, base + delta));
+      const value = Math.max(
+        1,
+        Math.min(STAT_LIMIT, base + (deltas[key] ?? 0))
+      );
+      const delta = value - base;
       return {
         key,
         label: `stat.${key}` as TextKey,
         value,
-        delta: value - base,
+        delta,
+        change: delta ? `${delta > 0 ? "+" : "−"}${Math.abs(delta)}` : "",
         cells: this.notches.map((i) => cellOf(i, base, value)),
       };
     });
   });
-
   /** Each stat that just went up or down (a pilot, a part, an accessory changed) */
-  readonly statTrend = linkedSignal<
+  readonly trends = linkedSignal<
     Record<string, number>,
     Record<string, StatTrend | undefined>
   >({
@@ -439,274 +338,177 @@ export class GarageBoardComponent {
       statTrends(previous?.source, now, previous?.value),
   });
 
-  selectDriver(driver: Driver) {
-    this.pickDriver(driver);
-    this.row.set("pilot");
-  }
+  // ---- the runic wheels: a switch over the wheels, on any of them ----
 
-  /** Pris, ou (à gagner) ce qu'il faut pour l'avoir */
-  private pickDriver(driver: Driver) {
-    const open = pilotOpen(driver.id);
-    this.lockedPick.set(open ? null : driver.id);
-    if (open) {
-      this.state.selectDriver(driver);
-    }
-  }
-
-  /** The next (1) or previous (-1) choice on a line */
-  step(row: GarageRow, direction: 1 | -1) {
-    this.row.set(row);
-    switch (row) {
-      case "pilot": {
-        const drivers = openPilots(this.drivers());
-        const index = drivers.findIndex((d) => d.id === this.driver().id);
-        this.lockedPick.set(null);
-        this.state.selectDriver(
-          drivers[(index + direction + drivers.length) % drivers.length]
-        );
-        break;
-      }
-      case "vehicle":
-        this.stepPart(VEHICLES, this.state.vehicle(), direction, (id) =>
-          this.state.setLoadout({ vehicle: id })
-        );
-        break;
-      case "tyres":
-        this.stepPart(TYRES, this.state.tyres(), direction, (id) =>
-          this.state.setLoadout({ tyres: id })
-        );
-        break;
-      case "gadget":
-        this.stepPart(
-          this.state.gadgets(),
-          this.state.gadget(),
-          direction,
-          (id) => this.state.setLoadout({ gadget: id })
-        );
-        break;
-      case "custom":
-        this.openEffects();
-        break;
-      case "shop":
-        this.openShop();
-        break;
-    }
-  }
-
-  /** The pilot chosen: on to the vehicle (its first line) */
-  toVehicle() {
-    this.row.set("vehicle");
-    this.sub.set("vehicle");
-  }
-
-  /** Back to the pilot (Escape on the vehicle) */
-  toPilot() {
-    this.row.set("pilot");
-    this.sub.set("pilot");
-  }
-
-  openEffects() {
-    this.row.set("custom");
-    this.fxIndex.set(0);
-    this.effectsOpen.set(true);
-  }
-
-  openShop() {
-    this.row.set("shop");
-    this.sub.set("vehicle");
-    this.shop.open.set(true);
-  }
-
-  /** The pilots' grid's columns (as laid out: 5 on a wide screen) */
-  private gridColumns() {
-    const grid = this.host.nativeElement.querySelector(".grid");
-    const template = grid ? getComputedStyle(grid).gridTemplateColumns : "";
-    // (laid out: one width a column; not yet: « repeat(5, 1fr) »)
-    const repeat = /repeat\((\d+)/.exec(template);
-    const columns = repeat
-      ? Number(repeat[1])
-      : template.split(" ").filter(Boolean).length;
-    return Math.max(1, columns || 5);
-  }
-
-  /** ↑ ↓ in the pilots' grid: a row up or down (Enter: on to the vehicle) */
-  private pilotRow(direction: 1 | -1) {
-    const drivers = this.drivers();
-    const index = drivers.findIndex((d) => d.id === this.driver().id);
-    const columns = this.gridColumns();
-    // (la dernière ligne, moins longue : sa dernière case)
-    const below =
-      Math.floor(index / columns) < Math.floor((drivers.length - 1) / columns);
-    const next =
-      direction > 0 && below
-        ? Math.min(index + columns, drivers.length - 1)
-        : index + direction * columns;
-    if (next >= 0 && next < drivers.length) {
-      this.pickDriver(drivers[next]);
-    }
-  }
-
-  /** The effects' window's keys: ↑ ↓ a line, ← → its colour, Enter on / off */
-  private effectsKey(event: KeyboardEvent): boolean {
-    // (les effets, l'autocollant, la livrée légendaire, les roues runiques, « Terminé »)
-    const last = EFFECTS.length + 3;
-    const index = this.fxIndex();
-    const fx = EFFECTS[index];
-    switch (event.key) {
-      case "ArrowUp":
-        this.fxIndex.set(Math.max(0, index - 1));
-        return true;
-      case "ArrowDown":
-        this.fxIndex.set(Math.min(last, index + 1));
-        return true;
-      case "ArrowLeft":
-      case "ArrowRight": {
-        const step = event.key === "ArrowLeft" ? -1 : 1;
-        if (index === EFFECTS.length) {
-          const list = this.stickers();
-          const now = list.findIndex((s) => s.id === this.sticker());
-          this.stick(list[(now + step + list.length) % list.length].id);
-          return true;
-        }
-        if (index === EFFECTS.length + 1) {
-          this.toggleLegend();
-          return true;
-        }
-        if (index === EFFECTS.length + 2) {
-          this.toggleRunes();
-          return true;
-        }
-        if (!fx) {
-          return true;
-        }
-        const colors = this.colors();
-        const at = colors.indexOf(this.state.effects()[fx.id].color);
-        this.colorEffect(
-          fx.id,
-          colors[(at + step + colors.length) % colors.length]
-        );
-        return true;
-      }
-      case "Enter":
-      case " ":
-        if (fx) {
-          this.toggleEffect(fx.id);
-        } else
-          switch (index) {
-            case EFFECTS.length + 1: {
-              this.toggleLegend();
-
-              break;
-            }
-            case EFFECTS.length + 2: {
-              this.toggleRunes();
-
-              break;
-            }
-            case last: {
-              this.effectsOpen.set(false);
-
-              break;
-            }
-            // No default
-          }
-        return true;
-      case "Escape":
-        this.effectsOpen.set(false);
-        return true;
-    }
-    return false;
-  }
-
-  toggleEffect(id: EffectId) {
-    this.state.setEffect(id, { on: !this.state.effects()[id].on });
-  }
-
-  /** Un autocollant posé (null : l'emblème du pilote) */
-  stick(id: string | null) {
-    this.state.setLoadout({ sticker: id ?? undefined });
-  }
-
-  toggleLegend() {
-    if (this.legendWon()) {
-      this.state.setLoadout({ legend: !this.legend() || undefined });
-      // (sa peinture reste choisie dessous : elle revient avec les couleurs du pilote)
-    }
-  }
+  readonly runesWon = inject(SanctuaryService).done;
+  readonly runes = computed(
+    () => this.runesWon() && !!this.state.loadout().runes
+  );
+  /** Not won yet: tried on while the wheels are looked at */
+  private readonly runesAsked = linkedSignal<string, boolean>({
+    source: () => `${this.trading()} ${this.list()}`,
+    computation: () => false,
+  });
+  readonly runesTried = computed(() => this.runesAsked() && !this.runesWon());
 
   toggleRunes() {
     if (this.runesWon()) {
       this.state.setLoadout({ runes: !this.runes() || undefined });
+    } else {
+      this.runesAsked.update((on) => !on);
     }
   }
 
-  colorEffect(id: EffectId, color: string) {
-    this.state.setEffect(id, { on: true, color });
+  // ---- at a merchant's ----
+
+  readonly coins = computed(() => this.stock.number(this.shop.coins()));
+  /** The button: to buy, to put on, or what is missing */
+  readonly deal = computed(() => {
+    const { state, worn, missing, price } = this.item();
+    const n = this.stock.number(state === "short" ? missing : price);
+    return {
+      can: state === "buy" || (state === "owned" && !worn),
+      icon: state === "owned" ? "check" : "coins",
+      text: this.i18n.t(
+        state === "owned"
+          ? worn
+            ? "garage3.equipped"
+            : "garage3.equip"
+          : state === "short"
+            ? "garage3.missing"
+            : "garage3.buy",
+        { n }
+      ),
+      short:
+        state === "buy" ? this.i18n.t("garage3.buyShort", { n }) : undefined,
+    };
+  });
+
+  press() {
+    const { id, state, worn } = this.item();
+    const done =
+      state === "buy"
+        ? this.stock.buy(id)
+        : state === "owned" && !worn && !!this.wear(this.item());
+    this.sfx.play(done ? "confirm" : "back");
   }
 
-  /** A random pilot and random parts */
-  random() {
-    const pick = <T>(list: T[]) =>
-      list[Math.floor(Math.random() * list.length)];
-    const locked = (part: GaragePart) => this.state.isLocked(part);
-    this.state.selectDriver(pick(openPilots(this.drivers())));
-    this.state.setLoadout({
-      vehicle: pick(usable(VEHICLES, locked)).id,
-      tyres: pick(usable(TYRES, locked)).id,
-      gadget: pick(usable(this.state.gadgets(), locked)).id,
+  private wear(item: GarageItem): boolean {
+    this.stock.take(item);
+    return true;
+  }
+
+  // ---- choosing ----
+
+  constructor() {
+    this.stock.refresh();
+    // (the pause resumed at a merchant's: closed for the next time)
+    inject(DestroyRef).onDestroy(() => this.shop.open.set(false));
+    // (a long list: the tile looked at, the category shown stay visible)
+    const host = this.host.nativeElement;
+    afterRenderEffect(() => {
+      this.item();
+      this.tabs();
+      for (const one of host.querySelectorAll(".tile.on, .cat.on")) {
+        one.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      }
     });
   }
 
+  /** A tile: on the kart if it is ours, else tried on (at a merchant's: always tried) */
+  pick(item: GarageItem) {
+    this.picked.set(item.id);
+    if (!this.trading() && !item.worn) {
+      this.stock.take(item);
+    }
+  }
+
+  select(id: Aisle) {
+    if (this.trading()) {
+      this.aisle.set(id);
+    } else if (id !== "all") {
+      this.category.set(id);
+    }
+  }
+
+  selectList(id: GarageList) {
+    this.parts.update((parts) => ({ ...parts, [this.category()]: id }));
+  }
+
+  /** A random pilot and random parts, among what is ours */
+  random() {
+    const lists = this.stock.lists();
+    for (const id of ["pilot", "vehicle", "tyres", "gadget"] as const) {
+      const ours = lists[id].filter(({ state }) => state === "owned");
+      this.stock.take(ours[Math.floor(Math.random() * ours.length)]);
+    }
+    this.picked.set(this.firstOf(this.items()));
+  }
+
+  // ---- the keys ----
+
+  /** The keys that do something now, for the line under the board */
+  readonly hints = computed<GarageHint[]>(() => {
+    const t = (key: string) => this.i18n.t(`garage3.hint.${key}` as TextKey);
+    const cross: PadGlyph[] = ["cross"];
+    const hints: GarageHint[] = [
+      { key: "← →", pad: cross, label: t("pick") },
+      { key: "↑ ↓", pad: cross, label: t("category") },
+    ];
+    if (this.trading()) {
+      const { can, text } = this.deal();
+      return [
+        ...hints,
+        ...(can ? [{ key: "↵", pad: ["A"] as PadGlyph[], label: text }] : []),
+        { key: "Échap", pad: ["B"], label: t("back") },
+      ];
+    }
+    const list = this.lists();
+    const next = list[(list.indexOf(this.list()) + 1) % list.length];
+    return [
+      ...hints,
+      ...(list.length > 1
+        ? [
+            {
+              key: "F",
+              pad: ["X"] as PadGlyph[],
+              label: this.i18n.t(`garage3.list.${next}` as TextKey),
+            },
+          ]
+        : []),
+      ...(this.category() === "tyres"
+        ? [
+            {
+              key: "F",
+              pad: ["X"] as PadGlyph[],
+              label: this.i18n.t("garage3.runes"),
+            },
+          ]
+        : []),
+      { key: "Q E", pad: [], label: t("turn") },
+      { key: "C", pad: ["Y"], label: t("random") },
+    ];
+  });
+
   /** The keyboard (and a pad, through its keys): true when the key was used */
   onKey(event: KeyboardEvent): boolean {
-    if (this.effectsOpen()) {
-      return this.effectsKey(event);
-    }
-    if (this.shop.open()) {
-      return this.shopView()?.onKey(event) ?? true;
-    }
-    const index = GARAGE_ROWS.indexOf(this.row());
     switch (event.key) {
-      case "ArrowUp":
-        if (this.row() === "pilot") {
-          this.pilotRow(-1);
-        } else {
-          // (the vehicle's first line the top: Escape goes back to the pilot)
-          this.row.set(GARAGE_ROWS[Math.max(1, index - 1)]);
-        }
-        return true;
-      case "ArrowDown":
-        if (this.row() === "pilot") {
-          this.pilotRow(1);
-        } else {
-          this.row.set(
-            GARAGE_ROWS[Math.min(GARAGE_ROWS.length - 1, index + 1)]
-          );
-        }
-        return true;
       case "ArrowLeft":
-        this.step(this.row(), -1);
-        return true;
       case "ArrowRight":
-        this.step(this.row(), 1);
+        this.stepItem(event.key === "ArrowLeft" ? -1 : 1);
         return true;
+      case "ArrowUp":
+      case "ArrowDown":
+        this.stepCategory(event.key === "ArrowUp" ? -1 : 1);
+        return true;
+      case "Tab":
+        // (the host's, but at a merchant's)
+        if (this.trading()) {
+          this.stepCategory(event.shiftKey ? -1 : 1);
+        }
+        return this.trading();
       case "Enter":
-        if (this.row() === "pilot") {
-          this.toVehicle();
-        } else if (this.row() === "custom") {
-          this.openEffects();
-        } else if (this.row() === "shop") {
-          this.openShop();
-        } else {
-          this.confirmed.emit();
-        }
-        return true;
-      case "Escape":
-        if (this.row() === "pilot") {
-          // (the host's: the pause resumes)
-          return false;
-        }
-        this.toPilot();
+        this.enter(event);
         return true;
       case "q":
       case "Q":
@@ -716,31 +518,53 @@ export class GarageBoardComponent {
       case "E":
         this.showroom()?.turn(1);
         return true;
+      case "f":
+      case "F":
+        this.second();
+        return true;
       case "c":
       case "C":
-      case "r":
-      case "R":
-        this.random();
+        if (!this.trading()) {
+          this.random();
+        }
         return true;
     }
     return false;
   }
 
-  private stepPart(
-    list: GaragePart[],
-    current: GaragePart,
-    direction: 1 | -1,
-    set: (id: string) => void
-  ) {
-    const choices = usable(list, (part) => this.state.isLocked(part));
-    if (choices.length === 0) {
+  /** Enter: buys at a merchant's (not while held), else the garage is done */
+  private enter(event: KeyboardEvent) {
+    if (event.repeat) {
       return;
     }
-    const index = choices.findIndex((part) => part.id === current.id);
-    const next =
-      choices[
-        (Math.max(0, index) + direction + choices.length) % choices.length
-      ];
-    set(next.id);
+    if (this.trading()) {
+      this.press();
+    } else if (this.item().state === "owned") {
+      this.confirmed.emit();
+    } else {
+      this.sfx.play("back");
+    }
+  }
+
+  private stepItem(step: 1 | -1) {
+    const items = this.items();
+    const at = items.indexOf(this.item());
+    this.pick(items[(at + step + items.length) % items.length]);
+  }
+
+  private stepCategory(step: 1 | -1) {
+    const tabs = this.tabs();
+    const at = tabs.findIndex(({ on }) => on);
+    this.select(tabs[(at + step + tabs.length) % tabs.length].id);
+  }
+
+  /** The second choice: the category's next list, or the runic wheels */
+  private second() {
+    const lists = this.lists();
+    if (lists.length > 1) {
+      this.selectList(lists[(lists.indexOf(this.list()) + 1) % lists.length]);
+    } else if (this.list() === "tyres" && !this.trading()) {
+      this.toggleRunes();
+    }
   }
 }

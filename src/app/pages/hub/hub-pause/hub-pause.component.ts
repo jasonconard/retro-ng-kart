@@ -15,6 +15,7 @@ import {
 } from "@angular/core";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { MultiService } from "../../../engine/multi/multi.service";
+import { VehicleShopService } from "../../../menu/vehicle-shop.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import {
   KeyCapComponent,
@@ -173,6 +174,8 @@ const PROGRESSION_HINTS: Record<
     role: "dialog",
     "aria-modal": "true",
     "[attr.aria-label]": "i18n.t('pause.title')",
+    "[class.garage]": "tab() === 'garage'",
+    "[class.trading]": "trading()",
   },
 })
 export class HubPauseComponent implements OnDestroy {
@@ -198,6 +201,12 @@ export class HubPauseComponent implements OnDestroy {
   readonly quit = output<void>();
   /** Vers son île de l'archipel */
   readonly archipel = output<void>();
+
+  private readonly shop = inject(VehicleShopService);
+  /** At a merchant's: the garage alone, under a header of its own (no bar, no tabs) */
+  readonly trading = computed(
+    () => this.tab() === "garage" && this.shop.open()
+  );
 
   readonly tabs = PAUSE_TABS;
   /** The Carte tab's column folded away: the map takes the whole width */
@@ -246,27 +255,10 @@ export class HubPauseComponent implements OnDestroy {
       list.map((hint) => ({ ...hint, label: this.i18n.t(hint.label) }));
     const garage = this.tab() === "garage" ? this.garage() : undefined;
     if (garage) {
-      if (garage.windowOpen()) {
-        return garage.hints();
-      }
-      // (the pilot: Escape resumes; the vehicle: Escape back to the pilot, Enter resumes)
-      return garage.row() === "pilot"
-        ? [...garage.hints(), ...shown([TABS_HINT, RESUME])]
-        : [
-            ...garage.hints(),
-            ...shown([
-              ...(garage.rowOpens()
-                ? []
-                : [
-                    {
-                      key: "↵",
-                      pad: ["A"],
-                      label: "pause.hint.resume",
-                    } as PauseHint,
-                  ]),
-              TABS_HINT,
-            ]),
-          ];
+      // (at a merchant's: the board's alone, no tabs)
+      return garage.windowOpen()
+        ? garage.hints()
+        : [...garage.hints(), ...shown([TABS_HINT, RESUME])];
     }
     const view =
       this.tab() === "progression" ? this.progressionView()?.view() : undefined;
@@ -385,7 +377,7 @@ export class HubPauseComponent implements OnDestroy {
   onKey(event: KeyboardEvent) {
     if (event.key === "Tab") {
       event.preventDefault();
-      // (the garage's effects open: they stay, the tab with them; its shop: its aisles)
+      // (at a merchant's: their categories, no other tab)
       const garage = this.tab() === "garage" ? this.garage() : undefined;
       if (garage?.windowOpen()) {
         garage.onKey(event);
