@@ -724,7 +724,8 @@ MARGIN, PAST, EASE_LINE = 6.0, 10.0, 1.5
 #: Les points de passage (px depuis le départ) ; les rangées de boîtes
 MARKS = (520, 1000, 1470, 1950, 2480, 2950, 3560, 4060, 4480)
 ROWS, BOXES, SPACING = (360, 1180, 2060, 3010, 4150), 4, 12.0
-GRID_FIRST, GRID_STEP, GRID_ASIDE = 14.0, 13.0, 13.0
+#: starting-grid.ts : GRID_ROW_SPACING, GRID_COLUMN_OFFSET, GRID_HALF_WIDTH
+GRID_FIRST, GRID_ROW, GRID_COLUMN, GRID_HALF = 14.0, 20.0, 10.0, 22.0
 DOME = [(3440, 10725), (3700, 10700), (3860, 10640), (3995, 10540), (3995, 10360),
         (3900, 10230), (3500, 10200), (3080, 10140), (2780, 10150), (2540, 10260),
         (2400, 10500), (2380, 11640), (2560, 11890), (2780, 11960), (3320, 11910),
@@ -818,22 +819,23 @@ def race(info, start):
             p = middle[i] + side * (b - (BOXES - 1) / 2) * SPACING * 1.3
             boxes.append([round(float(p[0]), 1), round(float(p[1]), 1)])
             box_levels.append(round(float(z[i]), 1))
+    # (la grille du jeu, starting-grid.ts gridPlaces : droite, depuis la pole)
+    pole = np.round(np.array(START) - w0 * GRID_FIRST, 1)
+    turn = round(math.degrees(math.atan2(w0[0], w0[1])) % 360, 1)
+    ahead = np.array([math.sin(math.radians(turn)), math.cos(math.radians(turn))])
+    across = np.array([-ahead[1], ahead[0]])
     grid = []
     for k in range(8):
-        back = (total - GRID_FIRST - GRID_STEP * k)
-        p = np.array([np.interp((begin + back) % total, ring_s, ring[:, c]) for c in (0, 1)])
-        q = np.array([np.interp((begin + back + 4) % total, ring_s, ring[:, c]) for c in (0, 1)])
-        w = (q - p) / np.hypot(*(q - p))
-        g = p + np.array([-w[1], w[0]]) * GRID_ASIDE * (1 if k % 2 else -1)
+        back = k // 2 * GRID_ROW + k % 2 * GRID_COLUMN
+        g = pole - ahead * back + across * GRID_HALF * (1 if k % 2 else -1)
         grid.append([round(float(g[0]), 1), round(float(g[1]), 1)])
-    pole = np.array(START) - w0 * GRID_FIRST
     outline = [list(p) for p in DOME]
     xs, ys = [p[0] for p in outline], [p[1] for p in outline]
     print("course : %.0f px, écart à l'axe %.0f px au plus" % (arc[-1], np.abs(off).max()))
     return {
         "id": ID, "name": NAME,
         "start": {"x": round(float(pole[0]), 1), "y": round(float(pole[1]), 1),
-                  "direction": round(math.degrees(math.atan2(w0[0], w0[1])) % 360, 1)},
+                  "direction": turn},
         "grid": grid, "checkpoints": gates, "gates": gates, "levels": levels,
         "line": [round(float(v), 1) for v in line.ravel()],
         "clearance": [round(float(v), 1) for v in room],
@@ -900,6 +902,12 @@ def check(out=OUT):
     races = json.load(open(os.path.join(out, "races.json")))["circuits"]
     if not any(c["id"] == ID for c in races):
         faults.append("riviera : pas de course dans races.json")
+    for c in races:
+        for x, y in c["grid"] if c["id"] == ID else ():
+            line = np.asarray(deck[0]["line"], float)
+            d = float(np.hypot(line[:, 0] - x, line[:, 1] - y).min())
+            if d > HALF - 8:
+                faults.append("riviera : une place de la grille à %d px de l'axe" % d)
     # (la piste tout entière, ses parapets compris, dans le dôme)
     for c in races:
         if c["id"] == ID:
