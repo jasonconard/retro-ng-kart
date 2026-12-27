@@ -602,6 +602,7 @@ import { CanyonView } from "./canyon/canyon-view";
 import { fairNpcs } from "./fair/fair-folk";
 import { FAIR_GRASSLESS, FAIR_PRIZES, fairStrips } from "./fair/fair-layout";
 import { type FairNews, HubFair } from "./fair/hub-fair";
+import { HubRiviera } from "./riviera/hub-riviera";
 import {
   IXCALUNE_GRASSLESS,
   inIxcalune,
@@ -1908,6 +1909,7 @@ export class HubService implements HubDebugHost {
                   this.oldTree,
                   this.sanctuary,
                   this.fair,
+                  this.riviera,
                 ]) {
                   const top = place.at(x, y, level);
                   if (!Number.isNaN(top)) {
@@ -2180,6 +2182,7 @@ export class HubService implements HubDebugHost {
         this.oldTree.blocks(racer, x, y) ||
         this.sanctuary.blocks(racer, x, y) ||
         this.fair.blocks(racer, x, y) ||
+        this.riviera.blocks(racer, x, y) ||
         this.toriis.blocks(racer, x, y) ||
         this.relay.blocks(racer, x, y) ||
         this.treasures.blocks(racer, x, y) ||
@@ -3255,6 +3258,7 @@ export class HubService implements HubDebugHost {
     this.oldTree.hide();
     this.sanctuary.hide();
     this.fair.hide();
+    this.riviera.hide();
     this.toriis.hide();
     this.relay.hide();
     this.treasures.hide();
@@ -3759,6 +3763,12 @@ export class HubService implements HubDebugHost {
       this.oldTree.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.sanctuary.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.fair.show(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.riviera.show(
+        scene,
+        farScene,
+        far * LANDMARK_NEAR_REACH,
+        island.info.decks
+      );
       this.toriis.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.relay.show(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.treasures.show(scene, farScene, far * LANDMARK_NEAR_REACH);
@@ -5298,6 +5308,9 @@ export class HubService implements HubDebugHost {
       player.heading = (player.heading + push.turn + 360) % 360;
     }
   }
+
+  /** Le Grand Prix Riviera (riviera/) : son quai, son port, son palace, sa galerie */
+  readonly riviera = new HubRiviera();
 
   /** La Foire aux Mille Ampoules (fair/) : sa roue, son manège, ses quilles */
   readonly fair = new HubFair({
@@ -7604,6 +7617,9 @@ export class HubService implements HubDebugHost {
           this.oldTree.zoneName(this.i18n.language() === "en") ??
           this.sanctuary.zoneName(this.i18n.language() === "en") ??
           (this.fair.inside ? this.i18n.t("hud.place.fair") : null) ??
+          (this.riviera.inside(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.riviera")
+            : null) ??
           (this.toriis.inside ? this.i18n.t("hud.place.toriis") : null) ??
           (this.relay.inside ? this.i18n.t("hud.place.relay") : null) ??
           (this.treasures.inside ? this.i18n.t("hud.place.museum") : null) ??
@@ -8309,6 +8325,12 @@ export class HubService implements HubDebugHost {
         alpha,
         this.camera.position.x,
         -this.camera.position.y
+      );
+      this.riviera.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
       );
       this.toriis.render(
         Math.min(0.1, delta / 1000),
@@ -14100,6 +14122,7 @@ export class HubService implements HubDebugHost {
         arbre: HubOldTree.spots(),
         sanctuaire: HubSanctuary.spots(),
         foire: HubFair.spots(),
+        riviera: HubRiviera.spots(),
         toriis: HubToriis.spots(),
         relais: HubRelay.spots(),
         barrage: DAM_SPOTS,
