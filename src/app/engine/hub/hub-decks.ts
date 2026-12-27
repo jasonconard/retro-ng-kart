@@ -217,6 +217,33 @@ const STONE = {
   iron: rgb("#3a3836"),
   lamp: glowing("#ffc978"),
 };
+type StoneLook = typeof STONE & {
+  /** La hauteur de son parapet (px) */
+  height?: number;
+  /** Au ras du sol, son parapet est un muret de course, une couleur sur deux */
+  barrier?: Rgb[];
+};
+/** Le Grand Prix Riviera : l'asphalte entre des balustrades de pierre claire */
+const RIVIERA_STONE: StoneLook = {
+  ...STONE,
+  slabs: [rgb("#50555f"), rgb("#535862")],
+  parapet: rgb("#f3e8d0"),
+  side: rgb("#e6d5b4"),
+  under: rgb("#a8967a"),
+  shaft: rgb("#dcc9a6"),
+  brass: rgb("#d08a5a"),
+  keystone: rgb("#f7efdc"),
+  iron: rgb("#2f4a52"),
+  lamp: glowing("#ffe2a8"),
+  height: 6,
+  barrier: [rgb("#d8453a"), rgb("#f4f0e6")],
+};
+/** Ses vibreurs rouges et blancs, sa ligne pointillée */
+const RIVIERA_ROAD: BuiltLook = {
+  ...IRON,
+  edge: [rgb("#d8453a"), rgb("#f4f0e6")],
+  middle: rgb("#e8e6dc"),
+};
 /** px: a stone deck's soffit this far over the ground where a kart drives under it */
 const UNDER_CLEAR = 20;
 /** px: the slabs' edge lifted this much at most over a ground a hair above them */
@@ -571,7 +598,8 @@ const FINISH = {
 
 /** Une piste construite : sa bande de bord, sa ligne pointillée, sur sa chaussée */
 function builtLines(deck: IslandDeck, b: DeckBuilder, look: BuiltLook) {
-  const wide = deck.half + deck.rim;
+  // (entre des parapets de pierre : jusqu'à leur pied)
+  const wide = deck.half + (deck.style === "stone" ? 0 : deck.rim);
   const { edge, middle, dash, lift } = BUILT_LINES;
   const strip = (k: number, from: number, to: number, color: Rgb) =>
     b.quad(
@@ -887,7 +915,8 @@ export function lanternPoints(segments: number): number[] {
  * keystone at each arch's crown, a collar and a medallion at each pier, amber
  * lanterns on the parapets (glowing: lit at night).
  */
-function stone(deck: IslandDeck, b: DeckBuilder) {
+function stone(deck: IslandDeck, b: DeckBuilder, look: StoneLook = STONE) {
+  const parapet = look.height ?? PARAPET;
   const wide = deck.half + deck.rim;
   const thick = THICK.stone;
   const segments = deck.line.length - 1;
@@ -950,20 +979,28 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
     const over = ground + 0.4 - b.at(k, side * wide, 0)[2];
     return over > 0 && over <= SLAB_LIFT ? over : 0;
   };
+  /** Au ras du sol de ce côté : personne ne passe dessous */
+  const low = (k: number, side: number): boolean => {
+    const ground = deck.ground?.[k]?.[side > 0 ? 0 : 1];
+    return (
+      ground !== undefined &&
+      b.at(k, side * wide, 0)[2] - ground < PLATFORM_HEADROOM
+    );
+  };
   for (let k = 0; k < segments; k++) {
     b.quad(
       b.at(k, wide, lift(k, 1)),
       b.at(k + 1, wide, lift(k + 1, 1)),
       b.at(k + 1, -wide, lift(k + 1, -1)),
       b.at(k, -wide, lift(k, -1)),
-      STONE.slabs[(k >> 1) % 2]
+      look.slabs[(k >> 1) % 2]
     );
     b.quad(
       b.at(k, wide, -drop(k, 1)),
       b.at(k + 1, wide, -drop(k + 1, 1)),
       b.at(k + 1, -wide, -drop(k + 1, -1)),
       b.at(k, -wide, -drop(k, -1)),
-      STONE.under
+      look.under
     );
     for (const side of [1, -1]) {
       b.quad(
@@ -971,7 +1008,7 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
         b.at(k + 1, side * wide, 0),
         b.at(k + 1, side * wide, -drop(k + 1, side)),
         b.at(k, side * wide, -drop(k, side)),
-        STONE.side
+        look.side
       );
       // (the string course: a band of brass along the side, under the parapet)
       const proud = side * (wide + 0.4);
@@ -980,7 +1017,7 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
         b.at(k + 1, proud, -1),
         b.at(k + 1, proud, -2.6),
         b.at(k, proud, -2.6),
-        STONE.brass
+        look.brass
       );
       if ((rails[k] & (side > 0 ? 1 : 2)) === 0) {
         continue;
@@ -990,23 +1027,25 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
       b.quad(
         b.at(k, inner, 0),
         b.at(k + 1, inner, 0),
-        b.at(k + 1, inner, PARAPET),
-        b.at(k, inner, PARAPET),
-        STONE.parapet
+        b.at(k + 1, inner, parapet),
+        b.at(k, inner, parapet),
+        look.barrier && low(k, side)
+          ? look.barrier[(k >> 1) % look.barrier.length]
+          : look.parapet
       );
       b.quad(
-        b.at(k, inner, PARAPET),
-        b.at(k + 1, inner, PARAPET),
-        b.at(k + 1, outer, PARAPET),
-        b.at(k, outer, PARAPET),
-        STONE.slabs[0]
+        b.at(k, inner, parapet),
+        b.at(k + 1, inner, parapet),
+        b.at(k + 1, outer, parapet),
+        b.at(k, outer, parapet),
+        look.barrier ? look.keystone : look.slabs[0]
       );
       b.quad(
         b.at(k, outer, 0),
         b.at(k + 1, outer, 0),
-        b.at(k + 1, outer, PARAPET),
-        b.at(k, outer, PARAPET),
-        STONE.side
+        b.at(k + 1, outer, parapet),
+        b.at(k, outer, parapet),
+        look.side
       );
     }
   }
@@ -1018,7 +1057,7 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
       b.at(k, -wide, 0),
       b.at(k, -wide, -drop(k, -1)),
       b.at(k, wide, -drop(k, 1)),
-      STONE.side
+      look.side
     );
     const sides = rails[Math.min(k, segments - 1)];
     for (const side of [1, -1]) {
@@ -1028,9 +1067,9 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
       b.quad(
         b.at(k, side * deck.half, 0),
         b.at(k, side * wide, 0),
-        b.at(k, side * wide, PARAPET),
-        b.at(k, side * deck.half, PARAPET),
-        STONE.side
+        b.at(k, side * wide, parapet),
+        b.at(k, side * deck.half, parapet),
+        look.side
       );
     }
   }
@@ -1053,7 +1092,7 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
         b.at(k, proud, -Math.min(drop(k, side), thick + 2) - 1),
         7,
         1.8,
-        STONE.keystone,
+        look.keystone,
         way(k)
       );
     }
@@ -1070,7 +1109,7 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
     const length =
       Math.hypot(pier[6] - pier[3], pier[7] - pier[4]) + 2 * DECK_PIER.beyond;
     const top = pier[2] - thick - 1;
-    b.beam(mid, [mid[0], mid[1], top], SHAFT, length, STONE.shaft, along);
+    b.beam(mid, [mid[0], mid[1], top], SHAFT, length, look.shaft, along);
     // (a collar of brass under the deck; a medallion on each side over the pier)
     if (top - mid[2] > 14) {
       b.beam(
@@ -1078,7 +1117,7 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
         [mid[0], mid[1], top - 2.5],
         SHAFT + 1.6,
         length + 1.6,
-        STONE.brass,
+        look.brass,
         along
       );
     }
@@ -1093,9 +1132,9 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
           at[2],
         ];
       });
-      b.quad(ring[0], ring[1], ring[2], ring[3], STONE.brass);
-      b.quad(ring[0], ring[3], ring[4], ring[7], STONE.brass);
-      b.quad(ring[4], ring[5], ring[6], ring[7], STONE.brass);
+      b.quad(ring[0], ring[1], ring[2], ring[3], look.brass);
+      b.quad(ring[0], ring[3], ring[4], ring[7], look.brass);
+      b.quad(ring[4], ring[5], ring[6], ring[7], look.brass);
     }
   }
   // The lanterns on the parapets: an iron post, an amber glass (glowing), a cap
@@ -1107,28 +1146,28 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
       const off = side * (deck.half + deck.rim / 2);
       const w = way(k);
       b.beam(
-        b.at(k, off, PARAPET),
-        b.at(k, off, PARAPET + LANTERN.post),
+        b.at(k, off, parapet),
+        b.at(k, off, parapet + LANTERN.post),
         1.3,
         1.3,
-        STONE.iron,
+        look.iron,
         w
       );
       b.beam(
-        b.at(k, off, PARAPET + LANTERN.post),
-        b.at(k, off, PARAPET + LANTERN.post + LANTERN.glass),
+        b.at(k, off, parapet + LANTERN.post),
+        b.at(k, off, parapet + LANTERN.post + LANTERN.glass),
         3.2,
         3.2,
-        STONE.lamp,
+        look.lamp,
         w
       );
-      const lid = PARAPET + LANTERN.post + LANTERN.glass;
+      const lid = parapet + LANTERN.post + LANTERN.glass;
       b.beam(
         b.at(k, off, lid),
         b.at(k, off, lid + 1.4),
         4.4,
         4.4,
-        STONE.brass,
+        look.brass,
         w
       );
       // (the cap's top: seen from the kart's camera, over it)
@@ -1141,7 +1180,7 @@ function stone(deck: IslandDeck, b: DeckBuilder) {
         corner(1, -1),
         corner(1, 1),
         corner(-1, 1),
-        STONE.brass
+        look.brass
       );
     }
   }
@@ -1653,7 +1692,15 @@ export function deckMesh(
   const builder = new DeckBuilder(deck);
   switch (deck.style) {
     case "stone": {
-      stone(deck, builder);
+      if (deck.id.startsWith("riviera-")) {
+        stone(deck, builder, RIVIERA_STONE);
+        builtLines(deck, builder, RIVIERA_ROAD);
+        if (deck.finish !== undefined) {
+          finishLine(deck, builder, deck.finish);
+        }
+      } else {
+        stone(deck, builder);
+      }
 
       break;
     }

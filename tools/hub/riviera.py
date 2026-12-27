@@ -1,0 +1,634 @@
+"""
+Le Grand Prix Riviera (id `riviera`), quatrième course de la Coupe Prestige : un quai et un
+éperon rocheux gagnés sur la baie au nord de Retro City, la montée en ville, l'épingle du
+palace, la corniche en viaduc, la galerie de l'éperon, le grand saut au-dessus de l'entrée
+du port, la chicane du môle, l'épingle du port (docs/nuit/circuit-riviera/).
+
+Contrairement aux autres circuits, il se pose SUR L'ÎLE EXPORTÉE, zone par zone : le
+générateur et l'île publiée ont divergé, un export complet changerait toute la ville. Il lit
+l'île de base (`--base`, celle de `main` par défaut, tirée de git) et n'écrit que sa zone :
+relief, drapeaux, biomes et rivage des régions touchées, décors, rues (streets.json),
+circulation (traffic.json), island.json (site, tablier), races.json, features.json,
+shore.png. Toujours reparti de la base : le relancer ne cumule rien.
+
+La piste est UN tablier (decks.py : `riviera-circuit`), de la réception du saut à son
+tremplin ; le reste (dalle du quai, palace, tribunes, port, galerie) est construit par le
+jeu : src/app/engine/hub/riviera/.
+
+    .venv/bin/python tools/hub/riviera.py            # pose le circuit
+    .venv/bin/python tools/hub/riviera.py --check    # le contrôle seul
+    (puis far_terrain.py, horizon.py, painted_map.py)
+"""
+
+import io
+import json
+import math
+import os
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+import numpy as np
+from scipy import ndimage
+from scipy.interpolate import splev, splprep
+from scipy.spatial import cKDTree
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+ROOT = os.path.abspath(os.path.join(HERE, "../.."))
+OUT = os.path.join(ROOT, "src/assets/hub/island1")
+#: L'île de base : le dernier commit de main sans le circuit
+BASE = "3174c2f4"
+
+ID, NAME, DECK = "riviera", "Grand Prix Riviera", "riviera-circuit"
+#: Son aléatoire : SEED de l'île (1987) + 41000
+SEED = 1987 + 41000
+CELL = 16
+HALF, RIM = 40.0, 8.0
+SITE = (3240, 11300)
+START = (3185.0, 11300.0)
+QUAY_Z = 7.0
+#: La piste au-dessus du sol qu'on lui prépare
+LIFT = 1.5
+
+#: L'axe : x, y, hauteur, depuis la ligne de départ
+AXIS = [
+    (3185, 11300, 8.5), (3155, 11080, 8.5), (3132, 10900, 8.5), (3130, 10760, 8.5),
+    (3205, 10650, 8.5), (3350, 10612, 9.5), (3510, 10640, 13), (3660, 10600, 21),
+    (3790, 10555, 29), (3882, 10534, 33), (3932, 10450, 36), (3884, 10358, 39.5),
+    (3800, 10335, 45), (3690, 10330, 51), (3540, 10370, 58), (3390, 10330, 64),
+    (3230, 10290, 70), (3060, 10310, 75), (2900, 10350, 79), (2770, 10440, 82),
+    (2690, 10580, 85), (2655, 10720, 88), (2650, 10830, 92), (2650, 10910, 104),
+    (2650, 11000, 25), (2650, 11160, 20), (2650, 11350, 12.5), (2672, 11455, 9.5),
+    (2680, 11530, 8.5), (2656, 11610, 8.5), (2672, 11690, 8.5), (2752, 11765, 8.5),
+    (2850, 11785, 8.5), (2960, 11770, 8.5), (3020, 11690, 8.5), (3030, 11600, 8.5),
+    (3090, 11520, 8.5), (3170, 11450, 8.5)]
+LIP, CATCH = 23, 24
+
+QUAY = [(3060, 10560), (3250, 10560), (3310, 10860), (3400, 11300), (3400, 11600),
+        (3300, 11860), (2800, 11900), (2640, 11800), (2555, 11600), (2570, 11000),
+        (2740, 11000), (2760, 11250), (2770, 11480), (2760, 11600), (2820, 11690),
+        (2900, 11690), (2950, 11600), (3010, 11480), (3075, 11200), (3045, 10900)]
+CAPE = [(3080, 10230), (3010, 10560), (2880, 10640), (2800, 10800), (2740, 10900),
+        (2570, 10900), (2560, 10700), (2600, 10520), (2680, 10340), (2850, 10250)]
+#: L'entrée du paddock : la rambarde de droite ouverte (y de la ligne droite)
+PADDOCK = (10960, 11030)
+
+WATER, WADE, ROAD = 0x10, 0x0C, 0x20
+#: La grille qu'on retouche (points) : x0, y0, x1, y1
+ZONE = (2300 // 16, 10000 // 16, 4160 // 16, 12080 // 16)
+
+
+# ---- L'île de base, lue et écrite ----
+
+def base_dir(ref=BASE):
+    """L'île de base, tirée de git dans un dossier à part (gardé d'une fois à l'autre)"""
+    where = os.path.join(tempfile.gettempdir(), "riviera-base-" + ref)
+    done = os.path.join(where, "src/assets/hub/island1/island.json")
+    if not os.path.exists(done):
+        raw = subprocess.run(["git", "archive", ref, "src/assets/hub/island1"], cwd=ROOT,
+                             capture_output=True, check=True).stdout
+        tarfile.open(fileobj=io.BytesIO(raw)).extractall(where)
+    return os.path.dirname(done)
+
+
+def read(base):
+    info = json.load(open(os.path.join(base, "island.json")))
+    n = info["region"]
+    shape = (info["rows"] + 1, info["cols"] + 1)
+    layers = [np.zeros(shape, t) for t in (np.int16, np.uint8, np.uint8, np.int8)]
+    props = {}
+    for ry in range(info["regionRows"]):
+        for rx in range(info["regionCols"]):
+            raw = open(os.path.join(base, "r%d-%d.bin" % (rx, ry)), "rb").read()
+            at = np.s_[ry * n:ry * n + n + 1, rx * n:rx * n + n + 1]
+            m, k = (n + 1) ** 2, 0
+            for layer in layers:
+                size = m * layer.itemsize
+                layer[at] = np.frombuffer(raw[k:k + size], layer.dtype).reshape(
+                    n + 1, n + 1)
+                k += size
+            props[rx, ry] = json.load(open(os.path.join(
+                base, "r%d-%d.props.json" % (rx, ry))))
+    return info, layers, props
+
+
+def dump(path, data, **more):
+    with open(path, "w") as f:
+        json.dump(data, f, separators=(",", ":"), **more)
+
+
+def write(info, layers, props, out):
+    n = info["region"]
+    for ry in range(info["regionRows"]):
+        for rx in range(info["regionCols"]):
+            raw = b"".join(layer[ry * n:ry * n + n + 1, rx * n:rx * n + n + 1].tobytes()
+                           for layer in layers)
+            path = os.path.join(out, "r%d-%d.bin" % (rx, ry))
+            if open(path, "rb").read() != raw:
+                open(path, "wb").write(raw)
+            path = os.path.join(out, "r%d-%d.props.json" % (rx, ry))
+            if json.load(open(path)) != props[rx, ry]:
+                dump(path, props[rx, ry])
+    dump(os.path.join(out, "island.json"), info, ensure_ascii=False)
+
+
+# ---- L'axe ----
+
+def along(xy):
+    return np.r_[0, np.cumsum(np.hypot(*np.diff(np.asarray(xy, float), axis=0).T))]
+
+
+def axis_points():
+    """L'axe lissé, un tour depuis le départ : xy (tous les 4 px), hauteur, où sont le
+    tremplin et la réception (px le long)"""
+    p = np.array(AXIS + AXIS[:1], float)
+    tck, u = splprep(p[:, :2].T, s=0, per=1)
+    fine = np.array(splev(np.linspace(0, 1, 8001), tck)).T
+    s = along(fine)
+    knots = np.interp(u, np.linspace(0, 1, 8001), s)
+    at = np.linspace(0, s[-1], int(s[-1] / 4) + 1)
+    xy = np.stack([np.interp(at, s, fine[:, 0]), np.interp(at, s, fine[:, 1])], 1)
+    return xy, at, knots, p[:, 2]
+
+
+def deck_spec():
+    """Le tablier, de la réception au tremplin en passant par la ligne de départ"""
+    xy, s, knots, z = axis_points()
+    total = s[-1]
+    lip, catch = knots[LIP], knots[CATCH]
+    dist = np.arange(0, total - (catch - lip), 4.0)
+    where = (catch + dist) % total
+    line = np.stack([np.interp(where, s, xy[:, 0]), np.interp(where, s, xy[:, 1])], 1)
+    end = [np.interp(lip, s, xy[:, 0]), np.interp(lip, s, xy[:, 1])]
+    line = np.vstack([line, end])
+    # (la réception et le tremplin bien droits)
+    line[along(line) < 100, 0] = 2650.0
+    line[along(line) > along(line)[-1] - 90, 0] = 2650.0
+    profile = sorted(((k - catch) % total, v) for i, (k, v) in enumerate(
+        zip(knots[:-1], z[:-1])))
+    length = along(line)[-1]
+    profile = [(min(d, length), v) for d, v in profile]
+    start = (0 - catch) % total
+    a, b = ((start + START[1] - y) for y in PADDOCK)
+    return {"id": DECK, "style": "stone", "half": HALF, "rim": RIM,
+            "line": [tuple(p) for p in line], "profile": profile, "ease": 60.0,
+            "lip": "end", "catch": "start", "land": DECK,
+            "open": [(min(a, b), max(a, b), "right")]}, start
+
+
+# ---- Le relief ----
+
+def signed(polygon, X, Y):
+    """La distance au contour (px), positive dedans"""
+    p = np.asarray(polygon, float)
+    q = np.roll(p, -1, axis=0)
+    far = np.full(X.shape, 1e9)
+    inside = np.zeros(X.shape, bool)
+    for (ax, ay), (bx, by) in zip(p, q):
+        dx, dy = bx - ax, by - ay
+        t = np.clip(((X - ax) * dx + (Y - ay) * dy) / (dx * dx + dy * dy), 0, 1)
+        far = np.minimum(far, np.hypot(X - ax - t * dx, Y - ay - t * dy))
+        if ay != by:
+            cut = ((ay > Y) != (by > Y)) & (X < (bx - ax) * (Y - ay) / (by - ay) + ax)
+            inside ^= cut
+    return np.where(inside, far, -far)
+
+
+def smooth(points, turns=2):
+    p = np.asarray(points, float)
+    for _ in range(turns):
+        q = np.roll(p, -1, axis=0)
+        p = np.stack([.75 * p + .25 * q, .25 * p + .75 * q], 1).reshape(-1, 2)
+    return p
+
+
+def step(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def near_deck(line, X, Y):
+    """À chaque point : sa distance à l'axe, la hauteur de la piste au plus près, le rang"""
+    d, k = cKDTree(line[:, :2]).query(np.stack([X.ravel(), Y.ravel()], 1))
+    return d.reshape(X.shape), line[k, 2].reshape(X.shape), k.reshape(X.shape)
+
+
+def relief(info, layers, line):
+    height, flags, biome, shore = layers
+    x0, y0, x1, y1 = ZONE
+    at = np.s_[y0:y1, x0:x1]
+    X, Y = np.meshgrid(np.arange(x0, x1) * CELL, np.arange(y0, y1) * CELL)
+    h = height[at] * .1
+    fl, bi, sh = flags[at].copy(), biome[at].copy(), shore[at].copy()
+    names = [b["id"] for b in info["biomes"]]
+    d, z, _ = near_deck(line, X.astype(float), Y.astype(float))
+    noise = ndimage.gaussian_filter(
+        np.random.default_rng(SEED).normal(size=X.shape), 1.3) * 4
+
+    # L'éperon : une falaise, un plateau au niveau de la piste, une bosse au-dessus de la
+    # galerie du côté de la terre
+    cape = signed(smooth(CAPE), X, Y)
+    on = cape > 0
+    edge = step(0, 52, cape)
+    crown = 26 * step(56, 120, d) * step(20, 90, cape) * (X > 2660) * (Y < 10640)
+    rock = edge * (z - LIFT) + crown + noise * 5 * step(60, 90, d) * edge
+    rock = np.where(d < 54, z - LIFT, np.minimum(rock, z + 40))
+    rock = np.where(cape < 30, np.minimum(rock, 4 + cape * 3.2), rock)
+    h = np.where(on, np.maximum(h, rock), h)
+    bi[on] = names.index("rock")
+
+    # Le quai et le môle : plats, au ras de la dalle
+    quay = signed(QUAY, X, Y)
+    flat = quay > 0
+    h = np.where(flat, QUAY_Z - .3, h)
+    bi[flat] = names.index("city")
+    # (les terres voisines le rejoignent en pente douce)
+    land = (fl & WATER) == 0
+    ramp = 1 - step(0, 80, -quay)
+    h = np.where(land & ~flat & ~on, h + (QUAY_Z - .3 - h) * ramp, h)
+    # La rampe de la réception : le môle monte sous la piste
+    ground = flat & (Y < 11330)
+    h = np.where(ground & (X < 2745), np.maximum(
+        h, (z - LIFT) * (1 - step(50, 68, d)) + h * step(50, 68, d)), h)
+
+    # La montée : la rue refaite sous la piste, raccordée aux trottoirs
+    fresh = flat | on
+    climb = ~fresh & land & (z - h < 9) & (z < 50)
+    share = 1 - step(56, 108, d)
+    h = np.where(climb, h + (z - LIFT - h) * share, h)
+    h = np.where(~on & (d < 58) & (h > z - LIFT), z - LIFT, h)
+
+    fl[fresh] &= 0xFF ^ (WATER | WADE)
+    # Le rivage : le contour même, au pixel
+    line_ = np.maximum(quay, cape)
+    v = np.clip(-line_ * 4, -127, 127)
+    wet = (fl & WATER) != 0
+    close = (np.abs(line_) < 90) | fresh
+    mixed = np.where(wet, np.maximum(np.minimum(v, sh), 4), np.minimum(v, -4))
+    sh = np.where(close & (fresh | wet), mixed, sh).astype(np.int8)
+    height[at] = np.round(h * 10).astype(np.int16)
+    flags[at], biome[at], shore[at] = fl, bi, sh
+    print("relief : %d points gagnés sur la mer" % int((fresh & ((layers[1][at] & 16) == 0)).sum()))
+
+
+def shore_image(base, out, layers):
+    """shore.png : la distance au rivage, refaite dans la zone seulement"""
+    from PIL import Image
+    image = np.array(Image.open(os.path.join(base, "shore.png")))
+    pad = 40
+    x0, y0, x1, y1 = ZONE
+    X0, Y0 = (x0 - pad) // 2 * 2, (y0 - pad) // 2 * 2
+    flags = layers[1][Y0:y1 + pad, X0:x1 + pad]
+    water = (flags & WATER) != 0
+    d = np.where(water, ndimage.distance_transform_edt(water) - .5,
+                 .5 - ndimage.distance_transform_edt(~water))
+    value = np.clip(np.round(128 + 4 * d), 0, 255).astype(np.uint8)[::2, ::2]
+    a, b = np.s_[y0 // 2:y1 // 2], np.s_[x0 // 2:x1 // 2]
+    part = value[(y0 - Y0) // 2:, (x0 - X0) // 2:][:y1 // 2 - y0 // 2, :x1 // 2 - x0 // 2]
+    if image.ndim == 3:
+        image[a, b, 0] = part
+        image[a, b, 1] = np.where(part <= 128, 0, image[a, b, 1])
+    else:
+        image[a, b] = part
+    Image.fromarray(image).save(os.path.join(out, "shore.png"))
+
+
+# ---- La ville autour ----
+
+#: Ce qui s'en va sous la piste ou trop près (px depuis l'axe), par type
+BUILDINGS = {"homeprop", "shopprop", "villeprop", "cityprop", "tourplace", "rooftower",
+             "roofprop", "tower", "block", "warehouse"}
+NEVER = {"foam", "birds", "fish", "hintstele"}
+
+
+def clear(info, props, line):
+    """Les décors du port d'avant, ceux que la piste ou le quai recouvre, s'en vont"""
+    types = info["propTypes"]
+    quay, cape = np.array(QUAY, float), smooth(CAPE)
+    gone = {}
+    for key, listed in props.items():
+        kept = []
+        for p in listed:
+            name, x, y = types[p[0]], p[1], p[2]
+            if not (2300 < x < 4160 and 10000 < y < 12080):
+                kept.append(p)
+                continue
+            d, z, _ = near_deck(line, np.array([[float(x)]]), np.array([[float(y)]]))
+            d = float(d[0, 0])
+            over = max(float(signed(c, np.array([[x]]), np.array([[y]]))[0, 0])
+                       for c in (quay, cape))
+            room = 82 if name in BUILDINGS else 66
+            old_port = name in ("portcrane", "pier") and x < 3500
+            palace = 3575 < x < 3865 and 10370 < y < 10525
+            if d < room or over > -14 or old_port or palace:
+                gone[name] = gone.get(name, 0) + 1
+            else:
+                kept.append(p)
+        props[key] = kept
+    print("décors retirés :", dict(sorted(gone.items(), key=lambda g: -g[1])))
+
+
+def corridor(line, reach, low=None):
+    """Un champ (px, négatif dedans) : à moins de `reach` de l'axe, là où la piste est à
+    moins de `low` px du sol (None : partout)"""
+    pts = line if low is None else line[low]
+    tree = cKDTree(pts[:, :2])
+    return lambda x, y: tree.query(np.stack([np.ravel(x), np.ravel(y)], 1))[0] - reach
+
+
+def streets(base, out, line, low):
+    """Les trottoirs, les lignes, les bateaux coupés au bord de la piste et du quai"""
+    from city_sidewalks import LEAST, STEP, TOLERANCE, polygons, raster
+    data = json.load(open(os.path.join(base, "streets.json")))
+    unit = data["unit"]
+    cut = corridor(line, HALF + RIM + 3, low)
+    x0, y0, x1, y1 = 2300, 10000, 4160, 12080
+
+    def removed(x, y):
+        X, Y = np.asarray(x, float), np.asarray(y, float)
+        quay = np.maximum(signed(QUAY, X, Y), signed(smooth(CAPE), X, Y))
+        palace = np.minimum(np.minimum(X - 3585, 3855 - X), np.minimum(Y - 10378, 10518 - Y))
+        return np.maximum(np.maximum(-cut(X, Y).reshape(X.shape), quay + 2), palace)
+
+    def redo(entries, edges):
+        kept, touched = [], []
+        for e in entries:
+            ring = np.reshape(e["r"][0], (-1, 2)) / unit
+            lo, hi = ring.min(0), ring.max(0)
+            if hi[0] < x0 or lo[0] > x1 or hi[1] < y0 or lo[1] > y1:
+                kept.append(e)
+                continue
+            gx = np.arange(lo[0], hi[0] + 4, 4)
+            gy = np.arange(lo[1], hi[1] + 4, 4)
+            X, Y = np.meshgrid(gx, gy)
+            (touched if (removed(X, Y) > 0).any() else kept).append(e)
+        for e in touched:
+            rings = [np.reshape(r, (-1, 2)) / unit for r in e["r"]]
+            lo, hi = rings[0].min(0) - 8, rings[0].max(0) + 8
+            nx, ny = (np.ceil((hi - lo) / STEP)).astype(int) + 1
+            mask = raster([rings], lo[0], lo[1], STEP, nx, ny)
+            X, Y = np.meshgrid(lo[0] + np.arange(nx) * STEP, lo[1] + np.arange(ny) * STEP)
+            field = (ndimage.distance_transform_edt(~mask) -
+                     ndimage.distance_transform_edt(mask)) * STEP
+            field = np.maximum(field, removed(X, Y))
+            for poly in polygons(field, lo[0], lo[1], STEP, TOLERANCE, LEAST):
+                new = {"s": e["s"], "r": []}
+                flags = []
+                for ring in poly:
+                    p = np.round(ring * unit).astype(int)
+                    p = p[np.any(p != np.roll(p, 1, axis=0), axis=1)]
+                    if len(p) < 3:
+                        continue
+                    new["r"].append(p.ravel().tolist())
+                    flags.append("1" * len(p))
+                if not new["r"]:
+                    continue
+                if edges:
+                    new["c"] = flags
+                elif e.get("g"):
+                    new["g"] = 1
+                kept.append(new)
+        print("trottoirs : %d repris sur %d" % (len(touched), len(entries)))
+        return kept
+
+    def free(items, col=0, margin=4.0):
+        xy = np.array([i[col:col + 2] for i in items], float)
+        bad = removed(xy[:, 0], xy[:, 1]) > -margin
+        return [i for i, b in zip(items, bad) if not b]
+
+    data["blocks"] = redo(data["blocks"], True)
+    data["courts"] = redo(data["courts"], False)
+    data["marks"], data["drops"] = free(data["marks"]), free(data["drops"])
+    dump(os.path.join(out, "streets.json"), data)
+
+
+def traffic(base, out, line, height):
+    """Les voies que la piste coupe sans la place de passer dessous s'en vont, puis celles
+    qui ne mènent plus nulle part"""
+    from boost_pads import height_at
+    data = json.load(open(os.path.join(base, "traffic.json")))
+    h = height * .1
+    tree = cKDTree(line[:, :2])
+    quay = np.array(QUAY, float)
+
+    def closed(road):
+        p = np.reshape(road["p"], (-1, 2))
+        s = along(p)
+        t = np.arange(0, s[-1] + 6, 6)
+        x, y = np.interp(t, s, p[:, 0]), np.interp(t, s, p[:, 1])
+        d, k = tree.query(np.stack([x, y], 1))
+        gap = line[k, 2] - np.array([height_at(h, CELL, a, b) for a, b in zip(x, y)])
+        palace = (x > 3580) & (x < 3860) & (y > 10375) & (y < 10520)
+        return bool(((d < 70) & (gap < 26)).any() or palace.any() or
+                    (signed(quay, x, y) > -10).any())
+
+    before = data["roads"]
+    roads = [r for r in before if not closed(r)]
+    gone = {n for r in before if r not in roads for n in (r["a"], r["b"])}
+    while True:
+        degree = {}
+        for r in roads:
+            for n in (r["a"], r["b"]):
+                degree[n] = degree.get(n, 0) + 1
+        ends = [r for r in roads if any(n in gone and degree[n] < 2 for n in (r["a"], r["b"]))]
+        if not ends:
+            break
+        gone |= {n for r in ends for n in (r["a"], r["b"])}
+        roads = [r for r in roads if r not in ends]
+    data["roads"] = roads
+    print("circulation : %d tronçons sur %d fermés" % (len(before) - len(roads), len(before)))
+    dump(os.path.join(out, "traffic.json"), data)
+
+
+# ---- La course ----
+
+MUSIC, MUSIC_VOLUME = "assets/m4a/pixel-speedster.m4a", 0.5
+LINE_STEP = 6.0
+EDGE, DECK_INSIDE, BEND, BEND_NEAR = 22.0, 10.0, 500.0, 60.0
+MARGIN, PAST, EASE_LINE = 6.0, 10.0, 1.5
+#: Les points de passage (px depuis le départ) ; les rangées de boîtes
+MARKS = (520, 1000, 1470, 1950, 2480, 2950, 3560, 4060, 4480)
+ROWS, BOXES, SPACING = (360, 1180, 2060, 3010, 4150), 4, 12.0
+GRID_FIRST, GRID_STEP, GRID_ASIDE = 14.0, 13.0, 13.0
+DOME = [(3440, 10560), (3700, 10700), (3860, 10640), (4020, 10540), (4020, 10360),
+        (3900, 10230), (3500, 10220), (3080, 10170), (2820, 10190), (2620, 10310),
+        (2510, 10520), (2500, 11600), (2620, 11850), (2800, 11930), (3310, 11890),
+        (3420, 11620), (3420, 11280), (3330, 10820), (3340, 10740)]
+
+
+def race(info, start):
+    """L'entrée de races.json (la ligne : gorge_race.py racing_offsets, K1999)"""
+    from gorge_race import SPACINGS, _cross, _curvature, racing_offsets
+    deck = next(d for d in info["decks"] if d["id"] == DECK)
+    pts = np.asarray(deck["line"], float)
+    s = along(pts)
+    gap = float(np.hypot(*(pts[0, :2] - pts[-1, :2])))
+    total = s[-1] + gap
+    begin = float(np.interp(0, [0], [0])) + s[int(np.argmin(np.hypot(
+        pts[:, 0] - START[0], pts[:, 1] - START[1])))]
+    ring = np.vstack([pts, pts[:1]])
+    ring_s = np.r_[s, total]
+    n = int(round(total / LINE_STEP / SPACINGS[0])) * SPACINGS[0]
+    at = (np.arange(n) + .5) * total / n
+    where = (begin + at) % total
+    centre = np.stack([np.interp(where, ring_s, ring[:, k]) for k in (0, 1)], 1)
+    way = np.roll(centre, -1, axis=0) - np.roll(centre, 1, axis=0)
+    way /= np.hypot(*way.T)[:, None]
+    normal = np.stack([-way[:, 1], way[:, 0]], 1)
+    limit = np.full(n, HALF - EDGE + 4)
+    bend = _curvature(np.roll(centre, 4, axis=0), centre, np.roll(centre, -4, axis=0))
+    turn = np.where(np.abs(bend) > 1 / BEND, np.sign(bend), 0)
+    for j in range(1, int(round(BEND_NEAR / (total / n))) + 1):
+        for moved in (np.roll(turn, j), np.roll(turn, -j)):
+            turn = np.where((turn == 0) & (np.abs(bend) <= 1 / BEND), moved, turn)
+    low, high = -limit, limit.copy()
+    high = np.where(turn < 0, np.minimum(high, -0.0), high)
+    low = np.where(turn > 0, np.maximum(low, 0.0), low)
+    # (le saut : l'élan, le vol et la réception bien au milieu)
+    lip = (s[-1] - begin) % total
+    fly = (at > lip - 150) & (at < lip + gap + 190)
+    low, high = np.where(fly, -3.0, low), np.where(fly, 3.0, high)
+    high = np.maximum(high, low)
+    for _ in range(2):
+        for order in (range(1, 2 * n), range(2 * n - 1, 0, -1)):
+            back = -1 if order.step == 1 else 1
+            for j in order:
+                i, o = j % n, (j + back) % n
+                high[i] = max(low[i], min(high[i], high[o] + EASE_LINE))
+                low[i] = min(high[i], max(low[i], low[o] - EASE_LINE))
+    off = racing_offsets(centre, normal, low, high, np.zeros(2))
+    line = centre + off[:, None] * normal
+    loop = np.vstack([line, line[:1]])
+    arc = along(loop)
+    m = int(round(arc[-1] / LINE_STEP))
+    t = np.arange(m) * arc[-1] / m
+    line = np.stack([np.interp(t, arc, loop[:, k]) for k in (0, 1)], 1)
+    at = np.interp(t, arc, np.r_[at, at[0] + total]) % total
+    off = np.interp(t, arc, np.r_[off, off[:1]])
+    # (le premier point juste après la ligne)
+    first = int(np.argmin(at))
+    line, at, off = (np.roll(v, -first, axis=0) for v in (line, at, off))
+    where = (begin + at) % total
+    z = np.interp(where, ring_s, ring[:, 2])
+    middle = np.stack([np.interp(where, ring_s, ring[:, k]) for k in (0, 1)], 1)
+    room = HALF - np.abs(off) - MARGIN
+
+    def way_at(i):
+        w = middle[(i + 1) % m] - middle[i - 1]
+        return w / np.hypot(*w)
+
+    def gate(p, w):
+        side = np.array([-w[1], w[0]]) * (HALF + PAST)
+        return [round(float(v), 1) for v in (*(p - side), *(p + side))]
+
+    gates, marks, levels = [], [], []
+    for share in MARKS:
+        i = int(np.argmin(np.abs(at - share)))
+        w = way_at(i)
+        g = gate(middle[i] + w * LINE_STEP / 2, w)
+        i = next(j for j in range(max(1, i - 6), m) if _cross(line[j - 1], line[j], g[:2], g[2:]))
+        gates.append(g)
+        marks.append(i)
+        levels.append(round(float(z[i]), 1))
+    w0 = way_at(0)
+    gates.append(gate(np.array(START), w0))
+    marks.append(0)
+    levels.append(round(float(z[0]), 1))
+    boxes, box_levels = [], []
+    for share in ROWS:
+        i = int(np.argmin(np.abs(at - share)))
+        w = way_at(i)
+        side = np.array([-w[1], w[0]])
+        for b in range(BOXES):
+            p = middle[i] + side * (b - (BOXES - 1) / 2) * SPACING * 1.3
+            boxes.append([round(float(p[0]), 1), round(float(p[1]), 1)])
+            box_levels.append(round(float(z[i]), 1))
+    grid = []
+    for k in range(8):
+        back = (total - GRID_FIRST - GRID_STEP * k)
+        p = np.array([np.interp((begin + back) % total, ring_s, ring[:, c]) for c in (0, 1)])
+        q = np.array([np.interp((begin + back + 4) % total, ring_s, ring[:, c]) for c in (0, 1)])
+        w = (q - p) / np.hypot(*(q - p))
+        g = p + np.array([-w[1], w[0]]) * GRID_ASIDE * (1 if k % 2 else -1)
+        grid.append([round(float(g[0]), 1), round(float(g[1]), 1)])
+    pole = np.array(START) - w0 * GRID_FIRST
+    outline = [list(p) for p in DOME]
+    xs, ys = [p[0] for p in outline], [p[1] for p in outline]
+    print("course : %.0f px, écart à l'axe %.0f px au plus" % (arc[-1], np.abs(off).max()))
+    return {
+        "id": ID, "name": NAME,
+        "start": {"x": round(float(pole[0]), 1), "y": round(float(pole[1]), 1),
+                  "direction": round(math.degrees(math.atan2(w0[0], w0[1])) % 360, 1)},
+        "grid": grid, "checkpoints": gates, "gates": gates, "levels": levels,
+        "line": [round(float(v), 1) for v in line.ravel()],
+        "clearance": [round(float(v), 1) for v in room],
+        "heights": [round(float(v), 1) for v in z],
+        "checkpointIndexes": marks, "boxes": boxes, "boxLevels": box_levels,
+        "music": MUSIC, "musicVolume": MUSIC_VOLUME, "falls": "checkpoint",
+        "dome": [v for p in outline for v in p],
+        "box": [min(xs), min(ys), max(xs), max(ys)]}
+
+
+# ---- Tout poser ----
+
+def build(base, out):
+    from decks import lay_decks
+    info, layers, props = read(base)
+    spec, start = deck_spec()
+    from decks import sample
+    xy, z, _, _ = sample(spec, layers[0] * .1, CELL)
+    line = np.column_stack([xy, z])
+    relief(info, layers, line)
+    clear(info, props, line)
+    flat = [p for listed in props.values() for p in listed]
+    flat, laid = lay_decks(flat, info["propTypes"], layers[0] * .1, layers[1], CELL, SEED,
+                           decks=[spec])
+    left = {id(p) for p in flat}
+    for key in props:
+        props[key] = [p for p in props[key] if id(p) in left]
+    laid[0]["finish"] = int(np.argmin(np.hypot(
+        *(np.asarray(laid[0]["line"])[:, :2] - START).T)))
+    info["decks"] = [d for d in info["decks"] if d["id"] != DECK] + laid
+    site = {"id": ID, "name": NAME, "kind": "race", "x": SITE[0], "y": SITE[1], "h": QUAY_Z}
+    info["sites"] = [s for s in info["sites"] if s["id"] != ID] + [site]
+    info["halls"] = info.get("halls", [])
+    h = layers[0] * .1
+    from boost_pads import height_at
+    gap = line[:, 2] - np.array([height_at(h, CELL, x, y) for x, y in line[:, :2]])
+    streets(base, out, line, gap < 26)
+    traffic(base, out, line, layers[0])
+    write(info, layers, props, out)
+    shore_image(base, out, layers)
+    races = json.load(open(os.path.join(base, "races.json")))
+    races["circuits"] = [c for c in races["circuits"] if c["id"] != ID] + [race(info, start)]
+    dump(os.path.join(out, "races.json"), races, ensure_ascii=False)
+    kinds = {info["propTypes"].index(t) for t in ("portcrane",)}
+    marks = json.load(open(os.path.join(base, "landmarks.json")))
+    there = {(p[0], p[1], p[2]) for listed in props.values() for p in listed}
+    dump(os.path.join(out, "landmarks.json"), [
+        m for m in marks if not (2300 < m[1] < 4160 and 10000 < m[2] < 12080) or
+        tuple(m[:3]) in there])
+    return kinds
+
+
+def check(out=OUT):
+    """Le contrôle : le tablier (decks.py), rien sur la piste, la course à jour"""
+    from decks import deck_faults
+    info, layers, props = read(out)
+    flat = [p for listed in props.values() for p in listed]
+    deck = [d for d in info["decks"] if d["id"] == DECK]
+    faults = deck_faults(deck, layers[0] * .1, layers[1], flat, info["propTypes"], CELL)
+    races = json.load(open(os.path.join(out, "races.json")))["circuits"]
+    if not any(c["id"] == ID for c in races):
+        faults.append("riviera : pas de course dans races.json")
+    return faults
+
+
+if __name__ == "__main__":
+    if "--check" not in sys.argv:
+        build(base_dir(), OUT)
+    problems = check()
+    print("\n".join(problems) or "OK")
+    sys.exit(bool(problems))
