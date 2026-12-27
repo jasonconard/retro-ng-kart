@@ -284,6 +284,32 @@ def boards():
 SHUT = [(FIFTH_U, CROSS_V, CPS_V), (MADISON_U, N_V, CROSS_V)]
 
 
+def street_lamps():
+    """Les lampadaires des rues (u, v, rotation), le bras au-dessus de la chaussée (il
+    regarde le nord à 0, l'ouest à 90) : au dehors des avenues, des deux côtés de la rue
+    transversale, au dehors de la déviation du parc"""
+    out = [(u, N_V - HALF - 7, 180) for u in np.arange(CPW_U + 60, W - 20, 90)]
+    out += [(u, CPS_V + HALF + 7, 0) for u in np.arange(CPW_U + 60, MADISON_U - 40, 90)]
+    for v in np.arange(N_V + 90, CPS_V - 40, 90):
+        out += [(CPW_U - HALF - 7, v, 270), (MADISON_U + HALF + 7, v, 90),
+                (FIFTH_U + HALF + 7, v, 90)]
+    middle = (FIFTH_U + MADISON_U) / 2
+    out += [(middle, CROSS_V - HALF - 7, 180), (middle, CROSS_V + HALF + 7, 0)]
+    edge = detour_side(-1, HALF + 9)
+    signs = np.array([b[:2] for b in boards()], float)
+    for k in range(30, len(edge) - 30, 78):
+        # (jamais devant un panneau de flèches : un peu plus loin)
+        at = next((k + shift for shift in (0, 14, -14, 28, -28)
+                   if 1 <= k + shift < len(edge) - 1 and
+                   np.hypot(*(signs - edge[k + shift]).T).min() > 32), None)
+        if at is None or edge[at][0] < CPW_U + HALF + SIDEWALK + 6:
+            continue
+        du, dv = edge[at + 1] - edge[at - 1]
+        # (le bras vers la piste, à droite de la course)
+        out.append((*edge[at], math.degrees(math.atan2(dv, -du)) % 360))
+    return out
+
+
 def closures():
     """Les rues hors du tracé fermées à leur bouche, d'un trottoir à l'autre, au ras de la
     course (u du milieu, v, demi-largeur) : la 5e Avenue entre la transversale et
@@ -403,14 +429,8 @@ def pieces(prop_types, rng):
         p.add("villeprop", SUBWAY, u, v, 100, rot)
     for u, v in ((CPW_U - HALF - 8, 700), (900, CPS_V + HALF + 8)):
         p.add("villeprop", KIOSK, u, v, 100, 0)
-    for u in np.arange(CPW_U + 60, W - 20, 90):
-        p.add("villeprop", LAMP, u, N_V - HALF - 7, 100, 0)
-    for u in np.arange(CPW_U + 60, MADISON_U - 40, 90):
-        p.add("villeprop", LAMP, u, CPS_V + HALF + 7, 100, 180)
-    for v in np.arange(N_V + 90, CPS_V - 40, 90):
-        p.add("villeprop", LAMP, CPW_U - HALF - 7, v, 100, 270)
-        p.add("villeprop", LAMP, MADISON_U + HALF + 7, v, 100, 90)
-        p.add("villeprop", LAMP, FIFTH_U + HALF + 7, v, 100, 90)
+    for u, v, rot in street_lamps():
+        p.add("villeprop", LAMP, u, v, 100, rot)
     for u, v in ((CPW_U - HALF - 10, N_V - HALF - 10), (FIFTH_U + HALF + 10, N_V - HALF - 10),
                  (CPW_U - HALF - 10, CPS_V + HALF + 10),
                  (MADISON_U + HALF + 10, CPS_V + HALF + 10)):
@@ -636,6 +656,13 @@ LIGHTS = {BILLBOARD: ((255, 120, 220), 1.4, 2.6), LAMP: ((255, 214, 150), 0.9, 1
           DECO: ((255, 200, 140), 0.5, 3.0), GLASS: ((150, 200, 255), 0.5, 3.0),
           LIME: ((255, 210, 160), 0.45, 3.0)}
 GLOW_PAD = 4
+#: Un lampadaire de rue (ceux du parc sont plus petits) : sa lumière tombe sur la piste,
+#: sous son bras et au-delà (px du pied), assez large pour rejoindre les suivantes
+#: (sa couleur, force, étalement en cases) ; l'asphalte est très sombre : leur lumière
+#: monte plus haut que celle du reste de l'île
+STREET_LAMP, STREET_OUT = 90, 42
+STREET_POOL = ((255, 228, 180), 1.25, 2.3)
+STREET_STRONGEST = 1.0
 
 
 def light(props, prop_types, cell, exposure, strongest):
@@ -643,13 +670,23 @@ def light(props, prop_types, cell, exposure, strongest):
     répandent autour d'eux la nuit, et sa boîte"""
     from neon_rooftop import splash_light
     kind = prop_types.index("villeprop")
-    spots = []
+    spots, pools = [], []
     for p in props:
         if p[0] == kind and len(p) > 5 and p[5] in LIGHTS and \
                 cq.distance_to_box(Q, np.array(p[1]), np.array(p[2])) <= 0:
-            colour, power, spread = LIGHTS[p[5]]
-            spots.append((p[1], p[2], colour, power, spread))
-    return splash_light(spots, cell, exposure, strongest, GLOW_PAD)
+            if p[5] == LAMP and p[3] >= STREET_LAMP:
+                turn = math.radians(p[4])
+                pools.append((p[1] - math.sin(turn) * STREET_OUT,
+                              p[2] - math.cos(turn) * STREET_OUT, *STREET_POOL))
+            else:
+                spots.append((p[1], p[2], *LIGHTS[p[5]]))
+    # (les deux sur la même boîte : celle de tous)
+    dark = [(x, y, (0, 0, 0), 0.0, 1.0) for x, y, *_ in spots + pools]
+    glow, box = splash_light(spots + dark, cell, exposure, strongest, GLOW_PAD)
+    if glow is None:
+        return None, None
+    lamps, _ = splash_light(pools + dark, cell, exposure, STREET_STRONGEST, GLOW_PAD)
+    return 1 - (1 - glow) * (1 - lamps), box
 
 
 if __name__ == "__main__":

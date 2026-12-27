@@ -665,7 +665,7 @@ CIRCUITS = [
         # its middle (a square: the deck and its parapet), its walls falling to the
         # ground over `fall` px (one cell: from the deck's last ring of points straight
         # to the ground's, a sheer drop) behind its building's façades (ROOF_SHELL: the
-        # kart stopped at the deck's edge), the tower's body under them (ROOF_SPIRE, a
+        # kart drives off the roof over their kerb), the tower's body under them (ROOF_SPIRE, a
         # landmark); its spur road ending at its main door (`door`: ROOF_SPIRE, where
         # the road meets the façades; or a ramp up onto the deck, `ramp`: its last px
         # along the road, its half width, between concrete walls, ROOF_RAMP_WALL);
@@ -675,13 +675,10 @@ CIRCUITS = [
         # climbing lanes up the door's face (`climb`, facade_climb.py: the island's
         # west face; `lanes`: their middles px along the face from the tower's middle,
         # either side of the door (halfway between them, its spur road straight in
-        # there), through gaps in the façades; `corridors`: where each
-        # lane's unfolded road lies on the map, its start's middle px off the tower's
-        # middle, in the meadow north of the tower)
+        # there), through gaps in the façades)
         "roof": {"height": 520, "edge": 328, "fall": 8, "door": True,
                  "walls": "crystalwaste",
-                 "climb": {"face": "W", "lanes": [-64, 64],
-                           "corridors": [[-256, -528], [-256, -400]]}},
+                 "climb": {"face": "W", "lanes": [-64, 64]}},
         # Its ground drawn up to its parapet
         "yard": 324,
         # (its Bataille played on the island, on its deck: a square dome on its parapet,

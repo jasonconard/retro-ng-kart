@@ -9,24 +9,25 @@ import {
 /**
  * The island's climbing lanes (Toit Néon's tower: up its west face from the ground to
  * its deck, tools/hub/facade_climb.py): anti-gravity folds with a `shift`. The
- * physics stays flat, as everywhere: a lane is a straight strip of the map (its
- * corridor, kept for it in the meadow by the tower: nothing else there), its height
- * its flat start's (`base`), drawn elsewhere: its flat start on the ground at the
+ * physics stays flat, as everywhere: a lane is a straight strip of the map, its height
+ * its flat start's (`base`), drawn folded up: its flat start on the ground at the
  * tower's foot, then a quarter pipe up, the wall straight up its `rise`, a bend over
- * the parapet and its flat end on the deck. Its two ends are seams: the kart driving
- * past one is moved on the map to where it is drawn (onto the ground at the foot, onto
- * the deck), drawn where it was; driving into the lane's flat start at the foot (or
- * its flat end on the deck), into the corridor. Its corridor's sides are walls; no
- * kart gets into it but by its seams.
+ * the parapet and its flat end on the deck.
  *
- * Gorge rouage's wall (tools/hub/gorge_wall.py) is one more, with two differences.
  * Its sheet is `under`: it lies unfolded where it stands, from the wall's foot on
- * under the plateau (no corridor elsewhere: the plateau is driven), at the low
- * terrace's height; only a kart at that height is on it (`level`: the height of the
- * ground it drives on, the karts of the plateau are 220 px higher), so the terrace
- * goes on into it without a seam (any kart driving at the wall's foot climbs it) and
- * its one seam is its top. And it has a `lane`: a bordered way winding across the
- * sheet, the sheet's points off it are walls.
+ * under the deck (or the gorge's plateau), at its foot's height; only a kart at that
+ * height is on it (`level`: the height of the ground it drives on, the karts on the
+ * deck are 538 px higher), so the ground at its foot goes on into it without a seam and
+ * its one seam is its top: the kart driving past it is moved on the map to where it is
+ * drawn (onto the deck), drawn where it was; driving onto its flat end on the deck,
+ * into the sheet. Its sides are walls past its foot's quarter pipe.
+ *
+ * Gorge rouage's wall (tools/hub/gorge_wall.py) is one more, with a `lane`: a bordered
+ * way winding across the sheet, the sheet's points off it are walls.
+ *
+ * (A lane may also lie elsewhere on the map, in a corridor kept for it, its `shift`
+ * then not 0 and its two ends seams, its sides walls whatever the kart's height: Toit
+ * Néon's were, in the meadow by the tower, unseen walls for the karts off its roof.)
  */
 
 /**
@@ -44,7 +45,8 @@ export const CLIMB_AIM = 40;
 export const CLIMB_AXIS = 20;
 /**
  * An `under` lane's top (the gorge's wall, from the plateau down, in a stroll): the
- * kart going its way down within this angle (degrees), anywhere across the lane
+ * kart going its way down within this angle (degrees), anywhere across the lane (with
+ * no bordered way, Toit Néon's: CLIMB_AIM, CLIMB_AXIS, as into any lane)
  */
 export const UNDER_AIM = 75;
 
@@ -381,11 +383,26 @@ export class HubClimbs {
     return true;
   }
 
+  /** Past a lane's edge: where its foot's quarter pipe ends, its wall upright */
+  private static pipe(lane: Lane): number {
+    return (lane.fold.radius * Math.PI) / 2;
+  }
+
+  /**
+   * (x, y) beside an `under` lane without a bordered way, up its wall: closed (by its
+   * foot's quarter pipe, the ground at the tower's foot goes on)
+   */
+  private static aside(lane: Lane, x: number, y: number): boolean {
+    const [t, d] = HubClimbs.at(lane, x, y);
+    return !lane.line && (t < 0 || t > lane.length) && d > HubClimbs.pipe(lane);
+  }
+
   /**
    * The kart (at `from`) can't go to (x, y): in a corridor, out through its sides;
    * from outside, into one. A bordered lane (the gorge's wall, for a kart at its
    * height: `level`): off the lane on its sheet, but back toward it from there
-   * (the terrace's ground runs into its sheet: no way in to close)
+   * (the terrace's ground runs into its sheet: no way in to close). An `under` lane
+   * without one (Toit Néon's): its sides past its foot's quarter pipe
    */
   blocks(
     fromX: number,
@@ -416,16 +433,21 @@ export class HubClimbs {
     }
     const lane = this.zone(fromX, fromY, level);
     if (!lane) {
-      return this.zone(x, y, level) !== null && !this.zone(x, y, level)?.under;
+      const into = this.zone(x, y, level);
+      return into !== null && (!into.under || HubClimbs.aside(into, x, y));
     }
-    if (lane.under) {
+    if (lane.line) {
       // (its borders above; its foot is the terrace's ground)
       return false;
     }
     const out = (t: number) => Math.max(-t, t - lane.length, 0);
     const [t0] = HubClimbs.at(lane, fromX, fromY);
-    const [t1] = HubClimbs.at(lane, x, y);
-    return out(t1) > 0 && out(t1) >= out(t0);
+    const [t1, d1] = HubClimbs.at(lane, x, y);
+    return (
+      out(t1) > 0 &&
+      out(t1) >= out(t0) &&
+      (!lane.under || d1 > HubClimbs.pipe(lane))
+    );
   }
 
   /**
@@ -485,10 +507,11 @@ export class HubClimbs {
       if (lane.under) {
         const [ut, ud] = HubClimbs.at(lane, x - lane.topX, y - lane.topY);
         const middle = lane.line ? lane.line.at(-2) : lane.length / 2;
+        const least = lane.line ? Math.cos((UNDER_AIM * Math.PI) / 180) : aim;
         if (
           HubClimbs.level(lane, level, true) &&
-          -up >= Math.cos((UNDER_AIM * Math.PI) / 180) &&
-          Math.abs(ut - middle) <= lane.half &&
+          -up >= least &&
+          Math.abs(ut - middle) <= (lane.line ? lane.half : CLIMB_AXIS) &&
           ud >= lane.top &&
           ud <= lane.fold.depth
         ) {

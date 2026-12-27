@@ -564,6 +564,30 @@ export const HUB_DEBUG_VIEWS: readonly HubDebugView[] = [
     hour: 12,
     weather: "rainy",
   },
+  // L'horizon (hub-horizon.ts) : la forêt, la campagne et les champignons géants vus du
+  // rebord, le jour, la nuit ; `hubDebug.horizon(false)` pour comparer
+  {
+    name: "horizon",
+    label: "Le panorama de la forêt et de la campagne, depuis le rebord",
+    x: 17_344,
+    y: 10_160,
+    lookX: 14_455,
+    lookY: 9350,
+    hour: 17,
+    weather: "sunny",
+    lift: 60,
+  },
+  {
+    name: "horizon-nuit",
+    label: "Le même panorama la nuit : maisons allumées, champignons luisants",
+    x: 17_344,
+    y: 10_160,
+    lookX: 14_455,
+    lookY: 9350,
+    hour: 23,
+    weather: "sunny",
+    lift: 60,
+  },
   {
     name: "lava-belvedere",
     label: "Belvédère de l'observatoire, au bord du cratère de Lava Works",
@@ -1394,6 +1418,8 @@ export interface HubDebugHost {
   debugRain(): string;
   /** Les façades de la ville revues en roulant, ou comme avant (hub-props-sight.ts) */
   debugFacades(on: boolean): string;
+  /** Les arbres et les maisons au loin, ou sans (hub-horizon.ts) */
+  debugHorizon(on: boolean): string;
   /** Les décors dessinés maintenant, par type */
   debugDecors(): string;
   debugMusic(): JazzSnapshot | MusicSnapshot | null;
@@ -1498,6 +1524,8 @@ export function installHubDebug(host: HubDebugHost) {
     // (la ville : `hubDebug.facades(false)`, comme avant la v0.1.71, pour comparer ;
     // `hubDebug.decors()` : ce qui est dessiné, du plus lourd au plus léger)
     facades: (on = true) => host.debugFacades(on),
+    // (l'horizon : `hubDebug.horizon(false)`, sans les arbres et les maisons au loin)
+    horizon: (on = true) => host.debugHorizon(on),
     decors: () => host.debugDecors(),
     // (la musique de l'île : sa gamme, son intensité, sa prochaine phrase)
     music: () => host.debugMusic(),

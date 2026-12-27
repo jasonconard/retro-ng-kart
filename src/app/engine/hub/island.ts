@@ -1595,15 +1595,15 @@ export const SOLID_VARIANTS: Record<string, Record<number, SolidShape>> = {
     16: 8.5,
     32: [1.3, 1.3],
   },
-  // (Toit Néon's façades: a section's wall out from the deck's edge (+y), half a
-  // section, a corner's pillar (+x, +y): the kart stopped at the deck's edge, and at
-  // their foot; its ramp's walls from their parapet out (+x); its stairwell, its water
+  // (Toit Néon's façades stop nothing: the kart drives off the roof over their kerb,
+  // the tower's relief stops it at their foot, a battle's dome keeps its karts on the
+  // roof; its ramp's walls from their parapet out (+x); its stairwell, its water
   // tower's four legs (the kart drives under its tank), its radio masts' base)
   roofshell: {
-    1: [[0, 6.5, 32 / 3, 6.5]],
-    2: [[0, 6.5, 32 / 3, 6.5]],
-    4: [[6.5, 6.5, 6.5, 6.5]],
-    8: [[0, 6.5, 16 / 3, 6.5]],
+    1: 0,
+    2: 0,
+    4: 0,
+    8: 0,
     16: [[15.5, 0, 13.5, 32 / 3]],
   },
   // (Frost Peak's run: a vault's section (with its lamp or not) its walls, a portal

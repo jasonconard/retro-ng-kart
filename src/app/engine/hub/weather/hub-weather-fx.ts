@@ -62,13 +62,19 @@ export function applyWeather(
   }
 }
 
-/** The fog's near and far distances (px) for a fog amount */
-export function fogRange(amount: number): [number, number] {
+/**
+ * The fog's near and far distances (px) for a fog amount; `clear`: its far one by clear
+ * weather (the profile's: a small device's horizon melts sooner)
+ */
+export function fogRange(
+  amount: number,
+  clear = FOG_CLEAR[1]
+): [number, number] {
   const t = MathUtils.clamp(amount, 0, 1);
   const far = Math.pow(t, 0.6);
   return [
     MathUtils.lerp(FOG_CLEAR[0], FOG_THICK[0], t),
-    MathUtils.lerp(FOG_CLEAR[1], FOG_THICK[1], far),
+    MathUtils.lerp(clear, FOG_THICK[1], far),
   ];
 }
 

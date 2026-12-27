@@ -104,6 +104,45 @@ describe("hub features: the circuits' traps and belts on the island", () => {
     expect(nextLive(true, 901 + FEATURE_HYSTERESIS, 900)).toBe(false);
   });
 
+  it("gives the climbing walls of the nearest circuit, not the first one's", () => {
+    // (Toit Néon's lanes under its deck, a neighbour before it in the list live too)
+    const climb = (id: string, x: number): HubCircuitFeatures => ({
+      id,
+      name: id,
+      box: [x, 1000, x + 400, 1400],
+      traps: [],
+      conveyors: [],
+      antiGravity: [
+        {
+          kind: "fold",
+          from: [x + 100, 1232],
+          to: [x + 100, 1168],
+          radius: 16,
+          depth: 200,
+          angle: -90,
+          rise: 142,
+          before: 40,
+          shift: [0, 0],
+          base: 37,
+          under: true,
+        },
+      ],
+    });
+    const features = new HubFeatures(
+      new Scene(),
+      [climb("voisin", 2000), climb("tour", 1000)],
+      host(),
+      900
+    );
+    const player = kart(1200, 1200);
+    features.tick(0, player);
+    expect(features.live).toEqual(["voisin", "tour"]);
+    expect(features.antiGravity()?.climbs.inLane(1200, 1200, 37)).toBe(true);
+    player.x = 2200;
+    features.tick(17, player);
+    expect(features.antiGravity()?.climbs.inLane(2200, 1200, 37)).toBe(true);
+  });
+
   it("builds a group's meshes only near it and frees them away", () => {
     const scene = new Scene();
     const features = new HubFeatures(scene, [circuit()], host(), 600);

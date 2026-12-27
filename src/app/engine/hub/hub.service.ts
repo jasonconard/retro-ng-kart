@@ -119,6 +119,7 @@ import {
   setSignpostSites,
 } from "./hub-props";
 import { FarTerrain } from "./hub-far";
+import { HorizonData, HubHorizon, loadHorizon } from "./hub-horizon";
 import { HubLandmarks, Landmark, loadLandmarks } from "./hub-landmarks";
 import { HubAirship } from "./hub-airship";
 import { HubRareFox } from "./hub-rare-fox";
@@ -1398,6 +1399,9 @@ export class HubService implements HubDebugHost {
   /** The island's landmarks, drawn far beyond the props (hub-landmarks.ts) */
   private landmarks: Landmark[] = [];
   private farLandmarks: HubLandmarks | null = null;
+  /** Les arbres et les maisons au-delà des décors (hub-horizon.ts) */
+  private horizonData: HorizonData | null = null;
+  private horizon: HubHorizon | null = null;
   /** The coarse island is not drawn within this distance (the chunks are) */
   private hole = 0;
   /** An animal's discovery: its rear-view mirror (hub-mirror.ts), the toast it shows */
@@ -1829,6 +1833,7 @@ export class HubService implements HubDebugHost {
       [
         this.farTerrain,
         this.landmarks,
+        this.horizonData,
         this.featureList,
         this.races,
         this.arenas,
@@ -1837,6 +1842,7 @@ export class HubService implements HubDebugHost {
       ] = await Promise.all([
         FarTerrain.load(ISLAND, island.info),
         loadLandmarks(ISLAND),
+        loadHorizon(ISLAND),
         loadFeatures(`${ISLAND}features.json`),
         loadRaces(`${ISLAND}races.json`),
         loadArenas(`${ISLAND}arenas.json`),
@@ -3181,6 +3187,8 @@ export class HubService implements HubDebugHost {
     this.shadows = null;
     this.farLandmarks?.dispose();
     this.farLandmarks = null;
+    this.horizon?.dispose();
+    this.horizon = null;
     this.grass?.dispose();
     this.grass = null;
     this.crops?.dispose();
@@ -3587,6 +3595,16 @@ export class HubService implements HubDebugHost {
         profile.propRange,
         profile.landmarkRange,
         profile.lighterFar
+      );
+    }
+    if (this.horizonData && profile.horizonRange > profile.propRange) {
+      this.horizon = new HubHorizon(
+        this.horizonData,
+        scene,
+        farScene,
+        profile.propRange,
+        profile.horizonRange,
+        profile.horizonKeep
       );
     }
     this.props.setLandmarks(
@@ -7427,6 +7445,13 @@ export class HubService implements HubDebugHost {
       camera.position.y,
       plots ? 0 : this.hole
     );
+    this.horizon?.update(
+      px,
+      py,
+      camera.position.x,
+      camera.position.y,
+      plots ? 0 : this.hole
+    );
     stages.lap("lointain");
     const light = this.kartLight;
     const beltLight = Math.max(
@@ -7536,7 +7561,10 @@ export class HubService implements HubDebugHost {
       this.hudAt = now;
       const watched = this.compileWatch.read();
       this.hud.set({
-        site: island.siteNear(x, y, SITE_RANGE, this.player?.h),
+        // (up a climbing lane, its sheet lying under a place: not at it)
+        site: this.features?.antiGravity()?.onWall(x, y, this.player?.h)
+          ? null
+          : island.siteNear(x, y, SITE_RANGE, this.player?.h),
         biome:
           this.aloft.zoneName(this.i18n.language() === "en") ??
           this.tiny.zoneName() ??
@@ -8673,6 +8701,12 @@ export class HubService implements HubDebugHost {
     const terrain = this.terrain;
     const island = this.island;
     const camera = this.camera.position;
+    // (up a climbing lane, its sheet under the deck or the plateau: no tube, the lane
+    // keeps the camera; pulled there, it came onto the kart, out of sight)
+    if (this.features?.antiGravity()?.climbs.inLane(x, y, ground)) {
+      this.cameraPull = 0;
+      return;
+    }
     const inTube = (px: number, py: number) =>
       terrain.at(ground, () => terrain.sheltered(px, py));
     // (the kart in a tube, or on its apron under the island's ground: a mouth; afloat
@@ -9309,7 +9343,8 @@ export class HubService implements HubDebugHost {
     }
     // (the scene's fog the far haze only, the banks the rest: hub-mist.ts)
     const [near, far] = fogRange(
-      Math.max(local.fog * MIST.sceneShare, CRATER_FOG * smoke)
+      Math.max(local.fog * MIST.sceneShare, CRATER_FOG * smoke),
+      this.profile.hazeRange
     );
     for (const fog of [this.scene.fog as Fog, this.farScene.fog as Fog]) {
       fog.color.copy(sky.skyHorizon);
@@ -10693,6 +10728,12 @@ export class HubService implements HubDebugHost {
     return on ? "Façades : revues en roulant." : "Façades : comme avant.";
   }
 
+  /** Les arbres et les maisons au loin, ou sans, pour comparer */
+  debugHorizon(on: boolean): string {
+    this.horizon?.show(on);
+    return on ? "Horizon : peuplé." : "Horizon : sans arbres ni maisons.";
+  }
+
   /** Les décors dessinés maintenant, du plus lourd au plus léger */
   debugDecors(): string {
     return (this.props?.census() ?? [])
@@ -10798,6 +10839,7 @@ export class HubService implements HubDebugHost {
       this.rainImpacts?.mesh,
     ]);
     add("repères lointains", this.farLandmarks?.allMeshes() ?? []);
+    add("horizon", this.horizon?.allMeshes() ?? []);
     add("relief lointain", [this.farTerrain?.mesh]);
     add("ciel", [this.sky?.group]);
     add("ombres au sol", [this.shadows?.mesh]);

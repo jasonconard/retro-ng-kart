@@ -16,6 +16,7 @@ import type { RendererChoice } from "../render/renderer-choice";
 import type { HubGroundMode } from "./hub-ground";
 import type { HubPropNodes } from "./hub-prop-nodes";
 import type { ShadowUniforms } from "./hub-shadows";
+import type { HorizonUniforms } from "./hub-horizon";
 import type { DeepNodes } from "./deep/deep-uniforms";
 
 /*
@@ -335,6 +336,8 @@ export interface HubNodeMaterials {
   misted(material: MeshBasicMaterial): void;
   /** hub-far.ts: litByHub's extension for the coarse island, its hole round the camera */
   farHole(uniforms: FarHoleUniforms): HubLitExtra;
+  /** hub-horizon.ts : les arbres et les maisons au loin ; `far` : la passe lointaine */
+  horizon(uniforms: HorizonUniforms, far: boolean): HubLitExtra;
   /** hub-markers.ts: litByHub's extension for a pad, its glowing ring's waves */
   padLit(time: IUniform<number>): HubLitExtra;
   /** hub-fauna-track.ts: the creatures' hash of a foot into one pixel */

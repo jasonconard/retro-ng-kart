@@ -213,6 +213,8 @@ interface Group {
   /** Its guided bounces' karts in the air (while it is live) */
   bounces: Bounces | null;
   live: boolean;
+  /** px: from the player's kart to its box, at the last physics step */
+  distance: number;
   /** Physics ticks since it was built (its clock) */
   ticks: number;
 }
@@ -243,6 +245,7 @@ export class HubFeatures {
       pit: null,
       bounces: null,
       live: false,
+      distance: Infinity,
       ticks: 0,
     };
   }
@@ -313,6 +316,7 @@ export class HubFeatures {
   ) {
     for (const group of this.groups) {
       const distance = boxDistance(group.features.box, player.x, player.y);
+      group.distance = distance;
       const want = nextLive(group.live, distance, this.range);
       if (want && !group.live) {
         if (!this.host.ready(group.features.box)) {
@@ -400,16 +404,18 @@ export class HubFeatures {
   }
 
   /**
-   * The live anti-gravity sections (one circuit has them: the first live one's), null
-   * far from them
+   * The live anti-gravity sections, null far from them: of two circuits live at once,
+   * the nearest the player's kart (Toit Néon's lanes were lost under the east end of
+   * its deck, a neighbour's track live from there on, before it in the list)
    */
   antiGravity(): HubAntiGravity | null {
+    let nearest: Group | null = null;
     for (const group of this.groups) {
-      if (group.walls) {
-        return group.walls;
+      if (group.walls && (!nearest || group.distance < nearest.distance)) {
+        nearest = group;
       }
     }
-    return null;
+    return nearest?.walls ?? null;
   }
 
   /**
