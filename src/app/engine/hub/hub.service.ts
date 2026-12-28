@@ -136,6 +136,7 @@ import {
   HUB_LIGHT,
   disposeHubGlow,
   setHubGlow,
+  setHubPlotGlow,
   setHubGround,
   setHubLight,
 } from "./hub-light";
@@ -212,6 +213,8 @@ import {
   plotShore,
 } from "./archipel/plot";
 import { PlotsFar, farPlot } from "./archipel/plot-far";
+import { plotGlows } from "./archipel/plot-light";
+import { PLOT_SIZE } from "./archipel/plot-shape";
 import { PlotWork } from "./archipel/plot-work";
 import { MAX_PIECES } from "./archipel/track";
 import { treantStride } from "./hub-wildlife";
@@ -1834,7 +1837,11 @@ export class HubService implements HubDebugHost {
         island.info.decalPages,
         this.profile.decalScale
       );
-      setHubGlow(ISLAND, island.info.glow);
+      setHubGlow(
+        ISLAND,
+        island.info.glow,
+        PLOTS.map(({ x, y }) => ({ x, y, half: PLOT_SIZE / 2 }))
+      );
       // (Wukong's grove lit by its paper lanterns at night: the karts and the boss
       // in their warm light there, hub-kart3d.ts)
       setLanternGlows(
@@ -2674,6 +2681,7 @@ export class HubService implements HubDebugHost {
     }
     const plot = PLOTS[k];
     this.plotWorks[k] = new PlotWork(plot.coast);
+    setHubPlotGlow(k, []);
     const { island } = this;
     if (island?.info.id !== "island1") {
       return;
@@ -2801,6 +2809,12 @@ export class HubService implements HubDebugHost {
     } else if (work.rest) {
       work.rest = false;
       archipel.layTrack(k);
+      // (ses lampes éclairent autour d'elles)
+      const ground = { land: landFor(work.plan), pieces: work.plan.pieces };
+      setHubPlotGlow(
+        k,
+        plotGlows(plotBase(plot), standing(work.decor, ground))
+      );
       if (work.moved) {
         work.moved = false;
         this.grass?.invalidate();

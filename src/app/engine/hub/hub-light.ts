@@ -10,6 +10,7 @@ import {
   Vector3,
 } from "three";
 import { HubLitExtra, hubNodes } from "./hub-node-materials";
+import { type Glow, type GlowArea, PlotGlows } from "./hub-glow";
 import type { IslandGlow } from "./island";
 import { SkyState } from "./time-of-day";
 
@@ -226,26 +227,41 @@ export const CRATER_RIM = 0.55;
 export const CRATER_GLOW_NIGHT = 0.7;
 export const CRATER_GLOW = 0.3;
 
-/** The island's glow map (its image, its tiles' index) */
-export function setHubGlow(base: string, glow?: IslandGlow) {
+/** Les lueurs des îles construites (hub-glow.ts), une fois l'image de l'île arrivée */
+let plotGlows: PlotGlows | null = null;
+/** Celles voulues, place par place */
+const plotLit: (readonly Glow[])[] = [];
+
+/** Les lueurs d'une île construite : ses lampes, en quelques cases de l'image */
+export function setHubPlotGlow(plot: number, glows: readonly Glow[]) {
+  plotLit[plot] = glows;
+  const map = HUB_GLOW.uGlowMap.value;
+  if (plotGlows?.lay(plot, glows) && map !== NO_GLOW) {
+    map.needsUpdate = true;
+  }
+}
+
+/** The island's glow map (its image, its tiles' index), room kept for `areas`' lights */
+export function setHubGlow(
+  base: string,
+  glow?: IslandGlow,
+  areas: readonly GlowArea[] = []
+) {
   disposeHubGlow();
   const tiles = glow?.tiles;
   if (!glow || !tiles) {
     HUB_GLOW.uGlowGrid.value.set(1e9, 1, 1);
     return;
   }
-  // (a texel per tile: its slot's column and row in the image)
-  const index = new Uint8Array(tiles.columns * tiles.rows * 4);
-  tiles.index.forEach((slot, k) => {
-    index[k * 4] = slot % tiles.across;
-    index[k * 4 + 1] = Math.floor(slot / tiles.across);
-  });
-  const lookup = new DataTexture(index, tiles.columns, tiles.rows);
-  lookup.needsUpdate = true;
-  HUB_GLOW.uGlowIndex.value = lookup;
-  HUB_GLOW.uGlowGrid.value.set(tiles.size, tiles.columns, tiles.rows);
-  new TextureLoader().load(`${base}${glow.image}`, (texture) => {
-    const side = texture.image.width / tiles.across;
+  setGlowIndex(tiles, tiles.index, tiles.rows);
+  const load = ++glowLoad;
+  new TextureLoader().load(`${base}${glow.image}`, (loaded) => {
+    if (load !== glowLoad) {
+      loaded.dispose();
+      return;
+    }
+    const side = loaded.image.width / tiles.across;
+    const texture = withPlots(loaded, tiles, areas);
     texture.colorSpace = SRGBColorSpace;
     texture.magFilter = LinearFilter;
     // (no mipmaps: they would blend the tiles side by side in the image)
@@ -253,17 +269,68 @@ export function setHubGlow(base: string, glow?: IslandGlow) {
     texture.generateMipmaps = false;
     texture.flipY = false;
     texture.needsUpdate = true;
-    HUB_GLOW.uGlowAtlas.value.set(
-      side,
-      tiles.gutter,
-      texture.image.width,
-      texture.image.height
-    );
+    const { width, height } = texture.image as {
+      width: number;
+      height: number;
+    };
+    HUB_GLOW.uGlowAtlas.value.set(side, tiles.gutter, width, height);
     HUB_GLOW.uGlowMap.value = texture;
   });
 }
 
+let glowLoad = 0;
+
+/** A texel per tile: its slot's column and row in the image */
+function setGlowIndex(
+  tiles: NonNullable<IslandGlow["tiles"]>,
+  slots: readonly number[],
+  rows: number
+) {
+  const index = new Uint8Array(tiles.columns * rows * 4);
+  slots.forEach((slot, k) => {
+    index[k * 4] = slot % tiles.across;
+    index[k * 4 + 1] = Math.floor(slot / tiles.across);
+  });
+  const lookup = new DataTexture(index, tiles.columns, rows);
+  lookup.needsUpdate = true;
+  if (HUB_GLOW.uGlowIndex.value !== NO_GLOW) {
+    HUB_GLOW.uGlowIndex.value.dispose();
+  }
+  HUB_GLOW.uGlowIndex.value = lookup;
+  HUB_GLOW.uGlowGrid.value.set(tiles.size, tiles.columns, rows);
+}
+
+/** L'image de l'île agrandie des cases des îles construites ; sans place, telle quelle */
+function withPlots(
+  loaded: Texture,
+  tiles: NonNullable<IslandGlow["tiles"]>,
+  areas: readonly GlowArea[]
+): Texture {
+  const image = loaded.image as HTMLImageElement;
+  const { width, height } = image;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = areas.length > 0 ? canvas.getContext("2d") : null;
+  if (!context) {
+    return loaded;
+  }
+  context.drawImage(image, 0, 0);
+  const glows = new PlotGlows(
+    tiles,
+    context.getImageData(0, 0, width, height),
+    areas
+  );
+  plotGlows = glows;
+  plotLit.forEach((lit, plot) => glows.lay(plot, lit));
+  setGlowIndex(tiles, glows.index, glows.rows);
+  loaded.dispose();
+  return new DataTexture(glows.pixels, glows.width, glows.height);
+}
+
 export function disposeHubGlow() {
+  glowLoad++;
+  plotGlows = null;
   for (const key of ["uGlowMap", "uGlowIndex"] as const) {
     if (HUB_GLOW[key].value !== NO_GLOW) {
       HUB_GLOW[key].value.dispose();
