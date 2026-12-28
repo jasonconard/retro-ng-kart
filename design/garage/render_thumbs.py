@@ -105,9 +105,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--only", default="vehicles,wheels,parts,paints")
     parser.add_argument("--sheet", help="une planche de contrôle, à côté")
+    parser.add_argument("--names", help="celles-là seulement : a-wing,p-pois")
     options = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     todo = list(jobs(options.only.split(",")))
+    if options.names:
+        todo = [one for one in todo if one[0] in options.names.split(",")]
 
     def run(part):
         for (name, _, crop), image in zip(part, render([v for _, v, _ in part])):

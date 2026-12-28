@@ -548,6 +548,22 @@ export const FR_HUD = {
   "hud.boss.carpeP.bubbles": "BULLES PRISON",
   "hud.boss.carpeP.leaps": "GRANDS BONDS",
   "hud.boss.carpeP.climb": "LA MONTÉE",
+  "hud.boss.fair.cans":
+    "Prends une boîte, vise une pile de conserves et tire !",
+  "hud.boss.fair.shield": "Prends une boîte : elle donne un bouclier",
+  "hud.boss.fair.ripe": "Une tomate arrive : active ton bouclier !",
+  "hud.boss.fair.hold": "Prends une boîte, puis garde le bouton d'objet appuyé",
+  "hud.boss.fair.chased": "Une tomate te suit : tiens ton objet derrière toi !",
+  "hud.boss.fair.raffle":
+    "Prends une boîte : l'objet dedans est toujours nouveau",
+  "hud.boss.fair.phase2": "Tiens un objet derrière ton kart",
+  "hud.boss.fair.cansLeft": "{n} piles debout",
+  "hud.boss.fair.cansLast": "Plus qu'une pile !",
+  "hud.boss.fair.parries": "{n} tomates à arrêter",
+  "hud.boss.fair.parryLast": "Plus qu'une tomate !",
+  "hud.boss.fair.tried": "{n} objets essayés · {t}",
+  "hud.boss.fair.tried1": "{n} objet essayé · {t}",
+  "hud.boss.fair.won": "RÉUSSI !",
   "hud.boss.carpe.shadow": "Son ombre te suit : quand elle se fige, file !",
   "hud.boss.carpe.drink":
     "Elle a soif ! Longe-la et arrache ses écailles d'or !",

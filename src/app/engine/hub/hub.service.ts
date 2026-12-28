@@ -78,6 +78,7 @@ import {
   opponentDriftPic,
   viewPic,
 } from "../models/racer";
+import type { Point } from "../models/point";
 import { flipPose, flipping, spinTurn } from "../models/flip";
 import { POWERS, PowerAim, PowerId, drawCrazy } from "../models/power";
 import { NO_PERMITS, PermitLevels, boostFor } from "./school/weapon-school";
@@ -495,8 +496,17 @@ import { SerpentSoundKind, playSerpentSound } from "./boss/serpent-sounds";
 import { BossMarkers } from "./boss/boss-markers";
 import { Guardian, GuardianEvents } from "./prelude/guardian";
 import { GuardianView } from "./prelude/guardian-view";
-import { TargetRange, RangeEvents } from "./prelude/target-range";
-import { RangeView } from "./prelude/range-view";
+import {
+  RAFFLE_NEIGHBOURS,
+  type StandEvents,
+  TomatoCannon,
+  isStand,
+  neighbourGrid,
+} from "./prelude/fair-stands";
+import { StandsView } from "./prelude/stands-view";
+import { type StartResult, applyStart } from "../race/start-gauge";
+import { DRAFT_BOOST, DRAFT_BOOST_TIME } from "../race/slipstream";
+import { fairCourse, fairRoad } from "./prelude/fair-race";
 import { insidePrelude } from "./prelude/prelude-catalog";
 import {
   HubChallengeCourses,
@@ -1702,7 +1712,7 @@ export class HubService implements HubDebugHost {
   private serpentView: SerpentView | null = null;
   /** The prelude's fights drawn (prelude/guardian-view.ts, range-view.ts) */
   private guardianView: GuardianView | null = null;
-  private rangeView: RangeView | null = null;
+  private standsView: StandsView | null = null;
   /** The prelude as prelude.service.ts tells it (none: no prelude, the old rules) */
   private prelude: HubPrelude | null = null;
   /**
@@ -1950,7 +1960,13 @@ export class HubService implements HubDebugHost {
         island.info.id === "island1" ? loadGhostShip() : null,
       ]);
       if (island.info.id === "island1") {
-        this.races = [...this.races, waveCourse(), tinyCourse(), cityCourse()];
+        this.races = [
+          ...this.races,
+          waveCourse(),
+          tinyCourse(),
+          cityCourse(),
+          fairCourse(),
+        ];
       }
       // (a new player: in the prelude's basin, prelude/prelude.service.ts)
       const spawn = at
@@ -3046,6 +3062,45 @@ export class HubService implements HubDebugHost {
     const player = this.player;
     if (player && !this.race) {
       spinKart(player, performance.now());
+    }
+  }
+
+  /** Le kart retenu sur sa ligne, son moteur à ce régime (0..1) ; null : il roule */
+  private heldRev: number | null = null;
+
+  /** Les Feux de Rustine : retenu (son régime), ou lâché (null) */
+  holdPlayer(rev: number | null) {
+    if (rev === null && this.heldRev !== null && this.player && !this.race) {
+      this.player.rev = 0;
+    }
+    this.heldRev = rev;
+  }
+
+  /** L'accélérateur tenu, comme au départ d'une course */
+  throttleHeld(): boolean {
+    return !this.paused && this.controls.startThrottle();
+  }
+
+  /** Un départ donné sur l'île (les Feux) : son turbo, ou le moteur qui cale */
+  giveStart(result: StartResult) {
+    const player = this.player;
+    if (player && !this.race) {
+      applyStart(player, result, performance.now(), (racer, amount, time) =>
+        this.racerService.setBonus(racer, amount, time)
+      );
+    }
+  }
+
+  /** Le feu d'artifice du carnet plein : dès que le kart roule de nouveau sur l'île */
+  fairFireworks() {
+    this.partyDue = true;
+  }
+  private partyDue = false;
+
+  /** Le coup d'accélérateur de l'aspiration, hors d'une course (le Tapis volant) */
+  draftPlayer() {
+    if (this.player && !this.race) {
+      this.racerService.setBonus(this.player, DRAFT_BOOST, DRAFT_BOOST_TIME);
     }
   }
 
@@ -4211,7 +4266,7 @@ export class HubService implements HubDebugHost {
     const actions =
       player.spinUntil > now
         ? SPIN_ACTIONS
-        : this.panoramaShot
+        : this.panoramaShot || this.heldRev !== null
           ? NO_ACTIONS
           : this.controls.getAction();
     this.roamActions = actions;
@@ -4225,6 +4280,10 @@ export class HubService implements HubDebugHost {
     this.obsidianTick(player, terrain);
     this.lanternTick(player, terrain);
     this.applyActions(player, actions);
+    if (this.heldRev !== null) {
+      player.speed = player.accelerationLevel = 0;
+      player.rev = this.heldRev;
+    }
     this.seaDrift(player);
     // (at an anti-gravity wall's top: slid back down, along the edge, not perched)
     walls?.settle(player, (x, y) => !this.racerService.blocked(player, x, y));
@@ -9964,6 +10023,10 @@ export class HubService implements HubDebugHost {
       }
     }
     const lush = hubDecalLush(x, y);
+    if (this.partyDue && !this.race && !this.paused) {
+      this.partyDue = false;
+      this.particles.celebrate(x, y, this.player?.h ?? 0);
+    }
     this.particles.update(
       dt,
       local,
@@ -10984,7 +11047,6 @@ export class HubService implements HubDebugHost {
       foe instanceof Moissonneuse ||
       foe instanceof Carpe ||
       foe instanceof Guardian ||
-      foe instanceof TargetRange ||
       foe instanceof AzureDragon
     )) {
       return "pas de boss";
@@ -11398,7 +11460,9 @@ export class HubService implements HubDebugHost {
       laps: null,
       items: true,
       difficulty: ROAM_CLASS,
-      opponents: 0,
+      // (la Loterie des objets : des voisins à qui les essayer)
+      opponents: info.id === "loterie" ? RAFFLE_NEIGHBOURS : 0,
+      aiSkill: 0.7,
       countdown: true,
     };
     return this.launchRace(null, rules, null, null, { arena, info, hp });
@@ -12397,10 +12461,13 @@ export class HubService implements HubDebugHost {
           order.push(racer);
         });
       } else {
-        // (a boss fight: nobody else)
+        // (a boss fight: nobody else, but the raffle's neighbours, on its ring)
         const count = boss
-          ? 0
+          ? rules.opponents
           : Math.max(0, Math.min(rules.opponents, course.grid.length - 1));
+        const grid: readonly (Point & { direction?: number })[] = boss
+          ? neighbourGrid(course, count)
+          : course.grid;
         const all = this.drivers.drivers();
         const drivers = rules.opponentIds
           ? rules.opponentIds
@@ -12415,13 +12482,16 @@ export class HubService implements HubDebugHost {
             course.checkpoints,
             rules.difficulty,
             aiDriver(driver),
-            course.grid[i],
-            arena?.spawns[i].direction ?? course.start.direction,
+            grid[i],
+            arena?.spawns[i].direction ??
+              grid[i].direction ??
+              course.start.direction,
             { ...looks[i], ai: createAi(i, drivers.length, rules.aiSkill) }
           )
         );
-        place = course.grid[opponents.length];
-        mine = opponents.length;
+        // (un combat : le joueur sur son départ, les voisins ailleurs)
+        place = course.grid[boss ? 0 : opponents.length];
+        mine = boss ? 0 : opponents.length;
       }
       const designs = await Promise.all(
         opponents.map((racer) =>
@@ -12549,7 +12619,9 @@ export class HubService implements HubDebugHost {
           player,
           this.bossHost(),
           now,
-          boss.hp
+          boss.hp,
+          Math.random,
+          opponents
         );
       } else if (arena) {
         const battle = new HubBattle(
@@ -12740,8 +12812,8 @@ export class HubService implements HubDebugHost {
           this.guardianView = new GuardianView(scene, race.foe, (x, y) =>
             island.heightAt(x, y)
           );
-        } else if (race.foe instanceof TargetRange) {
-          this.rangeView = new RangeView(scene, race.foe, (x, y) =>
+        } else if (isStand(race.foe)) {
+          this.standsView = new StandsView(scene, race.foe, (x, y) =>
             island.heightAt(x, y)
           );
         } else if (race.foe instanceof Bourbeux && bourbeuxModel) {
@@ -13286,8 +13358,8 @@ export class HubService implements HubDebugHost {
     this.serpentView = null;
     this.guardianView?.dispose();
     this.guardianView = null;
-    this.rangeView?.dispose();
-    this.rangeView = null;
+    this.standsView?.dispose();
+    this.standsView = null;
     this.wukongView?.dispose();
     this.wukongView = null;
     this.bourbeuxView?.dispose();
@@ -13558,10 +13630,13 @@ export class HubService implements HubDebugHost {
   private bossHost(): HubBossHost {
     return {
       ...this.raceHost(),
-      strike: (racer, now, heavy) => {
+      strike: (racer, now, heavy, from) => {
         const race = this.race;
         if (this.powers) {
-          return this.powers.hit(racer, now, HIT_SPIN, null, { heavy });
+          return this.powers.hit(racer, now, HIT_SPIN, null, {
+            heavy,
+            from: from ?? undefined,
+          });
         }
         if (race instanceof HubBossFight) {
           spinKart(racer, now);
@@ -13585,9 +13660,9 @@ export class HubService implements HubDebugHost {
             this.serpentSounds(events as SerpentEvents);
           } else if (
             this.race.foe instanceof Guardian ||
-            this.race.foe instanceof TargetRange
+            isStand(this.race.foe)
           ) {
-            this.preludeSounds(events as GuardianEvents & RangeEvents);
+            this.preludeSounds(events as GuardianEvents & StandEvents);
           } else if (this.race.wukong) {
             this.wukongMoves(events as WukongEvents);
           } else if (this.race.foe instanceof Bourbeux) {
@@ -13888,7 +13963,7 @@ export class HubService implements HubDebugHost {
    * the Guardian's rumble as it gathers, its fists' blast, its rocks, its charge's
    * blow; the range's cannon, its balls landing
    */
-  private preludeSounds(events: GuardianEvents & RangeEvents) {
+  private preludeSounds(events: GuardianEvents & StandEvents) {
     const race = this.race;
     if (!(race instanceof HubBossFight) || this.silent) {
       return;
@@ -13918,8 +13993,8 @@ export class HubService implements HubDebugHost {
       if (events.heavy) {
         heard("bite", player);
       }
-    } else if (foe instanceof TargetRange) {
-      if (events.fired) {
+    } else if (isStand(foe)) {
+      if (events.fired && foe instanceof TomatoCannon) {
         heard("rocks", foe.cannon);
       }
       if (events.landed) {
@@ -14054,6 +14129,7 @@ export class HubService implements HubDebugHost {
         island.isRoad(x, y) ||
         this.waveView !== null ||
         tinyRoad(x, y) ||
+        fairRoad(x, y) ||
         (this.terrain?.sheltered(x, y) ?? false) ||
         (this.terrain?.overlaid(x, y) ?? false) ||
         (this.terrain?.perchedAt(x, y) ?? false),
@@ -14188,15 +14264,21 @@ export class HubService implements HubDebugHost {
       // (a boss fight: a hit takes health points, its own boxes)
       ...(race instanceof HubBossFight
         ? {
-            onHit: (racer: Racer, now: number) =>
-              race.playerHit(now, racer.flipAt === now),
+            onHit: (racer: Racer, now: number) => {
+              if (racer === race.player) {
+                race.playerHit(now, racer.flipAt === now);
+              }
+            },
             // (the fight's own now: the prelude's range, missiles then shields)
-            draw: () =>
-              drawBossPower(
-                race.boss,
-                Math.random,
-                race.foe.powers?.() ?? null
-              ),
+            // (la Loterie : les voisins tirent comme en course)
+            draw: (racer: Racer) =>
+              racer === race.player
+                ? drawBossPower(
+                    race.boss,
+                    Math.random,
+                    race.foe.powers?.() ?? null
+                  )
+                : null,
           }
         : {}),
       // (a battle: a hit takes a heart; "crazy" objects: attacks only)
@@ -14446,7 +14528,7 @@ export class HubService implements HubDebugHost {
     this.volcano?.render(now);
     this.serpentView?.render(now);
     this.guardianView?.render(now);
-    this.rangeView?.render(now);
+    this.standsView?.render(now);
     this.wukongView?.render(now, this.camera?.position ?? null);
     this.bourbeuxView?.render(now);
     this.krakenStage?.render(now, this.player);

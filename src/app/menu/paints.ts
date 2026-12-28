@@ -26,6 +26,8 @@ export interface Paint {
   cup?: string;
   /** Gagnée en finissant les quêtes des habitants */
   quest?: true;
+  /** Gagnée au carnet de fête de la kermesse, tous ses tampons */
+  fair?: true;
 }
 
 export const PAINTS: readonly Paint[] = [
@@ -240,6 +242,16 @@ export const PAINTS: readonly Paint[] = [
     champion: "Capitaine Embrun",
   },
   {
+    id: "kermesse",
+    name: "Kermesse",
+    nameEn: "Village Fair",
+    description:
+      "Le chapiteau, les fanions, les ampoules. Il ne manque que les frites.",
+    descriptionEn: "Big top, bunting, light bulbs. Only the chips are missing.",
+    price: 0,
+    fair: true,
+  },
+  {
     id: "quetes-ile",
     name: "Carnet de route",
     nameEn: "Road Journal",
@@ -444,7 +456,7 @@ export function paintById(id: string | null | undefined): Paint | undefined {
 
 /** Elle se gagne, sans jamais se vendre */
 export function isPrize(paint: Paint): boolean {
-  return !!paint.champion || !!paint.quest || !!paint.cup;
+  return !!paint.champion || !!paint.quest || !!paint.cup || !!paint.fair;
 }
 
 /** La peinture de cette coupe (null : pas encore) */

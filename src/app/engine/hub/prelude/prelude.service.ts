@@ -8,16 +8,18 @@ import {
 } from "@angular/core";
 import { I18nService } from "../../../shared/i18n/i18n.service";
 import type { BossReward } from "../boss/boss.service";
+import type { HubBossHud } from "../boss/hub-boss";
 import { bossInfo } from "../boss/boss-catalog";
-import { medalOf } from "../challenges/challenge-catalog";
 import { ChallengeService } from "../challenges/challenge.service";
 import { addHubDebug } from "../hub-debug-views";
 import { HubService } from "../hub.service";
 import { NoticeService } from "../notices/notice.service";
 import { WeaponSchoolService } from "../school/weapon-school.service";
+import { FAIR_STARTS } from "./fair-catalog";
+import { FairService } from "./fair.service";
 import {
   EXIT_REACH,
-  LESSON_CHALLENGES,
+  MENTOR_ID,
   MISSILE_PERMIT,
   PRELUDE_GUARDIAN,
   PRELUDE_LESSONS,
@@ -34,7 +36,6 @@ import {
   freshPrelude,
   insidePrelude,
   lessonOf,
-  mentorLines,
   migratePrelude,
   preludeStep,
 } from "./prelude-catalog";
@@ -58,6 +59,7 @@ export class PreludeService {
   private readonly notices = inject(NoticeService);
   private readonly i18n = inject(I18nService);
   private readonly school = inject(WeaponSchoolService);
+  private readonly fair = inject(FairService);
   private readonly save = signal<PreludeSave>(PreludeService.load());
 
   /** Ce que le mentor propose */
@@ -90,7 +92,7 @@ export class PreludeService {
       untracked(() =>
         this.hub.setPrelude({
           spawn: active ? PRELUDE_PLACES.spawn : null,
-          lines: (id) => (id === "mentor" ? this.mentorLines() : null),
+          lines: (id) => (id === MENTOR_ID ? this.fair.lines() : null),
           exitReached: () => this.exitReached(),
           exit: PRELUDE_PLACES.belvedere,
           exitReach: EXIT_REACH,
@@ -113,41 +115,27 @@ export class PreludeService {
         untracked(() => this.school.grant("missile", 1));
       }
     });
-    // Les leçons 1 et 2 : leurs départs cherchés comme ceux des défis
+    // Les attractions de la kermesse : leurs départs cherchés comme ceux des défis
     effect(() => {
-      this.challenges.extras.set(LESSON_CHALLENGES);
+      this.challenges.extras.set(FAIR_STARTS);
     });
-    // Les trois défis du prélude repérés de loin : une colonne de lumière au-dessus
-    // de leur départ, colorée par la médaille (le stand de tir : fait ou non) ;
-    // hub-challenge-starts.ts
+    // Repérées de loin : une colonne de lumière sur chaque attraction sans son tampon ;
+    // les autres gardent leur cercle au sol (hub-challenge-starts.ts)
     effect(() => {
-      const best = this.challenges.best();
-      const save = this.save();
-      const marks = LESSON_CHALLENGES.flatMap((lesson) =>
-        lesson.start
-          ? [
-              {
-                x: lesson.start.x,
-                y: lesson.start.y,
-                medal: medalOf(lesson, best[lesson.id] ?? null),
-                beacon: true,
-              },
-            ]
-          : []
-      );
-      const range = PRELUDE_PLACES.range;
-      marks.push({
-        x: range.x,
-        y: range.y,
-        medal: save.lessons.items ? 3 : 0,
-        beacon: true,
-      });
+      const medals = this.challenges.medals();
+      const stamps = this.fair.stamps();
+      const marks = FAIR_STARTS.map(({ id, start }) => ({
+        x: start!.x,
+        y: start!.y,
+        medal: medals[id] ?? 0,
+        beacon: !stamps.includes(id),
+      }));
       untracked(() => this.hub.setChallengeStarts("prelude", marks));
     });
-    // Une leçon gagnée (une médaille, bronze au moins)
+    // Une leçon gagnée (le geste compris, ou une médaille)
     effect(() => {
       const result = this.challenges.result();
-      if (!result || result.medal < 1) {
+      if (!result || !(result.learned || result.medal > 0)) {
         return;
       }
       const lesson = lessonOf(result.challenge.id);
@@ -156,11 +144,6 @@ export class PreludeService {
       }
     });
     addHubDebug("prelude", (step?: string) => this.debug(step));
-  }
-
-  /** Les répliques du mentor à cette étape (la langue choisie) */
-  mentorLines(): string[] {
-    return mentorLines(this.step()).map((key) => this.i18n.t(key));
   }
 
   /** Une leçon gagnée : la suivante (le mentor le dit) */
@@ -176,7 +159,10 @@ export class PreludeService {
    * Un combat du prélude gagné (la page du hub, à l'issue) : le stand de tir, le
    * permis missile débutant ; le Gardien, ses pièces. Ce que la carte de victoire dit (BossReward : la première fois, les pièces, le succès)
    */
-  defeated(id: string): BossReward | null {
+  defeated(
+    boss: Pick<HubBossHud, "id" | "time" | "playerHp" | "hp" | "maxHp">
+  ): BossReward | null {
+    const { id } = boss;
     const info = bossInfo(id);
     if (!info || info.zone !== "prelude") {
       return null;
@@ -199,12 +185,14 @@ export class PreludeService {
     if (first && info.coins > 0) {
       this.challenges.award(info.success, info.coins);
     }
+    // (l'attraction : son tampon, sa médaille et ses pièces)
+    const outcome = this.fair.fought(boss);
     return {
-      first,
-      coins: first ? info.coins : 0,
+      first: first || !!this.fair.fresh(),
+      coins: (first ? info.coins : 0) + (outcome?.coins ?? 0),
       accessory: null,
       success: info.success,
-      record: false,
+      record: !!outcome?.record,
     };
   }
 

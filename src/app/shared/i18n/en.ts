@@ -263,24 +263,94 @@ export const EN: Record<TextKey, string> = {
   "ch.reward": "{name}: +{n} coins",
 
   "prelude.mentor": "Aunt Patch",
-  "prelude.drive.1":
-    "Welcome to my village fair! I'm Patch, I fix karts… and drivers.",
-  "prelude.drive.2":
-    "Try whatever you like, in any order. The tunnel to the big island is open.",
-  "prelude.jump.1":
-    "Nice drift! Blue sparks then red ones: that's your mini-turbo.",
-  "prelude.jump.2":
-    "Seen the ramp by the pond? A trick at takeoff, and aim for the targets!",
-  "prelude.items.1":
-    "You fly like a seagull! The shooting range is left, to the north.",
-  "prelude.items.2":
-    "Break a box, fire your missiles at the targets, keep a shield for the cannonballs.",
-  "prelude.guardian.1":
-    "Here's your beginner missile permit! The weapons school waits in the first village.",
-  "prelude.guardian.2":
-    "The Guardian hits for fun, to the north-east. Drift to dodge it, strike when it staggers!",
   "prelude.done.1":
     "Come back any time! The stalls never close, I lost the key.",
+  // ---- Le carnet de fête de la kermesse (engine/hub/prelude/fair-*.ts) ----
+  "fair.stamp": "Stamp {n}/{total}",
+  "fair.book.eyebrow": "Fair card",
+  "fair.book.given": "Ten rides, ten stamps",
+  "fair.book.open": "Fair card",
+  "fair.book.see": "Enter: open it",
+  "fair.book.seePad": "Open it",
+  "fair.book.line": "A stamp as soon as you get the move, in any order.",
+  "fair.book.count": "{n}/{total} stamps",
+  "fair.book.half": "At {n} stamps: the Merry-Go-Round Key, a kart accessory",
+  "fair.book.full": "Full card: the Village Fair paint and fireworks",
+  "fair.book.won": "Won",
+  "fair.book.stamped": "Stamped",
+  "fair.book.todo": "To stamp",
+  "fair.gift.half": "Half a card",
+  "fair.gift.key": "Merry-Go-Round Key",
+  "fair.gift.full": "Full card",
+  "fair.gift.paint": "Village Fair paint",
+  "fair.points": "+{n}",
+  "fair.rustine.1":
+    "Welcome to my village fair! I'm Patch, I fix karts… and drivers.",
+  "fair.rustine.2":
+    "Take this card: ten rides, ten stamps, in any order you like!",
+  "fair.rustine.full": "A full card! Even I never got the tenth stamp.",
+  "fair.try.drift-prelude":
+    "Try the Drift Carousel: one slide through a gate and I stamp it!",
+  "fair.try.jump-prelude":
+    "The Pond Jump is waiting. Aim for the targets, not the ducks!",
+  "fair.try.fair-start":
+    "I tuned my starting lights with a screwdriver. Come and try a turbo start!",
+  "fair.try.fair-carpet":
+    "The Flying Carpet: stick behind the hare, it cuts the wind for you.",
+  "fair.try.fair-race":
+    "The neighbours need a fifth driver. They are in no hurry, make the most of it!",
+  "fair.try.fair-boxes": "Tin Can Alley! I ate every one of those cans myself.",
+  "fair.try.fair-cannon":
+    "The Tomato Cannon: bring a shield, and not your best jacket.",
+  "fair.try.fair-lottery":
+    "The Item Raffle: everyone wins. Well, everyone wins something.",
+  "fair.try.fair-treasure":
+    "I left three red crosses around the fair. Open your map, I forgot where!",
+  "fair.try.fair-guardian":
+    "Only the Guardian is left. It hits for fun… it has a lot of fun.",
+  "fair.start.how": "Hold the accelerator before GO: stop in the green!",
+  "fair.start.turbo": "Turbo start! The gauge was in the green.",
+  "fair.start.good": "Good start. A little longer for the green!",
+  "fair.start.normal": "Let go too soon: fill the gauge up to the green.",
+  "fair.start.stall": "Stalled! Held too long: stop before the red.",
+  "fair.start.done": "{n} turbo starts out of 3",
+  "fair.carpet.how": "Stick behind the hare: the slipstream gauge fills up",
+  "fair.carpet.pads": "Now drive over the speed boards",
+  "fair.carpet.more": "Slipstream, boards: keep going!",
+  "fair.carpet.done": "{pads} boards · {drafts} slipstreams",
+  "fair.carpet.draft": "Slipstream! +{n}",
+  "fair.carpet.pad": "Board! +{n}",
+  "fair.carpet.gauge": "Slipstream",
+  "fair.treasure.how": "Three red crosses: open the map to find them",
+  "fair.treasure.1":
+    "Well spotted! Rings on the ground start challenges: a medal, some coins.",
+  "fair.treasure.2":
+    "That's two! Folk with a bubble have a quest, and a secret.",
+  "fair.treasure.3":
+    "The treasure! Spend your coins at the garage: paints, wheels, karts.",
+  "fair.treasure.cross": "Cross {n}/{total}",
+  "fair.sum.items": "{n} items tried out of {total}",
+  "fair.sum.hearts": "{time} · {hp}/{max} hearts left",
+  "fair.label.place": "Place",
+  "fair.label.hearts": "Hearts",
+  "fair.label.items": "Items",
+  "fair.desc.drift-prelude": "Drift through the gates around the carousel.",
+  "fair.desc.jump-prelude":
+    "Take the ramp and land on the targets by the pond.",
+  "fair.desc.fair-start":
+    "Three starts at the lights: accelerate at the right time.",
+  "fair.desc.fair-carpet":
+    "Two laps in a hare's slipstream, over the speed boards.",
+  "fair.desc.fair-race":
+    "Two laps against four neighbours, with items and coins.",
+  "fair.desc.fair-boxes":
+    "Knock down five stacks of cans with missiles and rocks.",
+  "fair.desc.fair-cannon":
+    "Stop the tomatoes with a shield, then with an item held behind you.",
+  "fair.desc.fair-lottery": "Two minutes to try as many items as you can.",
+  "fair.desc.fair-treasure": "Find three red crosses with the map.",
+  "fair.desc.fair-guardian": "Face the sandstone golem in its coliseum.",
+  "ch.kind.fair": "Ride",
   "prelude.permit": "Beginner missile permit",
   "prelude.adventure": "The adventure begins!",
   "prelude.adventureSub": "The big island lies ahead · a hamlet awaits below",

@@ -1315,6 +1315,24 @@ export const KART_GADGETS: GaragePart[] = [
     price: 450,
     model: "cle",
   },
+  // (le carnet de fête de la kermesse, à moitié plein : engine/hub/prelude/fair.service.ts)
+  {
+    id: "cle-kermesse",
+    name: "Clé de manège",
+    icon: "key-round",
+    description: "Rustine la cherchait partout. Le manège aussi",
+    deltas: { acceleration: 1, handling: -1 },
+    unlock: "Cinq tampons au carnet de fête",
+    model: "cle",
+    tint: "#d8342f",
+    feat: {
+      goal: "Cinq tampons au carnet de fête",
+      goalEn: "Five stamps on the fair card",
+      way: "Essaie cinq attractions de la kermesse de Tante Rustine, sur l'île du prélude.",
+      wayEn:
+        "Try five rides at Aunt Patch's village fair, on the prelude island.",
+    },
+  },
   {
     id: "travel-trunk",
     name: "Malle de voyage",

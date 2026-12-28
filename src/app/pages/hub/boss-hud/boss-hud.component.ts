@@ -26,6 +26,14 @@ import { heartsShown } from "../../../shared/hearts-arc/hearts-arc";
 import { HeartsArcComponent } from "../../../shared/hearts-arc/hearts-arc.component";
 import { fightTexts } from "../../../engine/hub/boss/boss-catalog-en";
 import { BUBBLES } from "../../../engine/hub/boss/wukong";
+import { FULL, fairOf } from "../../../engine/hub/prelude/fair-catalog";
+import { FairService } from "../../../engine/hub/prelude/fair.service";
+import {
+  ITEM_BUBBLE,
+  STAND_ARENAS,
+  STAND_BUBBLES,
+} from "../../../engine/hub/prelude/fair-stands";
+import { helpItems } from "../../../shared/help/help-items";
 import { SEA_BUBBLES } from "../../../engine/hub/boss/kraken";
 import { EAGLE_BUBBLES } from "../../../engine/hub/boss/aigle";
 import { COLOSSE_BUBBLES } from "../../../engine/hub/boss/colosse";
@@ -95,6 +103,10 @@ const BUBBLE_KEYS = new Map<string, HudKey>([
   ...Object.entries(MOISSONNEUSE_BUBBLES).map(
     ([id, text]): [string, HudKey] => [text, `hud.boss.moisson.${id}` as HudKey]
   ),
+  ...Object.entries(STAND_BUBBLES).map(([id, text]): [string, HudKey] => [
+    text,
+    `hud.boss.fair.${id}` as HudKey,
+  ]),
   ...Object.entries(CARPE_BUBBLES).map(([id, text]): [string, HudKey] => [
     text,
     `hud.boss.carpe.${id}` as HudKey,
@@ -156,6 +168,7 @@ const PHASE_BANNERS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
     "hud.boss.moissonP.3",
     "hud.boss.moissonP.4",
   ],
+  "canon-tomates": [null, "hud.boss.fair.phase2"],
   "carpe-celeste": [
     null,
     "hud.boss.carpeP.2",
@@ -248,7 +261,9 @@ const PICTURE_TONES: Readonly<Record<string, string>> = {
   "roi-champignon": "#3d2a5c",
   colosse: "#3f5f86",
   gardien: "#2b4a63",
-  "prelude-range": "#2b4a63",
+  "casse-boites": "#2b4a63",
+  "canon-tomates": "#6b2a24",
+  loterie: "#4a2f6b",
   kraken: "#143a5c",
   capitaine: "#1d4450",
   "dj-neon": "#2a1f5e",
@@ -275,6 +290,7 @@ const PICTURE_TONES: Readonly<Record<string, string>> = {
 })
 export class BossHudComponent {
   private readonly hub = inject(HubService);
+  private readonly fair = inject(FairService);
   private readonly i18n = inject(I18nService);
 
   readonly hud = input.required<HubRaceHud>();
@@ -343,8 +359,46 @@ export class BossHudComponent {
   readonly leftPercent = computed(() => Math.ceil(this.bossShare()));
   readonly phase = computed(() => this.boss().phase);
   readonly phases = computed(() => this.boss().phases);
-  readonly enraged = computed(() => this.phase() >= this.phases() - 1);
+  /** Un stand de la kermesse : ni rage ni phases, ce qu'il reste à faire */
+  readonly stand = computed(() =>
+    STAND_ARENAS.some((arena) => arena.id === this.boss().id)
+  );
+  /** Des cœurs à perdre (seul le Canon à tomates en prend, parmi les stands) */
+  readonly hearts = computed(
+    () => !this.stand() || this.boss().id === "canon-tomates"
+  );
+  /** Ce qu'il reste à faire à ce stand : piles, tomates, objets et temps */
+  private readonly standLabel = computed(() => {
+    const { id, hp, maxHp, left = 0 } = this.boss();
+    if (id === "loterie") {
+      const n = maxHp - hp;
+      const t = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+      return this.i18n.t(
+        n > 1 ? "hud.boss.fair.tried" : "hud.boss.fair.tried1",
+        {
+          n,
+          t,
+        }
+      );
+    }
+    const cans = id === "casse-boites";
+    if (hp === 1) {
+      return this.i18n.t(
+        cans ? "hud.boss.fair.cansLast" : "hud.boss.fair.parryLast"
+      );
+    }
+    return this.i18n.t(
+      cans ? "hud.boss.fair.cansLeft" : "hud.boss.fair.parries",
+      { n: hp }
+    );
+  });
+  readonly enraged = computed(
+    () => !this.stand() && this.phase() >= this.phases() - 1
+  );
   readonly phaseLabel = computed(() => {
+    if (this.stand()) {
+      return this.standLabel();
+    }
     const own = PHASE_TAGS[this.boss().id]?.[this.phase()];
     const tag =
       own === undefined ? (this.enraged() ? "hud.boss.enraged" : null) : own;
@@ -367,6 +421,12 @@ export class BossHudComponent {
     const merge = text ? MERGE_BUBBLE.exec(text) : null;
     if (merge) {
       return this.i18n.t("hud.boss.slime.merge", { n: merge[1] });
+    }
+    // (la Loterie : l'objet en main, ce qu'il fait)
+    if (text?.startsWith(ITEM_BUBBLE)) {
+      const id = text.slice(ITEM_BUBBLE.length);
+      const item = helpItems(this.i18n.language()).find((one) => one.id === id);
+      return item ? `${item.name} : ${item.effect}` : null;
     }
     const key = text ? BUBBLE_KEYS.get(text) : undefined;
     return key ? this.i18n.t(key) : text;
@@ -418,6 +478,28 @@ export class BossHudComponent {
     text: string;
   } | null>(null);
   readonly time = computed(() => bossTime(this.boss().time));
+  /** Un stand fini : son temps, ses cœurs ou ses objets (null : un boss) */
+  readonly standSummary = computed(() => {
+    const { id, hp, maxHp, playerHp, playerMaxHp } = this.boss();
+    return this.stand()
+      ? id === "loterie"
+        ? this.i18n.t("fair.sum.items", { n: maxHp - hp, total: maxHp })
+        : id === "canon-tomates"
+          ? this.i18n.t("fair.sum.hearts", {
+              time: this.time(),
+              hp: playerHp,
+              max: playerMaxHp,
+            })
+          : this.time()
+      : null;
+  });
+  /** Le tampon du carnet de fête tout juste gagné ici */
+  readonly stamp = computed(() => {
+    const fresh = this.fair.fresh();
+    return fresh && fairOf(this.boss().id)?.id === fresh.id
+      ? this.i18n.t("fair.stamp", { n: fresh.n, total: FULL })
+      : null;
+  });
 
   constructor() {
     const destroyRef = inject(DestroyRef);

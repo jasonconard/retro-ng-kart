@@ -1,5 +1,3 @@
-import { EN } from "../../../shared/i18n/en";
-import { FR } from "../../../shared/i18n/fr";
 import {
   PRELUDE_FIGHTS,
   bossInfo,
@@ -13,14 +11,12 @@ import {
   PRELUDE_OPEN_FIGHTS,
   PRELUDE_PLACES,
   PRELUDE_STORAGE_KEY,
-  PreludeStep,
   decodePrelude,
   finishedPrelude,
   freshPrelude,
   initPrelude,
   insidePrelude,
   lessonOf,
-  mentorLines,
   migratePrelude,
   preludeStep,
 } from "./prelude-catalog";
@@ -109,25 +105,8 @@ describe("prelude-catalog: the prelude's save and its steps", () => {
     expect(preludeStep(finishedPrelude())).toBe("done");
   });
 
-  it("has its two fights open from the start", () => {
-    expect(PRELUDE_OPEN_FIGHTS).toEqual(["prelude-range", "gardien"]);
-  });
-
-  it("gives the mentor lines in French and in English for each step", () => {
-    for (const step of [
-      "drive",
-      "jump",
-      "items",
-      "guardian",
-      "done",
-    ] as PreludeStep[]) {
-      const keys = mentorLines(step);
-      expect(keys.length, step).toBeGreaterThan(0);
-      for (const key of keys) {
-        expect(FR[key].length, key).toBeLessThanOrEqual(110);
-        expect(EN[key].length, key).toBeGreaterThan(0);
-      }
-    }
+  it("starts its guardian alone by driving in: the stalls ask first", () => {
+    expect(PRELUDE_OPEN_FIGHTS).toEqual(["gardien"]);
   });
 });
 
@@ -238,9 +217,11 @@ describe("prelude-catalog: its places on the island", () => {
     }
   });
 
-  it("knows its two fights, their arenas read from the island", () => {
+  it("knows its four fights, the arenas read from the island (the old range left out)", () => {
     expect(PRELUDE_FIGHTS.map((f) => f.id)).toEqual([
-      "prelude-range",
+      "casse-boites",
+      "canon-tomates",
+      "loterie",
       "gardien",
     ]);
     expect(bossInfo("gardien")?.zone).toBe("prelude");
@@ -264,6 +245,6 @@ describe("prelude-catalog: its places on the island", () => {
         direction: 90,
       },
     ]);
-    expect(arenas.map((a) => a.id)).toEqual(["gardien", "prelude-range"]);
+    expect(arenas.map((a) => a.id)).toEqual(["gardien"]);
   });
 });

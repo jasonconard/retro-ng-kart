@@ -534,6 +534,46 @@
         {{ "garage2.shop.open" | t }}
       </button>
     }
+  } @else if (atRustine()) {
+    <div class="site">
+      <span class="label">
+        <span class="eyebrow">{{
+          "fair.book.count" | t: { n: fair.stamps().length, total: fairTotal }
+        }}</span>
+        @if (showTouch()) {
+          <b>{{ "fair.book.open" | t }}</b>
+        }
+      </span>
+      @if (!showTouch()) {
+        <button
+          class="go"
+          type="button"
+          data-sfx="confirm"
+          (click)="openFairBook()"
+        >
+          @if (padActive()) {
+            <app-pad-button glyph="A" />
+            {{ "fair.book.seePad" | t }}
+          } @else {
+            {{ "fair.book.see" | t }}
+          }
+        </button>
+      }
+    </div>
+    @if (showTouch()) {
+      <button
+        class="play"
+        type="button"
+        data-sfx="confirm"
+        [attr.aria-label]="'fair.book.open' | t"
+        (click)="openFairBook()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 4l13 8-13 8z" />
+        </svg>
+        {{ "fair.book.seePad" | t }}
+      </button>
+    }
   } @else if (atCup(); as cup) {
     <div class="site plot">
       <span class="label">

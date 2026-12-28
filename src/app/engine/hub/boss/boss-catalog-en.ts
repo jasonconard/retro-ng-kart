@@ -126,13 +126,24 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
     noticeTitle: "A huge shadow swims over the cherry trees…",
     tip: "Her shadow follows you: the moment it freezes, change course. When she is thirsty, drive along her back and tear off her golden scales, two at most before she leaves. Caught in a bubble? Tap jump fast. At the end your claws grip the water: climb, and go through the gaps in the waves.",
   },
-  "prelude-range": {
-    defeat: "THE CANNON GOT YOU",
-    tagline: "Shoot the targets, then shield yourself from the cannonballs.",
-    boxes: "missiles, then shields",
-    weakness: "the standing targets",
-    noticeTitle: "The shooting range is open",
-    tip: "A missile flies to the target on its own. Under a cannonball, turn on your shield just before it lands.",
+  "casse-boites": {
+    defeat: "YOU LOST!",
+    tagline: "Five stacks of tin cans to knock down, as fast as you can.",
+    boxes: "missiles and rocks",
+    tip: "Turn your kart towards a stack: the missile flies there on its own. The rock is lobbed: the longer you hold the button, the farther it goes.",
+  },
+  "canon-tomates": {
+    defeat: "TOMATO SAUCE!",
+    tagline:
+      "Stop the tomatoes with a shield, then with an item held behind you.",
+    boxes: "shields, then stars and hats",
+    tip: "A shield stops one hit and lasts ten seconds. With the star and the hat, keep the item button held: they stay behind your kart and take the tomato for you.",
+  },
+  loterie: {
+    defeat: "TIME'S UP",
+    tagline: "Two minutes, nineteen items: try as many as you can.",
+    boxes: "an item you have not tried, every time",
+    tip: "Don't wait for the right moment: use each item at once and grab another box. You need five to win.",
   },
   gardien: {
     defeat: "THE GUARDIAN GOT YOU",

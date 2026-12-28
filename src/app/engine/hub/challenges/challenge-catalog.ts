@@ -20,6 +20,7 @@ import { ChaseRules, DuelRules, EscapeRules } from "./theme-rules";
 import { REFERENCE_TIMES } from "./challenge-times.data";
 import { FORMER_MEDALS } from "./challenge-former-medals.data";
 import type { ExamSpec } from "../school/exam-specs";
+import type { FairGame } from "../prelude/fair-catalog";
 
 /**
  * The island's challenges (Roam Riders): set in each zone (the notebook's regions),
@@ -58,6 +59,7 @@ export type ChallengeKind =
   | "exam"
   | "route"
   | "climb"
+  | "fair"
   | ThemeFamily;
 
 /** The base's kinds (« le socle »), the notebook's; the others: a zone's themes */
@@ -115,6 +117,8 @@ export interface Challenge {
    * EXAM_CHALLENGES
    */
   exam?: ExamSpec;
+  /** Une attraction de la kermesse (prelude/fair-catalog.ts) : ce qu'on y joue */
+  fair?: FairGame;
 }
 
 /**
@@ -806,13 +810,44 @@ export function formatValue(
     case "collect":
     case "exam":
       return `${formatPoints(value, language)} pts`;
+    case "fair":
+      return formatFair(challenge, value, language);
     default:
       return `${value}/${challenge.medals[2]}`;
   }
 }
 
+const RANKS = { fr: ["", "1er", "2e", "3e"], en: ["", "1st", "2nd", "3rd"] };
+
+/** Une attraction de la kermesse : un temps, des points, une place, des cœurs, des objets */
+function formatFair(
+  { fair }: Challenge,
+  value: number,
+  language: "fr" | "en"
+): string {
+  const words = language === "fr" ? ["cœur", "objet"] : ["heart", "item"];
+  const count = (word: string) => `${value} ${word}${value > 1 ? "s" : ""}`;
+  switch (fair?.unit) {
+    case "time":
+      return formatTime(value);
+    case "place":
+      return (
+        RANKS[language][value] ?? `${value}${language === "fr" ? "e" : "th"}`
+      );
+    case "hearts":
+      return count(words[0]);
+    case "items":
+      return count(words[1]);
+    default:
+      return `${formatPoints(value, language)} pts`;
+  }
+}
+
 /** The value is a time (lower is better, the clock shown during the run) */
 export function timed(challenge: Challenge): boolean {
+  if (challenge.fair) {
+    return challenge.fair.unit === "time";
+  }
   return [
     "trial",
     "route",

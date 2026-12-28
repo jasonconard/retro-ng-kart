@@ -52,6 +52,8 @@ import {
   weaponBoost,
 } from "../school/weapon-school";
 import { WeaponSchoolService } from "../school/weapon-school.service";
+import { FAIR_CHALLENGES, isFair } from "../prelude/fair-catalog";
+import type { StartHud } from "../../race/start-gauge";
 import {
   DriftScorer,
   JumpScorer,
@@ -82,6 +84,8 @@ export const ALL_CHALLENGES: readonly Challenge[] = [
   ...EXAM_CHALLENGES,
   ...REMATCHES,
 ];
+/** Tous ceux dont la sauvegarde garde le résultat : avec les attractions de la kermesse */
+const KNOWN: readonly Challenge[] = [...ALL_CHALLENGES, ...FAIR_CHALLENGES];
 /** An exam's start (its weapon's pad on the range): the kart this close to it (px) */
 export const EXAM_RADIUS = 20;
 
@@ -108,7 +112,11 @@ function formerMedal(
   value: number,
   rule: number | undefined
 ): number | null {
-  if (rule === CHALLENGE_RULE || ["exam", "carnet"].includes(challenge.kind)) {
+  if (
+    rule === CHALLENGE_RULE ||
+    ["exam", "carnet"].includes(challenge.kind) ||
+    isFair(challenge)
+  ) {
     return null;
   }
   return (rule ?? 1) < 2 && BASE_KINDS.includes(challenge.kind)
@@ -156,6 +164,9 @@ export interface ThemeHud {
   count: [number, number] | null;
   /** 0 safe … 1 caught (the front, the runaway getting away, the cargo's bumps) */
   danger: number;
+  /** La kermesse : la jauge de départ et son décompte, la part de l'aspiration */
+  start?: { countdown: number | null; gauge: StartHud | null } | null;
+  draft?: number;
 }
 
 export interface ChallengeRun {
@@ -214,6 +225,16 @@ export interface ChallengeResult {
   next: { medal: number; goal: number } | null;
   /** How it went (a drift: its gates drifted, its best chain; a jump: its tries) */
   detail: ChallengeDetail | null;
+  /** Le geste compris : le tampon d'une attraction de la kermesse (fair.service.ts) */
+  learned: boolean;
+}
+
+/** Un résultat gardé : sa médaille, ses pièces (`record`, `finish`) */
+export interface ChallengeOutcome {
+  medal: number;
+  medalBefore: number;
+  record: boolean;
+  coins: number;
 }
 
 function emptySave(): ChallengeSave {
@@ -237,7 +258,7 @@ function cleanSave(saved: unknown): ChallengeSave {
   const data = saved as Partial<ChallengeSave>;
   for (const [id, value] of Object.entries(data.kept ?? {})) {
     if (
-      ALL_CHALLENGES.some((c) => c.id === id) &&
+      KNOWN.some((c) => c.id === id) &&
       Number.isInteger(value) &&
       value >= 1 &&
       value <= 3
@@ -247,7 +268,7 @@ function cleanSave(saved: unknown): ChallengeSave {
   }
   // (a save of the former rules: its records' medals kept, the records dropped)
   for (const [id, value] of Object.entries(data.best ?? {})) {
-    const challenge = ALL_CHALLENGES.find((c) => c.id === id);
+    const challenge = KNOWN.find((c) => c.id === id);
     if (!challenge || !Number.isFinite(value)) {
       continue;
     }
@@ -273,7 +294,7 @@ function cleanSave(saved: unknown): ChallengeSave {
   save.owned = (data.owned ?? []).filter((id) =>
     COSMETICS.some((c) => c.id === id)
   );
-  save.tracked = ALL_CHALLENGES.some((c) => c.id === data.tracked)
+  save.tracked = KNOWN.some((c) => c.id === data.tracked)
     ? data.tracked!
     : null;
   return save;
@@ -315,7 +336,7 @@ export class ChallengeService {
   readonly coins = computed(() => this.save().coins);
   readonly owned = computed(() => this.save().owned);
   readonly tracked = computed(
-    () => ALL_CHALLENGES.find((c) => c.id === this.save().tracked) ?? null
+    () => KNOWN.find((c) => c.id === this.save().tracked) ?? null
   );
   readonly best = computed(() => this.save().best);
   readonly kept = computed(() => this.save().kept);
@@ -361,7 +382,7 @@ export class ChallengeService {
     const best = this.save().best;
     const counts = this.carnet.regionCounts();
     const medals: Record<string, number> = {};
-    for (const challenge of ALL_CHALLENGES) {
+    for (const challenge of KNOWN) {
       medals[challenge.id] =
         challenge.kind === "carnet"
           ? medalOf(challenge, counts[challenge.region]?.found ?? 0)
@@ -377,7 +398,8 @@ export class ChallengeService {
     const counts = [0, 0, 0, 0];
     for (const [id, medal] of Object.entries(this.medals())) {
       // (une revanche se gagne ou se perd : pas une médaille de plus)
-      if (!isRematch({ id })) {
+      // (les attractions de la kermesse ont leur carnet)
+      if (!isRematch({ id }) && !isFair({ id })) {
         counts[medal]++;
       }
     }
@@ -848,6 +870,13 @@ export class ChallengeService {
     ) {
       return;
     }
+    const { fair } = challenge;
+    if (fair && !("run" in fair)) {
+      // (un combat, une course de la kermesse : la page les lance)
+      this.nearby.set(null);
+      this.onFair?.(challenge);
+      return;
+    }
     // (an exam: the weapon as the permits already won make it)
     this.themeRun = themeRules(challenge, weaponBoost(this.permits()));
     // (a fog's course: its giver calls the fog, unless a weather is forced already)
@@ -874,9 +903,11 @@ export class ChallengeService {
         : null;
     const gates =
       challenge.drift?.gates.length ?? challenge.trial?.gates.length ?? 0;
+    // (les Feux ont leur propre décompte : le jeu ne s'arrête pas)
+    const lights = !!this.themeRun?.state.hold;
     this.run.set({
       challenge,
-      countdown: COUNTDOWN,
+      countdown: lights ? 0 : COUNTDOWN,
       elapsed: 0,
       value: 0,
       distance: 0,
@@ -901,9 +932,14 @@ export class ChallengeService {
     if (start) {
       void this.hub.moveWithin(start.x, start.y, challenge.rotation);
     }
-    this.hub.setPaused(true, true);
+    if (!lights) {
+      this.hub.setPaused(true, true);
+    }
     this.mark();
   }
+
+  /** Lance un combat ou une course de la kermesse (la page du hub) */
+  onFair: ((challenge: Challenge) => void) | null = null;
 
   /** A drift told how while it has no medal yet (the prelude's lesson: always) */
   private coached(challenge: Challenge): boolean {
@@ -916,6 +952,7 @@ export class ChallengeService {
 
   /** The island's marks of a run taken away (none shown: nothing asked of it) */
   private unmark() {
+    this.hub.holdPlayer?.(null);
     if (this.marked) {
       this.marked = false;
       this.hub.showChallenge(null);
@@ -1059,13 +1096,7 @@ export class ChallengeService {
         const near =
           away || this.result()
             ? null
-            : ([...CHALLENGES, ...this.extras()].find((c) => {
-                const start = this.startOf(c);
-                return (
-                  !!start &&
-                  Math.hypot(kart.x - start.x, kart.y - start.y) < START_RADIUS
-                );
-              }) ?? this.padNear(kart.x, kart.y));
+            : (this.nearest(kart.x, kart.y) ?? this.padNear(kart.x, kart.y));
         if (near?.id !== this.putOff) {
           this.putOff = null;
         }
@@ -1132,6 +1163,23 @@ export class ChallengeService {
     }
   }
 
+  /** Le départ le plus proche où est le kart (la kermesse en a de voisins) */
+  private nearest(x: number, y: number): Challenge | null {
+    let near: Challenge | null = null;
+    let least = START_RADIUS;
+    for (const list of [CHALLENGES, this.extras()]) {
+      for (const challenge of list) {
+        const start = this.startOf(challenge);
+        const away = start ? Math.hypot(x - start.x, y - start.y) : Infinity;
+        if (away < least) {
+          least = away;
+          near = challenge;
+        }
+      }
+    }
+    return near;
+  }
+
   /** The exam of the weapon's pad the kart is on (the school's range), null: none */
   private padNear(x: number, y: number): Challenge | null {
     for (const weapon of WEAPONS) {
@@ -1162,6 +1210,10 @@ export class ChallengeService {
       line: state.line ? this.say(challenge, state.line) : "",
       count: state.count,
       danger: state.danger,
+      ...(state.gauge === undefined
+        ? {}
+        : { start: { countdown: state.lights ?? null, gauge: state.gauge } }),
+      ...(state.draft === undefined ? {} : { draft: state.draft }),
     };
   }
 
@@ -1191,6 +1243,7 @@ export class ChallengeService {
         angle: kart.angle ?? 0,
         drifting: s.drifting,
         ...(challenge.exam ? this.hub.objectKey() : {}),
+        ...(challenge.fair ? { throttle: this.hub.throttleHeld() } : {}),
       },
       elapsed,
       dt
@@ -1198,11 +1251,30 @@ export class ChallengeService {
     if (step.hit) {
       this.hub.spinPlayer();
     }
+    if (step.start) {
+      this.hub.holdPlayer(null);
+      this.hub.giveStart(step.start);
+    }
+    if (step.drafted) {
+      this.hub.draftPlayer();
+    }
+    if (step.again && challenge.start) {
+      const { x, y } = challenge.start;
+      void this.hub.moveWithin(x, y, challenge.rotation);
+    }
+    if (rules.state.hold) {
+      this.hub.holdPlayer(rules.state.gauge?.level ?? 0);
+    }
     if (step.done) {
-      this.finish(challenge, step.done.value, {
-        lines: step.done.detail.map((text) => this.say(challenge, text)),
-        fail: step.done.value === null ? step.done.detail[0]?.key : undefined,
-      });
+      this.finish(
+        challenge,
+        step.done.value,
+        {
+          lines: step.done.detail.map((text) => this.say(challenge, text)),
+          fail: step.done.value === null ? step.done.detail[0]?.key : undefined,
+        },
+        step.done.learned
+      );
       return;
     }
     const state = rules.state;
@@ -1325,12 +1397,17 @@ export class ChallengeService {
     this.driftSince = s.drifting ? (this.driftSince ?? s.now) : null;
     if (scorer.done || elapsed >= challenge.window) {
       const total = challenge.drift!.gates.length;
-      this.finish(challenge, scorer.total(challenge.window - elapsed), {
-        drifted: scorer.drifted,
-        gates: total,
-        chain: scorer.bestChain,
-        done: scorer.done,
-      });
+      this.finish(
+        challenge,
+        scorer.total(challenge.window - elapsed),
+        {
+          drifted: scorer.drifted,
+          gates: total,
+          chain: scorer.bestChain,
+          done: scorer.done,
+        },
+        scorer.drifted > 0
+      );
       return;
     }
     let line = gain;
@@ -1440,7 +1517,7 @@ export class ChallengeService {
     gain: ChallengeRun["gain"]
   ) {
     if (run.scores.length >= run.attempts) {
-      this.finish(challenge, run.value, { scores: run.scores });
+      this.finish(challenge, run.value, { scores: run.scores }, run.value > 0);
       return;
     }
     this.jump?.reset();
@@ -1457,11 +1534,11 @@ export class ChallengeService {
     });
   }
 
-  private finish(
-    challenge: Challenge,
-    value: number | null,
-    detail: ChallengeDetail | null = null
-  ) {
+  /**
+   * Un résultat gardé (son record, les pièces de sa médaille) : la fin d'un défi, ou
+   * d'un combat et d'une course de la kermesse, qui ont leur propre écran de fin
+   */
+  record(challenge: Challenge, value: number | null): ChallengeOutcome {
     const save = this.save();
     const before = save.best[challenge.id] ?? null;
     // (points: none scored, no record; a medal kept from the former rules already paid)
@@ -1474,6 +1551,25 @@ export class ChallengeService {
       save.kept[challenge.id] ?? 0
     );
     const medal = medalOf(challenge, value);
+    const coins =
+      medal > medalBefore ? MEDAL_COINS[medal] - MEDAL_COINS[medalBefore] : 0;
+    if (record || coins > 0) {
+      this.save.set({
+        ...save,
+        best: record ? { ...save.best, [challenge.id]: value! } : save.best,
+        coins: save.coins + coins,
+      });
+    }
+    return { medal, medalBefore, record, coins };
+  }
+
+  private finish(
+    challenge: Challenge,
+    value: number | null,
+    detail: ChallengeDetail | null = null,
+    learned = false
+  ) {
+    const { medal, medalBefore, record, coins } = this.record(challenge, value);
     // (an exam's first bronze: its permit, said on the result)
     const exam = challenge.exam;
     if (
@@ -1500,15 +1596,6 @@ export class ChallengeService {
     ) {
       detail.lines.push(this.i18n.t("th.rematch.paint"));
     }
-    const coins =
-      medal > medalBefore ? MEDAL_COINS[medal] - MEDAL_COINS[medalBefore] : 0;
-    if (record || coins > 0) {
-      this.save.set({
-        ...save,
-        best: record ? { ...save.best, [challenge.id]: value! } : save.best,
-        coins: save.coins + coins,
-      });
-    }
     // (a time trial's record: its ghost kept)
     if (record && this.recorder && challenge.trial) {
       const ghost = encodeGhost(this.recorder.points);
@@ -1531,6 +1618,7 @@ export class ChallengeService {
       coins,
       next: won < 3 ? { medal: won + 1, goal: challenge.medals[won] } : null,
       detail,
+      learned,
     });
     if (medal > medalBefore) {
       this.hub.challengeWon();

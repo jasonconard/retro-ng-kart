@@ -28,6 +28,7 @@ import { TreasureService } from "../../engine/hub/treasures/treasure.service";
 import type { AbilityId } from "../../engine/hub/progression/abilities";
 import { WeaponSchoolService } from "../../engine/hub/school/weapon-school.service";
 import { BossService } from "../../engine/hub/boss/boss.service";
+import { FairService } from "../../engine/hub/prelude/fair.service";
 import { PreludeService } from "../../engine/hub/prelude/prelude.service";
 
 /** The save file's mark (kept: the files exported before Roam Riders still load) */
@@ -71,6 +72,7 @@ export class SaveService {
   private readonly school = inject(WeaponSchoolService);
   private readonly bosses = inject(BossService);
   private readonly prelude = inject(PreludeService);
+  private readonly fair = inject(FairService);
   private readonly archipel = inject(ArchipelService);
 
   /** The save as its file has it */
@@ -93,6 +95,8 @@ export class SaveService {
       bosses: this.bosses.snapshot(),
       // (the prelude: where the player is in it, its permit)
       prelude: this.prelude.snapshot(),
+      // (le carnet de fête de la kermesse)
+      fair: this.fair.snapshot(),
       // (l'archipel : ses îles et tout ce qu'on y a construit)
       archipel: this.archipel.snapshot(),
       // (étape 2 des défis : les échanges de sceaux, les capacités gagnées)
@@ -220,6 +224,8 @@ export class SaveService {
         this.school.import(save["school"]);
       }
       this.prelude.import(save["prelude"]);
+      // (un fichier d'avant lui : les leçons déjà faites y sont tamponnées)
+      this.fair.import(save["fair"], this.prelude.snapshot());
       this.archipel.import(save["archipel"]);
       if (save["settings"]) {
         this.settings.import(save["settings"]);
@@ -238,6 +244,8 @@ export class SaveService {
       // (la même règle qu'au chargement d'un fichier : ce que les pièces ont acheté
       // et ce qui en a donné suit les pièces, donc tout trésor de l'île se regagne)
       this.vehicles.reset();
+      // (ses cadeaux aussi se regagnent)
+      this.fair.reset();
       this.shop.reset();
       this.islets.reset();
       this.climbs.reset();

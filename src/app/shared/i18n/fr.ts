@@ -267,24 +267,98 @@ export const FR = {
 
   // ---- The prelude's island (engine/hub/prelude: the mentor, the lessons) ----
   "prelude.mentor": "Tante Rustine",
-  "prelude.drive.1":
-    "Bienvenue à ma kermesse ! Moi c'est Rustine, je répare les karts… et les pilotes.",
-  "prelude.drive.2":
-    "Essaie ce qui te plaît, dans l'ordre que tu veux. Le tunnel vers la grande île est ouvert.",
-  "prelude.jump.1":
-    "Joli drift ! Les étincelles bleues puis rouges, c'est ton mini-turbo.",
-  "prelude.jump.2":
-    "Tu as vu le tremplin, au bord de l'étang ? Une figure au décollage, et vise les cibles !",
-  "prelude.items.1":
-    "Tu voles comme une mouette ! Il te reste le stand de tir, au nord.",
-  "prelude.items.2":
-    "Casse une boîte, lance tes missiles sur les cibles, garde un bouclier pour les boulets.",
-  "prelude.guardian.1":
-    "Voilà ton permis missile débutant ! L'école d'armes t'attend au premier village.",
-  "prelude.guardian.2":
-    "Le Gardien cogne pour rire, au nord-est. Dérape pour l'esquiver, frappe quand il titube !",
   "prelude.done.1":
     "Reviens quand tu veux ! Les stands ne ferment jamais, j'ai perdu la clé.",
+  // ---- Le carnet de fête de la kermesse (engine/hub/prelude/fair-*.ts) ----
+  "fair.stamp": "Tampon {n}/{total}",
+  "fair.book.eyebrow": "Carnet de fête",
+  "fair.book.given": "Dix attractions, dix tampons",
+  "fair.book.open": "Carnet de fête",
+  "fair.book.see": "Entrée : l'ouvrir",
+  "fair.book.seePad": "L'ouvrir",
+  "fair.book.line":
+    "Un tampon dès que le geste est compris, dans l'ordre que tu veux.",
+  "fair.book.count": "{n}/{total} tampons",
+  "fair.book.half": "À {n} tampons : la Clé de manège, un accessoire de kart",
+  "fair.book.full": "Carnet plein : la peinture Kermesse et un feu d'artifice",
+  "fair.book.won": "Gagné",
+  "fair.book.stamped": "Tamponné",
+  "fair.book.todo": "À tamponner",
+  "fair.gift.half": "Mi-carnet",
+  "fair.gift.key": "Clé de manège",
+  "fair.gift.full": "Carnet plein",
+  "fair.gift.paint": "Peinture Kermesse",
+  "fair.points": "+{n}",
+  "fair.rustine.1":
+    "Bienvenue à ma kermesse ! Moi c'est Rustine, je répare les karts… et les pilotes.",
+  "fair.rustine.2":
+    "Prends ce carnet : dix attractions, dix tampons, dans l'ordre que tu veux !",
+  "fair.rustine.full":
+    "Carnet plein ! Même moi, je n'ai jamais eu le dixième tampon.",
+  "fair.try.drift-prelude":
+    "Essaie le Manège des Drifts : une glissade dans une porte, et je tamponne !",
+  "fair.try.jump-prelude":
+    "Le Saut de l'étang t'attend. Vise les cibles, pas les canards !",
+  "fair.try.fair-start":
+    "Mes feux de départ sont réglés au tournevis. Viens essayer un départ turbo !",
+  "fair.try.fair-carpet":
+    "Le Tapis volant : colle-toi derrière le lièvre, il coupe le vent pour toi.",
+  "fair.try.fair-race":
+    "Les voisins cherchent un cinquième pilote. Ils ne sont pas pressés, profites-en !",
+  "fair.try.fair-boxes":
+    "Le Casse-boîtes ! J'ai mangé toutes ces conserves moi-même.",
+  "fair.try.fair-cannon":
+    "Le Canon à tomates : prends un bouclier, et pas ta plus belle veste.",
+  "fair.try.fair-lottery":
+    "La Loterie des objets : on gagne à tous les coups. Enfin, on gagne quelque chose.",
+  "fair.try.fair-treasure":
+    "J'ai semé trois croix rouges dans la kermesse. Ouvre ta carte, je ne sais plus où !",
+  "fair.try.fair-guardian":
+    "Il ne reste que le Gardien. Il cogne pour rire… il rit très fort.",
+  "fair.start.how": "Tiens l'accélérateur avant le GO : lâche dans le vert !",
+  "fair.start.turbo": "Départ turbo ! La jauge était dans le vert.",
+  "fair.start.good": "Bon départ. Encore un peu plus longtemps pour le vert !",
+  "fair.start.normal": "Trop tôt lâché : remplis la jauge jusqu'au vert.",
+  "fair.start.stall": "Calé ! Trop longtemps tenu : arrête-toi avant le rouge.",
+  "fair.start.done": "{n} départs turbo sur 3",
+  "fair.carpet.how":
+    "Colle-toi derrière le lièvre : la jauge d'aspiration monte",
+  "fair.carpet.pads": "Maintenant, roule sur les planches de vitesse",
+  "fair.carpet.more": "Aspiration, planches : enchaîne !",
+  "fair.carpet.done": "{pads} planches · {drafts} aspirations",
+  "fair.carpet.draft": "Aspiration ! +{n}",
+  "fair.carpet.pad": "Planche ! +{n}",
+  "fair.carpet.gauge": "Aspiration",
+  "fair.treasure.how": "Trois croix rouges : ouvre la carte pour les trouver",
+  "fair.treasure.1":
+    "Bien vu ! Les cercles au sol lancent des défis : une médaille, des pièces.",
+  "fair.treasure.2":
+    "Et de deux ! Les habitants avec une bulle ont une quête, et un secret.",
+  "fair.treasure.3":
+    "Le trésor ! Tes pièces se dépensent au garage : peintures, roues, karts.",
+  "fair.treasure.cross": "Croix {n}/{total}",
+  "fair.sum.items": "{n} objets essayés sur {total}",
+  "fair.sum.hearts": "{time} · {hp}/{max} cœurs gardés",
+  "fair.label.place": "Place",
+  "fair.label.hearts": "Cœurs",
+  "fair.label.items": "Objets",
+  "fair.desc.drift-prelude": "Dérape dans les portes autour du manège.",
+  "fair.desc.jump-prelude":
+    "Prends le tremplin et retombe sur les cibles de l'étang.",
+  "fair.desc.fair-start": "Trois départs aux feux : accélère au bon moment.",
+  "fair.desc.fair-carpet":
+    "Deux tours dans le sillage d'un lièvre, sur les planches de vitesse.",
+  "fair.desc.fair-race":
+    "Deux tours contre quatre voisins, avec des objets et des pièces.",
+  "fair.desc.fair-boxes":
+    "Fais tomber cinq piles de conserves, au missile et au rocher.",
+  "fair.desc.fair-cannon":
+    "Arrête les tomates au bouclier, puis avec un objet tenu derrière toi.",
+  "fair.desc.fair-lottery":
+    "Deux minutes pour essayer le plus d'objets possible.",
+  "fair.desc.fair-treasure": "Trouve trois croix rouges avec la carte.",
+  "fair.desc.fair-guardian": "Affronte le golem de grès dans son colisée.",
+  "ch.kind.fair": "Attraction",
   "prelude.permit": "Permis missile débutant",
   "prelude.adventure": "L'aventure commence !",
   "prelude.adventureSub":

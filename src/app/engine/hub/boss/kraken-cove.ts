@@ -6,6 +6,7 @@ import { withMushroomGlade } from "./mushroom-glade";
 import { withNeonStage } from "./neon-stage";
 import { withCarpeFalls } from "./carpe-falls";
 import { withTitanCrater } from "./titan-crater";
+import { withStands } from "../prelude/fair-stands";
 
 /**
  * L'anse du Kraken, au large de la côte de basalte : son arène en pleine mer, et le
@@ -58,10 +59,12 @@ export function islandBossArenas(
 ): BossArena[] {
   const arenas = decodeBossArenas(info?.bosses);
   return info?.id === "island1"
-    ? withCarpeFalls(
-        withNeonStage(
-          withGhostShip(
-            withTitanCrater(withMushroomGlade(withKrakenArena(arenas)))
+    ? withStands(
+        withCarpeFalls(
+          withNeonStage(
+            withGhostShip(
+              withTitanCrater(withMushroomGlade(withKrakenArena(arenas)))
+            )
           )
         )
       )

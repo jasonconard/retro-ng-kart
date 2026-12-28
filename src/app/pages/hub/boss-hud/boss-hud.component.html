@@ -11,7 +11,7 @@
   >
     <div class="gauge-head">
       <span class="gauge-name">
-        <app-icon name="skull" />
+        <app-icon [name]="stand() ? 'target' : 'skull'" />
         {{ boss().name.toUpperCase() }}
       </span>
       <span class="gauge-phase">{{ phaseLabel() }}</span>
@@ -51,7 +51,9 @@
 
   <!-- The player's hearts in an arc over the kart, following it (placed by the hub;
     the mock-up « 7 · Cœurs en arc »): a lost one bursts, the last one beats -->
-  <app-hearts-arc [hp]="boss().playerHp" [max]="boss().playerMaxHp" />
+  @if (hearts()) {
+    <app-hearts-arc [hp]="boss().playerHp" [max]="boss().playerMaxHp" />
+  }
 
   <!-- The arena's radar: its dome, the warning, the serpent, the kart -->
   @if (boss().gong; as gong) {
@@ -267,18 +269,23 @@
       [attr.aria-label]="'hud.boss.victory' | t"
     >
       <span class="out-eyebrow">{{
-        "hud.boss.beaten" | t: { name: boss().name.toUpperCase() }
+        stand()
+          ? boss().name.toUpperCase()
+          : ("hud.boss.beaten" | t: { name: boss().name.toUpperCase() })
       }}</span>
-      <b class="out-title">{{ "hud.boss.victoryTitle" | t }}</b>
+      <b class="out-title">{{
+        (stand() ? "hud.boss.fair.won" : "hud.boss.victoryTitle") | t
+      }}</b>
       <span class="summary">{{
-        (boss().hits > 1 ? "hud.boss.summary.many" : "hud.boss.summary.one")
-          | t
-            : {
-                time: time(),
-                hp: boss().playerHp,
-                max: boss().playerMaxHp,
-                hits: boss().hits,
-              }
+        standSummary() ??
+          ((boss().hits > 1 ? "hud.boss.summary.many" : "hud.boss.summary.one")
+            | t
+              : {
+                  time: time(),
+                  hp: boss().playerHp,
+                  max: boss().playerMaxHp,
+                  hits: boss().hits,
+                })
       }}</span>
       @if (reward(); as won) {
         <div class="rewards" [class.again]="!won.first">
@@ -286,7 +293,9 @@
             <span class="badge"><app-icon name="coins" /></span>
             <span class="reward-kind">{{ "hud.boss.coins" | t }}</span>
             <span class="reward-value">{{
-              won.first ? "+" + won.coins : ("hud.boss.coinsAgain" | t)
+              won.first || won.coins > 0
+                ? "+" + won.coins
+                : ("hud.boss.coinsAgain" | t)
             }}</span>
           </div>
           @if (won.accessory) {
@@ -328,7 +337,7 @@
             <div class="reward success">
               <span class="badge"><app-icon name="trophy" /></span>
               <span class="reward-kind">{{ "hud.boss.success" | t }}</span>
-              <span class="reward-value">{{ won.success }}</span>
+              <span class="reward-value">{{ stamp() ?? won.success }}</span>
             </div>
           }
         </div>
@@ -352,7 +361,8 @@
       <b class="out-title">{{ "hud.boss.ko" | t }}</b>
       <div class="left">
         <span class="summary">{{
-          "hud.boss.left" | t: { n: leftPercent(), phase: phase() + 1 }
+          standSummary() ??
+            ("hud.boss.left" | t: { n: leftPercent(), phase: phase() + 1 })
         }}</span>
         <div class="mini">
           <ng-container [ngTemplateOutlet]="gauge" />

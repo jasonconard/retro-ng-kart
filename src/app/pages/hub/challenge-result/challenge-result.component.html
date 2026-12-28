@@ -1,13 +1,15 @@
 <div class="backdrop" aria-hidden="true"></div>
 <section class="card">
   <span class="eyebrow"
-    >{{ (result().medal > 0 ? "ch.success" : "ch.failed") | t }} ·
-    {{ name() }}</span
+    >{{ (good() ? "ch.success" : "ch.failed") | t }} · {{ name() }}</span
   >
   <div class="medal" [class]="'medal m' + result().medal">
     <app-icon [name]="result().medal > 0 ? 'medal' : 'timer-off'" />
   </div>
   <h2>{{ title() | t }}</h2>
+  @if (stamp(); as won) {
+    <p class="detail stamp"><app-icon name="stamp" /> {{ won }}</p>
+  }
   <div class="figures">
     <div>
       <small>{{ label() | t }}</small>

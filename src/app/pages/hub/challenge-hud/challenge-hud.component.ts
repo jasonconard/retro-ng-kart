@@ -31,6 +31,7 @@ import {
 import { IconComponent } from "../../../menu/ui/icon.component";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
+import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
 import { ProgressionService } from "../../../engine/hub/progression/progression.service";
 
 /**
@@ -44,7 +45,12 @@ import { ProgressionService } from "../../../engine/hub/progression/progression.
   selector: "app-challenge-hud",
   templateUrl: "./challenge-hud.component.html",
   styleUrls: ["./challenge-hud.component.scss"],
-  imports: [TranslatePipe, PadButtonComponent, IconComponent],
+  imports: [
+    TranslatePipe,
+    PadButtonComponent,
+    IconComponent,
+    StartGaugeComponent,
+  ],
   host: { "[class.touch]": "touch()" },
 })
 export class ChallengeHudComponent {

@@ -3,7 +3,7 @@ import { CARNET_PLACES, inRegion } from "../carnet/carnet-catalog";
 import { countedInZone } from "../carnet/species-zones";
 import { BOSSES } from "../boss/boss-catalog";
 import { CHALLENGES, Challenge } from "../challenges/challenge-catalog";
-import { LESSON_CHALLENGES } from "../prelude/prelude-catalog";
+import { FAIR_CHALLENGES } from "../prelude/fair-catalog";
 import { EXAM_CHALLENGES } from "../school/exam-specs";
 
 /**
@@ -58,7 +58,7 @@ export const ZONE_COVERS: Record<CarnetRegionId, string> = {
 
 export function zoneChallenges(zone: ZoneId): readonly Challenge[] {
   return zone === "prelude"
-    ? LESSON_CHALLENGES
+    ? FAIR_CHALLENGES
     : zone === "ecole"
       ? EXAM_CHALLENGES
       : CHALLENGES.filter((challenge) => challenge.region === zone);

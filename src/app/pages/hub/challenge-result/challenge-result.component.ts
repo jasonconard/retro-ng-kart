@@ -14,6 +14,8 @@ import {
   formatValue,
   timed,
 } from "../../../engine/hub/challenges/challenge-catalog";
+import { FULL } from "../../../engine/hub/prelude/fair-catalog";
+import { FairService } from "../../../engine/hub/prelude/fair.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
 import {
   I18nService,
@@ -45,6 +47,19 @@ const FAIL_TITLES: Record<string, TextKey> = {
 export class ChallengeResultComponent {
   private readonly challenges = inject(ChallengeService);
   private readonly i18n = inject(I18nService);
+  private readonly fair = inject(FairService);
+
+  /** Une attraction : son tampon tout juste gagné (« Tampon 4/10 ») */
+  readonly stamp = computed(() => {
+    const fresh = this.fair.fresh();
+    return fresh?.id === this.result().challenge.id
+      ? this.i18n.t("fair.stamp", { n: fresh.n, total: FULL })
+      : null;
+  });
+  /** Le geste compris, ou une médaille */
+  readonly good = computed(
+    () => this.result().medal > 0 || !!this.result().learned
+  );
 
   readonly result = input.required<ChallengeResult>();
 
@@ -66,6 +81,9 @@ export class ChallengeResultComponent {
   });
 
   readonly label = computed<TextKey>(() => {
+    if (this.result().challenge.fair?.unit === "points") {
+      return "ch.points";
+    }
     switch (this.result().challenge.kind) {
       case "drift":
       case "jump":

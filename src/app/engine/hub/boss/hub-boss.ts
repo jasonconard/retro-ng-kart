@@ -9,9 +9,10 @@ import {
   HubRaceHud,
   SPIN_ACTIONS,
 } from "../race/hub-race";
+import { ISLAND_KART_SIZE, bumpKarts } from "../../race/kart-bumps";
 import { PowersFoe } from "../../world/powers";
 import { Guardian } from "../prelude/guardian";
-import { TargetRange } from "../prelude/target-range";
+import { CanAlley, ItemRaffle, TomatoCannon } from "../prelude/fair-stands";
 import {
   BossArena,
   FightId,
@@ -109,6 +110,8 @@ export interface HubBossHud {
   outcome: BossOutcome | null;
   /** Beaten, known at once (its reward given then: left before the outcome shows, kept) */
   won?: boolean;
+  /** Le temps qu'il reste (s ; la Loterie des objets) */
+  left?: number;
   /** On rails (the Azure Dragon's): its gong in hand, how far charged (0..1); else null */
   gong: { ready: boolean; charge: number } | null;
   /** The objects that touched it; the fight's time (ms, stopped at its end) */
@@ -147,7 +150,12 @@ export interface HubBossHost extends HubRaceHost {
    * shield, the time safe after a hit: world/powers.ts hit). True: hit (its health
    * then taken by `playerHit`, as an object's)
    */
-  strike?(racer: Racer, now: number, heavy: boolean): boolean;
+  strike?(
+    racer: Racer,
+    now: number,
+    heavy: boolean,
+    from?: Point | null
+  ): boolean;
   /** The boss's moves (its sounds, its bursts: each boss's own events) */
   bossEvents?(events: BossEvents, now: number): void;
   /** « SAUTE ! » begins: its sound */
@@ -174,8 +182,14 @@ export function makeBossFoe(
     case "gardien": {
       return new Guardian(arena, start, random);
     }
-    case "prelude-range": {
-      return new TargetRange(arena, start);
+    case "casse-boites": {
+      return new CanAlley(arena);
+    }
+    case "canon-tomates": {
+      return new TomatoCannon(arena, start);
+    }
+    case "loterie": {
+      return new ItemRaffle(arena, start);
     }
     case "wukong": {
       return new Wukong(arena, start, random);
@@ -384,9 +398,11 @@ export class HubBossFight extends HubRace {
     private readonly bossHost: HubBossHost,
     now: number,
     readonly playerMaxHp: number,
-    random: () => number = Math.random
+    random: () => number = Math.random,
+    /** Les voisins qui y roulent aussi (la Loterie des objets) */
+    neighbours: readonly Racer[] = []
   ) {
-    super(bossCourse(arena), rules, [player], bossHost, now);
+    super(bossCourse(arena), rules, [player, ...neighbours], bossHost, now);
     this.playerHp = playerMaxHp;
     this.foe = makeBossFoe(boss.id, arena, this.startTime, random);
   }
@@ -409,8 +425,12 @@ export class HubBossFight extends HubRace {
    * target, burst on its body in 3D, the rocks' blasts reach it; a hit counted by the
    * boss (`onHit`: told when it took health)
    */
-  powersFoe(onHit?: (now: number) => void): PowersFoe {
+  powersFoe(onHit?: (now: number) => void): PowersFoe | null {
     const foe = this.foe;
+    // (rien à viser que les voisins)
+    if (foe.gentle) {
+      return null;
+    }
     return {
       target: (from) => (this.outcome ? null : foe.target(from)),
       reached: (x, y, r) => foe.reached(x, y, r),
@@ -447,7 +467,9 @@ export class HubBossFight extends HubRace {
   override tick(now: number) {
     this.ticks++;
     const player = this.player;
-    HubRace.savePrevious(player);
+    for (const racer of this.racers) {
+      HubRace.savePrevious(racer);
+    }
     if (this.overAt > 0 && now >= this.overAt) {
       this.shown = true;
     }
@@ -477,6 +499,7 @@ export class HubBossFight extends HubRace {
         this.startCarry(player, now, "dome");
       }
     }
+    this.neighbours(now);
     this.items?.update(now);
     if (this.overAt === 0) {
       const events = this.foe.tick(now, {
@@ -496,6 +519,11 @@ export class HubBossFight extends HubRace {
         turn: (turnOf(player.prevRotation, player.rotation) * Math.PI) / 180,
         h: player.h,
         pressed: this.pressed,
+        power: player.power,
+        uses: player.powerUses,
+        armed: player.power !== null && player.powerRollUntil <= now,
+        shielded: player.shieldUntil > now,
+        holding: player.holding,
       });
       if (events.jump && !this.jumpCue) {
         this.bossHost.jumpCue?.();
@@ -521,8 +549,8 @@ export class HubBossFight extends HubRace {
       if (events.heavy) {
         struck = this.strike(now, true);
       } else if (events.rock) {
-        struck = this.strike(now, false);
-        // (a shield took it: the prelude's range counts it)
+        struck = this.strike(now, false, events.from);
+        // (a shield took it: the tomato cannon counts it)
         if (!struck) {
           this.foe.parried?.(now);
         }
@@ -537,8 +565,9 @@ export class HubBossFight extends HubRace {
         this.knock.x *= KNOCK_FADE;
         this.knock.y *= KNOCK_FADE;
       }
-      if (this.foe.hp <= 0) {
-        this.end("won", now);
+      const ended = this.foe.hp <= 0 ? "won" : this.foe.ended?.(now);
+      if (ended) {
+        this.end(ended, now);
       }
     } else {
       player.slick = 1;
@@ -710,10 +739,10 @@ export class HubBossFight extends HubRace {
   }
 
   /** The boss hits the kart: through the objects' rules, else at once */
-  private strike(now: number, heavy: boolean): boolean {
+  private strike(now: number, heavy: boolean, from?: Point | null): boolean {
     const struck = this.bossHost.strike;
     if (struck) {
-      return struck(this.player, now, heavy);
+      return struck(this.player, now, heavy, from);
     }
     this.playerHit(now, heavy);
     return true;
@@ -722,7 +751,12 @@ export class HubBossFight extends HubRace {
   /** The kart hit (an object, a rock, the serpent): its health taken */
   playerHit(now: number, heavy: boolean) {
     // (the boss down this very tick: won, whatever hits the kart then)
-    if (this.outcome || !this.started(now) || this.foe.hp <= 0) {
+    if (
+      this.outcome ||
+      this.foe.gentle ||
+      !this.started(now) ||
+      this.foe.hp <= 0
+    ) {
       return;
     }
     this.playerHp = Math.max(
@@ -868,8 +902,43 @@ export class HubBossFight extends HubRace {
   }
 
   /** The draw's place: the boss's own boxes (the hub's draw) */
-  override rankOf(): number {
-    return 0.5;
+  override rankOf(racer?: Racer): number {
+    // (la Loterie : les voisins devant, l'O.V.N.I du joueur a quelqu'un à viser)
+    const k = racer && this.foe.gentle ? this.racers.indexOf(racer) : -1;
+    return k > 0 ? (k - 1) / this.racers.length : 0.5;
+  }
+
+  /** Les voisins : ils tournent dans l'arène, prennent des boîtes, s'en servent */
+  private neighbours(now: number) {
+    if (this.racers.length < 2) {
+      return;
+    }
+    for (const racer of this.racers) {
+      if (racer === this.player) {
+        continue;
+      }
+      if (this.carries.has(racer)) {
+        this.updateCarry(racer, now);
+      } else if (racer.fallStart >= 0) {
+        this.updateFall(racer, now);
+      } else {
+        super.drive(racer, now);
+        this.host.settle?.(racer);
+        this.host.updateHeight(racer, now);
+        if (!racer.airborne && this.outside(racer.x, racer.y)) {
+          this.startCarry(racer, now, "dome");
+        }
+      }
+    }
+    bumpKarts(
+      this.racers,
+      (racer) => this.carries.has(racer),
+      (racer, dx, dy) => this.push(racer, dx, dy),
+      (a, b) => this.items?.contact(a, b, now),
+      (a, b) => this.apart(a, b),
+      undefined,
+      ISLAND_KART_SIZE
+    );
   }
 
   override hud(now: number): HubRaceHud {
@@ -913,6 +982,7 @@ export class HubBossFight extends HubRace {
       rolling,
       poisoned,
       foe.hp,
+      foe.left?.(),
       this.playerHp,
     ].join(";");
     if (this.bossHudCache && key === this.bossHudKey) {
@@ -957,6 +1027,7 @@ export class HubBossFight extends HubRace {
         outcome,
         won: this.outcome === "won",
         gong,
+        left: foe.left?.(),
         hits: this.hits,
         time: Math.max(0, (this.endedAt || now) - this.startTime),
         radar,

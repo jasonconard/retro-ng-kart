@@ -491,3 +491,8 @@ button.prompt {
     opacity: 0;
   }
 }
+
+// (l'aspiration du Tapis volant : elle se remplit)
+.draft i {
+  background: linear-gradient(90deg, #4fc3ff, #c8f4ff);
+}

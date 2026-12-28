@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { AudioService } from "../../../engine/services/audio.service";
 import { SettingsService } from "../../../shared/services/settings.service";
 import { BossHudComponent, HEART_BURST_TIME } from "./boss-hud.component";
+import { FairService } from "../../../engine/hub/prelude/fair.service";
 import { HubService } from "../../../engine/hub/hub.service";
 import { HubRaceHud } from "../../../engine/hub/race/hub-race";
 import { HubBossHud } from "../../../engine/hub/boss/hub-boss";
@@ -55,6 +56,7 @@ describe("BossHudComponent: the hearts' arc", () => {
       imports: [BossHudComponent],
       providers: [
         { provide: HubService, useValue: hub },
+        { provide: FairService, useValue: { fresh: () => null } },
         { provide: AudioService, useValue: { setVolumes: vi.fn() } },
       ],
     });

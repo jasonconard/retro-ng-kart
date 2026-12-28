@@ -91,6 +91,10 @@ export const PARTS_EN: Record<string, { name: string; description: string }> = {
     name: "Wind-up key",
     description: "Three turns and off it goes, a little slower at the top",
   },
+  "cle-kermesse": {
+    name: "Merry-Go-Round Key",
+    description: "Patch looked for it everywhere. So did the carousel",
+  },
   "travel-trunk": {
     name: "Travel trunk",
     description: "Fully loaded: hard to push around, but it slides more",

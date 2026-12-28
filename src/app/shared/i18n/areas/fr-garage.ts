@@ -43,6 +43,7 @@ export const FR_GARAGE = {
   "garage3.at.zone": "En vente chez {name} ({zone}), {n} pièces",
   "garage3.at.champion": "À gagner contre {name}",
   "garage3.at.cup": "L'or à la {name}",
+  "garage3.at.fair": "Remplis le carnet de fête de la kermesse",
   "garage3.at.quests": "Fais toutes les quêtes des habitants",
   "garage3.outfit.none": "Tenue d'origine",
   "garage3.paint.none": "Couleurs du pilote",

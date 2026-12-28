@@ -550,6 +550,8 @@ interface Rocket {
   age: number;
 }
 
+/** Un feu d'artifice donné pour une fête, de jour aussi : sa durée (s) */
+const PARTY_TIME = 14;
 const ROCKET_SPARKS = 70;
 const MAX_ROCKETS = 6;
 const FIREWORK_COLORS = [
@@ -590,6 +592,9 @@ export class HubParticles {
   private readonly sparks: Layer;
   private readonly sparkVelocity: Float32Array;
   private rocketTimer = 1;
+  /** La fête : le temps qu'il en reste (s), autour de quoi */
+  private party = 0;
+  private readonly partyAt = { x: 0, y: 0, z: 0 };
   private time = 0;
   private readonly color = new Color();
   private readonly spot: [number, number] = [0, 0];
@@ -890,12 +895,24 @@ export class HubParticles {
     layer.object.geometry.getAttribute("position").needsUpdate = true;
   }
 
+  /** Un feu d'artifice autour de (x, y) (px carte), quel que soit le temps */
+  celebrate(x: number, y: number, h: number) {
+    this.party = PARTY_TIME;
+    this.rocketTimer = 0;
+    this.partyAt.x = x;
+    this.partyAt.y = -y;
+    this.partyAt.z = h;
+  }
+
   private updateFireworks(
     dt: number,
-    level: number,
+    weather: number,
     camera: Vector3,
     ground: number
   ) {
+    const party = this.party > 0;
+    this.party = Math.max(0, this.party - dt);
+    const level = party ? 1.6 : weather;
     const sparks = this.sparks;
     let active = false;
     if (level > 0.02) {
@@ -911,6 +928,15 @@ export class HubParticles {
           rocket.z = ground;
           rocket.vz = 900 + Math.random() * 300;
           rocket.burstAt = ground + 700 + Math.random() * 500;
+          if (party) {
+            // (tout près, plus bas : au-dessus des stands)
+            const near = 420 + Math.random() * 420;
+            rocket.x = this.partyAt.x + Math.cos(a) * near;
+            rocket.y = this.partyAt.y + Math.sin(a) * near;
+            rocket.z = this.partyAt.z;
+            rocket.vz = 420;
+            rocket.burstAt = rocket.z + 240 + Math.random() * 160;
+          }
           rocket.color.setHex(
             FIREWORK_COLORS[Math.floor(Math.random() * FIREWORK_COLORS.length)]
           );

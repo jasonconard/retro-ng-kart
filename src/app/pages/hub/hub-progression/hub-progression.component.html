@@ -120,6 +120,30 @@
         </article>
       }
 
+      @if (zone() === "prelude") {
+        <!-- Le carnet de fête : un tampon par attraction, ses deux cadeaux -->
+        <section class="part treasure fair-book">
+          <h3 class="part-title">
+            <app-icon name="stamp" />{{ "fair.book.open" | t }}
+            <b>{{ fair.stamps().length }} / {{ fairBook.full }}</b>
+            <i></i>
+            <small>{{ "fair.book.line" | t }}</small>
+          </h3>
+          <p class="note" [class.done]="fair.stamps().length >= fairBook.half">
+            {{ "fair.book.half" | t: { n: fairBook.half } }}
+            @if (fair.stamps().length >= fairBook.half) {
+              · <b>{{ "fair.book.won" | t }}</b>
+            }
+          </p>
+          <p class="note" [class.done]="fair.stamps().length >= fairBook.full">
+            {{ "fair.book.full" | t }}
+            @if (fair.stamps().length >= fairBook.full) {
+              · <b>{{ "fair.book.won" | t }}</b>
+            }
+          </p>
+        </section>
+      }
+
       <section class="part challenges">
         <h3 class="part-title">
           <app-icon name="flag" />{{ "prog.challenges" | t }}
@@ -143,11 +167,23 @@
             >
               <span class="kind"><app-icon [name]="texts.icon(c)" /></span>
               <span class="lines">
-                <small>{{ texts.kindLabel(c) | t }}</small>
+                @if (zone() === "prelude") {
+                  <small>{{
+                    (fair.stamps().includes(c.id)
+                      ? "fair.book.stamped"
+                      : "fair.book.todo"
+                    ) | t
+                  }}</small>
+                } @else {
+                  <small>{{ texts.kindLabel(c) | t }}</small>
+                }
                 <b>{{ texts.name(c) }}</b>
                 <em>{{ texts.record(c) }}</em>
               </span>
               <span class="dots">
+                @if (zone() === "prelude" && fair.stamps().includes(c.id)) {
+                  <app-icon class="followed" name="stamp" />
+                }
                 @if (challenges.tracked()?.id === c.id) {
                   <app-icon class="followed" name="flag" />
                 }

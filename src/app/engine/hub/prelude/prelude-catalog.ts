@@ -1,4 +1,3 @@
-import type { TextKey } from "../../../shared/i18n/fr";
 import type { CarnetRegionId } from "../carnet/carnet-catalog";
 import type { Challenge } from "../challenges/challenge-catalog";
 import {
@@ -48,9 +47,11 @@ export const PRELUDE_LESSONS: readonly PreludeLesson[] = [
   "items",
 ];
 
-/** Les combats du prélude (hub-boss.ts) : le stand de tir, le Gardien */
-export type PreludeFightId = "prelude-range" | "gardien";
-export const PRELUDE_RANGE: PreludeFightId = "prelude-range";
+/** Les combats du prélude (hub-boss.ts) : les trois stands d'objets, le Gardien */
+export type PreludeFightId =
+  "casse-boites" | "canon-tomates" | "loterie" | "gardien";
+/** Celui qui donne la leçon des objets et le permis missile */
+export const PRELUDE_RANGE: PreludeFightId = "casse-boites";
 export const PRELUDE_GUARDIAN: PreludeFightId = "gardien";
 
 /** Le permis gagné au stand de tir (l'école d'armes viendra au premier village) */
@@ -73,6 +74,9 @@ export interface PreludeSave {
   /** Compté fini pour une partie d'avant le prélude (migration) */
   legacy?: boolean;
 }
+
+/** Tante Rustine (island.json `npcs`) */
+export const MENTOR_ID = "mentor";
 
 export const PRELUDE_STORAGE_KEY = "retro-ng-kart.prelude.v1";
 
@@ -181,9 +185,11 @@ export function preludeStep(save: PreludeSave): PreludeStep {
   );
 }
 
-/** Les combats du prélude, toujours ouverts (leur arène marquée, son entrée) */
+/**
+ * Les combats du prélude où l'on entre en roulant (leur arène marquée) ; les stands, eux,
+ * se lancent par leur invite, comme un défi (fair-catalog.ts)
+ */
 export const PRELUDE_OPEN_FIGHTS: readonly PreludeFightId[] = [
-  PRELUDE_RANGE,
   PRELUDE_GUARDIAN,
 ];
 
@@ -207,26 +213,10 @@ export function insidePrelude(
  */
 export const EXIT_REACH = 34;
 
-/** Tante Rustine : son accueil tant que rien n'est fait, puis ce qu'elle propose */
-export function mentorLines(step: PreludeStep): TextKey[] {
-  switch (step) {
-    case "drive":
-      return ["prelude.drive.1", "prelude.drive.2"];
-    case "jump":
-      return ["prelude.jump.1", "prelude.jump.2"];
-    case "items":
-      return ["prelude.items.1", "prelude.items.2"];
-    case "guardian":
-      return ["prelude.guardian.1", "prelude.guardian.2"];
-    case "done":
-      return ["prelude.done.1"];
-  }
-}
-
 // ---- Les leçons 1 et 2 : des défis faciles (challenge.service.ts les lance) ----
 
 /** La région des défis des leçons (le carnet n'en a pas : rien n'y est compté) */
-const PRELUDE_REGION = "prelude" as unknown as CarnetRegionId;
+export const PRELUDE_REGION = "prelude" as unknown as CarnetRegionId;
 
 /** Les médailles de la leçon de drift, par porte (les défis : 60, 150, 260) */
 export const LESSON_DRIFT_MEDALS = [25, 90, 160] as const;

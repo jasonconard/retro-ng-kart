@@ -14,6 +14,7 @@ type Spot = { x: number; y: number } | null;
 
 /** The hub without three.js: the island's description, the kart, its teleport */
 class FakeHub {
+  talk = () => null;
   /** The prelude (prelude.service.ts) */
   setPrelude = vi.fn();
   playPanorama = vi.fn(() => Promise.resolve());

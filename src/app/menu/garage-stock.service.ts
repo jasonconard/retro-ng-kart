@@ -425,7 +425,9 @@ export class GarageStockService {
           ? this.i18n.t("garage3.at.cup", {
               name: this.i18n.t(`cup.name.${paint.cup}` as TextKey),
             })
-          : this.i18n.t("garage3.at.quests");
+          : paint.fair
+            ? this.i18n.t("garage3.at.fair")
+            : this.i18n.t("garage3.at.quests");
     return this.item("paint", paint.id, {
       ...this.words(paint),
       ...(isPrize(paint)

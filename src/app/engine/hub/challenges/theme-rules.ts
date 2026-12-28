@@ -3,6 +3,7 @@ import { TrialProgress } from "./challenge-rules";
 import type { ThemeItem, ThemePad, ThemeRing } from "./theme-courses";
 import type { PowerAim } from "../../models/power";
 import type { ExamView } from "../school/exam-rules";
+import type { StartHud, StartResult } from "../../race/start-gauge";
 
 /**
  * Les règles des défis THÉMATIQUES (theme-courses.ts), sans le jeu autour : le
@@ -37,6 +38,8 @@ export interface ThemeSample {
   fire?: boolean;
   back?: boolean;
   aim?: PowerAim | null;
+  /** Les Feux de Rustine : l'accélérateur tenu */
+  throttle?: boolean;
 }
 
 /** Un kart (le rival, le fuyard) où il est : x, y, son cap (degrés du kart) */
@@ -73,6 +76,13 @@ export interface ThemeState {
   next: number;
   /** Un examen de l'école des armes : ses cibles, ses tirs (le dessin), absent : aucun */
   exam?: ExamView;
+  /** La kermesse (prelude/fair-rules.ts) : le kart retenu sur sa ligne */
+  hold?: boolean;
+  /** La jauge de départ, son compte à rebours (0 : « GO ! », null : aucun) */
+  gauge?: StartHud | null;
+  lights?: number | null;
+  /** La part de l'aspiration (0..1) */
+  draft?: number;
 }
 
 /** Une image : un gain à montrer, ou la fin (sa valeur : null raté ; son détail) */
@@ -80,7 +90,12 @@ export interface ThemeStep {
   gain?: ThemeText & { points: number };
   /** Le kart touché (un tir de tourelle, un poursuivant) : il part en tête-à-queue */
   hit?: boolean;
-  done?: { value: number | null; detail: ThemeText[] };
+  /** La kermesse : un départ donné, une aspiration réussie, le kart ramené au départ */
+  start?: StartResult;
+  drafted?: boolean;
+  again?: boolean;
+  /** (`learned` : le geste compris, une attraction de la kermesse) */
+  done?: { value: number | null; detail: ThemeText[]; learned?: boolean };
 }
 
 export interface ThemeRules {
@@ -295,7 +310,7 @@ export class PathKart {
   }
 }
 
-const empty = (): ThemeState => ({
+export const emptyState = (): ThemeState => ({
   points: null,
   aim: null,
   rival: null,
@@ -329,7 +344,7 @@ export const DUEL_GRID = { aside: 13, merge: 340 };
  * n'arrives pas DUEL.giveUp s après lui.
  */
 export class DuelRules implements ThemeRules {
-  readonly state = empty();
+  readonly state = emptyState();
   readonly path: RoutePath;
   readonly rival: PathKart;
   readonly rivalTime: number;
@@ -433,7 +448,7 @@ export const CHASE = { lead: 520, time: 1.42, catch: 24 };
  * CHASE.catch px) avant qu'il arrive au bout. La valeur : le temps qu'il t'a fallu.
  */
 export class ChaseRules implements ThemeRules {
-  readonly state = empty();
+  readonly state = emptyState();
   readonly path: RoutePath;
   readonly thief: PathKart;
   /** Le temps (s) qu'il met à arriver au bout : au-delà, raté */
@@ -496,7 +511,7 @@ export const ESCAPE_LOOK = 340;
  * tracé ; arriver au bout (l'abri) avant qu'il te rattrape. La valeur : ton temps.
  */
 export class EscapeRules implements ThemeRules {
-  readonly state = empty();
+  readonly state = emptyState();
   readonly path: RoutePath;
   /** Où en est le front (px le long du tracé) */
   front: number;
@@ -608,7 +623,7 @@ export const DELIVERY = {
  * chaque choc.
  */
 export class DeliveryRules implements ThemeRules {
-  readonly state = empty();
+  readonly state = emptyState();
   hits = 0;
   private walls: number | null = null;
   private wasAirborne = false;
@@ -682,7 +697,7 @@ export class DeliveryRules implements ThemeRules {
 
 /** La nuit (ou le brouillard) : ses portes, des lanternes, comme un contre-la-montre */
 export class NightRules implements ThemeRules {
-  readonly state = empty();
+  readonly state = emptyState();
   private readonly trial: TrialProgress;
 
   constructor(
@@ -758,7 +773,7 @@ export function throughThemeRing(
  * temps écoulé : la fin, avec ceux passés.
  */
 export class RingsRules implements ThemeRules {
-  readonly state = empty();
+  readonly state = emptyState();
   private prev: { x: number; y: number; z: number } | null = null;
   private readonly passed = new Set<number>();
 
@@ -851,7 +866,7 @@ export function padPoints(pad: ThemePad, x: number, y: number): number {
 }
 
 export class PrecisionRules implements ThemeRules {
-  readonly state = empty();
+  readonly state = emptyState();
   private stillFor = 0;
   /**
    * Déjà arrêté à cet endroit (il faut repartir pour réessayer) ; vrai au départ : le
@@ -935,7 +950,7 @@ export const COLLECT = { points: 100, reach: 18, high: 24, perSecond: 10 };
  * la fin avec ceux pris.
  */
 export class CollectRules implements ThemeRules {
-  readonly state = empty();
+  readonly state = emptyState();
   private readonly got = new Set<number>();
 
   constructor(

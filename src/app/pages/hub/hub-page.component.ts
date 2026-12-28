@@ -117,6 +117,11 @@ import {
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
 import { BossHudComponent } from "./boss-hud/boss-hud.component";
 import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
+import { FULL } from "../../engine/hub/prelude/fair-catalog";
+import { FAIR_RULES } from "../../engine/hub/prelude/fair-race";
+import { FairService } from "../../engine/hub/prelude/fair.service";
+import { MENTOR_ID } from "../../engine/hub/prelude/prelude-catalog";
+import type { Challenge } from "../../engine/hub/challenges/challenge-catalog";
 import { PreludeService } from "../../engine/hub/prelude/prelude.service";
 import { ProgressionService } from "../../engine/hub/progression/progression.service";
 import {
@@ -281,6 +286,8 @@ export class HubPageComponent implements OnDestroy {
   private visibility = inject(AppVisibilityService);
   /** The island's notebook: its toasts, its badge on the pause button */
   readonly carnet = inject(CarnetService);
+  readonly fair = inject(FairService);
+  readonly fairTotal = FULL;
   readonly steles = inject(HintSteleService);
   readonly treasures = inject(TreasureService);
   readonly cupWing = inject(CupWingService);
@@ -369,6 +376,18 @@ export class HubPageComponent implements OnDestroy {
     () =>
       !!this.hub.talk()?.on &&
       !!shopZone(this.hub.talk()?.npc.id) &&
+      !this.hub.raceHud() &&
+      !this.entrance() &&
+      !this.challenges.nearby() &&
+      !this.challenges.run() &&
+      !this.pauseOpen()
+  );
+  /** Près de Tante Rustine, son carnet donné : Entrée (A, un toucher) l'ouvre */
+  readonly atRustine = computed(
+    () =>
+      this.fair.met() &&
+      !!this.hub.talk()?.on &&
+      this.hub.talk()?.npc.id === MENTOR_ID &&
       !this.hub.raceHud() &&
       !this.entrance() &&
       !this.challenges.nearby() &&
@@ -951,6 +970,7 @@ export class HubPageComponent implements OnDestroy {
         const coins = own
           ? 0
           : Math.round(raceCoins(result.position) * share) + (hud?.coins ?? 0);
+        this.fair.raced(hud?.id ?? "", result.position);
         this.challenges.earn(this.cups.score(result.standings));
         if (!own) {
           this.challenges.earn(coins);
@@ -1151,6 +1171,7 @@ export class HubPageComponent implements OnDestroy {
       this.challenges.bossGuide.set(arena ? arenaEntry(arena) : null);
     });
     effect(() => this.hub.setGadget(this.state.loadout().gadget));
+    this.challenges.onFair = (challenge) => this.startFair(challenge);
     // Into an open boss's arena: its fight
     effect(() => {
       const id = this.hub.bossEntered();
@@ -1167,7 +1188,7 @@ export class HubPageComponent implements OnDestroy {
           this.bossReward.set(null);
         } else if (this.bossReward() === null) {
           this.bossReward.set(
-            this.prelude.defeated(boss.id) ??
+            this.prelude.defeated(boss) ??
               this.bosses.defeated(boss.id, boss.time)
           );
         }
@@ -1316,6 +1337,7 @@ export class HubPageComponent implements OnDestroy {
       (this.entrance() ||
         this.challenges.nearby() ||
         this.atGarage() ||
+        this.atRustine() ||
         this.atCup() ||
         this.quests.offer())
     ) {
@@ -1579,6 +1601,10 @@ export class HubPageComponent implements OnDestroy {
       this.openShop();
       return;
     }
+    if (this.atRustine()) {
+      this.openFairBook();
+      return;
+    }
     if (this.atCup()) {
       this.openCup();
       return;
@@ -1746,6 +1772,13 @@ export class HubPageComponent implements OnDestroy {
     } else {
       void this.cupRace();
     }
+  }
+
+  /** Le carnet de fête : la page du prélude, dans l'onglet Progression */
+  openFairBook() {
+    this.carnet.openId.set(null);
+    this.carnet.zone.set("prelude");
+    this.openPause(true, "progression");
   }
 
   /** The garage's shop, in the pause's Garage tab, on the merchant's zone's own goods */
@@ -2103,6 +2136,24 @@ export class HubPageComponent implements OnDestroy {
         this.sfx.play("back");
       }
     });
+  }
+
+  /** Une attraction de la kermesse qui se joue dans une arène, ou en course */
+  private startFair({ fair }: Challenge) {
+    if (!fair || "run" in fair) {
+      return;
+    }
+    if ("fight" in fair) {
+      this.startBoss(fair.fight);
+    } else if (!this.launching && !this.hub.racing() && !this.multi.active()) {
+      this.launching = true;
+      void this.hub.startRace(fair.race, FAIR_RULES).then((started) => {
+        this.launching = false;
+        if (!started) {
+          this.sfx.play("back");
+        }
+      });
+    }
   }
 
   /** The results' « Rejouer »: the same race again, from its grid */

@@ -11,6 +11,11 @@ import {
 } from "../../../engine/hub/carnet/carnet-catalog";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { CHALLENGES } from "../../../engine/hub/challenges/challenge-catalog";
+import {
+  CROSSES,
+  FAIR_CHALLENGES,
+} from "../../../engine/hub/prelude/fair-catalog";
+import { FairService } from "../../../engine/hub/prelude/fair.service";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import { SkyGardenService } from "../../../engine/hub/sky-garden/sky-garden.service";
 import { DeepService } from "../../../engine/hub/deep/deep.service";
@@ -46,9 +51,15 @@ export class MapPointsService {
   private readonly deep = inject(DeepService);
   private readonly skyGarden = inject(SkyGardenService);
   private readonly progression = inject(ProgressionService);
+  private readonly fair = inject(FairService);
 
   /** Les genres que la légende cache */
   readonly hidden = signal(loadHiddenKinds());
+
+  /** La Chasse au trésor de la kermesse : ses croix sur la carte, le temps qu'elle dure */
+  private readonly hunting = computed(
+    () => this.challenges.run()?.challenge.id === "fair-treasure"
+  );
 
   /** The island's points, and the challenges' starts (to do, or won: a medal) */
   readonly pois = computed(() => {
@@ -57,21 +68,30 @@ export class MapPointsService {
       return [];
     }
     const medals = this.challenges.medals();
-    const starts: MapPoi[] = CHALLENGES.flatMap((challenge) => {
-      const start = this.challenges.startOf(challenge);
-      return start
-        ? [
-            {
-              id: `challenge-${challenge.id}`,
-              kind: medals[challenge.id] > 0 ? "won" : "todo",
-              name: challenge.name,
-              x: start.x,
-              y: start.y,
-              rank: 1,
-            } satisfies MapPoi,
-          ]
-        : [];
-    });
+    const stamps = this.fair.stamps();
+    const starts: MapPoi[] = [...CHALLENGES, ...FAIR_CHALLENGES].flatMap(
+      (challenge) => {
+        const start = this.challenges.startOf(challenge);
+        return start
+          ? [
+              {
+                id: `challenge-${challenge.id}`,
+                kind:
+                  medals[challenge.id] > 0 || stamps.includes(challenge.id)
+                    ? "won"
+                    : "todo",
+                name:
+                  this.i18n.language() === "en"
+                    ? challenge.nameEn
+                    : challenge.name,
+                x: start.x,
+                y: start.y,
+                rank: 1,
+              } satisfies MapPoi,
+            ]
+          : [];
+      }
+    );
     // (the bosses' arenas open: their zone's 3 challenges in bronze)
     const unlocked = this.bosses.unlocked();
     const bosses: MapPoi[] = islandBossArenas(info)
@@ -178,6 +198,19 @@ export class MapPointsService {
       ...bosses,
       ...places,
       ...starts,
+      ...(this.hunting()
+        ? CROSSES.map(([x, y], k): MapPoi => ({
+            id: `cross-${k}`,
+            kind: "todo",
+            name: this.i18n.t("fair.treasure.cross", {
+              n: k + 1,
+              total: CROSSES.length,
+            }),
+            x,
+            y,
+            rank: 1,
+          }))
+        : []),
     ];
   });
 

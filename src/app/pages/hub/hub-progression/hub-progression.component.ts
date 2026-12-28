@@ -38,6 +38,8 @@ import {
 } from "../../../engine/hub/challenges/challenge-catalog";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import { HubService } from "../../../engine/hub/hub.service";
+import { FULL, HALF } from "../../../engine/hub/prelude/fair-catalog";
+import { FairService } from "../../../engine/hub/prelude/fair.service";
 import { insidePrelude } from "../../../engine/hub/prelude/prelude-catalog";
 import { ProgressionService } from "../../../engine/hub/progression/progression.service";
 import {
@@ -150,6 +152,9 @@ export class HubProgressionComponent {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly texts = inject(ChallengeTexts);
+  readonly fair = inject(FairService);
+  /** Le carnet de fête du prélude : ses paliers */
+  readonly fairBook = { half: HALF, full: FULL };
   /** (the notebook pages' small map) */
   readonly minimap = `url("${this.hub.islandAsset("minimap.png")}")`;
 

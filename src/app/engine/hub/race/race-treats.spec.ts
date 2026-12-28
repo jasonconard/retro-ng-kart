@@ -1,6 +1,7 @@
 import { Scene } from "three";
 import { describe, expect, it } from "vitest";
 import { PAD_LENGTH, PAD_WIDTH } from "../hub-boost";
+import { FAIR_RACE, fairCourse } from "../prelude/fair-race";
 import { RACE_TREATS } from "./race-treats";
 import { COINS_MOST, RaceCoins } from "./race-treats-view";
 
@@ -15,8 +16,15 @@ describe("les plaisirs des courses", () => {
     const { circuits } = JSON.parse(
       fs.readFileSync("src/assets/hub/island1/races.json", "utf8") as string
     ) as { circuits: { id: string; line: number[]; clearance: number[] }[] };
+    const { racingLine } = fairCourse();
+    const fair = {
+      id: FAIR_RACE,
+      line: racingLine.points.flatMap(({ x, y }) => [x, y]),
+      clearance: racingLine.clearance,
+    };
     for (const [id, { hops, pads, coins }] of Object.entries(RACE_TREATS)) {
-      const course = circuits.find((c) => c.id === id)!;
+      const course =
+        circuits.find((c) => c.id === id) ?? (id === FAIR_RACE ? fair : null)!;
       const near = (x: number, y: number) => {
         let best = { far: Infinity, clear: 0 };
         for (let k = 0; k < course.clearance.length; k++) {

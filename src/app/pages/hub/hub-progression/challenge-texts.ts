@@ -8,6 +8,7 @@ import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { I18nService, TextKey } from "../../../shared/i18n/i18n.service";
 import { distanceText } from "../../../shared/speedometer/speedometer";
 import { HubService } from "../../../engine/hub/hub.service";
+import { isFair } from "../../../engine/hub/prelude/fair-catalog";
 import { examTargets } from "../../../engine/hub/school/exam-specs";
 import {
   PermitLevel,
@@ -30,6 +31,21 @@ const KIND_ICONS: Record<Challenge["kind"], string> = {
   exam: "target",
   route: "navigation",
   climb: "mountain-snow",
+  fair: "ticket",
+};
+
+/** Les attractions de la kermesse, chacune la sienne */
+const FAIR_ICONS: Readonly<Record<string, string>> = {
+  "drift-prelude": "wind",
+  "jump-prelude": "mountain",
+  "fair-start": "traffic-cone",
+  "fair-carpet": "rabbit",
+  "fair-race": "flag",
+  "fair-boxes": "target",
+  "fair-cannon": "shield",
+  "fair-lottery": "package",
+  "fair-treasure": "map",
+  "fair-guardian": "skull",
 };
 
 /**
@@ -44,7 +60,7 @@ export class ChallengeTexts {
   private readonly i18n = inject(I18nService);
 
   icon(challenge: Challenge): string {
-    return KIND_ICONS[challenge.kind];
+    return FAIR_ICONS[challenge.id] ?? KIND_ICONS[challenge.kind];
   }
 
   name(challenge: Challenge): string {
@@ -82,6 +98,9 @@ export class ChallengeTexts {
             : this.i18n.t(`ex.rule.${exam.rule}` as TextKey)) +
           (exam.lock?.dodge ? this.i18n.t("ex.rule.dodge") : ""),
       });
+    }
+    if (isFair(challenge)) {
+      return this.i18n.t(`fair.desc.${challenge.id}` as TextKey);
     }
     const theme = challenge.theme;
     const english = this.i18n.language() === "en";
@@ -215,7 +234,9 @@ export class ChallengeTexts {
         ? this.i18n.t("prog.placesLeft", { n: gap })
         : /pts$/.test(this.goal(challenge, 2))
           ? formatValue(challenge, gap, language)
-          : `${language === "fr" ? gap.toFixed(1).replace(".", ",") : gap.toFixed(1)} s`;
+          : challenge.fair && challenge.fair.unit !== "time"
+            ? formatValue(challenge, challenge.medals[2], language)
+            : `${language === "fr" ? gap.toFixed(1).replace(".", ",") : gap.toFixed(1)} s`;
     return this.i18n.t("prog.goldAt", { value });
   }
 

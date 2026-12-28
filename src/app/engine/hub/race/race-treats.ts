@@ -1,5 +1,6 @@
 import type { BoostPad } from "../hub-boost";
 import type { IslandStrip } from "../hub-platforms";
+import { FAIR_RACE, FAIR_TREATS } from "../prelude/fair-race";
 
 /**
  * LES PLAISIRS DES COURSES, circuit par circuit : mini-tremplins, planches de vitesse et
@@ -548,6 +549,8 @@ export const RACE_TREATS: Readonly<Record<string, RaceTreats>> = {
       [2966.4, 10_354.7, 81.4],
     ],
   },
+  // (la petite course de la kermesse : fair-race.ts)
+  [FAIR_RACE]: FAIR_TREATS,
 };
 
 export const treatStrips = (): IslandStrip[] =>

@@ -796,6 +796,37 @@ def quetes_ile(base, band, pin):
     return sheet
 
 
+def kermesse(base, band, pin):
+    sheet = Sheet(base, whole=True)
+    # (le chapiteau : ses rayures montent des flancs au faîte ; dessous, le feston)
+    for i in range(0, 8):
+        s = i * 144
+        sheet.poly([(s, 0), (s + 72, 0), (s + 72, 1024), (s, 1024)], band)
+    blue = "#23536f"
+    for low, high, way in ((330, 372, 1), (652, 694, -1)):
+        sheet.rect(0, low, SIZE, high, blue)
+        edge = high if way > 0 else low
+        for i in range(0, 15):
+            sheet.disc(i * 72 + 36, edge, 36, blue)
+        # (les ampoules de la guirlande)
+        for i in range(0, 15):
+            sheet.disc(i * 72 + 36, (low + high) / 2, 17, mix(pin, "#ffffff", 0.55))
+            sheet.disc(i * 72 + 36, (low + high) / 2, 11, pin)
+    # (les fanions, sur les flancs)
+    colors = (pin, "#3fa58c", "#f27ea6", "#4f8fd6")
+    for t, way in ((150, 1), (874, -1)):
+        sheet.line([(0, t), (SIZE, t)], 8, blue, False)
+        for i in range(0, 12):
+            s = i * 92 + 10
+            sheet.poly([(s, t), (s + 72, t), (s + 36, t + way * 88)], colors[i % 4])
+    # (sur le dessus : la cocarde de la fête)
+    for s in (140, 809, 480):
+        sheet.shape(star_points(12, 0.82), s, 512, 104, 0, blue)
+        sheet.disc(s, 512, 76, band)
+        sheet.shape(star_points(5, 0.45), s, 512, 62, 90, pin)
+    return sheet
+
+
 # ---- les spécialités des zones ----
 
 

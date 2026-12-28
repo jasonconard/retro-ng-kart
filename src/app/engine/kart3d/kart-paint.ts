@@ -59,6 +59,8 @@ export const PAINT_HUES: Readonly<Record<string, [string, string, string]>> = {
   "champion-sud": ["#b6e02a", "#c4ccd4", "#2f3a34"],
   "champion-cote": ["#1f4f8f", "#f3f8fb", "#d8342f"],
   "quetes-ile": ["#cda26a", "#fbf3df", "#c8432f"],
+  // (le carnet de fête de la kermesse)
+  kermesse: ["#d8342f", "#fff3d6", "#ffc93a"],
   // (l'or d'une coupe)
   "coupe-neon": ["#14101f", "#ff2fa0", "#25e6ff"],
   "coupe-prestige": ["#14213f", "#f6ecd6", "#d9a63a"],

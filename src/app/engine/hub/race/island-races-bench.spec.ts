@@ -18,6 +18,7 @@ import {
   HubFeaturesHost,
   loadFeatures,
 } from "../hub-features";
+import { FAIR_RACE, fairCourse, fairRoad } from "../prelude/fair-race";
 import { hopStrips } from "../gala/gala-hops";
 import { TunnelTerrain } from "../hub-tunnels";
 import { Island } from "../island";
@@ -150,12 +151,17 @@ const BENCHED: readonly [string, number, number][] = [
   // (le Grand Prix Riviera : son quai, son épingle du palace, son grand saut au-dessus
   // du port, son tour ~4 750 px ; tools/hub/riviera.py)
   ["riviera", 9500, 6800],
+  // (la Course des Voisins de la kermesse : quatre adversaires, son tour ~1 900 px)
+  [FAIR_RACE, 6500, 4500],
 ];
 /** Le saut du Grand Prix Riviera : franchi à toutes les cylindrées, les lentes aussi */
 const SLOW: readonly (readonly [string, Difficulty, number])[] = [
   ["50cc", Difficulty.cc50, 13_500],
   ["100cc", Difficulty.cc100, 11_500],
 ];
+
+/** Sept adversaires, ou ce que sa grille en prend (celle des Voisins : quatre) */
+const rivals = (course: HubRaceCourse) => Math.min(7, course.grid.length - 1);
 
 /** A volcano's luck, the same at every run: a seeded draw in [0, 1) */
 function seeded(seed: number) {
@@ -202,7 +208,7 @@ describe("The races on the island: seven opponents round two laps", () => {
     // (the island's files read from the disk, as the game fetches them)
     vi.stubGlobal("fetch", diskFetch(fs));
     island = await Island.load(BASE);
-    courses = await loadRaces(`${BASE}races.json`);
+    courses = [...(await loadRaces(`${BASE}races.json`)), fairCourse()];
     features = await loadFeatures(`${BASE}features.json`);
     vi.unstubAllGlobals();
     const data = JSON.parse(
@@ -225,7 +231,7 @@ describe("The races on the island: seven opponents round two laps", () => {
           return;
         }
         const result = await bench(course, difficulty, most[k]);
-        expect(result.home).toBe(7);
+        expect(result.home).toBe(rivals(course));
         expect(
           result.carried.length,
           result.carried.map(([r, why]) => `${r.driver.id}: ${why}`).join(", ")
@@ -396,7 +402,7 @@ describe("The races on the island: seven opponents round two laps", () => {
       2000
     );
     const opponents = drivers
-      .slice(1, 8)
+      .slice(1, 1 + rivals(course))
       .map((driver, i) =>
         gridRacer(
           course.checkpoints,
@@ -411,7 +417,7 @@ describe("The races on the island: seven opponents round two laps", () => {
       course.checkpoints,
       difficulty,
       drivers[0],
-      course.grid[7],
+      course.grid[rivals(course)],
       course.start.direction,
       {}
     );
@@ -507,6 +513,7 @@ describe("The races on the island: seven opponents round two laps", () => {
       sink: (racer) => racerService.sink(racer),
       isRoad: (x, y) =>
         island.isRoad(x, y) ||
+        fairRoad(x, y) ||
         terrain.sheltered(x, y) ||
         terrain.overlaid(x, y) ||
         terrain.perchedAt(x, y),

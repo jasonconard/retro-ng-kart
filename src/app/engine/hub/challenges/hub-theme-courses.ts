@@ -665,7 +665,9 @@ export class HubThemeCourses {
       const pose = theme?.rival ?? null;
       if (pose && running && this.rivalFor !== running) {
         this.rivalFor = running;
-        const entry = entryOf(allThemes().find((t) => t.id === running)!);
+        const course = allThemes().find((t) => t.id === running);
+        // (le lièvre du Tapis volant n'est d'aucun défi : blanc et marine)
+        const entry = course ? entryOf(course) : null;
         const colors =
           entry?.family === "chase"
             ? (["#3a3a44", "#c03030"] as const)

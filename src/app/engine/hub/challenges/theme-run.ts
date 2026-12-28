@@ -12,6 +12,7 @@ import {
 } from "./theme-rules";
 import { ExamRules } from "../school/exam-rules";
 import type { WeaponBoost } from "../school/weapon-school";
+import { fairRules } from "../prelude/fair-rules";
 
 /**
  * Les règles d'un défi thématique (theme-rules.ts) ou d'un examen de l'école des armes
@@ -24,6 +25,9 @@ export function themeRules(
 ): ThemeRules | null {
   if (challenge.exam) {
     return new ExamRules(challenge.exam, boost);
+  }
+  if (challenge.fair && "run" in challenge.fair) {
+    return fairRules(challenge.fair.run);
   }
   const theme = challenge.theme;
   if (!theme) {

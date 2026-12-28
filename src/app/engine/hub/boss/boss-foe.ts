@@ -39,6 +39,13 @@ export interface BossPrey {
   h?: number;
   /** Une touche vient d'être enfoncée (pris dans une bulle de la Carpe : BossFoe.holds) */
   pressed?: boolean;
+  /** Son objet en main, ses usages ; tiré de sa boîte, prêt (`armed`) */
+  power?: PowerId | null;
+  uses?: number;
+  armed?: boolean;
+  /** Son bouclier levé ; son objet tenu derrière lui */
+  shielded?: boolean;
+  holding?: boolean;
 }
 
 /** The blows of a boss's step on the kart (each boss adds its own events) */
@@ -47,6 +54,8 @@ export interface BossEvents {
   heavy: boolean;
   /** A normal hit (a rock, a bolt, the staff) */
   rock: boolean;
+  /** D'où vient le coup : un objet tenu derrière le kart l'arrête (world/powers.ts) */
+  from?: Point | null;
   /** Killed this step */
   died: boolean;
   /** The kart thrown back by the blow (px), if any (the staff's) */
@@ -184,6 +193,12 @@ export interface BossFoe {
    * counts it). True: counted
    */
   parried?(now: number): boolean;
+  /** Personne n'y perd de cœur (la Loterie des objets) */
+  readonly gentle?: boolean;
+  /** Le temps qu'il reste (s), s'il est compté */
+  left?(): number;
+  /** Fini sans qu'il soit battu : le temps écoulé ; null : pas encore */
+  ended?(now: number): "won" | "lost" | null;
 }
 
 /** Le milieu de plusieurs corps ; undefined : aucun */
