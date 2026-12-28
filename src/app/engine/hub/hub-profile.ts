@@ -422,9 +422,9 @@ export function hubProfile(
 const WINDOW = 2000;
 /**
  * Below this share of the frames per second aimed at the resolution goes down, above
- * this one back up (50 and 57 at 60)
+ * this one back up (54 and 57 at 60)
  */
-const SLOW_SHARE = 50 / 60;
+const SLOW_SHARE = 54 / 60;
 /** A compromise's frames per second held: a little under them still (42 for 45) */
 const FLOOR_SHARE = 0.93;
 const FAST_SHARE = 57 / 60;
@@ -440,6 +440,13 @@ const SLOW_WINDOWS = 2;
 const FAST_WINDOWS = 5;
 const MAX_FAST_WINDOWS = 60;
 const DOWN = 0.85;
+/** Far too slow: down at once by as much as the frames ask (the GPU's work: its square) */
+const DOWN_MOST = 0.65;
+/**
+ * A step up not held this long (windows: 1 min) was too much too: a light view, then a
+ * heavy one; the next try as late as after an undone one
+ */
+const HELD_WINDOWS = 30;
 const UP = 1.1;
 /** Windows after a step up in which slow frames undo it */
 const PROBE_WINDOWS = 2;
@@ -476,6 +483,8 @@ export class AdaptiveResolution {
   /** The ratio before the last step up, and the windows judged since it */
   private before: number | null = null;
   private since = 0;
+  /** The windows judged since the last step up (none yet: long ago) */
+  private sinceUp = HELD_WINDOWS;
   private readonly top: number;
 
   private readonly slowFps: number;
@@ -491,10 +500,13 @@ export class AdaptiveResolution {
      * The frames per second kept at the least before going down (the display's
      * compromise, 45 or 30: the sharpness kept while they hold; 0: as `fps` aims)
      */
-    floor = 0
+    floor = 0,
+    /** Where it was the last time on this device (none: from the start) */
+    last: number | null = null
   ) {
-    this.ratio = start;
     this.top = Math.max(start, top);
+    this.ratio =
+      last === null ? start : Math.max(min, Math.min(this.top, last));
     this.slowFps =
       floor > 0
         ? Math.min(fps * SLOW_SHARE, floor * FLOOR_SHARE)
@@ -555,6 +567,7 @@ export class AdaptiveResolution {
       // again later, twice as late)
       next = this.before;
       this.before = null;
+      this.sinceUp = HELD_WINDOWS;
       this.fastWanted = Math.min(MAX_FAST_WINDOWS, this.fastWanted * 2);
       this.slow = 0;
       this.fast = 0;
@@ -563,7 +576,15 @@ export class AdaptiveResolution {
       this.slow++;
       if (this.slow >= SLOW_WINDOWS || fps < this.slowFps * VERY_SLOW_SHARE) {
         this.slow = 0;
-        next = Math.max(this.min, this.ratio * DOWN);
+        const asked = Math.sqrt(fps / this.fastFps);
+        next = Math.max(
+          this.min,
+          this.ratio * Math.max(DOWN_MOST, Math.min(DOWN, asked))
+        );
+        if (this.sinceUp < HELD_WINDOWS) {
+          this.fastWanted = Math.min(MAX_FAST_WINDOWS, this.fastWanted * 2);
+          this.sinceUp = HELD_WINDOWS;
+        }
       }
     } else if (fps >= this.fastFps) {
       this.slow = 0;
@@ -578,15 +599,19 @@ export class AdaptiveResolution {
         next = Math.min(this.top, up);
         this.before = this.ratio;
         this.since = -1;
+        this.sinceUp = -1;
       }
     } else {
       this.slow = 0;
       this.fast = 0;
     }
     this.since++;
-    // (a step up held through its probe: the next ones as quick as at first)
     if (this.before !== null && this.since >= PROBE_WINDOWS) {
       this.before = null;
+    }
+    // (a step up held a while: the next ones as quick as at first)
+    this.sinceUp++;
+    if (this.sinceUp === HELD_WINDOWS) {
       this.fastWanted = FAST_WINDOWS;
     }
     if (Math.abs(next - this.ratio) < 0.01) {

@@ -88,7 +88,7 @@ describe("La résolution adaptative", () => {
     run(resolution, 30, 15_000);
     expect(resolution.ratio).toBeLessThan(1.2);
     // (17 ms, the iPad's rhythm at ×1.5): back up, and kept
-    run(resolution, 17, 90_000);
+    run(resolution, 17, 120_000);
     expect(resolution.ratio).toBe(1.5);
     expect(run(resolution, 17, 120_000)).toBe(0);
   });
@@ -173,6 +173,31 @@ describe("La résolution adaptative", () => {
     expect(changes).toBeLessThanOrEqual(14);
     expect(resolution.ratio).toBeLessThanOrEqual(1.3);
     expect(resolution.ratio).toBeGreaterThan(1.05);
+  });
+
+  it("starts where the last game left it, and goes down at once by what is asked", () => {
+    const again = new AdaptiveResolution(1.5, 0.75, 1.5, 60, 0, 0.92);
+    expect(again.ratio).toBe(0.92);
+    expect(again.lowered).toBe(true);
+    expect(new AdaptiveResolution(1.5, 0.75, 1.5, 60, 0, 9).ratio).toBe(1.5);
+    // (28 a second at ×1.5: near the right one in a single step)
+    const slow = new AdaptiveResolution(1.5, 0.75);
+    run(slow, 35, 7500);
+    expect(slow.ratio).toBeLessThan(1.15);
+  });
+
+  it("light views then heavy ones: the tries further and further apart", () => {
+    const resolution = new AdaptiveResolution(1.5, 0.6);
+    let heavy = false;
+    // (a light view for 24 s, a heavy one for 12 s: ×1.1 at most in it)
+    const cost = (ratio: number) => (heavy ? 13.5 : 8) * ratio * ratio;
+    let changes = 0;
+    for (let t = 0; t < 900; t++) {
+      heavy = t % 36 >= 24;
+      const seen = run(resolution, cost, 1000);
+      changes += t >= 300 ? seen : 0;
+    }
+    expect(changes).toBeLessThanOrEqual(20);
   });
 
   it("aims at the frames per second capped", () => {

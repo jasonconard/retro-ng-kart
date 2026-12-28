@@ -310,6 +310,7 @@ import {
   CompileOptions,
   WARM_LAYER,
   compileEverywhere,
+  hurryFrames,
   keepCompiled,
 } from "./hub-compile";
 import {
@@ -1186,6 +1187,29 @@ function readPipelineCounts(): Record<string, number> {
     return raw ? (JSON.parse(raw) as Record<string, number>) : {};
   } catch {
     return {};
+  }
+}
+
+/** The resolution found on this device, by profile and display settings */
+const RESOLUTIONS_KEY = "retro-ng-kart.resolution.v1";
+
+function readResolutions(): Record<string, number> {
+  try {
+    const raw = globalThis.localStorage?.getItem(RESOLUTIONS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeResolution(key: string, ratio: number) {
+  try {
+    globalThis.localStorage?.setItem(
+      RESOLUTIONS_KEY,
+      JSON.stringify({ ...readResolutions(), [key]: ratio })
+    );
+  } catch {
+    // (no room: found again at the next game)
   }
 }
 
@@ -3542,8 +3566,23 @@ export class HubService implements HubDebugHost {
       // (aimed at 60 frames a second at most: beyond, the frames are a bonus)
       cap > 0 ? Math.min(cap, 60) : 60,
       // (a compromise: lowered only under these)
-      adaptiveResolution === "on" ? 0 : Number(adaptiveResolution)
+      adaptiveResolution === "on" ? 0 : Number(adaptiveResolution),
+      // (where the last game left it: not a minute of late frames at each launch)
+      readResolutions()[this.resolutionKey(profile)] ?? null
     );
+  }
+
+  /** The device's found resolution depends on these */
+  private resolutionKey(profile: HubProfile): string {
+    const { antialias, maxFps, adaptiveResolution, viewDistance } =
+      this.settings.value;
+    return [
+      profile.id,
+      antialias ? "aa" : "-",
+      maxFps,
+      adaptiveResolution,
+      viewDistance,
+    ].join(".");
   }
 
   /**
@@ -3981,6 +4020,7 @@ export class HubService implements HubDebugHost {
         this.compileWatch.note(`résolution ×${ratio.toFixed(2)}`);
         this.compileWatch.qualityChanged(before, this.qualityNow());
         this.resize();
+        writeResolution(this.resolutionKey(this.profile), ratio);
       }
     }
     if (delta > 0) {
@@ -11626,9 +11666,11 @@ export class HubService implements HubDebugHost {
     show();
     const timer = setInterval(show, 100);
     const begun = performance.now();
+    const frames = hurryFrames();
     try {
       await compiling;
     } finally {
+      frames();
       clearInterval(timer);
     }
     counts[key] = watch.started - from.started;

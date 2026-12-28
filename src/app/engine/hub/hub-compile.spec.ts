@@ -7,7 +7,12 @@ import {
   RenderTarget,
   Scene,
 } from "three";
-import { WARM_LAYER, compileEverywhere, keepCompiled } from "./hub-compile";
+import {
+  WARM_LAYER,
+  compileEverywhere,
+  hurryFrames,
+  keepCompiled,
+} from "./hub-compile";
 import type { HubRenderer } from "./hub-node-materials";
 
 /** A renderer noting what compileAsync saw: its target, the objects' state */
@@ -143,5 +148,25 @@ describe("keepCompiled: nothing compiled let go while the island lives", () => {
 
   it("leaves a renderer without those insides as it is", () => {
     expect(() => keepCompiled({} as unknown as HubRenderer)).not.toThrow();
+  });
+});
+
+describe("hurryFrames (l'écran de chargement)", () => {
+  it("une image demandée vient tout de suite, puis tout redevient comme avant", async () => {
+    let real = 0;
+    const target = {
+      requestAnimationFrame: () => ++real,
+    } as unknown as Window;
+    const before = target.requestAnimationFrame;
+    const stop = hurryFrames(target);
+    for (let k = 0; k < 20; k++) {
+      await new Promise((resolve) => target.requestAnimationFrame(resolve));
+    }
+    expect(real).toBe(0);
+    // (encore en attente à l'arrêt : reprise par une vraie image)
+    target.requestAnimationFrame(() => undefined);
+    stop();
+    expect(target.requestAnimationFrame).toBe(before);
+    expect(real).toBe(1);
   });
 });
