@@ -100,7 +100,7 @@ describe("Destruction : les règles d'un choc", () => {
     expect(wear.left).toBe(1);
     expect(wear.front).toBeCloseTo(0.24);
     wearOut(wear, "front", 1);
-    heatUp(wear, 11_000);
+    heatUp(wear, 9000);
     expect(wear.heat).toBeCloseTo(1);
   });
 

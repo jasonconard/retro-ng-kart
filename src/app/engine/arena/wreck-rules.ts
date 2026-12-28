@@ -31,7 +31,7 @@ export const newWear = (): Wear => ({
 /** Une vitesse d'approche plus faible (part de la vitesse de pointe) : un frôlement */
 export const FORCE_LEAST = 0.22;
 /** Ce qu'un choc à pleine vitesse (force 1) abîme, au plus par choc */
-const WEAR = 0.3;
+const WEAR = 0.4;
 const WEAR_MOST = 0.5;
 /** Celui qui fonce encaisse moins que celui qu'il touche */
 const STRIKER_SPARED = 0.6;
@@ -64,7 +64,7 @@ export const ROUND_POINTS = 100;
 
 /** Le radiateur fuit à partir de cet avant-là ; crevé, il tient ce temps (ms) */
 export const LEAK_FROM = 0.6;
-const HEAT_TIME = 11_000;
+const HEAT_TIME = 9000;
 
 /** Ce qu'un choc fait à un kart */
 export interface Blow {

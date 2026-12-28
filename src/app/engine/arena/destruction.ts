@@ -45,8 +45,8 @@ import {
 /** Les manches ; les points des trois donnent le vainqueur */
 export const ROUNDS = 3;
 /** Une manche : la zone se resserre à partir de là, pendant ce temps (ms) */
-export const CLOSING_AT = 120_000;
-const CLOSING_TIME = 45_000;
+export const CLOSING_AT = 50_000;
+const CLOSING_TIME = 25_000;
 /** Son rayon à la fin (px de carte) */
 const LAST_RADIUS = 58;
 /** Hors de la zone, un moteur neuf tient ce temps (ms) ; la zone fermée, partout ce temps */
@@ -117,7 +117,7 @@ interface Car {
  * rapporte selon sa force et abîme les deux karts là où ils se touchent ; un adversaire
  * parti en tête-à-queue rapporte bien plus. L'avant crevé chauffe jusqu'à l'abandon :
  * le kart reste là, une épave que les autres poussent. Le dernier qui roule gagne la
- * manche et son bonus ; aux points, la partie. Deux minutes passées, la zone se
+ * manche et son bonus ; aux points, la partie. Cinquante secondes passées, la zone se
  * resserre. Les règles d'un choc : wreck-rules.ts.
  */
 export class DestructionMode implements ArenaMode {

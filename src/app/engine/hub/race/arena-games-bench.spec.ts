@@ -91,7 +91,7 @@ function rulesOf(game: ArenaGame): Rules {
     mode: GameMode.arena,
     laps: null,
     items,
-    difficulty: Difficulty.cc100,
+    difficulty: game === "destruction" ? Difficulty.cc200 : Difficulty.cc100,
     opponents: 7,
     countdown: true,
     aiSkill: 0.92,

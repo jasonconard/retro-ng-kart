@@ -471,6 +471,8 @@ export interface ArenaGameInfo {
   items: boolean;
   /** Played alone only, not with an online party yet */
   solo?: boolean;
+  /** Sa cylindrée (sans elle : 100cc) */
+  difficulty?: Difficulty;
   /** Its kind (the game choice's eyebrow) */
   kind: string;
   /** 3 key points of its rules: an icon, a value, what it is */
@@ -607,6 +609,7 @@ export const ARENA_GAMES: ArenaGameInfo[] = [
     settings: ["rivals"],
     items: false,
     solo: true,
+    difficulty: Difficulty.cc200,
     kind: "Chocs",
     rules: [
       { icon: "zap", value: "Un choc", label: "rapporte des points" },

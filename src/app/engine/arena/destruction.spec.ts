@@ -119,8 +119,8 @@ describe("Destruction : la partie", () => {
     for (let round = 1; round <= ROUNDS; round++) {
       expect(mode.hud(now).round).toBe(round);
       wreckAll(me, [a, b]);
-      // (11 s de surchauffe, 4 s de résultat)
-      run(16_000);
+      // (9 s de surchauffe, 4 s de résultat)
+      run(14_000);
       const hud = mode.hud(now);
       if (round < ROUNDS) {
         expect(hud.wear.front).toBe(0);
@@ -154,11 +154,11 @@ describe("Destruction : la partie", () => {
     });
   });
 
-  it("deux minutes passées, la zone se resserre ; dehors le moteur chauffe", () => {
-    run(100_000);
+  it("cinquante secondes passées, la zone se resserre ; dehors le moteur chauffe", () => {
+    run(40_000);
     expect(mode.minimapMarkers()).toHaveLength(0);
     racers[0].x = 270;
-    run(45_000);
+    run(25_000);
     expect(mode.minimapMarkers()).toHaveLength(1);
     const hud = mode.hud(now);
     expect(hud.outside || hud.wrecked).toBe(true);

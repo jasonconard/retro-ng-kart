@@ -329,3 +329,13 @@ describe("MenuStateService: the outfits", () => {
     ]);
   });
 });
+
+describe("la cylindrée des jeux d'arène", () => {
+  it("Destruction se joue en 200cc, les autres en 100cc", () => {
+    const state = TestBed.inject(MenuStateService);
+    state.arenaGame.set("destruction");
+    expect(state.arenaRules().difficulty).toBe(Difficulty.cc200);
+    state.arenaGame.set("battle");
+    expect(state.arenaRules().difficulty).toBe(Difficulty.cc100);
+  });
+});
