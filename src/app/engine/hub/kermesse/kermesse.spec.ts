@@ -6,6 +6,8 @@ import {
   PRELUDE_COURSES,
   PRELUDE_PLACES,
 } from "../prelude/prelude-courses.data";
+import { CROSSES, FAIR_CHALLENGES, START_LANE } from "../prelude/fair-catalog";
+import { STAND_ARENAS } from "../prelude/fair-stands";
 import { propsAround, readIsland } from "../tiny/island-bench";
 import { KERMESSE_CROWD, kermesseNpcs } from "./kermesse-folk";
 import { WAYS } from "./kermesse-ground.data";
@@ -20,6 +22,7 @@ import {
   KERMESSE_SPOTS,
   POND,
   POSTS,
+  SIGNS,
   STALLS,
   STALL_SCALE,
   STAND_DEEP,
@@ -80,12 +83,60 @@ describe("la kermesse du prélude", () => {
     for (const { x, y } of free) {
       expect(solid(x, y), `${x},${y}`).toBe(false);
     }
-    for (const arena of [PRELUDE_PLACES.range, PRELUDE_PLACES.guardian]) {
+    for (const arena of [...STAND_ARENAS, PRELUDE_PLACES.guardian]) {
       for (const one of POSTS) {
         expect(
           Math.hypot(one.x - arena.x, one.y - arena.y) - one.r,
           `${one.x},${one.y}`
         ).toBeGreaterThan(arena.radius);
+      }
+    }
+  });
+
+  it("les dix pancartes, près de leur départ, sans gêner personne", () => {
+    expect(SIGNS.length).toBe(10);
+    for (const { id, x, y, text } of SIGNS) {
+      const { start } = FAIR_CHALLENGES.find((one) => one.id === id)!;
+      const d = Math.hypot(x - start!.x, y - start!.y);
+      expect(d, id).toBeGreaterThan(30);
+      expect(d, id).toBeLessThan(96);
+      expect(offWays(x, y), id).toBeGreaterThan(5);
+      expect(text, id).toBeTruthy();
+      expect(island.heightAt(x, y), id).toBeCloseTo(FLOOR, 0);
+    }
+    for (const { start } of FAIR_CHALLENGES) {
+      expect(solid(start!.x, start!.y)).toBe(false);
+    }
+    for (const [x, y] of CROSSES) {
+      expect(solid(x, y)).toBe(false);
+      expect(island.heightAt(x, y)).toBeCloseTo(FLOOR, 0);
+    }
+    // (la piste des Feux : large comme deux karts, plate)
+    for (let k = -10; k <= START_LANE.length; k += 5) {
+      for (const off of [-14, 0, 14]) {
+        const [x, y] = [START_LANE.x + k, START_LANE.y + off];
+        expect(solid(x, y), `${x}, ${y}`).toBe(false);
+        expect(island.heightAt(x, y)).toBeCloseTo(FLOOR, 0);
+      }
+    }
+  });
+
+  it("les arènes des stands : plates et vides, un kart y entre", () => {
+    for (const { id, x, y, radius } of STAND_ARENAS) {
+      for (let r = 0; r <= radius; r += 25) {
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 8) * Math.PI;
+          const [px, py] = [x + Math.cos(a) * r, y + Math.sin(a) * r];
+          expect(solid(px, py), `${id} ${px} ${py}`).toBe(false);
+          expect(
+            Math.abs(island.heightAt(px, py) - FLOOR),
+            `${id} ${px} ${py}`
+          ).toBeLessThan(2);
+        }
+      }
+      expect(propsAround(island, x, y, radius)).toEqual([]);
+      for (let r = radius; r < radius + 40; r += 5) {
+        expect(solid(x, y + r), `${id} entrée ${x} ${y + r}`).toBe(false);
       }
     }
   });

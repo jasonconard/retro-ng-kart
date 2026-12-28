@@ -82,12 +82,12 @@ export const HELPERS = [
     lines: [
       "Ma roue a douze cases, et toutes gagnent. Je n'ai jamais compris le principe de perdre.",
       "Les gros lots sont dans les paquets. Ce qu'il y a dedans, personne ne l'a jamais su.",
-      "On installe encore. Reviens voir la roue quand j'aurai retrouvé la notice.",
+      "La Loterie se joue au nord, dans le sable : deux minutes, et jamais deux fois le même objet.",
     ],
     linesEn: [
       "My wheel has twelve slots, and all of them win. I never understood the point of losing.",
       "The big prizes are in the parcels. Nobody has ever known what is inside.",
-      "We are still setting up. Come back to the wheel once I have found the manual.",
+      "The Raffle is up north, on the sand: two minutes, and never the same item twice.",
     ],
   },
   {

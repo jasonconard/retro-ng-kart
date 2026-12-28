@@ -290,7 +290,8 @@ export class PreludeService {
         break;
       case "items":
         this.save.set({ ...freshPrelude(), lessons: lessons(2) });
-        await at(places.range.x - places.range.radius - 80, places.range.y, 90);
+        // (devant le Casse-boîtes)
+        await at(10_462, 20_990, 130);
         break;
       case "guardian":
         this.save.set({

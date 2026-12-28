@@ -11,12 +11,16 @@ import {
   GARAGE,
   GATE,
   GREAT_ROPES,
+  LIGHTS,
   HUTS,
   HUT_SCALE,
   type Hut,
   KERMESSE,
   LOTTERY,
   POLES,
+  RED_CROSSES,
+  RING_POLES,
+  SIGNS,
   PONTOON,
   ROPES,
   type Rope,
@@ -1022,6 +1026,75 @@ export function tracksModel(far = false): BufferGeometry {
         face(b, p, at(0, 0, 33), "#ff9a4a", true);
       }
       shrink(b, from, here(one.x, one.y, FLOOR), 0.66);
+    }
+  });
+}
+
+// ---- Les dix attractions ----
+
+/** Les pancartes, le portique des feux, les croix rouges */
+export function signsModel(): BufferGeometry {
+  return lowPoly((b) => {
+    for (const [k, one] of SIGNS.entries()) {
+      // (u le long de la pancarte ; elle regarde vers le départ)
+      const at = frame(one.x, one.y, one.way + Math.PI / 2);
+      const color = pick(PAINTS, k);
+      const half = one.text.length * 1.35 + 2.4;
+      bar(b, at(0, 0, -2), at(0, 0, 13), 0.7, WOOD_DARK);
+      slab(b, at, [-half, half], [-0.8, 0.8], [7.4, 14], color, WOOD_DARK);
+      for (const side of [1, -1] as const) {
+        write(b, at, one.text, [0, side * 1.1, 8.9], 3.6, side, CREAM);
+      }
+      for (const s of [-1, 1]) {
+        bulb(b, at(s * half, 0, 14.2), 0.8, pick(BULBS, k + s + 1));
+      }
+      tyre(b, at, [0, 0, 0], 3, 2.6, "z", color, 8, true);
+    }
+    // Les Feux : trois lampes au-dessus de la ligne, un damier au sol
+    const at = frame(LIGHTS.x, LIGHTS.y, Math.PI / 2);
+    for (const s of [-1, 1]) {
+      const u = s * LIGHTS.half;
+      bar(b, at(u, 0, -2), at(u, 0, LIGHTS.tall + 5), 1.4, WOOD[0], 6);
+      tyre(b, at, [u, 0, 0], 4, 3.4, "z", RED, 10);
+    }
+    const { half, tall } = LIGHTS;
+    slab(b, at, [-half, half], [-1, 1], [tall, tall + 2], WOOD_DARK);
+    slab(b, at, [-11, 11], [-1.6, 1.6], [tall - 1, tall + 7], RUBBER);
+    for (const [k, color] of ["#ff5a4a", "#ffc23a", "#5fe07a"].entries()) {
+      const u = (k - 1) * 6.6;
+      for (const side of [1, -1]) {
+        const disc = Array.from({ length: 8 }, (_, n) => {
+          const a = (n / 8) * TAU;
+          return at(
+            u + Math.cos(a) * 2.4,
+            side * 1.9,
+            tall + 3 + Math.sin(a) * 2.4
+          );
+        });
+        face(b, disc, at(u, 0, tall + 3), color, true);
+      }
+    }
+    for (let k = 0; k < 12; k++) {
+      for (let j = 0; j < 2; j++) {
+        slab(
+          b,
+          at,
+          [-half + 3 + k * 3.5, -half + 6.5 + k * 3.5],
+          [13 + j * 3.5, 16.5 + j * 3.5],
+          [-0.6, 0.35],
+          (k + j) % 2 ? CREAM : RUBBER
+        );
+      }
+    }
+    // Les croix : deux traits de peinture
+    for (const { x, y, r } of RED_CROSSES) {
+      for (const turn of [0.785, 2.356]) {
+        const cross = frame(x, y, turn);
+        slab(b, cross, [-r, r], [-2.2, 2.2], [-0.6, 0.3 + turn * 0.05], RED);
+      }
+    }
+    for (const { x, y } of RING_POLES.flat()) {
+      bar(b, here(x, y, FLOOR - 2), here(x, y, FLOOR + 13.5), 0.7, WOOD[1]);
     }
   });
 }

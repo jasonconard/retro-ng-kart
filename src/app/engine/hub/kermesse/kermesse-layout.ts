@@ -1,3 +1,5 @@
+import { CROSSES, FAIR_CHALLENGES, START_LANE } from "../prelude/fair-catalog";
+import { STAND_ARENAS } from "../prelude/fair-stands";
 import type { Crag } from "../progression/climber";
 import {
   PRELUDE_COURSES,
@@ -194,7 +196,9 @@ export interface Tyre {
 }
 
 const JUMP = PRELUDE_COURSES.jump!;
-const { guardian: ARENA, range: RANGE } = PRELUDE_PLACES;
+const { guardian: ARENA } = PRELUDE_PLACES;
+/** Les arènes des stands d'objets (le Casse-boîtes et la Loterie : la même) */
+export const STAND_RINGS = STAND_ARENAS.filter(({ id }) => id !== "loterie");
 
 /** Rien ne se pose là : le saut de l'étang, les arènes, les départs */
 const reserved = (x: number, y: number) => {
@@ -202,7 +206,9 @@ const reserved = (x: number, y: number) => {
   return (
     (Math.abs(x - rx) < 78 && y > JUMP.start.y - 40 && y < 21_830) ||
     Math.hypot(x - ARENA.x, y - ARENA.y) < ARENA.radius + 70 ||
-    Math.hypot(x - RANGE.x, y - RANGE.y) < RANGE.radius + 16 ||
+    STAND_RINGS.some(
+      (one) => Math.hypot(x - one.x, y - one.y) < one.radius + 16
+    ) ||
     Math.hypot(x - POND.x, y - POND.y) < POND.r + 8
   );
 };
@@ -276,6 +282,98 @@ export const STAND_DEEP = (STEP.deep * STEP.count) / 2;
 export const STANDS: readonly Stand[] = [
   { x: 11_610, y: 21_606, way: -Math.PI / 2, half: 62 },
 ];
+
+// ---- Les dix attractions : leurs pancartes, les feux, les croix ----
+
+/** Ce que dit chaque pancarte, sa couleur (son rang dans le carnet) */
+const SIGN_TEXT: Readonly<Record<string, string>> = {
+  "drift-prelude": "DRIFTS",
+  "jump-prelude": "SAUT",
+  "fair-start": "FEUX",
+  "fair-carpet": "TAPIS",
+  "fair-race": "COURSE",
+  "fair-boxes": "BOITES",
+  "fair-cannon": "TOMATES",
+  "fair-lottery": "LOTERIE",
+  "fair-treasure": "TRESOR",
+  "fair-guardian": "GARDIEN",
+};
+export interface Sign {
+  id: string;
+  x: number;
+  y: number;
+  /** Vers le départ qu'elle annonce (rad, carte) */
+  way: number;
+  text: string;
+}
+/** À côté de chaque départ, hors des voies et des arènes, tournée vers lui */
+export const SIGNS: readonly Sign[] = FAIR_CHALLENGES.map(
+  ({ id, start, rotation }) => {
+    const { x, y } = start!;
+    // (devant à droite d'abord, puis de plus en plus loin tout autour)
+    const front = Math.PI / 2 - (rotation * Math.PI) / 180;
+    let best = { x: x + 40, y };
+    search: for (let r = 34; r < 100; r += 6) {
+      for (const turn of [0.9, -0.9, 1.4, -1.4, 0.4, -0.4, 2, -2, 2.7]) {
+        const spot = {
+          x: x + Math.cos(front + turn) * r,
+          y: y + Math.sin(front + turn) * r,
+        };
+        const lane =
+          Math.abs(spot.y - START_LANE.y) < 26 &&
+          spot.x > START_LANE.x - 30 &&
+          spot.x < START_LANE.x + START_LANE.length;
+        if (
+          offWays(spot.x, spot.y) > 7 &&
+          !reserved(spot.x, spot.y) &&
+          !lane &&
+          // (ni devant l'entrée d'un stand)
+          STAND_RINGS.every(
+            (one) =>
+              Math.abs(spot.x - one.x) > 26 || spot.y > one.y + one.radius + 90
+          ) &&
+          TYRES.flat().every(
+            (one) => Math.hypot(spot.x - one.x, spot.y - one.y) > 16
+          ) &&
+          STALLS.every(
+            (one) => Math.hypot(spot.x - one.x, spot.y - one.y) > one.r + 14
+          )
+        ) {
+          best = spot;
+          break search;
+        }
+      }
+    }
+    return {
+      id,
+      ...best,
+      way: Math.atan2(y - best.y, x - best.x),
+      text: SIGN_TEXT[id],
+    };
+  }
+);
+
+/** Les Feux de Rustine : un petit portique en travers de la piste d'essai */
+export const LIGHTS = {
+  x: START_LANE.x + 22,
+  y: START_LANE.y,
+  half: 24,
+  tall: 21,
+} as const;
+/** Les croix rouges de la Chasse au trésor, peintes au sol */
+export const RED_CROSSES = CROSSES.map(([x, y]) => ({ x, y, r: 11 }));
+
+/** Autour des stands d'objets : des piquets et des fanions, l'entrée au sud */
+const RING_POSTS = 14;
+export const RING_POLES = STAND_RINGS.map(({ x, y, radius }) =>
+  Array.from({ length: RING_POSTS }, (_, k) => {
+    // (les deux premiers et les deux derniers encadrent l'entrée)
+    const a = Math.PI / 2 + 0.34 + (k / (RING_POSTS - 1)) * (TAU - 0.68);
+    const r = radius + 13;
+    return { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, tall: 13 };
+    // (aucun piquet sur l'allée qui y mène)
+  }).filter((one) => offWays(one.x, one.y) > 6)
+);
 
 // ---- Le colisée du Gardien ----
 
@@ -361,7 +459,7 @@ export function onRope({ a, b, sag }: Rope, t: number) {
   return [at(0), at(1), at(2) - sag * 4 * t * (1 - t)] as const;
 }
 /** D'un poteau au suivant, s'ils sont voisins */
-export const ROPES: readonly Rope[] = POLES.flatMap((p, k) => {
+const alleyRopes: readonly Rope[] = POLES.flatMap((p, k) => {
   const q = POLES[k + 1];
   return q && Math.hypot(q.x - p.x, q.y - p.y) < 130
     ? [
@@ -375,6 +473,19 @@ export const ROPES: readonly Rope[] = POLES.flatMap((p, k) => {
       ]
     : [];
 });
+
+export const ROPES: readonly Rope[] = [
+  ...alleyRopes,
+  ...RING_POLES.flatMap((ring) =>
+    ring.slice(1).map((q, k): Rope => ({
+      a: [ring[k].x, ring[k].y, FLOOR + ring[k].tall],
+      b: [q.x, q.y, FLOOR + q.tall],
+      sag: 3,
+      every: 11,
+      size: 3,
+    }))
+  ),
+];
 
 /** Les deux grandes, d'un bord à l'autre de la cuvette */
 export const GREAT_ROPES: readonly Rope[] = [
@@ -536,7 +647,19 @@ const posts: readonly Post[] = [
     r: 2.5,
     top: GARAGE.eave,
   })),
-  ...POLES.map(({ x, y, tall }) => ({ x, y, r: 1.2, top: tall })),
+  ...[...POLES, ...RING_POLES.flat()].map(({ x, y, tall }) => ({
+    x,
+    y,
+    r: 1.2,
+    top: tall,
+  })),
+  ...SIGNS.map(({ x, y }) => ({ x, y, r: 1.6, top: 12 })),
+  ...[-1, 1].map((s) => ({
+    x: LIGHTS.x,
+    y: LIGHTS.y + s * LIGHTS.half,
+    r: 2,
+    top: LIGHTS.tall,
+  })),
   ...TYRES.flat().map(({ x, y, r, stack }) => ({
     x,
     y,

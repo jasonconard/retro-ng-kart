@@ -10,9 +10,11 @@ import {
   GATE,
   HUTS,
   KERMESSE,
+  LIGHTS,
   LOTTERY,
   POLES,
   POND,
+  SIGNS,
   STALLS,
   STATUE,
   TOTEMS,
@@ -31,6 +33,7 @@ import {
   lotteryWheel,
   pontoonModel,
   ropesModel,
+  signsModel,
   stallsModel,
   tracksModel,
   tyresModel,
@@ -88,6 +91,8 @@ export function kermesseGlows(): Glow[] {
       )
     ),
     ...STALLS.map((one) => glow(one.x, one.y, 12, 28)),
+    ...SIGNS.map((one) => glow(one.x, one.y, 15, 18)),
+    glow(LIGHTS.x, LIGHTS.y, LIGHTS.tall + 3, 30, "#ff8a6a"),
     ...TOTEMS.map((one) => glow(one.x, one.y, 23, 26, "#ff9a4a")),
     ...POLES.filter((_, k) => k % 2 === 0).map((one) =>
       glow(one.x, one.y, one.tall, 24)
@@ -141,6 +146,7 @@ export class KermesseView extends ShoreView {
       small: [
         tyresModel(),
         ropesModel(),
+        signsModel(),
         crowdModel(),
         coliseumCrowdModel(),
         yardModel(),

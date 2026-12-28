@@ -70,9 +70,11 @@ RACE = [(11180, 21780), (11300, 21930), (11580, 21960), (11840, 21885), (11975, 
 RACE_HALF, DRIFT_HALF = 34, 40
 #: Le colisée autour du Gardien, ses pierres et un passage (kermesse-layout.ts COLISEUM)
 COLISEUM = (pre.GUARDIAN[0], pre.GUARDIAN[1], 304)
+#: Les stands d'objets : le Casse-boîtes et la Loterie, le Canon à tomates (fair-stands.ts)
+STANDS = [(10560, 20905, 150), (10960, 20880, 150)]
 #: Ce qu'on dégage (disques, px) : arrivée, loterie, garage, roue, gare, arènes, étang...
 ROOMS = [(9690, 21362, 90), (9930, 21360, 130), (10010, 21268, 60), (10270, 21090, 100), (10890, 21275, 150),
-         (11240, 21300, 120), (11260, 21140, 95), pre.RANGE,
+         (11240, 21300, 120), (11260, 21140, 95), pre.RANGE, *STANDS,
          COLISEUM, (12122, 21710, 110), (12122, 21230, 60), (11610, 21725, 300),
          (9990, 21210, 40), (10110, 21480, 40), (10460, 21240, 40), (11590, 21270, 40),
          (11330, 21020, 40), (10090, 21230, 40), (12000, 21350, 40), (9790, 21640, 40),
@@ -154,7 +156,7 @@ def level(layers, unit):
     room = np.full(X.shape, np.inf)
     for line, half in tracks():
         room = np.minimum(room, off(line, X, Y) - half)
-    for cx, cy, r in (pre.RANGE, pre.GUARDIAN, COLISEUM):
+    for cx, cy, r in (pre.RANGE, *STANDS, pre.GUARDIAN, COLISEUM):
         room = np.minimum(room, np.hypot(X - cx, Y - cy) - r)
     # (jamais près de la porte du tunnel : sa paroi est la sienne)
     door = np.hypot(X - pre.TUNNEL_X, Y - 20640) < 150
@@ -177,12 +179,13 @@ SPOTS = [(12133, 21130), (11725, 21295), (11901, 21518), (11136, 21799), (11208,
 
 
 def sand(info, layers):
-    """Le sol du colisée : du sable, jusque sous ses gradins (le bord ne se voit pas)"""
+    """Du sable : le colisée, jusque sous ses gradins (le bord ne se voit pas), les stands"""
     names = [b["id"] for b in info["biomes"]]
-    cx, cy, r = pre.GUARDIAN
     rows, cols = layers[2].shape
     Y, X = np.mgrid[0:rows, 0:cols] * CELL
-    layers[2][np.hypot(X - cx, Y - cy) < r + 26] = names.index("desert")
+    cx, cy, r = pre.GUARDIAN
+    for x, y, reach in [(cx, cy, r + 26)] + [(x, y, r + 4) for x, y, r in STANDS]:
+        layers[2][np.hypot(X - x, Y - y) < reach] = names.index("desert")
 
 
 def tidy(info, layers, props, unit):
@@ -243,7 +246,7 @@ def lights():
     out += [(11240, 21300, warm, .75, 5.5), (10890, 21275, amber, .7, 5.0),
             (11260, 21140, rose, .6, 3.4), (10270, 21090, warm, .6, 3.4),
             (12200, 21584, blue, .4, 4.0), (9790, 21360, warm, .6, 3.0),
-            (pre.RANGE[0], pre.RANGE[1], rose, .35, 6.0),
+            *[(x, y, rose, .35, 5.0) for x, y, _ in STANDS],
             (pre.GUARDIAN[0], pre.GUARDIAN[1], amber, .4, 7.0)]
     return out
 
