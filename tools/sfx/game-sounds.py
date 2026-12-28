@@ -14,7 +14,9 @@ septième (le Colosse de givre et le Capitaine fantôme) : `7`, dans tools/sfx/o
 la huitième (DJ Néon et sa moto) : `8`, dans tools/sfx/out/dj-neon/ ; sa musique, synthétisée :
 `node tools/sfx/neon-music.mjs`, avant la page ;
 la neuvième (la Moissonneuse) : `9`, dans tools/sfx/out/moissonneuse/ ;
-la dixième (la Carpe céleste) : `10`, dans tools/sfx/out/carpe-celeste/.
+la dixième (la Carpe céleste) : `10`, dans tools/sfx/out/carpe-celeste/ ;
+la onzième (cinq lieux de l'île ; `tune` : l'air que joue le son, en demi-tons) : `11`, dans
+tools/sfx/out/sons-lieux/.
 Brouillons et registre : tools/sfx/out/jeu/, jeu-2/, jeu-3/ et jeu-4/ (hors de git).
 """
 import importlib.util
@@ -35,9 +37,9 @@ spec.loader.exec_module(rv)
 # (SFX_ENV : le dossier qui contient .env.freesound, si ce n'est pas celui-ci)
 rv.ROOT = Path(os.environ.get("SFX_ENV", rv.ROOT))
 fs, RATE, RAW = rv.fs, rv.RATE, rv.RAW
-PAGE = f"-{sys.argv[1]}" if sys.argv[1:2] in (["2"], ["3"], ["4"], ["5"], ["6"], ["7"], ["8"], ["9"], ["10"]) else ""
+PAGE = f"-{sys.argv[1]}" if sys.argv[1:2] in (["2"], ["3"], ["4"], ["5"], ["6"], ["7"], ["8"], ["9"], ["10"], ["11"]) else ""
 OUT = HERE / ("out/" + {"-5": "roi-champignon", "-6": "titan-lave", "-7": "colosse-capitaine", "-8": "dj-neon", "-9": "moissonneuse",
-                        "-10": "carpe-celeste"}.get(PAGE, f"jeu{PAGE}"))
+                        "-10": "carpe-celeste", "-11": "sons-lieux"}.get(PAGE, f"jeu{PAGE}"))
 SOUNDS = json.loads((HERE / f"game-sounds{PAGE}.json").read_text())
 
 
@@ -171,6 +173,16 @@ def make_loop(layers, files, long, seed):
     return total
 
 
+def tune(x, notes, beat):
+    """L'air d'un son : la même prise, plus haute ou plus basse à chaque note"""
+    cut = [np.interp(np.arange(0, len(x) - 1, 2 ** (note / 12)), np.arange(len(x)), x) for note in notes]
+    step = int(beat * RATE)
+    y = np.zeros(max(k * step + len(c) for k, c in enumerate(cut)))
+    for k, c in enumerate(cut):
+        y[k * step: k * step + len(c)] += c
+    return y
+
+
 def finish(x, file, loop):
     spectrum = np.fft.rfft(x)
     f = np.fft.rfftfreq(len(x), 1 / RATE)
@@ -191,7 +203,7 @@ def finish(x, file, loop):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     RAW.mkdir(parents=True, exist_ok=True)
-    only = set(sys.argv[1:]) - {"2", "3", "4", "5", "6", "7", "8", "9", "10"}
+    only = set(sys.argv[1:]) - {"2", "3", "4", "5", "6", "7", "8", "9", "10", "11"}
     sounds = [s for g in SOUNDS for s in g["sounds"]
               if "made" not in s and (not only or s["id"] in only)]
     every = [one for s in sounds for layers in s["versions"] for one in layers]
@@ -210,6 +222,8 @@ def main():
             for p in parts:
                 x[: len(p)] += p
         done = finish(x, file, bool(s.get("loop")))
+        if "tune" in s:
+            done["air"] = finish(tune(x, s["tune"], s["beat"]), OUT / f"{file.name}-air", False)["file"]
         done["sources"] = [dict(**{"from": "Freesound"}, id=i, title=cards[str(i)]["name"],
                                 author=cards[str(i)]["username"], url=f"https://freesound.org/s/{i}/",
                                 licence="CC0", taken=str(date.today()))

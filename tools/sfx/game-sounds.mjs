@@ -5,18 +5,19 @@
  *   node tools/sfx/game-sounds.mjs 2  ->  tools/sfx/out/bruitages-2.html (3 et 4 : les suivantes)
  *   node tools/sfx/game-sounds.mjs 5  ->  tools/sfx/out/roi-champignon.html (6 : titan-lave.html, 7 : colosse-capitaine.html,
  *                                         8 : dj-neon.html ;
- *                                         10 : carpe-celeste.html)
+ *                                         10 : carpe-celeste.html ; 11 : sons-lieux.html)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const PAGE = ["2", "3", "4", "5", "6", "7", "8", "9", "10"].includes(process.argv[2]) ? `-${process.argv[2]}` : "";
+const PAGE = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "11"].includes(process.argv[2]) ? `-${process.argv[2]}` : "";
 const out = root + "tools/sfx/out/";
 const own = { "-5": ["roi-champignon", "du Roi champignon"], "-6": ["titan-lave", "du Titan de lave"], "-7": ["colosse-capitaine", "du Colosse et du Capitaine"],
   "-8": ["dj-neon", "de DJ Néon et de la moto"],
   "-9": ["moissonneuse", "de la Moissonneuse"],
-  "-10": ["carpe-celeste", "de la Carpe céleste"] }[PAGE];
+  "-10": ["carpe-celeste", "de la Carpe céleste"],
+  "-11": ["sons-lieux", "des nouveaux lieux (premier lot)"] }[PAGE];
 const folder = own?.[0] ?? `jeu${PAGE}`;
 const name = own?.[0] ?? `bruitages${PAGE}`;
 const title = `Bruitages ${own?.[1] ?? "du jeu"}`;
@@ -27,7 +28,7 @@ const groups = JSON.parse(readFileSync(root + `tools/sfx/game-sounds${PAGE}.json
 const cards = groups.map((group) => `<h2 class="group">${group.group}</h2><div class="cards">
 ${group.sounds.map((sound) => `<section data-sound="${sound.id}" data-loop="${sound.loop ? 1 : ""}">
     <h3>${sound.name}</h3><p>${sound.when}${sound.loop ? ", en boucle" : ""}</p>
-    ${register[sound.id].map((one, k) => `<div class="version"><button class="play" data-k="${"abc"[k]}" data-src="${base64(out + `${folder}/` + one.file)}">Version ${"ABC"[k]}<small>${one.long.toLocaleString("fr")} s</small></button><button class="keep" data-k="${"abc"[k]}" aria-pressed="false" aria-label="Garder la version ${"ABC"[k]} : ${sound.name}">Garder</button></div>`).join("\n    ")}
+    ${register[sound.id].map((one, k) => `<div class="version"><button class="play" data-k="${"abc"[k]}" data-src="${base64(out + `${folder}/` + one.file)}">Version ${"ABC"[k]}<small>${one.long.toLocaleString("fr")} s</small></button>${one.air ? `<button class="play air" data-src="${base64(out + `${folder}/` + one.air)}" aria-label="L'air, version ${"ABC"[k]} : ${sound.name}">L'air</button>` : ""}<button class="keep" data-k="${"abc"[k]}" aria-pressed="false" aria-label="Garder la version ${"ABC"[k]} : ${sound.name}">Garder</button></div>`).join("\n    ")}
     <div class="version"><input type="text" placeholder="Une remarque ?" aria-label="Remarque : ${sound.name}" /><button class="keep none" data-k="aucune" aria-pressed="false" aria-label="Aucune version : ${sound.name}">Aucune</button></div>
   </section>`).join("\n  ")}
 </div>`).join("\n");
@@ -47,7 +48,7 @@ main { padding: 4px 20px 40px; }
 .group { margin: 28px 0 12px; font-size: 22px; color: var(--gold); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; }
 h2 { margin: 0; font-size: 18px; } p { margin: 0; color: #a5c0d2; font-size: 14px; }
-section { display: grid; gap: 6px; align-content: start; background: #12283b; border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; background: #12283b; border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
 h3 { margin: 0; font-size: 15px; color: var(--azure); }
 section.done h3::after { content: " · choisi"; color: #46d483; }
 .version { display: flex; gap: 6px; }

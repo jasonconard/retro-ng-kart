@@ -1,0 +1,607 @@
+[
+ {
+  "group": "Le Grand Orchestre des Grenouilles",
+  "sounds": [
+   {
+    "id": "grenouilles-lame",
+    "name": "Une lame du xylophone",
+    "when": "Le kart roule sur un rondin : chacun a sa note",
+    "versions": [
+     [
+      {
+       "fs": 373577,
+       "long": 1.2
+      }
+     ],
+     [
+      {
+       "fs": 528065,
+       "long": 1.2
+      }
+     ],
+     [
+      {
+       "fs": 130523,
+       "long": 0.5
+      }
+     ]
+    ],
+    "tune": [
+     0,
+     2,
+     4,
+     7,
+     9,
+     12,
+     14,
+     16
+    ],
+    "beat": 0.16
+   },
+   {
+    "id": "grenouilles-tambour",
+    "name": "Un tambour-nénuphar",
+    "when": "Le kart rebondit dessus : cinq notes, dans l'ordre des rebonds",
+    "versions": [
+     [
+      {
+       "fs": 369394,
+       "long": 1.8,
+       "pitch": 5
+      }
+     ],
+     [
+      {
+       "fs": 659911,
+       "long": 1.1
+      }
+     ],
+     [
+      {
+       "fs": 209878,
+       "long": 1.6,
+       "pitch": 7
+      }
+     ]
+    ],
+    "tune": [
+     0,
+     3,
+     5,
+     7,
+     12
+    ],
+    "beat": 0.75
+   },
+   {
+    "id": "grenouilles-rate",
+    "name": "La série de tambours ratée",
+    "when": "Le kart touche l'eau avant le cinquième : drôle, pas méchant",
+    "versions": [
+     [
+      {
+       "fs": 683102,
+       "long": 0.8
+      },
+      {
+       "fs": 361117,
+       "long": 0.9,
+       "pitch": -4,
+       "delay": 0.25
+      }
+     ],
+     [
+      {
+       "fs": 315931,
+       "long": 0.6
+      },
+      {
+       "fs": 447917,
+       "long": 1.0,
+       "pitch": -3,
+       "delay": 0.3
+      }
+     ],
+     [
+      {
+       "fs": 404829,
+       "long": 0.9
+      }
+     ]
+    ]
+   },
+   {
+    "id": "grenouilles-chant",
+    "name": "Le coassement du chef",
+    "when": "Tout près, toutes les 20 à 40 s : la signature du lieu",
+    "versions": [
+     [
+      {
+       "fs": 53259,
+       "long": 1.6,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 377109,
+       "long": 1.8,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 354132,
+       "long": 1.6,
+       "pitch": -6
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "La Foire aux Mille Ampoules",
+  "sounds": [
+   {
+    "id": "foire-quilles",
+    "name": "Les quilles renversées",
+    "when": "Au choc du kart sous le chapiteau",
+    "versions": [
+     [
+      {
+       "fs": 514385,
+       "long": 1.4
+      }
+     ],
+     [
+      {
+       "fs": 766871,
+       "long": 1.5
+      }
+     ],
+     [
+      {
+       "fs": 458869,
+       "long": 1.2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "foire-anneau",
+    "name": "Un anneau du tremplin",
+    "when": "Le kart passe dans l'anneau en plein saut",
+    "versions": [
+     [
+      {
+       "fs": 348924,
+       "long": 1.2
+      }
+     ],
+     [
+      {
+       "fs": 11078,
+       "long": 1.2,
+       "pitch": 7
+      }
+     ],
+     [
+      {
+       "fs": 331047,
+       "long": 1.2,
+       "pitch": 5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "foire-monte",
+    "name": "On embarque",
+    "when": "La barre se ferme : nacelle de la grande roue ou manège",
+    "versions": [
+     [
+      {
+       "fs": 389705,
+       "long": 0.4,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 106116,
+       "long": 1.1,
+       "pitch": -2
+      }
+     ],
+     [
+      {
+       "fs": 50900,
+       "long": 0.5,
+       "pitch": -4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "foire-roue",
+    "name": "La grande roue craque",
+    "when": "Tout près, toutes les 20 à 40 s : la signature du lieu",
+    "versions": [
+     [
+      {
+       "fs": 338286,
+       "long": 2.4,
+       "pitch": -3,
+       "fx": "lowpass=f=2600"
+      }
+     ],
+     [
+      {
+       "fs": 590950,
+       "long": 1.8,
+       "pitch": -5,
+       "fx": "lowpass=f=2000"
+      }
+     ],
+     [
+      {
+       "fs": 664929,
+       "long": 2.4,
+       "pitch": -3,
+       "fx": "lowpass=f=2600"
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "L'Allée des Mille Toriis",
+  "sounds": [
+   {
+    "id": "toriis-cloche",
+    "name": "Une cloche de l'allée",
+    "when": "Le kart passe dessous : la note suivante de l'air, quel que soit l'ordre",
+    "versions": [
+     [
+      {
+       "fs": 668647,
+       "long": 3.0
+      }
+     ],
+     [
+      {
+       "fs": 131348,
+       "long": 3.0
+      }
+     ],
+     [
+      {
+       "fs": 94024,
+       "long": 3.0
+      }
+     ]
+    ],
+    "tune": [
+     7,
+     8,
+     7,
+     3,
+     2,
+     3,
+     0
+    ],
+    "beat": 0.6
+   },
+   {
+    "id": "toriis-gong",
+    "name": "Le gong de l'îlot",
+    "when": "Le kart le touche : grave, il résonne longtemps",
+    "versions": [
+     [
+      {
+       "fs": 369428,
+       "long": 4.5
+      }
+     ],
+     [
+      {
+       "fs": 735855,
+       "long": 5.0
+      }
+     ],
+     [
+      {
+       "fs": 266392,
+       "long": 5.0
+      }
+     ]
+    ]
+   },
+   {
+    "id": "toriis-vent",
+    "name": "Une clochette de vent",
+    "when": "Dans l'allée, toutes les 20 à 40 s : la signature du lieu",
+    "versions": [
+     [
+      {
+       "fs": 501168,
+       "long": 3.0,
+       "fx": "highpass=f=1200"
+      }
+     ],
+     [
+      {
+       "fs": 398496,
+       "long": 3.0
+      }
+     ],
+     [
+      {
+       "fs": 361427,
+       "long": 3.0
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Hautebranche, le village perché",
+  "sounds": [
+   {
+    "id": "perche-cloche",
+    "name": "Une cloche des passerelles",
+    "when": "Le kart passe dessous : la note suivante de l'air, quel que soit l'ordre",
+    "versions": [
+     [
+      {
+       "fs": 452379,
+       "long": 1.8,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 353233,
+       "long": 2.4,
+       "pitch": 3
+      }
+     ],
+     [
+      {
+       "fs": 583949,
+       "long": 2.6
+      }
+     ]
+    ],
+    "tune": [
+     0,
+     4,
+     7,
+     9,
+     7,
+     4,
+     12
+    ],
+    "beat": 0.45
+   },
+   {
+    "id": "perche-perdu",
+    "name": "Le carillon perdu",
+    "when": "Les cloches se taisent avant la septième : une petite descente douce",
+    "versions": [
+     [
+      {
+       "fs": 536550,
+       "long": 0.9
+      },
+      {
+       "fs": 536550,
+       "long": 0.9,
+       "pitch": -3,
+       "delay": 0.22
+      },
+      {
+       "fs": 536550,
+       "long": 1.4,
+       "pitch": -7,
+       "delay": 0.44
+      }
+     ],
+     [
+      {
+       "fs": 441137,
+       "long": 0.9,
+       "pitch": -7
+      },
+      {
+       "fs": 441137,
+       "long": 0.9,
+       "pitch": -10,
+       "delay": 0.22
+      },
+      {
+       "fs": 441137,
+       "long": 1.4,
+       "pitch": -14,
+       "delay": 0.44
+      }
+     ],
+     [
+      {
+       "fs": 373580,
+       "long": 0.9
+      },
+      {
+       "fs": 373580,
+       "long": 0.9,
+       "pitch": -3,
+       "delay": 0.22
+      },
+      {
+       "fs": 373580,
+       "long": 1.4,
+       "pitch": -7,
+       "delay": 0.44
+      }
+     ]
+    ]
+   },
+   {
+    "id": "perche-toboggan",
+    "name": "Le toboggan",
+    "when": "Le kart s'y lance",
+    "versions": [
+     [
+      {
+       "fs": 811888,
+       "long": 2.2
+      }
+     ],
+     [
+      {
+       "fs": 370737,
+       "long": 2.0,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 232932,
+       "long": 1.5,
+       "pitch": -4,
+       "fx": "lowpass=f=3200"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "perche-hibou",
+    "name": "Le Grand Hibou",
+    "when": "Tout près, toutes les 20 à 40 s : la signature du lieu",
+    "versions": [
+     [
+      {
+       "fs": 465697,
+       "long": 3.0,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 558396,
+       "long": 3.0,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 454842,
+       "long": 3.0,
+       "pitch": -5
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "La Côte noire",
+  "sounds": [
+   {
+    "id": "noire-bout",
+    "name": "Un geyser bouillonne",
+    "when": "Juste avant le jet : l'annonce",
+    "versions": [
+     [
+      {
+       "fs": 456806,
+       "long": 2.4,
+       "pitch": -2
+      }
+     ],
+     [
+      {
+       "fs": 352904,
+       "long": 2.4
+      }
+     ],
+     [
+      {
+       "fs": 539822,
+       "long": 2.4,
+       "pitch": -6
+      }
+     ]
+    ]
+   },
+   {
+    "id": "noire-jet",
+    "name": "Un geyser jaillit",
+    "when": "L'eau et la vapeur partent d'un coup, le kart avec",
+    "versions": [
+     [
+      {
+       "fs": 222641,
+       "long": 2.4
+      },
+      {
+       "fs": 90143,
+       "long": 1.2,
+       "gain": 0.5
+      }
+     ],
+     [
+      {
+       "fs": 542585,
+       "long": 2.4
+      },
+      {
+       "fs": 316744,
+       "long": 1.6,
+       "gain": 0.6,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 824088,
+       "long": 2.6,
+       "pitch": -2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "noire-corne",
+    "name": "La corne du Phare de Suie",
+    "when": "Au loin, toutes les 20 à 40 s : la signature du lieu",
+    "versions": [
+     [
+      {
+       "fs": 37914,
+       "long": 3.6,
+       "fx": "lowpass=f=1400,aecho=0.8:0.6:260|520:0.3|0.18"
+      }
+     ],
+     [
+      {
+       "fs": 316977,
+       "long": 3.6,
+       "fx": "lowpass=f=1400,aecho=0.8:0.6:260|520:0.3|0.18"
+      }
+     ],
+     [
+      {
+       "fs": 99630,
+       "long": 4.0,
+       "fx": "lowpass=f=1400"
+      }
+     ]
+    ]
+   }
+  ]
+ }
+]
