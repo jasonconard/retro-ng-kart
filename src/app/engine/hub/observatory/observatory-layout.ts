@@ -348,6 +348,9 @@ export const RIDGE: readonly Cluster[] = Array.from({ length: 19 }, (_, k) => ({
   tint: (k * 2 + (k >> 2)) % 3,
 }));
 /** Le bord de la terrasse, sauf devant la piste, la descente et les télescopes */
+/** L'atterrissage du dernier tremplin du défi des anneaux (observatory.py LANDING) */
+export const onLanding = (x: number, y: number) =>
+  x > 23_800 && Math.abs((x - 24_139) * -0.643 - (y - 2896) * -0.766) < 40 + 22;
 export const EDGE: readonly Cluster[] = Array.from({ length: 38 }, (_, k) => {
   const [x, y] = around(FLAT + 10 + wave(k, 0.618) * 16, (k / 38) * TAU);
   return { x, y, tall: 11 + wave(k, 0.7236) * 19, tint: k % 3 };
@@ -356,6 +359,8 @@ export const EDGE: readonly Cluster[] = Array.from({ length: 38 }, (_, k) => {
     !(x < 23_480 && y < 2720) &&
     Math.hypot(x - DOWN[0], y - DOWN[1]) > 90 &&
     Number.isNaN(rampAt(x, y)) &&
+    // (l'atterrissage du dernier tremplin du défi des anneaux)
+    !onLanding(x, y) &&
     // (la cible du défi du saut)
     Math.hypot(x - 23_336, y - 3048) > 60
 );

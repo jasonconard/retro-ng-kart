@@ -179,6 +179,17 @@ describe("l'Observatoire des étoiles", () => {
     }
     const crags = observatoryCrags();
     // (le saut : sa rampe, ses trois cibles ; les anneaux : rampes et réceptions)
+    // (l'atterrissage du dernier tremplin des anneaux, 310 px, sur 40 px de chaque côté)
+    for (let s = 0; s <= 374; s += 12) {
+      for (const off of [-40, -20, 0, 20, 40]) {
+        const [px, py] = [
+          24_139 - 0.766 * s + 0.643 * off,
+          2896 - 0.643 * s - 0.766 * off,
+        ];
+        const hit = crags.some((c) => cragAt(c, px, py) > 0);
+        expect(hit, `atterrissage ${s} ${off}`).toBe(false);
+      }
+    }
     for (const [x, y, r] of [
       [23_032, 3056, 30],
       [23_214, 3018, 34],

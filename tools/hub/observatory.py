@@ -38,6 +38,9 @@ MID, LEVEL, FLAT, EASED = (23630, 2835), 34.0, 292.0, 332.0
 SCOPES = [(23965, 2590), (23985, 3080), (23250, 2790)]
 GEODES = [(23270, 2560), (23332, 2528), (23356, 2598), (23296, 2634), (23214, 2610)]
 TRAIL = [(23420, 2408), (23424, 2470), (23440, 2530), (23468, 2590), (23496, 2644)]
+#: L'atterrissage du dernier tremplin du défi des anneaux (rings-montagne) : la terrasse y
+#: monte en pente douce
+LANDING = [(24139, 2896), (23853, 2656)]
 RIDGE = [(23180, 3196), (23400, 3190), (23620, 3200), (23840, 3196), (24030, 3180)]
 """La crête de cristaux"""
 
@@ -95,7 +98,8 @@ def build(out=OUT):
     heights, flags, biomes, _ = layers
     h = heights[win] * unit
     d = np.hypot(X - MID[0], Y - MID[1])
-    k = np.clip((EASED - d) / (EASED - FLAT), 0, 1)
+    eased = EASED + 150 * np.clip((120 - kermesse.off(LANDING, X, Y)) / 60, 0, 1)
+    k = np.clip((eased - d) / (eased - FLAT), 0, 1)
     k = k * k * (3 - 2 * k)
     # (les télescopes et les géodes : un socle à plat, à la hauteur de leur milieu)
     new = h + (LEVEL - h) * k
@@ -118,7 +122,8 @@ def build(out=OUT):
     for key in props:
         if any(own(p) for p in props[key]) or any(own(p) for p in was_props[key]):
             old = [p for p in was_props[key] if own(p)]
-            stay = [p for p in old if p[0] in kept or float(past(p[1], p[2])) > 12]
+            stay = [p for p in old if (p[0] in kept and float(kermesse.off(TRAIL, p[1], p[2])) > 20)
+                    or float(past(p[1], p[2])) > 12]
             gone += len(old) - len(stay)
             props[key] = [p for p in props[key] if not own(p)] + stay
     line = kermesse.curve(TRAIL)
