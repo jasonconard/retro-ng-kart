@@ -701,6 +701,9 @@ import { EastCoast } from "./eastcoast/east-coast";
 import { Canopy } from "./canopy/canopy";
 import { canopyNpcs } from "./canopy/canopy-folk";
 import { canopyDecks, canopyGrassless } from "./canopy/canopy-layout";
+import { Observatory } from "./observatory/observatory";
+import { observatoryNpcs } from "./observatory/observatory-folk";
+import { OBSERVATORY_GRASSLESS } from "./observatory/observatory-layout";
 import { Orrery } from "./orrery/orrery";
 import { orreryNpcs } from "./orrery/orrery-folk";
 import { ORRERY_GRASSLESS, STARS } from "./orrery/orrery-layout";
@@ -2300,6 +2303,7 @@ export class HubService implements HubDebugHost {
         (this.sandwormView !== null && sandwormBlocks(racer, x, y)) ||
         this.canopy.blocks(racer, x, y) ||
         this.orrery.blocks(racer, x, y) ||
+        this.observatory.blocks(racer, x, y) ||
         this.dam.blocks(racer, x, y) ||
         this.beach.blocks(racer, x, y) ||
         this.frogs.blocks(racer, x, y) ||
@@ -3424,6 +3428,7 @@ export class HubService implements HubDebugHost {
     this.eastCoast.dispose();
     this.canopy.dispose();
     this.orrery.dispose();
+    this.observatory.dispose();
     this.dam.dispose();
     this.beach.dispose();
     this.frogs.dispose();
@@ -3858,6 +3863,7 @@ export class HubService implements HubDebugHost {
               ...BLACK_GRASSLESS,
               ...canopyGrassless(),
               ...ORRERY_GRASSLESS,
+              ...OBSERVATORY_GRASSLESS,
               ...damGrassless(),
               ...beachGrassless(),
               ...frogsGrassless(),
@@ -3977,6 +3983,7 @@ export class HubService implements HubDebugHost {
       );
       this.canopy.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.orrery.build(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.observatory.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.dam.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.beach.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.frogs.build(scene, farScene, far * LANDMARK_NEAR_REACH);
@@ -4316,6 +4323,7 @@ export class HubService implements HubDebugHost {
     this.sandwormTick(player);
     this.canopyTick(player);
     this.orreryTick(player);
+    this.nudge(player, this.observatory.turn(player));
     this.damTick(player);
     this.beachTick(player);
     this.frogsTick(player);
@@ -5353,6 +5361,8 @@ export class HubService implements HubDebugHost {
   private readonly canopy = new Canopy();
   /** Le Grand Planétaire du Bout du Monde (orrery/) */
   private readonly orrery = new Orrery();
+  /** L'Observatoire des étoiles, au pied du volcan (observatory/) */
+  private readonly observatory = new Observatory();
   /** Le Grand Barrage des castors (dam/) */
   private readonly dam = new Dam();
   /** La Plage du Château de sable (beach/) */
@@ -8349,6 +8359,9 @@ export class HubService implements HubDebugHost {
           (this.orrery.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.orrery")
             : null) ??
+          (this.observatory.inside(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.observatory")
+            : null) ??
           (this.beach.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.beach")
             : null) ??
@@ -8736,6 +8749,7 @@ export class HubService implements HubDebugHost {
                 ...relayNpcs(),
                 ...treasureNpcs(),
                 ...orreryNpcs(),
+                ...observatoryNpcs(),
                 ...forgeNpcs(),
               ]
             : []),
@@ -9016,6 +9030,12 @@ export class HubService implements HubDebugHost {
         this.camera.quaternion
       );
       this.canopy.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
+      );
+      this.observatory.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y,

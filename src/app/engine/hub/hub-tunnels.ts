@@ -13,6 +13,7 @@ import { toriisDecks } from "./torii/torii-layout";
 import { cargoDecks } from "./eastcoast/cargo-layout";
 import { sandwormDecks } from "./sandworm/sandworm-layout";
 import { canopyDecks } from "./canopy/canopy-layout";
+import { observatoryDecks } from "./observatory/observatory-layout";
 import { orreryDecks } from "./orrery/orrery-layout";
 import { damDecks } from "./dam/dam-layout";
 import { beachDecks } from "./beach/beach-layout";
@@ -324,6 +325,8 @@ export class TunnelTerrain implements TerrainProvider {
                     ...canopyDecks(),
                     // (dessinés par orrery/orrery-view.ts)
                     ...orreryDecks(),
+                    // (dessinés par observatory/observatory-view.ts)
+                    ...observatoryDecks(),
                     ...damDecks(),
                     ...beachDecks(),
                     // (dessinés par frogs/frogs-models.ts)

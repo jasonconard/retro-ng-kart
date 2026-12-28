@@ -657,6 +657,7 @@ export const FR_HUD = {
   "hud.canopy.bell": "Cloche {done} sur {all}, encore {left} s",
   "hud.canopy.all": "Les sept cloches sonnent ensemble !",
   "hud.canopy.silent": "Les cloches se sont tues",
+  "hud.place.observatory": "L'Observatoire des étoiles",
   "hud.place.orrery": "Le Grand Planétaire du Bout du Monde",
   "hud.orrery.eyebrow": "La Grande Casserole",
   "hud.orrery.star": "Étoile {done} sur {all}, encore {left} s",
