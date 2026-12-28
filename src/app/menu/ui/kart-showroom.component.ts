@@ -49,6 +49,8 @@ const SWAY_SPEED = 0.5;
 const PATIENCE = 250;
 /** The finest models not there after this long (ms): the island's meanwhile */
 const SLOW = 120;
+/** The one accessory that stands over the pilot */
+const UMBRELLA = "parapluie";
 /** A silhouette's colour */
 const SHADE = "#050c15";
 
@@ -125,6 +127,8 @@ export class KartShowroomComponent {
   readonly pose = input<ShowroomPose>("whole");
   readonly shadow = input(false);
   readonly room = input(false);
+  /** The spectral lantern hung out, lit (unless the look hides it) */
+  readonly lantern = input(false);
   /** The island's own models (already loaded), shown while the finest load */
   readonly detail = input<PilotDetail>("full");
 
@@ -371,6 +375,7 @@ export class KartShowroomComponent {
         speed: running ? 7 : 0,
         steer: 0,
         boost: running ? 0.75 : 0,
+        lantern: this.lantern() && !this.shadow() ? 1 : 0,
       });
       this.aim(view, pose, ease);
       this.placed = true;
@@ -386,7 +391,8 @@ export class KartShowroomComponent {
   private aim(view: PoseView, pose: ShowroomPose, ease: number) {
     const { w, l } = this.kart!.footprint;
     const yaw = (view.yaw * Math.PI) / 180;
-    const top = this.head.y + 0.62;
+    const top =
+      this.head.y + (this.look().accessory === UMBRELLA ? 1.25 : 0.62);
     const across =
       Math.abs(Math.sin(yaw)) * l + Math.abs(Math.cos(yaw)) * w + 0.35;
     const lift =

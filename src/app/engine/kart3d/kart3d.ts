@@ -89,9 +89,21 @@ const ACC_MOUNT: Record<string, string> = {
   cle: "wing",
   malle: "wing",
   fer: "bumper",
+  reacteur: "wing",
+  ancre: "wing",
+  parapluie: "wing",
+  crete: "wing",
 };
 /** Ceux qui prennent la place de l'aileron d'origine d'un véhicule */
-const NO_STOCK_WING = new Set(["aileron", "malle", "cle"]);
+const NO_STOCK_WING = new Set([
+  "aileron",
+  "malle",
+  "cle",
+  "reacteur",
+  "ancre",
+  "parapluie",
+  "crete",
+]);
 /** A touch smaller than modelled, to sit in the vehicles */
 const PILOT_SCALE = 0.88;
 const PILOT_METALS = /steel|gold|shine/;
@@ -116,6 +128,8 @@ export interface Kart3dLook {
   paint?: string;
   /** Les roues runiques (kart-runes.ts) */
   runes?: boolean;
+  /** Sa lanterne spectrale cachée, même allumée (kart-lantern.ts) */
+  noLantern?: boolean;
   /** Le modèle de sa tenue (menu/outfits.ts), à la place de celui du pilote */
   outfit?: string;
   effects: {
@@ -1452,7 +1466,12 @@ export class Kart3d {
     for (const tyre of this.obsidian) {
       setObsidian(tyre, s.obsidian ?? 0);
     }
-    setLantern(this.lantern, s.lantern ?? 0, t, s.steer);
+    setLantern(
+      this.lantern,
+      this.look.noLantern ? 0 : (s.lantern ?? 0),
+      t,
+      s.steer
+    );
     for (let k = 0; k < this.runes.length; k++) {
       setRuneGlow(this.runes[k], t, k, far);
     }

@@ -28,6 +28,7 @@ export const FR_GARAGE = {
   "garage3.runes": "Roues runiques",
   "garage3.runes.how":
     "Atteins le cœur du sanctuaire des Quatre Sceaux pour les gagner",
+  "garage3.lantern": "Lanterne visible",
   "garage3.powers": "Capacités",
   "garage3.powers.unknown": "Capacité à découvrir",
   "garage3.loading": "Ton kart arrive…",

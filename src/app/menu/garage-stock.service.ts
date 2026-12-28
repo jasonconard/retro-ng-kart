@@ -48,8 +48,6 @@ const VILLAGE: CarnetRegionId = "campagne";
 const THUMBS = "assets/img/garage/";
 /** Les accessoires montés à l'avant du kart */
 const FRONT_MODELS = new Set(["pare-choc", "fer"]);
-/** Une pièce gagnée dans l'ancien mode Défis, fermé : montrée à qui l'a, sinon rien */
-const OLD_MODE = "stars:";
 
 /**
  * Tout ce que montre le garage (garage-items.ts), à soi ou pas encore, liste par liste ;
@@ -99,14 +97,7 @@ export class GarageStockService {
       sticker: this.stickers(),
       tyres: sorted(TYRES.map((part) => this.part(part, "tyres"))),
       gadget: sorted(
-        this.state
-          .gadgets()
-          .filter(
-            (part) =>
-              !part.unlockKey?.startsWith(OLD_MODE) ||
-              !this.state.isLocked(part)
-          )
-          .map((part) => this.part(part, "gadget"))
+        this.state.gadgets().map((part) => this.part(part, "gadget"))
       ),
       flame: this.effect("flame"),
       neon: this.effect("neon"),

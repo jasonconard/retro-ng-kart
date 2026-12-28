@@ -49,6 +49,7 @@ class FakeShowroom {
   readonly shadow = input<boolean>();
   readonly room = input<boolean>();
   readonly detail = input<string>();
+  readonly lantern = input<boolean>();
   readonly waiting = signal(false);
   turn = vi.fn();
 }
@@ -321,6 +322,28 @@ describe("GarageBoardComponent", () => {
     await key("f");
     expect(state.lookWith({}).runes).toBeUndefined();
     place.reset();
+  });
+
+  it("la lanterne spectrale : gagnée, elle se cache et se remontre", async () => {
+    const { el, state, board, key, fixture } = await create();
+    const { AbilityService } =
+      await import("../../engine/hub/progression/ability.service");
+    board.select("gadget");
+    await fixture.whenStable();
+    // (pas gagnée : rien n'en paraît)
+    expect(el.querySelector(".second")).toBeNull();
+    expect(await key("f")).toBe(true);
+    expect(state.loadout().noLantern).toBeUndefined();
+    TestBed.inject(AbilityService).grant("lanterne");
+    await fixture.whenStable();
+    const toggle = () => el.querySelector<HTMLButtonElement>(".second button")!;
+    expect(toggle().getAttribute("aria-checked")).toBe("true");
+    toggle().click();
+    await fixture.whenStable();
+    expect(toggle().getAttribute("aria-checked")).toBe("false");
+    expect(state.kartLook().noLantern).toBe(true);
+    await key("f");
+    expect(state.kartLook().noLantern).toBeUndefined();
   });
 
   it("les capacités : gagnées avec leur nom, les autres muettes", async () => {

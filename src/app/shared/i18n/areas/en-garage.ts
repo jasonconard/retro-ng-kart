@@ -30,6 +30,7 @@ export const EN_GARAGE: Record<keyof typeof FR_GARAGE, string> = {
   "garage3.runes": "Runic wheels",
   "garage3.runes.how":
     "Reach the heart of the Four Seals' sanctuary to win them",
+  "garage3.lantern": "Show lantern",
   "garage3.powers": "Abilities",
   "garage3.powers.unknown": "An ability to discover",
   "garage3.loading": "Your kart is on its way…",

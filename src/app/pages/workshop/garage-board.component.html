@@ -24,6 +24,7 @@
     [shadow]="shadow()"
     [room]="room()"
     [detail]="detail()"
+    [lantern]="lanternLit()"
   />
   @if (waiting()) {
     <div class="loading" role="status">
@@ -129,6 +130,19 @@
       @if (runesTried()) {
         <span class="runes-how">{{ "garage3.runes.how" | t }}</span>
       }
+    </div>
+  } @else if (lanternLit()) {
+    <div class="second runes">
+      <button
+        type="button"
+        role="switch"
+        [class.on]="lanternShown()"
+        [attr.aria-checked]="lanternShown()"
+        (click)="toggleLantern()"
+      >
+        <app-icon [name]="lanternShown() ? 'eye' : 'eye-off'" />
+        {{ "garage3.lantern" | t }}
+      </button>
     </div>
   }
 </section>

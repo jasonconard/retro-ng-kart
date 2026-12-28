@@ -15,6 +15,7 @@ import {
 } from "@angular/core";
 import { hubProfile } from "../../engine/hub/hub-profile";
 import { SanctuaryService } from "../../engine/hub/sanctuary/sanctuary.service";
+import { AbilityService } from "../../engine/hub/progression/ability.service";
 import { merchantName } from "../../engine/hub/village/zone-merchants";
 import { DriverService } from "../../engine/services/driver.service";
 import {
@@ -134,6 +135,7 @@ export class GarageBoardComponent {
   readonly shop = inject(VehicleShopService);
   private readonly i18n = inject(I18nService);
   private readonly sfx = inject(MenuSfxService);
+  private readonly abilities = inject(AbilityService);
   private readonly drivers = inject(DriverService).drivers;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly showroom = viewChild(KartShowroomComponent);
@@ -359,6 +361,21 @@ export class GarageBoardComponent {
     }
   }
 
+  // ---- the spectral lantern: once won, a switch over the accessories ----
+
+  readonly lanternWon = computed(() =>
+    this.abilities.owned().includes("lanterne")
+  );
+  readonly lanternShown = computed(() => !this.state.loadout().noLantern);
+  /** Lit on the kart while the accessories are looked at (by day it is put away) */
+  readonly lanternLit = computed(
+    () => this.lanternWon() && !this.trading() && this.category() === "gadget"
+  );
+
+  toggleLantern() {
+    this.state.setLoadout({ noLantern: this.lanternShown() || undefined });
+  }
+
   // ---- at a merchant's ----
 
   readonly coins = computed(() => this.stock.number(this.shop.coins()));
@@ -485,6 +502,15 @@ export class GarageBoardComponent {
             },
           ]
         : []),
+      ...(this.lanternLit()
+        ? [
+            {
+              key: "F",
+              pad: ["X"] as PadGlyph[],
+              label: this.i18n.t("garage3.lantern"),
+            },
+          ]
+        : []),
       { key: "Q E", pad: [], label: t("turn") },
       { key: "C", pad: ["Y"], label: t("random") },
     ];
@@ -558,13 +584,15 @@ export class GarageBoardComponent {
     this.select(tabs[(at + step + tabs.length) % tabs.length].id);
   }
 
-  /** The second choice: the category's next list, or the runic wheels */
+  /** The second choice: the category's next list, the runic wheels or the lantern */
   private second() {
     const lists = this.lists();
     if (lists.length > 1) {
       this.selectList(lists[(lists.indexOf(this.list()) + 1) % lists.length]);
     } else if (this.list() === "tyres" && !this.trading()) {
       this.toggleRunes();
+    } else if (this.lanternLit()) {
+      this.toggleLantern();
     }
   }
 }

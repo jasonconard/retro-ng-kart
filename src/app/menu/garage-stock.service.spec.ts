@@ -221,7 +221,7 @@ describe("GarageStockService", () => {
   });
 
   it("chaque liste a ses articles, d'identifiants différents, dans les deux langues", async () => {
-    const { stock, state } = await create();
+    const { stock } = await create();
     const ids = () =>
       GARAGE_CATEGORIES.flatMap(({ lists }) =>
         lists.flatMap((list: GarageList) => {
@@ -236,16 +236,19 @@ describe("GarageStockService", () => {
       );
     const french = ids();
     expect(new Set(french).size).toBe(french.length);
-    // (rien d'oublié, sauf une pièce de l'ancien mode Défis, fermé)
+    // (rien d'oublié)
     expect(stock.lists().vehicle).toHaveLength(VEHICLES.length);
     expect(stock.lists().tyres).toHaveLength(TYRES.length);
-    const old = state
-      .gadgets()
-      .filter((part) => part.unlockKey?.startsWith("stars:"));
-    expect(stock.lists().gadget).toHaveLength(KART_GADGETS.length - old.length);
+    expect(stock.lists().gadget).toHaveLength(KART_GADGETS.length);
     TestBed.inject(SettingsService).update({ language: "en" });
     expect(ids()).toEqual(french);
     expect(JSON.stringify(stock.lists())).not.toContain("pièces");
+  });
+
+  it("chaque accessoire a son modèle : aucun invisible sur le kart", () => {
+    for (const part of KART_GADGETS.filter(({ id }) => id !== "none")) {
+      expect(part.model, part.id).toBeTruthy();
+    }
   });
 
   it("chaque vignette a son image", async () => {

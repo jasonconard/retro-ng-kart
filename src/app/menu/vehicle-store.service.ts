@@ -1,12 +1,18 @@
 import { Injectable, signal } from "@angular/core";
-import { VEHICLES } from "./catalog";
+import { KART_GADGETS, VEHICLES } from "./catalog";
 
 export const VEHICLES_STORAGE_KEY = "retro-ng-kart.vehicles.v1";
 
-/** Les véhicules connus parmi ces ids, une fois chacun */
+/** Ce qui se garde ici : les véhicules, les accessoires gagnés par un exploit */
+export const WINNABLE = [
+  ...VEHICLES,
+  ...KART_GADGETS.filter((part) => part.feat),
+];
+
+/** Les pièces connues parmi ces ids, une fois chacune */
 function clean(saved: unknown): string[] {
   return Array.isArray(saved)
-    ? VEHICLES.filter((part) => saved.includes(part.id)).map((part) => part.id)
+    ? WINNABLE.filter((part) => saved.includes(part.id)).map((part) => part.id)
     : [];
 }
 
@@ -23,8 +29,8 @@ export function vehicleWon(id: string): boolean {
 }
 
 /**
- * Les véhicules gagnés pour de bon (achetés à la boutique, gagnés par un exploit), gardés
- * dans le navigateur. Ceux d'un boss s'ouvrent aussi tout seuls quand il est battu
+ * Les véhicules gagnés pour de bon (achetés à la boutique, gagnés par un exploit), et les
+ * accessoires d'un exploit (le parapluie), gardés dans le navigateur. Ceux d'un boss s'ouvrent aussi tout seuls quand il est battu
  * (leur `unlockKey` « boss:<id> » : ProgressService.isUnlocked).
  */
 @Injectable({ providedIn: "root" })

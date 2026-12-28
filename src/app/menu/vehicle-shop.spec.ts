@@ -7,7 +7,7 @@ import { HubService } from "../engine/hub/hub.service";
 import { NoticeService } from "../engine/hub/notices/notice.service";
 import { CHALLENGES } from "../engine/hub/challenges/challenge-catalog";
 import { node } from "../engine/ai/testing/circuit-files";
-import { VEHICLES } from "./catalog";
+import { KART_GADGETS, VEHICLES } from "./catalog";
 import { PARTS_EN } from "./catalog-en";
 import {
   MenuStateService,
@@ -198,6 +198,27 @@ describe("VehicleShopService", () => {
     TestBed.tick();
     expect(again.store.has("traineau")).toBe(true);
     expect(again.state.isLocked(part("traineau"))).toBe(false);
+  });
+
+  it("le parapluie : l'argent à la marée montante, gardé, annoncé", () => {
+    const save = (medal: number) =>
+      localStorage.setItem(
+        "retro-ng-kart.challenges.v1",
+        JSON.stringify({ rule: 3, kept: { "escape-basalte": medal } })
+      );
+    const umbrella = KART_GADGETS.find(({ id }) => id === "umbrella")!;
+    save(1);
+    const first = create();
+    TestBed.tick();
+    expect(first.state.isLocked(umbrella)).toBe(true);
+    TestBed.resetTestingModule();
+    save(2);
+    const again = create();
+    TestBed.tick();
+    expect(again.state.isLocked(umbrella)).toBe(false);
+    TestBed.resetTestingModule();
+    localStorage.removeItem("retro-ng-kart.challenges.v1");
+    expect(create().state.isLocked(umbrella)).toBe(false);
   });
 
   it("l'achat reste après un rechargement", () => {

@@ -67,6 +67,8 @@ export interface Loadout {
   legend?: boolean;
   /** Les roues runiques (le sanctuaire des Quatre Sceaux) */
   runes?: boolean;
+  /** La lanterne spectrale cachée (elle marche quand même : progression/spectral.ts) */
+  noLantern?: boolean;
   /** Une peinture (paints.ts), à la place des couleurs du pilote */
   paint?: string;
 }
@@ -128,6 +130,7 @@ export function kart3dLookOf(look: KartLook): Kart3dLook {
     ...(isSticker(look.sticker) ? { sticker: look.sticker } : {}),
     ...(look.legend ? { legend: true } : {}),
     ...(look.runes ? { runes: true } : {}),
+    ...(look.noLantern ? { noLantern: true } : {}),
     ...(outfit ? { outfit: outfit.model } : {}),
     ...(paint ? { paint: paint.id } : {}),
   };
@@ -274,6 +277,7 @@ function cleanLoadout(saved: unknown): Loadout | null {
     ...(isSticker(value.sticker) ? { sticker: value.sticker } : {}),
     ...(value.legend === true ? { legend: true } : {}),
     ...(value.runes === true ? { runes: true } : {}),
+    ...(value.noLantern === true ? { noLantern: true } : {}),
     ...(paintById(value.paint) ? { paint: value.paint } : {}),
   };
 }
@@ -500,6 +504,7 @@ export class MenuStateService {
       // (a paint tried on: over the legendary livery too)
       ...(loadout.legend && !("paint" in change) ? { legend: true } : {}),
       ...(loadout.runes ? { runes: true } : {}),
+      ...(loadout.noLantern ? { noLantern: true } : {}),
       ...(outfit ? { outfit: outfit.model } : {}),
       ...(paint ? { paint: paint.id } : {}),
     };

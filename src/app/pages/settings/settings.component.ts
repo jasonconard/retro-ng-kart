@@ -23,6 +23,7 @@ import { FullscreenService } from "../../shared/services/fullscreen.service";
 import { MenuMusicService } from "../../shared/services/menu-music.service";
 import { AudioService } from "../../engine/services/audio.service";
 import { SoundKey } from "../../engine/models/sound";
+import { VehicleStoreService } from "../../menu/vehicle-store.service";
 import { ShopStoreService } from "../../menu/shop-store.service";
 import { ProgressService } from "../../menu/progress.service";
 import { CupProgressService } from "../../menu/cup-progress.service";
@@ -108,6 +109,7 @@ export class SettingsComponent implements OnDestroy {
   private cups = inject(CupProgressService);
   private carnet = inject(CarnetService);
   private shop = inject(ShopStoreService);
+  private vehicles = inject(VehicleStoreService);
   private saves = inject(SaveService);
   private menuMusic = inject(MenuMusicService);
 
@@ -182,6 +184,7 @@ export class SettingsComponent implements OnDestroy {
       value: locked.filter(
         (part) =>
           (part.price && this.shop.has(part.id)) ||
+          (part.feat && this.vehicles.has(part.id)) ||
           (part.unlockKey && this.progress.isUnlocked(part.unlockKey))
       ).length,
       total: locked.length,
