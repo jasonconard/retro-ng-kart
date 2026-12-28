@@ -328,8 +328,7 @@
       <!-- Ce que le joueur vient de gagner -->
       @for (one of [gain]; track one.id) {
         <div class="gain" [class.small]="one.kind === 'hit'">
-          <span>{{ gainKey(one.kind) | t }}</span
-          ><b>+{{ one.points }}</b>
+          <span>{{ gainKey(one.kind) | t }}</span><b>+{{ one.points }}</b>
         </div>
       }
     }
