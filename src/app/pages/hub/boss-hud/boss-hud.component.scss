@@ -515,6 +515,15 @@ $line: rgba(255, 255, 255, 0.2);
   left: 0;
   visibility: hidden;
   will-change: transform;
+
+  // (un stand de la kermesse : la consigne reste en haut, même le dos tourné ; le hub
+  // écrit sa place en style direct)
+  &.pinned {
+    top: max(48px, 14%);
+    left: 50%;
+    transform: none !important;
+    visibility: visible !important;
+  }
 }
 
 // (the mock-up's « Bulle d'aide »: a dark panel, a gold rim, a warning icon)

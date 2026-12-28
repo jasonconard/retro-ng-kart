@@ -322,6 +322,10 @@ export const EN: Record<TextKey, string> = {
   "fair.carpet.pad": "Board! +{n}",
   "fair.carpet.gauge": "Slipstream",
   "fair.treasure.how": "Three red crosses: open the map to find them",
+  "fair.map.title": "The treasure map",
+  "fair.map.hint":
+    "The red crosses mark the treasure. Spot them, then drive there.",
+  "fair.map.back": "Back to it",
   "fair.treasure.1":
     "Well spotted! Rings on the ground start challenges: a medal, some coins.",
   "fair.treasure.2":

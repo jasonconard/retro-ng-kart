@@ -172,7 +172,10 @@ export class ChallengeHudComponent {
 
   readonly timeLeft = computed(() => {
     const run = this.challenges.run();
-    return run && !timed(run.challenge) && run.landed === 0
+    return run &&
+      !timed(run.challenge) &&
+      run.challenge.window > 0 &&
+      run.landed === 0
       ? Math.max(0, Math.ceil(run.challenge.window - run.elapsed))
       : null;
   });

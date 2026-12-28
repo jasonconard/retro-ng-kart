@@ -833,7 +833,9 @@
   }
 
   @if (pauseOpen()) {
-    @if (racePause(); as info) {
+    @if (huntMap()) {
+      <app-hunt-map (closed)="resume()" />
+    } @else if (racePause(); as info) {
       <app-race-pause
         [info]="info"
         [together]="hub.onlineRacing()"

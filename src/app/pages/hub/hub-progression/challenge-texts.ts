@@ -31,15 +31,15 @@ const KIND_ICONS: Record<Challenge["kind"], string> = {
   exam: "target",
   route: "navigation",
   climb: "mountain-snow",
-  fair: "ticket",
+  fair: "stamp",
 };
 
 /** Les attractions de la kermesse, chacune la sienne */
 const FAIR_ICONS: Readonly<Record<string, string>> = {
   "drift-prelude": "wind",
   "jump-prelude": "mountain",
-  "fair-start": "traffic-cone",
-  "fair-carpet": "rabbit",
+  "fair-start": "timer",
+  "fair-carpet": "zap",
   "fair-race": "flag",
   "fair-boxes": "target",
   "fair-cannon": "shield",

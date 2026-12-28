@@ -85,7 +85,21 @@
         }
       }
 
-      @if (focus(); as f) {
+      @for (c of crosses(); track $index) {
+        @let cp = at(c.x, c.y);
+        <span
+          class="cross"
+          [class.found]="c.found"
+          [style.transform]="'translate(' + cp[0] + 'px,' + cp[1] + 'px)'"
+          ><svg viewBox="0 0 24 24">
+            <path
+              [attr.d]="c.found ? 'M4 13l5 5L20 6' : 'M5 5l14 14M19 5L5 19'"
+            />
+          </svg>
+        </span>
+      }
+
+      @if (travels() && focus(); as f) {
         @let fp = at(f.x, f.y);
         <span
           class="focus"
@@ -178,7 +192,9 @@
 
     <!-- The legend: the kinds shown or hidden (remembered); folded, a « Filtres »
       button at the top left, unfolding from it (a cross to fold it again) -->
-    @if (legendOpen()) {
+    @if (!travels()) {
+      <!-- (la carte au trésor : ni filtres ni coordonnées) -->
+    } @else if (legendOpen()) {
       <aside
         class="legend ctl open"
         animate.enter="legend-in"
@@ -261,7 +277,7 @@
     }
 
     <!-- The coordinates: the kart's always, the pointer's (or the aimed point's) live -->
-    @if (kartAt(); as k) {
+    @if (travels() && kartAt(); as k) {
       <div class="chip kart-at ctl">
         <b>Kart</b><span><i>x </i>{{ coord(k.x) }}</span
         ><span><i>y </i>{{ coord(k.y) }}</span>
@@ -286,7 +302,12 @@
         </button>
       </div>
     }
-    <div class="chip cursor-at ctl" [class.aimed]="target()" aria-live="off">
+    <div
+      class="chip cursor-at ctl"
+      [class.aimed]="target()"
+      [hidden]="!travels()"
+      aria-live="off"
+    >
       <b>{{ readout().label }}</b><span>x {{ coord(readout().x) }}</span
       ><span>y {{ coord(readout().y) }}</span>
     </div>

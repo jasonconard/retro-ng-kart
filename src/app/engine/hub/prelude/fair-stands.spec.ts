@@ -121,6 +121,19 @@ describe("le Canon à tomates", () => {
     expect(cannon.hp).toBe(0);
   });
 
+  it("vient sur un kart qui roule, bouclier levé", () => {
+    const cannon = new TomatoCannon(ARENA, 0);
+    let hit = false;
+    let x = 900;
+    for (let t = 0; t < 20_000 && !hit; t += STEP) {
+      const up = !!cannon.tomato && t > cannon.tomato.at - 700;
+      x += up ? 3 : 0;
+      hit = cannon.tick(t, prey({ x, armed: true, shielded: up })).rock;
+    }
+    expect(hit).toBe(true);
+    expect(cannon.parried()).toBe(true);
+  });
+
   it("ne compte pas un objet tenu contre celle du ciel, ni un kart sans rien", () => {
     const cannon = new TomatoCannon(ARENA, 0);
     next(cannon, 0, { holding: true, armed: true });

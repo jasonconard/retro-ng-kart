@@ -43,6 +43,8 @@ const { guardian } = PRELUDE_PLACES;
 
 /** Les Feux de Rustine : la piste d'essai au milieu de la course, vers l'est */
 export const START_LANE = { x: 11_330, y: 21_660, rotation: 90, length: 420 };
+/** Son défi : lui seul ouvre la carte sans quitter l'épreuve */
+export const TREASURE_HUNT = "fair-treasure";
 /** Les trois croix rouges de la Chasse au trésor */
 export const CROSSES: readonly (readonly [number, number])[] = [
   [9790, 21_640],
@@ -70,7 +72,7 @@ const NEW: readonly Challenge[] = [
     nameEn: "The Flying Carpet",
     start: at(11_457, 21_961),
     rotation: 90,
-    medals: [200, 500, 800],
+    medals: [200, 600, 900],
     lower: false,
     fair: { run: "carpet", unit: "points" },
   },
@@ -120,7 +122,7 @@ const NEW: readonly Challenge[] = [
   },
   {
     ...base,
-    id: "fair-treasure",
+    id: TREASURE_HUNT,
     name: "La Chasse au trésor",
     nameEn: "The Treasure Hunt",
     start: at(9790, 21_510),

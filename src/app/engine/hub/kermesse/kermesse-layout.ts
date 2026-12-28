@@ -207,7 +207,7 @@ const reserved = (x: number, y: number) => {
     (Math.abs(x - rx) < 78 && y > JUMP.start.y - 40 && y < 21_830) ||
     Math.hypot(x - ARENA.x, y - ARENA.y) < ARENA.radius + 70 ||
     STAND_RINGS.some(
-      (one) => Math.hypot(x - one.x, y - one.y) < one.radius + 16
+      (one) => Math.hypot(x - one.x, y - one.y) < one.radius + 28
     ) ||
     Math.hypot(x - POND.x, y - POND.y) < POND.r + 8
   );
@@ -355,7 +355,7 @@ export const SIGNS: readonly Sign[] = FAIR_CHALLENGES.map(
 
 /** Les Feux de Rustine : un petit portique en travers de la piste d'essai */
 export const LIGHTS = {
-  x: START_LANE.x + 22,
+  x: START_LANE.x + 62,
   y: START_LANE.y,
   half: 24,
   tall: 21,
@@ -369,7 +369,8 @@ export const RING_POLES = STAND_RINGS.map(({ x, y, radius }) =>
   Array.from({ length: RING_POSTS }, (_, k) => {
     // (les deux premiers et les deux derniers encadrent l'entrée)
     const a = Math.PI / 2 + 0.34 + (k / (RING_POSTS - 1)) * (TAU - 0.68);
-    const r = radius + 13;
+    // (hors du dôme, qui déborde de 26 px : rien où se coincer pendant une partie)
+    const r = radius + 34;
     return { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, tall: 13 };
     // (aucun piquet sur l'allée qui y mène)
   }).filter((one) => offWays(one.x, one.y) > 6)
@@ -728,7 +729,17 @@ export const KERMESSE_GRASSLESS: [number, number, number, number][] = [
     const half = Math.sqrt(Math.max(0, 280 ** 2 - off * off));
     return patch(COLISEUM.x, COLISEUM.y + off, half, 17);
   }),
+  // (celui des stands d'objets, de même)
+  ...STAND_RINGS.flatMap(({ x, y, radius }) =>
+    Array.from({ length: 11 }, (_, k): [number, number, number, number] => {
+      const off = (k - 5) * 31;
+      const half = Math.sqrt(Math.max(0, (radius + 22) ** 2 - off * off));
+      return patch(x, y + off, half, 17);
+    })
+  ),
   patch(YARD.x, YARD.y, 34, 14),
+  // (le damier des Feux de Rustine)
+  patch(START_LANE.x + 59.5, START_LANE.y, 6, 23),
   ...STALLS.map(({ x, y, r }) => patch(x, y, r)),
   ...STANDS.map(({ x, y, half }) => patch(x, y, half * 0.7)),
 ];

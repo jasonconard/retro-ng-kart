@@ -7,6 +7,7 @@ import {
   PRELUDE_PLACES,
 } from "../prelude/prelude-courses.data";
 import { CROSSES, FAIR_CHALLENGES, START_LANE } from "../prelude/fair-catalog";
+import { STROKES } from "./kermesse-parts";
 import { STAND_ARENAS } from "../prelude/fair-stands";
 import { propsAround, readIsland } from "../tiny/island-bench";
 import { KERMESSE_CROWD, kermesseNpcs } from "./kermesse-folk";
@@ -101,7 +102,8 @@ describe("la kermesse du prélude", () => {
       expect(d, id).toBeGreaterThan(30);
       expect(d, id).toBeLessThan(96);
       expect(offWays(x, y), id).toBeGreaterThan(5);
-      expect(text, id).toBeTruthy();
+      // (chaque lettre a son tracé)
+      expect([...text].filter((c) => !STROKES[c])).toEqual([]);
       expect(island.heightAt(x, y), id).toBeCloseTo(FLOOR, 0);
     }
     for (const { start } of FAIR_CHALLENGES) {

@@ -202,6 +202,7 @@ export const FR_ISLAND = {
   "island.touch.brake": "FREIN",
   "island.touch.focus": "Regarder : {name}",
   "island.touch.lock": "Cibler le boss",
+  "island.touch.lockStand": "Cibler",
   "island.touch.unlock": "Vue normale",
   "island.touch.shrink": "Rapetisser",
   "island.touch.grow": "Regrandir",

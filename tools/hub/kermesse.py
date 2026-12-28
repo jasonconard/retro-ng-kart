@@ -184,7 +184,7 @@ def sand(info, layers):
     rows, cols = layers[2].shape
     Y, X = np.mgrid[0:rows, 0:cols] * CELL
     cx, cy, r = pre.GUARDIAN
-    for x, y, reach in [(cx, cy, r + 26)] + [(x, y, r + 4) for x, y, r in STANDS]:
+    for x, y, reach in [(cx, cy, r + 26)] + [(x, y, r + 28) for x, y, r in STANDS]:
         layers[2][np.hypot(X - x, Y - y) < reach] = names.index("desert")
 
 

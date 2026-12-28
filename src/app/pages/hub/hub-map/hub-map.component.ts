@@ -7,6 +7,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   output,
   signal,
   untracked,
@@ -108,6 +109,13 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowUp: [0, 1],
   ArrowDown: [0, -1],
 };
+
+/** Une croix de la carte au trésor */
+export interface MapCross {
+  x: number;
+  y: number;
+  found: boolean;
+}
 
 /** The point aimed at, before the teleport */
 export interface MapTarget {
@@ -335,7 +343,7 @@ export class HubMapComponent {
 
   /** « Voyage rapide » to the challenge followed: the kart there, the map closed */
   async travelTracked(challenge: Challenge) {
-    if (this.busy()) {
+    if (this.busy() || !this.travels()) {
       return;
     }
     this.busy.set(true);
@@ -345,6 +353,10 @@ export class HubMapComponent {
       this.closed.emit(true);
     }
   }
+  /** On peut s'y faire conduire (pas pendant la Chasse au trésor : hunt-map) */
+  readonly travels = input(true);
+  /** Des croix rouges (map px), et celles déjà trouvées : la Chasse au trésor */
+  readonly crosses = input<readonly MapCross[]>([]);
   readonly hidden = this.points.hidden;
   readonly counts = computed(() => {
     const counts: Partial<Record<PoiKind, number>> = {};
@@ -399,7 +411,7 @@ export class HubMapComponent {
 
   /** « Y aller »: the kart taken just behind a player */
   async goTo(spot: PlayerSpot) {
-    if (this.busy()) {
+    if (this.busy() || !this.travels()) {
       return;
     }
     const angle = (spot.rotation * Math.PI) / 180;
@@ -437,7 +449,8 @@ export class HubMapComponent {
     const hidden = this.hidden();
     const aimed = this.target()?.poi?.id;
     return declutter(
-      this.pois().filter((poi) => !hidden.has(poi.kind)),
+      // (la carte au trésor : ses croix, rien d'autre)
+      this.travels() ? this.pois().filter((poi) => !hidden.has(poi.kind)) : [],
       view.zoom,
       (x, y) => toScreen(view, size, x, y),
       view.width,
@@ -660,6 +673,9 @@ export class HubMapComponent {
 
   /** A point aimed at (map px): its ground checked, the panel shown */
   async aim(x: number, y: number, poi?: MapPoi) {
+    if (!this.travels()) {
+      return;
+    }
     const token = ++this.aimToken;
     this.target.set({ x: Math.round(x), y: Math.round(y), poi });
     this.targetState.set("checking");

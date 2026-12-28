@@ -1,11 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
 } from "@angular/core";
 import { ControlsKey } from "../../../engine/enums/controls";
 import { HubService } from "../../../engine/hub/hub.service";
+import { STAND_ARENAS } from "../../../engine/hub/prelude/fair-stands";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { GamepadService } from "../../../engine/services/gamepad.service";
 import { TranslatePipe } from "../../../shared/i18n/i18n.service";
@@ -27,7 +29,7 @@ import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
         data-sfx="none"
         [class.on]="hub.lockHud()"
         [attr.aria-pressed]="!!hub.lockHud()"
-        [attr.aria-label]="'island.touch.lock' | t"
+        [attr.aria-label]="lockLabel() | t"
         (touchstart)="press($event, true)"
         (touchend)="press($event, false)"
         (touchcancel)="press($event, false)">
@@ -50,7 +52,7 @@ import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
         } @else {
           <kbd>R</kbd>
         }
-        {{ (hub.lockHud() ? "island.touch.unlock" : "island.touch.lock") | t }}
+        {{ (hub.lockHud() ? "island.touch.unlock" : lockLabel()) | t }}
       </span>
     }
   `,
@@ -61,6 +63,13 @@ export class BossLockButtonComponent {
   readonly pad = inject(GamepadService);
   private readonly controls = inject(ControlsService);
   readonly touch = input(false);
+  /** Un stand de la kermesse n'est pas un boss : « Cibler », tout court */
+  readonly lockLabel = computed(() => {
+    const id = this.hub.raceHud()?.boss?.id;
+    return STAND_ARENAS.some((arena) => arena.id === id)
+      ? "island.touch.lockStand"
+      : "island.touch.lock";
+  });
 
   press(event: Event, pressed: boolean) {
     event.preventDefault();

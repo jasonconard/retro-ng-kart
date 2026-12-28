@@ -1024,6 +1024,11 @@ export class ChallengeService {
     this.ghost = null;
   }
 
+  /** Ce que le défi en cours a déjà pris (les croix de la Chasse au trésor) */
+  themeTaken(): readonly number[] {
+    return this.themeRun?.state.taken ?? [];
+  }
+
   /** The fog a run called taken away (the island's weather again) */
   private unfog() {
     if (this.fogged) {

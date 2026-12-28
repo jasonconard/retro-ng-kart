@@ -191,7 +191,7 @@
 </div>
 
 <!-- Its help bubble over its head (placed by the hub; Wukong's mock-up 3b) -->
-<div class="bubble-slot" #bubbleSlot>
+<div class="bubble-slot" [class.pinned]="stand()" #bubbleSlot>
   @if (bubble(); as text) {
     <span class="bubble" [class]="'bubble ' + bubbleLook().tone" role="status">
       <app-icon [name]="bubbleLook().icon" />

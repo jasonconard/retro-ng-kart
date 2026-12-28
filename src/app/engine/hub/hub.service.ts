@@ -9473,7 +9473,10 @@ export class HubService implements HubDebugHost {
   ): boolean {
     const { race, bossLock, bossSeen } = this;
     const fight =
-      race instanceof HubBossFight && !race.foe.ride && !race.outcome
+      race instanceof HubBossFight &&
+      !race.foe.ride &&
+      !race.foe.lockless &&
+      !race.outcome
         ? race
         : null;
     this.controls.lookLocks = fight !== null;

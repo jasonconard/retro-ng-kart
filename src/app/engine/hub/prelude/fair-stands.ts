@@ -271,6 +271,7 @@ export interface Tomato extends Point {
 }
 
 export class TomatoCannon implements BossFoe {
+  readonly lockless = true;
   hp = SHIELDED + HELD;
   readonly maxHp = SHIELDED + HELD;
   readonly phases = 2;
@@ -333,6 +334,12 @@ export class TomatoCannon implements BossFoe {
       const left = Math.max(1, (tomato.at - now) / (1000 / 60));
       tomato.x += (goal.x - tomato.x) / left;
       tomato.y += (goal.y - tomato.y) / left;
+    }
+    if (!tomato.chasing && prey.shielded) {
+      // (bouclier levé : elle vient dessus, le bon geste compte même en roulant)
+      const left = Math.max(1, (tomato.at - now) / (1000 / 60));
+      tomato.x += (prey.x - tomato.x) / left;
+      tomato.y += (prey.y - tomato.y) / left;
     }
     if (now < tomato.at) {
       return events;
@@ -453,6 +460,7 @@ export const RAFFLE_GOAL = 5;
 export const RAFFLE_NEIGHBOURS = 3;
 
 export class ItemRaffle implements BossFoe {
+  readonly lockless = true;
   readonly maxHp = RAFFLE_ITEMS.length;
   readonly phase = 0;
   readonly phases = 1;

@@ -181,6 +181,8 @@ export interface BossFoe {
    * null : la vue normale (il poursuit le kart). Sans elle : son corps sur le radar
    */
   gaze?(now: number): Point | null | undefined;
+  /** Rien à cibler de tout le combat : pas de bouton « Cibler » */
+  readonly lockless?: boolean;
   /** Its marks on the radar now */
   radarMarks(now: number): BossRadarMarks;
   /**

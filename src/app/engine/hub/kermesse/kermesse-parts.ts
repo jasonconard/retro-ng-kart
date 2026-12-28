@@ -268,10 +268,13 @@ export function plank(
 }
 
 /** Les lettres des enseignes : leurs traits sur une grille de 2 par 4 */
-const STROKES: Readonly<Record<string, string>> = {
+export const STROKES: Readonly<Record<string, string>> = {
   A: "00 03 14 23 20|02 22",
+  B: "00 04 14 23 12 02|12 21 10 00",
+  C: "24 04 00 20",
   D: "00 04 14 23 21 10 00",
   E: "20 00 04 24|02 12",
+  F: "00 04 24|02 12",
   G: "24 04 00 20 22 12",
   I: "10 14",
   K: "00 04|24 02 20",
@@ -279,11 +282,13 @@ const STROKES: Readonly<Record<string, string>> = {
   M: "00 04 12 24 20",
   N: "00 04 20 24",
   O: "00 04 24 20 00",
+  P: "00 04 24 22 02",
   R: "00 04 24 22 02 20",
   S: "00 20 22 02 04 24",
   T: "04 24|10 14",
   U: "04 00 20 24",
   V: "04 10 24",
+  X: "00 24|04 20",
 };
 /** Écrit dans le plan (u, z) à `v`, centré, lu en regardant vers `-side` v */
 export function write(

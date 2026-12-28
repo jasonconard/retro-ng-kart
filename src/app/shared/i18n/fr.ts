@@ -330,6 +330,10 @@ export const FR = {
   "fair.carpet.pad": "Planche ! +{n}",
   "fair.carpet.gauge": "Aspiration",
   "fair.treasure.how": "Trois croix rouges : ouvre la carte pour les trouver",
+  "fair.map.title": "La carte au trésor",
+  "fair.map.hint":
+    "Les croix rouges marquent le trésor. Repère-les, puis roule jusqu'à elles.",
+  "fair.map.back": "Repartir",
   "fair.treasure.1":
     "Bien vu ! Les cercles au sol lancent des défis : une médaille, des pièces.",
   "fair.treasure.2":

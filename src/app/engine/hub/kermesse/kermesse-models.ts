@@ -1080,7 +1080,7 @@ export function signsModel(): BufferGeometry {
           b,
           at,
           [-half + 3 + k * 3.5, -half + 6.5 + k * 3.5],
-          [13 + j * 3.5, 16.5 + j * 3.5],
+          [56 + j * 3.5, 59.5 + j * 3.5],
           [-0.6, 0.35],
           (k + j) % 2 ? CREAM : RUBBER
         );

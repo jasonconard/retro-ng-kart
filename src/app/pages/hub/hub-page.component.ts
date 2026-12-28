@@ -48,6 +48,8 @@ import { BossLockButtonComponent } from "./boss-lock/boss-lock-button.component"
 import { ShrinkButtonComponent } from "./shrink/shrink-button.component";
 import { DeepNewsService } from "../../engine/hub/deep/deep-news.service";
 import { HubMapService } from "./hub-map/hub-map.service";
+import { HuntMapComponent } from "./hunt-map/hunt-map.component";
+import { TREASURE_HUNT } from "../../engine/hub/prelude/fair-catalog";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { VehicleShopService } from "../../menu/vehicle-shop.service";
 import { shopZone } from "../../engine/hub/village/zone-merchants";
@@ -223,6 +225,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     ArchipelRaceComponent,
     StickComponent,
     HubMinimapComponent,
+    HuntMapComponent,
     DeepHudComponent,
     DiveHudComponent,
     AloftHudComponent,
@@ -500,6 +503,10 @@ export class HubPageComponent implements OnDestroy {
   readonly compileCopied = signal(false);
   private readonly pauseView = viewChild(HubPauseComponent);
   private readonly racePauseView = viewChild(RacePauseComponent);
+  private readonly huntMapView = viewChild(HuntMapComponent);
+  /** La carte de la Chasse au trésor, à la place de la pause d'un défi */
+  private readonly huntMapOn = signal(false);
+  readonly huntMap = computed(() => this.huntMapOn() && this.pauseOpen());
   /** The pause's tab (Carte, Défis, Carnet, Garage, En ligne, Options) */
   readonly pauseTab = signal<PauseTabId>("map");
   /** An arena's entrance: its game chosen over the frozen island (the arena) */
@@ -807,6 +814,10 @@ export class HubPageComponent implements OnDestroy {
   openMapTab() {
     if (!this.hub.racing()) {
       this.openPause(true, "map");
+      this.huntMapOn.set(
+        this.pauseOpen() &&
+          this.challenges.run()?.challenge.id === TREASURE_HUNT
+      );
     }
   }
 
@@ -867,7 +878,9 @@ export class HubPageComponent implements OnDestroy {
       return;
     }
     if (this.pauseOpen()) {
-      if (this.shortPause()) {
+      if (this.huntMap()) {
+        this.huntMapView()?.onKey(event);
+      } else if (this.shortPause()) {
         this.racePauseView()?.onKey(event);
       } else {
         this.pauseView()?.onKey(event);
@@ -1315,7 +1328,10 @@ export class HubPageComponent implements OnDestroy {
       // (Select: the pause on its Carte tab; again on that tab: back to the game)
       if (!this.pauseOpen()) {
         this.openMapTab();
-      } else if (!this.shortPause() && this.pauseView()?.tab() === "map") {
+      } else if (
+        this.huntMap() ||
+        (!this.shortPause() && this.pauseView()?.tab() === "map")
+      ) {
         this.resume();
       }
     } else if (button === PAD.LS && driving && !this.pauseOpen()) {
@@ -2299,6 +2315,7 @@ export class HubPageComponent implements OnDestroy {
     }
     this.hiddenPauseAt = -1;
     this.pauseOpen.set(false);
+    this.huntMapOn.set(false);
     this.multiCode.set(null);
     const before = this.beforePause;
     this.beforePause = null;

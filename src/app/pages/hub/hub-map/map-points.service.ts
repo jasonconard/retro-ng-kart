@@ -11,10 +11,7 @@ import {
 } from "../../../engine/hub/carnet/carnet-catalog";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { CHALLENGES } from "../../../engine/hub/challenges/challenge-catalog";
-import {
-  CROSSES,
-  FAIR_CHALLENGES,
-} from "../../../engine/hub/prelude/fair-catalog";
+import { FAIR_CHALLENGES } from "../../../engine/hub/prelude/fair-catalog";
 import { FairService } from "../../../engine/hub/prelude/fair.service";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import { SkyGardenService } from "../../../engine/hub/sky-garden/sky-garden.service";
@@ -55,11 +52,6 @@ export class MapPointsService {
 
   /** Les genres que la légende cache */
   readonly hidden = signal(loadHiddenKinds());
-
-  /** La Chasse au trésor de la kermesse : ses croix sur la carte, le temps qu'elle dure */
-  private readonly hunting = computed(
-    () => this.challenges.run()?.challenge.id === "fair-treasure"
-  );
 
   /** The island's points, and the challenges' starts (to do, or won: a medal) */
   readonly pois = computed(() => {
@@ -198,19 +190,6 @@ export class MapPointsService {
       ...bosses,
       ...places,
       ...starts,
-      ...(this.hunting()
-        ? CROSSES.map(([x, y], k): MapPoi => ({
-            id: `cross-${k}`,
-            kind: "todo",
-            name: this.i18n.t("fair.treasure.cross", {
-              n: k + 1,
-              total: CROSSES.length,
-            }),
-            x,
-            y,
-            rank: 1,
-          }))
-        : []),
     ];
   });
 

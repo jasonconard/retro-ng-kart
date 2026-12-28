@@ -135,8 +135,9 @@ export class StartRules implements ThemeRules {
 
 export const CARPET = {
   laps: 2,
-  pad: 50,
-  draft: 100,
+  // (les planches valent plus : suivre le lièvre sans les prendre donne l'argent au mieux)
+  pad: 100,
+  draft: 50,
   /** Le lièvre se laisse suivre à cette distance (px) */
   gap: 42,
   /** Sa vitesse : jamais sous ce minimum, jamais au-delà (px/s) */
