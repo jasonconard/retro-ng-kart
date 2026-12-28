@@ -12,6 +12,7 @@ import {
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { CHALLENGES } from "../../../engine/hub/challenges/challenge-catalog";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
+import { SkyGardenService } from "../../../engine/hub/sky-garden/sky-garden.service";
 import { DeepService } from "../../../engine/hub/deep/deep.service";
 import { HubService } from "../../../engine/hub/hub.service";
 import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
@@ -26,7 +27,7 @@ import {
 import { I18nService } from "../../../shared/i18n/i18n.service";
 import { circuitName } from "../../../menu/catalog-en";
 import { MapPoi, challengePois, islandPois, loadHiddenKinds } from "./map-poi";
-import { secretPois } from "./map-secrets";
+import { gardenPois, secretPois } from "./map-secrets";
 import { cupPois } from "./map-cups";
 import { shopPois } from "./map-shops";
 
@@ -43,6 +44,7 @@ export class MapPointsService {
   private readonly challenges = inject(ChallengeService);
   private readonly bosses = inject(BossService);
   private readonly deep = inject(DeepService);
+  private readonly skyGarden = inject(SkyGardenService);
   private readonly progression = inject(ProgressionService);
 
   /** Les genres que la légende cache */
@@ -118,12 +120,15 @@ export class MapPointsService {
     );
     const secrets =
       info.id === "island1"
-        ? secretPois(
-            found,
-            this.deep.zones(),
-            this.i18n.language() === "en",
-            CARNET_PLACES
-          )
+        ? [
+            ...secretPois(
+              found,
+              this.deep.zones(),
+              language === "en",
+              CARNET_PLACES
+            ),
+            ...gardenPois(this.skyGarden.found().isles, language === "en"),
+          ]
         : [];
     const museum: MapPoi[] =
       info.id === "island1"
