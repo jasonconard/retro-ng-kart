@@ -12,8 +12,8 @@
 /** Entre deux appuis (pas) */
 export const DOUBLE_TAP = 17;
 /** Sa montée, sa descente (px par pas), rejointes de cette part à chaque pas */
-export const FLIGHT_RISE = 0.85;
-export const FLIGHT_SINK = 0.8;
+export const FLIGHT_RISE = 1.5;
+export const FLIGHT_SINK = 1.6;
 export const FLIGHT_EASE = 0.08;
 /** Son élan au décollage */
 export const FLIGHT_KICK = 0.7;
@@ -81,6 +81,11 @@ export class Flight {
     const sinking = input.sink && input.h > low + 6;
     const want = sinking ? -FLIGHT_SINK : input.held ? FLIGHT_RISE * room : 0;
     this.vz += (want - this.vz) * FLIGHT_EASE;
+    // (jamais au-delà du plafond ; entré plus haut, il redescend doucement)
+    this.vz = Math.min(
+      this.vz,
+      Math.max(-FLIGHT_SINK, FLIGHT_CEILING - input.h)
+    );
     if (input.sink && input.h - input.ground <= FLIGHT_LAND) {
       this.stow();
       return "landed";

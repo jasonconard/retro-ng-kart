@@ -1346,7 +1346,12 @@ export class Kart3d {
         })
       : [];
     // (le vol : une hélice par roue, ou aux quatre coins)
-    const rotors = buildRotors(v.wheels, v.skis > 0, foot, ramps().cloth);
+    const rotors = buildRotors(
+      v.wheels,
+      v.skis > 0 || v.hover > 0,
+      foot,
+      ramps().cloth
+    );
     v.root.add(...rotors.map(({ mount }) => mount));
     const lantern = buildLantern(foot, ramps().cloth);
     v.body.add(lantern.group);

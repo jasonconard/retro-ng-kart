@@ -508,7 +508,7 @@ import {
 } from "./progression/amphibious";
 import { AbilityId, COURSE_NEEDS } from "./progression/abilities";
 import { challengePowers } from "./progression/allowed";
-import { KartSky } from "./progression/kart-sky";
+import { KartSky, SkyHud } from "./progression/kart-sky";
 import {
   BOUNCY_CAPS,
   CAP_REACH,
@@ -4820,6 +4820,8 @@ export class HubService implements HubDebugHost {
 
   /** Le super saut et le vol (progression/kart-sky.ts) */
   readonly kartSky = new KartSky();
+  /** La charge du super saut, l'aide du vol (null : rien à montrer) */
+  readonly skyHud = signal<SkyHud | null>(null);
   private debugSuperJump = false;
   private debugFlight = false;
   private readonly ring = new StickRing();
@@ -4847,7 +4849,11 @@ export class HubService implements HubDebugHost {
     if (this.abilities.set.lent.has(id)) {
       return true;
     }
-    if (this.race || !(tried || this.abilities.has(id))) {
+    if (
+      this.race ||
+      this.aloft.race.running ||
+      !(tried || this.abilities.has(id))
+    ) {
       return false;
     }
     return (
@@ -4928,6 +4934,10 @@ export class HubService implements HubDebugHost {
       this.playGame("kart-crampons", 0.5, 1.3);
     }
     if (flight === "off") {
+      // (la voile se replie, l'élan du décollage gardé)
+      const { glideVz } = player;
+      this.glider.reset(player);
+      player.glideVz = glideVz;
       this.racerService.cancelDrift(player);
       this.playGame("kart-voile", 1, 1.2);
     } else if (flight) {
@@ -8763,6 +8773,10 @@ export class HubService implements HubDebugHost {
       Math.min(1, dt * 14);
     const rear = this.rear;
     this.kartSky.show(this.paused ? 0 : delta);
+    const sky = this.kartSky.hud();
+    if (sky !== undefined) {
+      this.skyHud.set(sky);
+    }
     this.kart3d.update(
       player,
       dt,

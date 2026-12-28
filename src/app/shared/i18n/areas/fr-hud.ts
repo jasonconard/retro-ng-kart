@@ -659,6 +659,10 @@ export const FR_HUD = {
   "hud.ghost.eyebrow": "Borne fantôme",
   "hud.ghost.locked": "Il faudrait une lanterne spectrale… et la nuit",
   "hud.ghost.night": "Reviens la nuit : ta lanterne révélera le reste",
+  "hud.sky.charge": "Super saut",
+  "hud.sky.ready": "Prêt : lâche !",
+  "hud.sky.fly":
+    "Saut : monter · Frein : descendre · Deux appuis sur saut : ranger",
   "hud.lava.eyebrow": "Roues d'obsidienne",
   "hud.lava.gauge": "Lave",
   "hud.lava.soon": "Vite, la terre ferme !",

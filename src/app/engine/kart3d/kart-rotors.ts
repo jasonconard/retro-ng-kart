@@ -29,8 +29,8 @@ const CORNER = 0.24;
 /** Rangée : si petite qu'elle ne compte pas dans la taille du kart */
 const HIDDEN = 0.0001;
 
-/** L'hélice d'une roue de rayon `r` ; elle tourne autour de x, comme la roue */
-function buildRotor(r: number, cloth: Texture): Group {
+/** L'hélice d'une roue de rayon `r`, ses pales à `up` rayons du moyeu ; elle tourne autour de x, comme la roue */
+function buildRotor(r: number, cloth: Texture, up: number): Group {
   const toon = (name: string, color: string) =>
     new MeshToonMaterial({ name, color, gradientMap: cloth });
   const steel = toon("rotor", STEEL);
@@ -42,6 +42,7 @@ function buildRotor(r: number, cloth: Texture): Group {
     dark
   );
   hub.rotation.z = Math.PI / 2;
+  hub.position.x = r * (up - 0.16);
   rotor.add(hub);
   for (let k = 0; k < BLADES; k++) {
     const a = (k / BLADES) * Math.PI * 2;
@@ -54,7 +55,7 @@ function buildRotor(r: number, cloth: Texture): Group {
         material
       );
       const away = (r * (from + to)) / 2;
-      blade.position.set(r * 0.16, Math.cos(a) * away, Math.sin(a) * away);
+      blade.position.set(r * up, Math.cos(a) * away, Math.sin(a) * away);
       // (vrillée : elle brasse l'air)
       blade.rotation.set(a, 0.32, 0, "XYZ");
       blade.castShadow = true;
@@ -63,7 +64,7 @@ function buildRotor(r: number, cloth: Texture): Group {
   }
   const hoop = new Mesh(new TorusGeometry(r * HOOP, r * 0.07, 5, 18), dark);
   hoop.rotation.y = Math.PI / 2;
-  hoop.position.x = r * 0.16;
+  hoop.position.x = r * up;
   rotor.add(hoop);
   return rotor;
 }
@@ -136,7 +137,7 @@ function mounted(
   wheel: RotorWheel | null
 ): Rotor {
   const mount = new Group();
-  const blades = buildRotor(r, cloth);
+  const blades = buildRotor(r, cloth, wheel ? 0.62 : 0.16);
   // (sa face vers le dehors, donc vers le ciel une fois à plat)
   blades.scale.x = side;
   mount.add(blades);

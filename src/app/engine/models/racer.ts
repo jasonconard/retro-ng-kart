@@ -351,6 +351,8 @@ export class Racer {
    * (px), in place of the fall's; null: no sail open
    */
   glideVz: number | null;
+  /** En vol, ses roues en hélices (hub/progression/flight.ts) : les gaz l'emmènent */
+  rotors: boolean;
   /** The grip its ground leaves it (1: all of it; a boss's slime: hardly any) */
   slick: number;
   /** Last position on the ground (not in the water), map pixels */
@@ -555,6 +557,7 @@ export class Racer {
     this.trick = false;
     this.trickStart = -1;
     this.figures = 0;
+    this.rotors = false;
     this.figure = 0;
     this.figureSide = 1;
     this.figureRoll = false;

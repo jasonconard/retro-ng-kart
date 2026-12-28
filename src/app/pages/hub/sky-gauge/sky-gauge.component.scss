@@ -1,0 +1,56 @@
+@use "../../../../styles/rr" as *;
+
+:host {
+  position: absolute;
+  z-index: 20;
+  left: 50%;
+  // (au-dessus du kart, jamais dessus)
+  top: 27%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.gauge {
+  display: grid;
+  gap: 5px;
+  width: 200px;
+  margin: 0;
+  padding: 7px 12px 9px;
+  border: 2px solid #7fd4ff;
+  border-radius: 12px;
+  background: rgba(14, 26, 44, 0.86);
+  color: $rr-text;
+  font-family: $rr-font;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.fly {
+  width: max-content;
+  max-width: 76vw;
+}
+
+.bar {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.16);
+
+  i {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #3fa9f5, #d6f3ff);
+    transform-origin: left;
+    transition: transform 0.05s linear;
+  }
+}
+
+.ready {
+  border-color: #ffc83d;
+  color: #ffc83d;
+
+  i {
+    background: #ffc83d;
+  }
+}

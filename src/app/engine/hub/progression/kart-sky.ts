@@ -14,6 +14,18 @@ const UNFOLD = 420;
 /** Le kart se tasse et se détend en ce temps (ms) */
 const SQUASH = 70;
 
+/** L'aide du vol reste à l'écran ce temps (pas) */
+const HINT = 420;
+/** La jauge avance par crans : l'écran n'est pas redessiné à chaque pas */
+const NOTCHES = 20;
+
+export interface SkyHud {
+  /** La charge du super saut (0..1) */
+  charge: number;
+  /** Il vient de décoller : comment on vole */
+  flying: boolean;
+}
+
 export interface SkyInput {
   /** La touche de saut */
   held: boolean;
@@ -48,6 +60,24 @@ export class KartSky {
     drift: false,
   };
 
+  private flown = 0;
+  private notch = 0;
+  private hinting = false;
+
+  /** Ce que l'écran montre, s'il a changé depuis la dernière fois (sinon undefined) */
+  hud(): SkyHud | null | undefined {
+    const notch = Math.floor(this.jump.charge * NOTCHES);
+    const hinting = this.flight.on && this.flown < HINT;
+    if (notch === this.notch && hinting === this.hinting) {
+      return undefined;
+    }
+    this.notch = notch;
+    this.hinting = hinting;
+    return notch > 0 || hinting
+      ? { charge: notch / NOTCHES, flying: hinting }
+      : null;
+  }
+
   get flying(): boolean {
     return this.flight.on;
   }
@@ -64,6 +94,8 @@ export class KartSky {
       ground: input.ground,
       low: input.low,
     });
+    racer.rotors = flight.on;
+    this.flown = flight.on ? this.flown + 1 : 0;
     if (flight.on) {
       if (!racer.airborne) {
         racer.airborne = true;
@@ -107,6 +139,9 @@ export class KartSky {
 
   /** Emmené ailleurs, agrippé à une paroi : tout est rangé d'un coup */
   reset(racer: Racer | null) {
+    if (racer) {
+      racer.rotors = false;
+    }
     if (this.flight.on && racer) {
       racer.glideVz = null;
     }

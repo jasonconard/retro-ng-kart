@@ -247,6 +247,11 @@
       <app-lava-gauge [hud]="gauge" />
     }
   }
+  @if (hub.skyHud(); as sky) {
+    @if (!pauseOpen()) {
+      <app-sky-gauge [hud]="sky" />
+    }
+  }
   @if (hub.aloft.round() && !pauseOpen()) {
     <app-aloft-hud />
   }
