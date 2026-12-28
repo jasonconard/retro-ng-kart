@@ -29,6 +29,8 @@ export const EN_ISLAND: Record<keyof typeof FR_ISLAND, string> = {
   "island.wing.soon": "This cup has no start line yet",
   "island.wing.honour": "The place of honour",
   "island.wing.honourText": "Win all five cups to find out what lands here.",
+  "island.wing.rocket":
+    "The champion's rocket! One just like it waits in your garage, tank full.",
   "island.wing.count": "{n} of {total} cups won",
   "island.treasure.clue": "Legendary treasure · Clue",
   "island.treasure.plinth": "Museum · Empty pedestal",

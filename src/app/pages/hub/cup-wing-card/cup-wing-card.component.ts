@@ -72,7 +72,9 @@ export class CupWingCardComponent {
       return {
         kicker: t("hud.place.cups"),
         title: t("island.wing.honour"),
-        text: t("island.wing.honourText"),
+        text: t(
+          n.length === total ? "island.wing.rocket" : "island.wing.honourText"
+        ),
         foot: t("island.wing.count", { n: n.length, total }),
         thumb: null,
       };

@@ -1,9 +1,10 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
-import { CUPS } from "../../../menu/catalog";
+import { CUPS, VEHICLES } from "../../../menu/catalog";
 import { addHubDebug } from "../hub-debug-views";
 import { CupProgressService } from "../../../menu/cup-progress.service";
 import { paintOfCup } from "../../../menu/paints";
 import { StyleRewardsService } from "../../../menu/style-rewards.service";
+import { VehicleStoreService } from "../../../menu/vehicle-store.service";
 import type { Standing } from "../../models/raceResult";
 import {
   ME,
@@ -61,6 +62,7 @@ export interface CupFinal {
 export class CupService {
   private readonly progress = inject(CupProgressService);
   private readonly style = inject(StyleRewardsService);
+  private readonly vehicles = inject(VehicleStoreService);
   private readonly customs = inject(CustomCupService);
   private readonly saved = signal<CupRun | null>(CupService.load());
 
@@ -104,6 +106,15 @@ export class CupService {
       )
     );
     this.style.import(this.style.won().filter((id) => !lost.has(id)));
+    // (la fusée aussi : vehicle-shop.service.ts la redonne si l'or est partout)
+    if (lost.size > 0) {
+      const prizes = VEHICLES.filter(({ feat }) => feat?.cups);
+      this.vehicles.import(
+        this.vehicles
+          .snapshot()
+          .filter((id) => !prizes.some((prize) => prize.id === id))
+      );
+    }
     this.grant();
     return CUPS.map(
       ({ id, name }) => `${name} : ${this.progress.bestPlace(id) || "—"}`

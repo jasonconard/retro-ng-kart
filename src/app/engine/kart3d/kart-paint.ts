@@ -91,7 +91,7 @@ export function isPaint(id: string | undefined): id is string {
  * carrosserie (les bordés du drakkar, la chair de la carotte). Le filet garde sa teinte.
  */
 const COAT =
-  /_(paint|stripe)$|^drakkar_(oak|oakDark)$|^carotte_(flesh|skin|ridge)$|^rover_shell$/;
+  /_(paint|stripe)$|^drakkar_(oak|oakDark)$|^carotte_(flesh|skin|ridge)$|^(rover|fusee)_shell$/;
 
 /** Le motif penché d'autant vers l'avant en descendant : les faces avant en ont aussi */
 const SLANT = 0.35;

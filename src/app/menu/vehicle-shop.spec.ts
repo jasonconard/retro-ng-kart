@@ -7,8 +7,9 @@ import { HubService } from "../engine/hub/hub.service";
 import { NoticeService } from "../engine/hub/notices/notice.service";
 import { CHALLENGES } from "../engine/hub/challenges/challenge-catalog";
 import { node } from "../engine/ai/testing/circuit-files";
-import { KART_GADGETS, VEHICLES } from "./catalog";
+import { CUPS, KART_GADGETS, VEHICLES } from "./catalog";
 import { PARTS_EN } from "./catalog-en";
+import { CupProgressService } from "./cup-progress.service";
 import {
   MenuStateService,
   kart3dLookOf,
@@ -57,9 +58,9 @@ describe("les véhicules du catalogue", () => {
       fs.readFileSync("src/assets/hub/island1/island.json", "utf8")
     ) as { sites: { id: string; kind: string }[] };
     const feats = VEHICLES.flatMap(({ feat }) => (feat ? [feat] : []));
-    expect(feats).toHaveLength(2);
-    for (const { race, challenge, goal, goalEn, way, wayEn } of feats) {
-      expect(!!race).toBe(!challenge);
+    expect(feats).toHaveLength(3);
+    for (const { race, challenge, cups, goal, goalEn, way, wayEn } of feats) {
+      expect([race, challenge, cups].filter(Boolean)).toHaveLength(1);
       if (race) {
         const site = island.sites.find((one) => one.id === race.id);
         expect(site?.kind, race.id).toBe("race");
@@ -96,8 +97,10 @@ describe("offerOf", () => {
       "moto-neon",
       "tracteur",
       "carpe",
+      "nuage",
       "rover",
       "traineau",
+      "fusee",
     ]);
   });
 });
@@ -198,6 +201,46 @@ describe("VehicleShopService", () => {
     TestBed.tick();
     expect(again.store.has("traineau")).toBe(true);
     expect(again.state.isLocked(part("traineau"))).toBe(false);
+  });
+
+  it("la fusée : l'or aux cinq coupes, cylindrées mêlées, déjà gagné ou à l'instant", () => {
+    const win = (
+      progress: CupProgressService,
+      cup: string,
+      cc: string,
+      place = 1
+    ) =>
+      progress.record(cup, cc, { place, points: 9, driverId: "loki", at: 1 });
+    const first = create();
+    const progress = TestBed.inject(CupProgressService);
+    const [last, ...others] = CUPS;
+    others.forEach(({ id }, k) => win(progress, id, ["cc50", "cc200"][k % 2]));
+    win(progress, last.id, "cc50", 2);
+    TestBed.tick();
+    expect(first.state.isLocked(part("fusee"))).toBe(true);
+    win(progress, last.id, "cc100");
+    const told = vi.spyOn(first.notices, "push");
+    TestBed.inject(HubService).loading.set(false);
+    TestBed.tick();
+    TestBed.tick();
+    expect(first.state.isLocked(part("fusee"))).toBe(false);
+    expect(told).toHaveBeenCalledTimes(1);
+    // (les coupes gagnées avant cette version : donnée au chargement)
+    TestBed.resetTestingModule();
+    localStorage.removeItem(VEHICLES_STORAGE_KEY);
+    const again = create();
+    TestBed.tick();
+    expect(again.store.has("fusee")).toBe(true);
+  });
+
+  it("le nuage : à qui a déjà battu Wukong", () => {
+    expect(create().state.isLocked(part("nuage"))).toBe(true);
+    TestBed.resetTestingModule();
+    localStorage.setItem(
+      "retro-ng-kart.bosses.v1",
+      JSON.stringify({ beaten: ["wukong"] })
+    );
+    expect(create().state.isLocked(part("nuage"))).toBe(false);
   });
 
   it("le parapluie : l'argent à la marée montante, gardé, annoncé", () => {

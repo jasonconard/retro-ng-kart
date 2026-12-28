@@ -1,6 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import { Quaternion, Scene } from "three";
 import { CUPS } from "../../../menu/catalog";
+import { VehicleStoreService } from "../../../menu/vehicle-store.service";
 import { CupProgressService } from "../../../menu/cup-progress.service";
 import { paintOfCup } from "../../../menu/paints";
 import { StyleRewardsService } from "../../../menu/style-rewards.service";
@@ -16,6 +17,7 @@ import { KartClimb } from "../progression/kart-climb";
 import { clashes, driving, readIsland } from "../tiny/island-bench";
 import {
   CUP_PLINTHS,
+  HONOUR,
   WING,
   inWing,
   keepWingCamera,
@@ -27,6 +29,7 @@ import {
 import {
   MEDALS,
   TROPHIES,
+  championModel,
   cupTrophyModel,
   wingFarModel,
   wingHallModel,
@@ -191,6 +194,16 @@ describe("l'aile des coupes, sur la vraie île", () => {
     expect(shown()).toBe(empty + 1);
     places["wild"] = 1;
     expect(shown()).toBe(empty + 1);
+    // (les cinq en or : la fusée se pose, dans les limites de sa place)
+    for (const { cup } of CUP_PLINTHS) {
+      places[cup] = 1;
+    }
+    expect(shown()).toBe(empty + CUP_PLINTHS.length + 1);
+    const rocket = championModel();
+    rocket.computeBoundingBox();
+    expect(tris(rocket)).toBeLessThan(600);
+    expect(rocket.boundingBox!.min.z).toBeGreaterThanOrEqual(0);
+    expect(rocket.boundingBox!.max.x).toBeLessThan(HONOUR.r - 3);
     view.dispose();
     expect(scene.children).toEqual([]);
     expect(far.children).toEqual([]);
@@ -242,7 +255,11 @@ describe("l'or d'une coupe", () => {
     cups.debug(3);
     expect(progress.bestPlace("wild")).toBe(3);
     expect(progress.bestPlace("neon")).toBe(1);
+    const store = TestBed.inject(VehicleStoreService);
+    store.grant("fusee");
+    store.grant("kaminari");
     cups.debug("rien");
+    expect(store.snapshot()).toEqual(["kaminari"]);
     expect(progress.snapshot()).toEqual(before);
     expect(style.won()).toEqual(["coupe-neon", "pois"]);
   });
