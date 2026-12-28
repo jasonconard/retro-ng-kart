@@ -94,6 +94,8 @@ SHOWN = {
     "rover": ("luna-star", 3.2, 0.75),
     "traineau": ("chef-pepper", 3.6, 0.8),
     "moto-neon": ("punk-fox", 2.8, 0.7),
+    "nuage": ("turbo-tina", 3.1, 0.75),
+    "fusee": ("captain-bolt", 3.2, 0.75),
 }
 
 

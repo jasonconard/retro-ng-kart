@@ -15,7 +15,7 @@ import {
   Vector3,
 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { Kart3d, Kart3dLook } from "../../src/app/engine/kart3d/kart3d";
+import { Kart3d, Kart3dLook, Kart3dState } from "../../src/app/engine/kart3d/kart3d";
 
 declare const require: (name: string) => any;
 declare const process: { argv: string[] };
@@ -35,6 +35,9 @@ interface View {
   alone?: boolean;
   /** Le milieu de l'image, au-dessus du sol (m) */
   at?: number;
+  /** Ce qu'il fait (roues tournées, turbo, voile, flotteurs…), et vu de loin */
+  state?: Partial<Kart3dState>;
+  far?: boolean;
 }
 
 const [, , listFile, pixels] = process.argv;
@@ -95,6 +98,13 @@ async function draw(view: View) {
   } as Kart3dLook);
   if (!kart) {
     throw new Error("pas de kart : " + view.look.vehicle);
+  }
+  if (view.state || view.far) {
+    const state = { speed: 0, steer: 0, boost: 0, ...view.state };
+    // (de loin, le pilote n'est posé qu'une image sur quatre)
+    for (let k = 0; k < 4; k++) {
+      kart.update(0, state, undefined, view.far);
+    }
   }
   kart.group.updateMatrixWorld(true);
   const W = view.w * SS;

@@ -13,7 +13,9 @@
  * m_antenna) and the wheels (w_front_R/L, w_rear_R/L; an empty's scale: its wheel's
  * width and radius, the tractor's big ones; the rover's two more, w_mid_R/L). The
  * body's extras: its footprint, a motorbike's « straddle » (the pilot's thighs opened)
- * and « lean » (into the turns), a sleigh's « skis » (runners, no wheels).
+ * and « lean » (into the turns), a sleigh's « skis » (runners, no wheels), a cloud's
+ * « hover » (it floats, no wheels). Both front mounts on the axis: one front wheel (the
+ * rocket). An exhaust mount's scale: how much bigger its flame is.
  */
 import {
   AdditiveBlending,
@@ -297,6 +299,8 @@ interface Mounts {
   bumper: Vector3;
   antenna: Vector3;
   exhaust: Vector3[];
+  /** How much bigger the flames are there than an ordinary exhaust's */
+  flame: number;
   wheels: {
     x: number;
     z: number;
@@ -331,6 +335,8 @@ interface Vehicle {
    * are bare pivots (nothing drawn, whatever the tyres), its body never raised
    */
   skis: number;
+  /** Floating (the cloud): how far it bobs (m), 0: on the ground. As bare as on runners */
+  hover: number;
   /** La carrosserie au motif de sa peinture (sa géométrie à elle : à rendre) */
   painted: Mesh | null;
 }
@@ -348,7 +354,9 @@ function buildVehicle(
   const model = gltf.scene.clone(true);
   const ex = find(model, "body")?.userData ?? {};
   const skis: number = ex.skis ?? 0;
-  const r = skis ? BASE_WHEEL_R : (WHEEL_RADIUS[wheel] ?? BASE_WHEEL_R);
+  const hover: number = ex.hover ?? 0;
+  const bare = skis > 0 || hover > 0;
+  const r = bare ? BASE_WHEEL_R : (WHEEL_RADIUS[wheel] ?? BASE_WHEEL_R);
   const lift = r - BASE_WHEEL_R;
   const root = new Group();
   const body = new Group();
@@ -359,6 +367,8 @@ function buildVehicle(
   body.add(model);
 
   const at = (n: string) => find(model, n)?.position.clone() ?? new Vector3();
+  // (both front wheels at the same place: one is enough)
+  const three = Math.abs(at("w_front_R").x) < 0.01;
   const mounts: Mounts = {
     seat: at("m_seat"),
     steer: at("m_steer"),
@@ -366,9 +376,10 @@ function buildVehicle(
     bumper: at("m_bumper"),
     antenna: at("m_antenna"),
     exhaust: [at("m_exhaust_R"), at("m_exhaust_L")],
+    flame: find(model, "m_exhaust_R")?.scale.x ?? 1,
     wheels: [
       "w_front_R",
-      "w_front_L",
+      ...(three ? [] : ["w_front_L"]),
       "w_rear_R",
       "w_rear_L",
       ...(find(model, "w_mid_R") ? ["w_mid_R", "w_mid_L"] : []),
@@ -417,7 +428,7 @@ function buildVehicle(
     const wr = BASE_WHEEL_R * wm.radius + lift;
     pivot.position.set(wm.x, wr, wm.z);
     const w = new Group();
-    if (!skis) {
+    if (!bare) {
       const m = wheelGltf.scene.clone(true);
       toonify(m, { rim: STEEL, accent }, null);
       m.scale.set(wm.x < 0 ? -wm.width : wm.width, wr / r, wr / r);
@@ -448,6 +459,7 @@ function buildVehicle(
     straddle: ex.straddle ?? 0,
     lean: ex.lean ?? 0,
     skis,
+    hover,
     painted,
   };
 }
@@ -1080,6 +1092,11 @@ const BAR_LOCK = 0.4;
 /** Seen from afar: its pilot posed one frame in this many */
 const FAR_POSE_EVERY = 4;
 
+/** The cloud's vapour: from this speed (m/s), one wisp every (s), its share of the speed */
+const VAPOUR_FROM = 3;
+const VAPOUR_EVERY = 0.16;
+const VAPOUR_CARRY = 0.72;
+
 /** Smoke puffs and sparks: one every this many seconds per rear wheel */
 const PUFF_EVERY = 0.11;
 const SPARK_EVERY = 0.03;
@@ -1209,8 +1226,11 @@ export class Kart3d {
     const fx = fxTextures();
     const e = look.effects;
     // flames at the exhausts
+    // (the pipes of an accessory: ordinary flames)
+    const big = a?.exhaust ? 1 : v.mounts.flame;
     const flames = exhausts.map((p) => {
       const f = new Group();
+      f.userData["big"] = big;
       f.position.copy(p);
       const outer = new Mesh(
         new ConeGeometry(0.06, 0.32, 7),
@@ -1279,8 +1299,8 @@ export class Kart3d {
     v.root.add(floats);
     const sail = buildSail(foot, ramps().cloth);
     v.body.add(sail);
-    // (turning with each wheel, drawn in: hidden; none on runners)
-    const rolling = v.skis ? [] : v.wheels;
+    // (turning with each wheel, drawn in: hidden; none on runners, none on a cloud)
+    const rolling = v.skis || v.hover ? [] : v.wheels;
     const claws = rolling.map(({ wheel: turning, r }) => {
       const crown = buildClaws(r, foot.w * 0.17, ramps().cloth);
       turning.add(crown);
@@ -1484,6 +1504,9 @@ export class Kart3d {
       v.body.position.y +=
         Math.abs(v.body.rotation.z) * v.skis + s.boost * 0.05 * v.foot.l * 0.45;
     }
+    if (v.hover) {
+      v.body.position.y += Math.sin(t * 2.1) * v.hover;
+    }
     const { near, distant } = this.bodies;
     if (distant.length > 0 && distant[0].visible !== far) {
       for (const o of near) {
@@ -1516,7 +1539,10 @@ export class Kart3d {
         (1 + s.boost * 1.2) *
         (s.speed > 0 || s.boost > 0 ? 1 : 0.7);
       f.visible = e.flame.on && !far;
-      f.scale.set(1, 1, k);
+      // (a rocket's: fat, and fatter in a boost)
+      const big: number = f.userData["big"];
+      const wide = big > 1 ? big * (1 + s.boost * 0.3) : 1;
+      f.scale.set(wide, wide, k * big);
     });
     this.neon.visible = e.neon.on && !far;
     this.shadow.visible = !far;
@@ -1539,6 +1565,9 @@ export class Kart3d {
     this.puffClock += dt;
     this.sparkClock += dt;
     if (!drift) {
+      if (this.vehicle.hover) {
+        this.emitVapour(fx, speed);
+      }
       return;
     }
     const puff = this.puffClock > PUFF_EVERY;
@@ -1599,6 +1628,26 @@ export class Kart3d {
         );
       }
     }
+  }
+
+  /** A cloud on its way: a small wisp behind it now and then */
+  private emitVapour(fx: DriftFx, speed: number) {
+    if (speed < VAPOUR_FROM || this.puffClock < VAPOUR_EVERY) {
+      return;
+    }
+    this.puffClock = 0;
+    const { root, foot } = this.vehicle;
+    root.updateWorldMatrix(true, false);
+    const sc = root.getWorldScale(this.dir).x;
+    this.at
+      .set((Math.random() - 0.5) * foot.w * 0.4, 0.3, -foot.l * 0.55)
+      .applyMatrix4(root.matrixWorld);
+    this.back.set(0, 0, 1).transformDirection(root.matrixWorld);
+    this.out
+      .copy(this.back)
+      .multiplyScalar(speed * sc * VAPOUR_CARRY)
+      .addScaledVector(fx.up, 0.25 * sc);
+    fx.puff(this.at, this.out, 0.45, (0.26 + Math.random() * 0.12) * sc);
   }
 
   /**

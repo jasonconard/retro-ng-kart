@@ -20,14 +20,14 @@ IDS = {
     "kart": ("kart", "Kart"), "carotte": ("carrot", "Carotte"), "drakkar": ("drakkar", "Drakkar"),
     "monoplace": ("monoplace", "Monoplace"), "kaminari": ("kaminari", "Kaminari"), "moto-neon": ("moto_neon", "MotoNeon"),
     "tracteur": ("tracteur", "Tracteur"), "carpe": ("carpe", "Carpe"), "rover": ("rover", "Rover"),
-    "traineau": ("traineau", "Traineau"), "tsubame": ("tsubame", "Tsubame"),
+    "traineau": ("traineau", "Traineau"), "tsubame": ("tsubame", "Tsubame"), "nuage": ("nuage", "Nuage"), "fusee": ("fusee", "Fusee"),
 }
 #: Leurs triangles : l'économique, en part de l'original ; de loin, en tout
 ECO_SHARE, FAR_ALL = 0.48, 800
 #: ...plus pour ceux que leurs petites pièces font reconnaître (écailles, boucliers, aileron)
-FAR_MORE = {"carotte": 1150, "carpe": 1300, "drakkar": 1250, "kaminari": 1500}
+FAR_MORE = {"carotte": 1150, "carpe": 1300, "drakkar": 1250, "kaminari": 1500, "nuage": 1300, "fusee": 1200}
 #: ...et les matières qui restent quoi qu'il arrive
-FAR_KEEP = {"carotte": ("leaf", "leafDark", "stem"), "carpe": ("throat", "stripe", "accent", "eye", "iris", "pupil", "white", "lip")}
+FAR_KEEP = {"carotte": ("leaf", "leafDark", "stem"), "carpe": ("throat", "stripe", "accent", "eye", "iris", "pupil", "white", "lip"), "nuage": ("gold", "light", "paint", "stripe", "frame"), "fusee": ("glass", "red", "redDark", "steel", "ember")}
 
 
 def run(name):
