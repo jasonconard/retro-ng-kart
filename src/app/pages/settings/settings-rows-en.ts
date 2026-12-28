@@ -178,6 +178,8 @@ export const EN_KEY_ACTIONS: Record<string, string> = {
   "Sauter, déraper": "Hop, drift",
   "Utiliser l'objet": "Use the item",
   "Poser derrière": "Drop behind",
+  "Figure, en l'air": "Trick, in the air",
+  "Figure, en l'air : un rond du stick": "Trick, in the air: circle the stick",
   "Regarder derrière": "Look behind",
   "Rapetisser (une fois gagné)": "Shrink (once won)",
   "Sous l'eau : monter": "Underwater: rise",
