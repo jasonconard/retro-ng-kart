@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.75",
+    date: "2026-12-28",
+    notes: [
+      "Nouveau pouvoir, le super saut : bats Wukong, garde la touche de saut, vise, puis lâche pour bondir à la hauteur d'un toit.",
+      "Nouveau pouvoir, le vol : quand tu auras tous les autres pouvoirs et battu tous les boss de la terre ferme, ton kart sortira ses hélices.",
+      "Découvre les Jardins suspendus, sept îles dans le ciel avec leurs habitants, leurs coffres, un marchand, trois défis et un nuage qui boude.",
+      "Fais un rond avec le stick pendant un saut : ton kart fait une figure et repart plus vite si tu la finis avant de toucher le sol. Au clavier, c'est la touche X.",
+      "Deux nouveaux véhicules : le nuage, gagné contre Wukong, et la fusée, réservée à qui a l'or aux cinq coupes.",
+      "Le garage est tout neuf : ton kart s'affiche en grand, tu peux tout essayer et voir tes pouvoirs. Les achats se font chez les marchands de l'île.",
+    ],
+  },
+  {
     version: "0.1.74",
     date: "2026-12-28",
     notes: [
