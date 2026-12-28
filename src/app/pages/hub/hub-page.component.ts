@@ -39,6 +39,7 @@ import { HubMinimapComponent } from "./hub-minimap.component";
 import { DeepHudComponent } from "./deep/deep-hud.component";
 import { DiveHudComponent } from "./deep/dive-hud.component";
 import { AloftHudComponent } from "./aloft/aloft-hud.component";
+import { SkyGardenHudComponent } from "./sky-garden/sky-garden-hud.component";
 import { SanctuaryHudComponent } from "./sanctuary/sanctuary-hud.component";
 import { TinyHudComponent } from "./tiny/tiny-hud.component";
 import { LavaGaugeComponent } from "./lava-gauge/lava-gauge.component";
@@ -217,6 +218,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     DeepHudComponent,
     DiveHudComponent,
     AloftHudComponent,
+    SkyGardenHudComponent,
     TinyHudComponent,
     SanctuaryHudComponent,
     ShrinkButtonComponent,

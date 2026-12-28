@@ -22,6 +22,7 @@ import { ShopStoreService } from "../../menu/shop-store.service";
 import { DEEP_CHESTS } from "../../engine/hub/deep/deep-layout";
 import { VEHICLES } from "../../menu/catalog";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
+import { SkyGardenService } from "../../engine/hub/sky-garden/sky-garden.service";
 import { TinyService } from "../../engine/hub/tiny/tiny.service";
 import { SanctuaryService } from "../../engine/hub/sanctuary/sanctuary.service";
 import { ClimbService } from "../../engine/hub/progression/climb.service";
@@ -174,6 +175,36 @@ describe("SaveService (Options › Données)", () => {
     aloft.claim("nid");
     saves.importData({ app: "retro-ng-kart", version: 1 });
     expect(aloft.chests().has("nid")).toBe(true);
+  });
+
+  it("les Jardins suspendus : exportés, rechargés avec les pièces, remis à zéro", () => {
+    const garden = TestBed.inject(SkyGardenService);
+    expect(garden.claim("jarre")).toBe(true);
+    expect(garden.claim("jarre")).toBe(false);
+    expect(garden.claim("inconnu")).toBe(false);
+    expect(garden.visit("seuil")).toBe(true);
+    expect(garden.record("sauts", 40)).toBeNull();
+    expect(garden.record("sauts", 30)).toBe(40);
+    expect(garden.record("figures", 6)).toBeNull();
+    expect(garden.record("figures", 4)).toBe(6);
+    const kept = {
+      chests: ["jarre"],
+      isles: ["seuil"],
+      best: { sauts: 30, figures: 6 },
+    };
+    const file = JSON.parse(JSON.stringify(saves.snapshot()));
+    expect(file.jardins).toEqual(kept);
+    saves.reset("challenges");
+    expect(garden.found()).toEqual({ chests: [], isles: [], best: {} });
+    file.jardins.chests.push("inconnu");
+    file.jardins.best.vol = "vite";
+    saves.importData(file);
+    expect(garden.found()).toEqual(kept);
+    // (un fichier d'avant les jardins : ses pièces, donc aucun de leurs coffres)
+    delete file.jardins;
+    saves.importData(file);
+    expect(garden.chests().size).toBe(0);
+    saves.reset("all");
   });
 
   it("le village miniature : exporté, rechargé avec les pièces, remis à zéro ; un fichier d'avant lui reste valide", () => {

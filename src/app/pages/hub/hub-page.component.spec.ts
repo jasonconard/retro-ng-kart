@@ -110,6 +110,7 @@ class FakeHub {
   diveHud = signal<DiveHud | null>(null);
   obsidianHud = signal<ObsidianHud | null>(null);
   aloft = { round: signal(null) };
+  skyGarden = { round: signal(null) };
   tiny = { round: signal(null) };
   sanctuary = { round: signal(null) };
   deepSpot = () => null;

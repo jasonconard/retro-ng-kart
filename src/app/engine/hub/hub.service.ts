@@ -544,6 +544,9 @@ import {
 import { tinyGrassless } from "./tiny/tiny-ground";
 import { TinyService } from "./tiny/tiny.service";
 import { aloftWall } from "./aloft/aloft-places";
+import { HubSkyGarden } from "./sky-garden/hub-sky-garden";
+import { SkyGardenService } from "./sky-garden/sky-garden.service";
+import { skyGardenWall } from "./sky-garden/sky-places";
 import { KartClimb } from "./progression/kart-climb";
 import { NookView } from "./progression/nook-view";
 import { NookService } from "./progression/nook.service";
@@ -1888,6 +1891,7 @@ export class HubService implements HubDebugHost {
         ...(island.info.id === "island1"
           ? [
               ...HubAloft.surfaces(),
+              ...HubSkyGarden.surfaces(),
               ...canyonSurfaces(),
               ...fairStrips(),
               leapStrip(),
@@ -1937,7 +1941,11 @@ export class HubService implements HubDebugHost {
             }
           : null;
       // (the trunks and towers on the sky's islands)
-      this.terrain.perches = island.info.id === "island1" ? aloftWall : null;
+      this.terrain.perches =
+        island.info.id === "island1"
+          ? (x, y, level) =>
+              aloftWall(x, y, level) || skyGardenWall(x, y, level)
+          : null;
       // (the prelude's door shut until its guardian is beaten)
       this.syncPreludeGate();
       // (back from a race in a tunnel: on its floor, not on the mountain over it)
@@ -3248,6 +3256,7 @@ export class HubService implements HubDebugHost {
     this.isletsView?.dispose();
     this.isletsView = null;
     this.aloft.hide();
+    this.skyGarden.hide();
     this.kartClimb.dispose();
     this.nookView?.dispose();
     this.nookView = null;
@@ -3714,6 +3723,11 @@ export class HubService implements HubDebugHost {
       this.aloft.show(scene, farScene, far * LANDMARK_NEAR_REACH, (x, y) =>
         island.groundHeight(x, y)
       );
+      this.skyGarden.show(scene, farScene, {
+        reach: far * LANDMARK_NEAR_REACH,
+        light: this.profile.lighterFar,
+        groundAt: (x, y) => island.groundHeight(x, y),
+      });
       this.kartClimb.show(scene, farScene, far * LANDMARK_NEAR_REACH, (id) =>
         this.climbFinds.has(id)
       );
@@ -3979,6 +3993,7 @@ export class HubService implements HubDebugHost {
     }
     if (this.race) {
       this.aloft.leave();
+      this.skyGarden.leave();
       this.tiny.leave();
       this.oldTree.leave();
       this.sanctuary.leave();
@@ -4003,6 +4018,7 @@ export class HubService implements HubDebugHost {
     this.talentTick(player);
     if (this.deep?.active) {
       this.aloft.leave();
+      this.skyGarden.leave();
       this.tiny.leave();
       this.oldTree.leave();
       this.sanctuary.leave();
@@ -4117,6 +4133,7 @@ export class HubService implements HubDebugHost {
     this.relayTick(player);
     this.treasures.tick(player, !this.race && this.challengeMarks === null);
     this.aloftTick(player, now);
+    this.skyGarden.tick(player, this.challengeMarks === null);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
     let jump = walls?.seam(
@@ -6799,6 +6816,44 @@ export class HubService implements HubDebugHost {
       : "ciel : téléportation refusée";
   });
 
+  /** Les Jardins suspendus, la région céleste (sky-garden/hub-sky-garden.ts) */
+  readonly skyGarden = new HubSkyGarden(
+    {
+      save: inject(SkyGardenService),
+      award: (name, coins) => this.onClimbTreasure?.(name, coins),
+      say: (key, values) =>
+        this.notices.push({
+          kind: "hint",
+          eyebrow: this.i18n.t("hud.garden.eyebrow"),
+          name: this.i18n.t(key, values),
+          waiting: this.i18n.t("hud.garden.eyebrow"),
+        }),
+      sound: (id) => {
+        if (id === "chest" && !this.silent) {
+          this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
+        } else if (id !== "chest") {
+          this.playGame(id === "ring" ? "kart-anneau" : "course-victoire");
+        }
+      },
+      has: (id) => this.abilities.has(id),
+      english: () => this.i18n.language() === "en",
+    },
+    (npc) => this.questLines?.(npc) ?? null
+  );
+
+  /** `hubDebug.jardins("seuil")` : sur une des îles de la région céleste, planeur prêté */
+  private readonly installJardins = addHubDebug("jardins", async (id = "") => {
+    const spot = HubSkyGarden.spots()[id];
+    if (!spot) {
+      return `jardins : ${Object.keys(HubSkyGarden.spots()).join(", ")}`;
+    }
+    this.debugGlider = true;
+    const placed = await this.placeApart(...spot);
+    return placed
+      ? `jardins : ${id} (${Math.round(placed.x)}, ${Math.round(placed.y)}, ${Math.round(this.player?.h ?? 0)}), planeur prêté`
+      : "jardins : téléportation refusée";
+  });
+
   /** `hubDebug.navette()` : au pied du ponton de la navette, tourné vers la mer */
   private readonly installNavette = addHubDebug("navette", async () => {
     const { x, y } = landing("home");
@@ -6918,6 +6973,7 @@ export class HubService implements HubDebugHost {
     this.obsidian.leave(this.terrain);
     // (the Dragon's Descent on: over, nothing to tell; the village's round too)
     this.aloft.stop();
+    this.skyGarden.stop();
     this.tiny.stop();
     this.sanctuary.stop();
   }
@@ -7654,6 +7710,7 @@ export class HubService implements HubDebugHost {
           : island.siteNear(x, y, SITE_RANGE, this.player?.h),
         biome:
           this.aloft.zoneName(this.i18n.language() === "en") ??
+          this.skyGarden.zoneName() ??
           this.tiny.zoneName() ??
           (inCanyon(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.canyon")
@@ -8076,11 +8133,12 @@ export class HubService implements HubDebugHost {
     }
     const deep = this.deep?.active ? this.deep : null;
     const aloft = deep ? null : this.aloft.talker;
+    const garden = deep ? null : this.skyGarden.talker;
     const tiny = deep ? null : this.tiny.talker;
     const tree = deep ? null : this.oldTree.talker;
     const keeper = deep ? null : this.sanctuary.talker;
     const talker =
-      deep?.talker ?? aloft ?? tiny ?? tree ?? keeper ?? this.talker;
+      deep?.talker ?? aloft ?? garden ?? tiny ?? tree ?? keeper ?? this.talker;
     if (!talker || talker.npcs.length === 0) {
       return;
     }
@@ -8092,6 +8150,7 @@ export class HubService implements HubDebugHost {
     const groundAt =
       deep?.heightAt ??
       (aloft ? this.aloft.groundAt : null) ??
+      (garden ? this.skyGarden.groundAt : null) ??
       (tiny ? this.tiny.groundAt : null) ??
       (tree ? this.oldTree.groundAt : null) ??
       (keeper ? this.sanctuary.groundAt : null) ??
@@ -8124,6 +8183,7 @@ export class HubService implements HubDebugHost {
   /** The one speaking has something else to say now (a quest taken, given back) */
   refreshTalk() {
     this.talker?.refresh();
+    this.skyGarden.talker?.refresh();
   }
 
   /** Old Brumaire's line now: the weather he announces (alone on the island) */
@@ -8452,6 +8512,12 @@ export class HubService implements HubDebugHost {
         this.camera.position.x,
         -this.camera.position.y,
         this.mayGlide()
+      );
+      this.skyGarden.render(
+        Math.min(0.1, delta / 1000),
+        now,
+        this.camera.position.x,
+        -this.camera.position.y
       );
       this.isletsView?.render(
         Math.min(0.1, delta / 1000),

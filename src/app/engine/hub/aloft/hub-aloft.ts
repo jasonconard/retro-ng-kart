@@ -6,6 +6,7 @@ import type { IslandPlatform } from "../hub-platforms";
 import { CANYON_DRAFTS } from "../canyon/canyon-layout";
 import { SKY_ISLETS, UPDRAFTS } from "../progression/glide-places";
 import { type Updraft, draftAt, skyIsletSurfaces } from "../progression/glider";
+import { SKY_GARDEN_DRAFTS } from "../sky-garden/sky-isles";
 import { aloftNpcs } from "./aloft-folk";
 import {
   ALOFT_PLACES,
@@ -214,6 +215,8 @@ export class HubAloft {
     }
     // (ceux du Grand Canyon des Vents : dessinés à part, canyon/)
     this.drafts.push(...CANYON_DRAFTS);
+    // (ceux des Jardins suspendus : dessinés par sky-garden/)
+    this.drafts.push(...SKY_GARDEN_DRAFTS);
   }
 
   private open(place: AloftPlace | null) {
