@@ -167,7 +167,9 @@ describe("the grass and the crops in TSL (step 6)", () => {
           ),
           backend
         );
-        for (const name of ["uWindDir", "uTrampleBox", "uSunDir", "uGlowMap"]) {
+        // (les lueurs : une image en WebGL 2, un tampon en WebGPU)
+        const glow = backend === "wgsl" ? "uGlowWords" : "uGlowMap";
+        for (const name of ["uWindDir", "uTrampleBox", "uSunDir", glow]) {
           const uses = out.vertex.split(name).length - 1;
           expect(uses, `${backend} #${k} ${name}`).toBeGreaterThan(1);
         }

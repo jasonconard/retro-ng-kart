@@ -4,9 +4,11 @@ import {
   computed,
   inject,
   input,
+  output,
   viewChild,
 } from "@angular/core";
 import { HubRaceHud } from "../../../engine/hub/race/hub-race";
+import { IconComponent } from "../../../menu/ui/icon.component";
 import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
 import { LapTimePipe } from "../../../shared/pipes/lap-time.pipe";
 import { TimePipe } from "../../../shared/pipes/time.pipe";
@@ -45,6 +47,7 @@ const BATTLE_NOTICES: Record<Notice, HudKey> = {
   templateUrl: "./hub-race-hud.component.html",
   styleUrls: ["./hub-race-hud.component.scss"],
   imports: [
+    IconComponent,
     StartGaugeComponent,
     LapTimePipe,
     TimePipe,
@@ -62,6 +65,8 @@ export class HubRaceHudComponent {
   readonly readies = input<{ n: number; of: number } | null>(null);
   /** An arena's game: its marks over the karts and the places (their labels) */
   readonly markers = input<ArenaMarker[]>([]);
+  /** Destruction : le joueur hors course termine la manche */
+  readonly roundEnded = output<void>();
   /**
    * The arena HUD (a battle's hearts' arc, another game's marks' layer: placed by
    * the hub)

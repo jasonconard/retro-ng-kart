@@ -121,6 +121,10 @@
     border-color: $rr-cyan;
     box-shadow: 0 0 0 1px $rr-cyan;
   }
+  &.bench {
+    cursor: pointer;
+  }
+
   &.quit {
     border-color: rgba(255, 79, 94, 0.55);
     background: #2a0e14;

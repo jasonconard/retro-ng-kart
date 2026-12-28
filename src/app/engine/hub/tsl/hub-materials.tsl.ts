@@ -468,20 +468,27 @@ export function wadeSprite(
 
 /**
  * litByHub's extension for the coarse island: nothing drawn within uHole of the
- * camera (the near chunks there), first
+ * camera (the near chunks there). A facet wholly in it drawn in to a line, no pixel
+ * left (`hubCentre`: its middle), rather than its pixels dropped one by one: a shader
+ * that drops some keeps an Apple GPU from leaving out what is hidden, every mountain
+ * behind another lit in full (iPad: the heaviest layer of all)
  */
 export function farHoleLit(uniforms: FarHoleUniforms): HubLitExtra {
   const uCamera = uniformOf<V2>("uCamera", uniforms.uCamera);
   const uHole = uniformOf<F>("uHole", uniforms.uHole);
   return {
-    albedo: ({ world }) => {
-      If(distance(world.xy, uCamera).lessThan(uHole), () => {
-        Discard();
-      });
-      return {};
+    vertex: ({ world }) => {
+      const centre = attribute("hubCentre", "vec2") as unknown as V2;
+      const inside = step(distance(centre, uCamera), uHole.sub(FACET_REACH));
+      return {
+        offset: vec3(centre.sub(world.xy).mul(inside), 0) as unknown as V3,
+      };
     },
   };
 }
+
+/** A coarse facet's corners, from its middle, at most (px: cells of 128) */
+const FACET_REACH = 96;
 
 // ---- hub-horizon.ts ----
 

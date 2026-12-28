@@ -139,6 +139,7 @@ export const EN_ONLINE: Record<keyof typeof FR_ONLINE, string> = {
   "online.game.zone": "Zone",
   "online.game.flag": "Flag",
   "online.game.paint": "Paint",
+  "online.game.destruction": "Destruction",
   "online.call.launchesArena": "{host} starts an arena game",
   "online.call.launchesRace": "{host} starts a race",
   "online.call.notedArena":

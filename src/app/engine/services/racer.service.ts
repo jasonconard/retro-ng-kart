@@ -1228,13 +1228,19 @@ export class RacerService {
     this.cancelDrift(racer);
   }
 
-  public setBonus(racer: Racer, amount: number, duration: number) {
+  /** `quiet` : sans secousse dans la manette (une pièce) */
+  public setBonus(
+    racer: Racer,
+    amount: number,
+    duration: number,
+    quiet = false
+  ) {
     if (racer.bonusTimeout >= 0) {
       clearTimeout(racer.bonusTimeout);
     }
 
     racer.bonus = amount;
-    if (amount > 1 && !racer.ai) {
+    if (amount > 1 && !racer.ai && !quiet) {
       this.controlsService.gamepad.rumble("turbo");
     }
     racer.bonusTimeout = setTimeout(() => {

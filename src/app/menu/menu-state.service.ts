@@ -411,7 +411,7 @@ export class MenuStateService {
       mode: GameMode.arena,
       laps: null,
       items: game.items,
-      difficulty: Difficulty.cc100,
+      difficulty: game.difficulty ?? Difficulty.cc100,
       opponents: ARENA_RIVALS[settings["rivals"]] ?? 7,
       countdown: true,
       aiSkill: 0.92,

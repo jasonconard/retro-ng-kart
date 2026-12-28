@@ -1,5 +1,6 @@
 import { DataTexture, HalfFloatType, RGBAFormat, Vector4 } from "three";
 import type { Texture } from "three";
+import { wordBuffer } from "./hub-buffers";
 
 /*
  * Le masque des ombres au sol (chantier « ombres v2 », 2026-12-22 ; étude :
@@ -41,10 +42,16 @@ const NO_SHADOW_MAP = new DataTexture(
   HalfFloatType
 );
 NO_SHADOW_MAP.needsUpdate = true;
+const NO_SHADOW_WORDS = wordBuffer(new Uint32Array(2), "hub-shadow-map");
 
 export const HUB_SHADOW_MAP = {
   /** L'image (la cible de rendu de hub-shadows.ts) */
   uShadowMap: { value: NO_SHADOW_MAP as Texture },
+  /**
+   * La même en tampon (WebGPU : hub-buffers.ts) : deux mots par texel, ses quatre
+   * demi-flottants ; recopiée par hub-shadows.ts après chaque dessin
+   */
+  uShadowWords: { value: NO_SHADOW_WORDS },
   /** x, y : le coin bas-gauche du carré (monde) ; z : 1 / son côté ; w : la hauteur de référence */
   uShadowMapBox: { value: new Vector4(0, 0, 1e-6, 0) },
   /** x, y : le kart (monde) ; z, w : le fondu des ombres de z à w px de lui */
@@ -60,6 +67,11 @@ export const HUB_SHADOW_MAP = {
 /** Le masque d'avant remis (l'île quittée) */
 export function resetHubShadowMap() {
   HUB_SHADOW_MAP.uShadowMap.value = NO_SHADOW_MAP;
+  const words = HUB_SHADOW_MAP.uShadowWords;
+  if (words.value !== NO_SHADOW_WORDS) {
+    words.value.dispose();
+    words.value = NO_SHADOW_WORDS;
+  }
   HUB_SHADOW_MAP.uShadowMapLight.value.z = 0;
 }
 

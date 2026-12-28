@@ -86,9 +86,10 @@ const LIGHT_UNIFORMS = [
   "uCraterLight",
   "uGlowGrid",
   "uGlowAtlas",
-  "uGlowMap",
-  "uGlowIndex",
 ];
+/** Les lueurs : deux images en WebGL 2, un tampon en WebGPU (hub-buffers.ts) */
+const glowOf = (backend: string) =>
+  backend === "wgsl" ? ["uGlowWords"] : ["uGlowMap", "uGlowIndex"];
 
 describe("litByHub in TSL (step 3)", () => {
   // (two glow textures, as on the island once loaded: two bindings)
@@ -125,7 +126,11 @@ describe("litByHub in TSL (step 3)", () => {
   for (const backend of BACKENDS) {
     it(`compiles to ${backend}: the light, the biome flat, the windows`, () => {
       const out = compileMaterial(nodeLit(), islandBox(), backend);
-      for (const name of [...LIGHT_FUNCTIONS, ...LIGHT_UNIFORMS]) {
+      for (const name of [
+        ...LIGHT_FUNCTIONS,
+        ...LIGHT_UNIFORMS,
+        ...glowOf(backend),
+      ]) {
         expect(out.fragment, name).toContain(name);
       }
       // (the uniform arrays: the cover, the wetness, the local lights)
@@ -150,7 +155,13 @@ describe("litByHub in TSL (step 3)", () => {
       // (the glow's two, the ground shadows' mask: hub-shadow-map.ts — read in the
       // vertex at the foot, and in the fragment for a tall prop, the shadow of one
       // taller than it: two bindings of the one mask)
-      expect(out.budget.textures).toBe(4);
+      // En WebGPU, aucune image : un étage qui en lit une met 0,3 s de plus à se
+      // compiler sur iPad
+      expect(out.budget.textures).toBe(backend === "wgsl" ? 0 : 4);
+      if (backend === "wgsl") {
+        expect(out.vertex + out.fragment).not.toContain("texture_2d");
+        expect(out.vertex).toContain("uShadowWords");
+      }
     });
 
     it(`compiles to ${backend} on an instanced mesh (the windows' foot)`, () => {
@@ -197,10 +208,18 @@ describe("litByHub in TSL (step 3)", () => {
           { albedo: () => ({ detail: positionGeometry.z }) }
         )
       );
-      const out = compileMaterial(material, islandBox(), backend);
+      const geometry = islandBox();
+      geometry.setAttribute(
+        "hubCentre",
+        new Float32BufferAttribute(
+          new Float32Array(geometry.getAttribute("position").count * 2),
+          2
+        )
+      );
+      const out = compileMaterial(material, geometry, backend);
       expect(out.fragment).toContain("uPadTime");
-      expect(out.fragment).toContain("uHole");
-      expect(out.fragment).toContain("discard");
+      expect(out.vertex).toContain("uHole");
+      expect(out.fragment).not.toContain("discard");
       expect(out.fragment).toContain("hubLit");
     });
   }
@@ -209,7 +228,7 @@ describe("litByHub in TSL (step 3)", () => {
     for (const backend of BACKENDS) {
       for (let k = 0; k < 3; k++) {
         const out = compileMaterial(nodeLit(), islandBox(), backend);
-        for (const name of LIGHT_UNIFORMS) {
+        for (const name of [...LIGHT_UNIFORMS, ...glowOf(backend)]) {
           const uses = out.fragment.split(name).length - 1;
           // (declared, then used: at least twice)
           expect(uses, `${backend} #${k} ${name}`).toBeGreaterThan(1);

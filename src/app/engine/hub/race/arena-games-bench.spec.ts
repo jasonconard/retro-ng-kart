@@ -11,7 +11,7 @@ import { createAi, gridRacer } from "../../race/starting-grid";
 import { AudioService } from "../../services/audio.service";
 import { RacerService } from "../../services/racer.service";
 import { PowerHost, Powers } from "../../world/powers";
-import { BombHud } from "../../arena/arena-hud";
+import { BombHud, DestructionHud } from "../../arena/arena-hud";
 import { PaintMode } from "../../arena/paint";
 import { SurvivalMode } from "../../arena/survival";
 import { VIRUS_BOX_RESPAWN } from "../../arena/virus";
@@ -66,13 +66,15 @@ const SEEDS = (env["ARENA_GAMES_SEEDS"] ?? "7")
 const BASE = "src/assets/hub/island1/";
 const ARENAS = ["crater-arena", "ice-arena", "dojo-arena", "rooftop-arena"];
 const GAMES = (
-  env["ARENA_GAMES_ONLY"] ?? "survival,bomb,virus,zone,flag,paint"
+  env["ARENA_GAMES_ONLY"] ?? "survival,bomb,virus,zone,flag,paint,destruction"
 ).split(",") as ArenaGame[];
 const WALL = 0.05;
 const STEP = 1000 / 60;
 const DURATION = 180_000;
 /** The Peinture's default time limit (the menu's) */
 const PAINT_DURATION = 120_000;
+/** Destruction : trois manches jusqu'au bout, la zone fermée (ms) */
+const DESTRUCTION_MOST = 3 * 200_000;
 /** The bomb has no time limit: benched this long at most */
 const BOMB_MOST = 120_000;
 const AROUND = 300;
@@ -89,7 +91,7 @@ function rulesOf(game: ArenaGame): Rules {
     mode: GameMode.arena,
     laps: null,
     items,
-    difficulty: Difficulty.cc100,
+    difficulty: game === "destruction" ? Difficulty.cc200 : Difficulty.cc100,
     opponents: 7,
     countdown: true,
     aiSkill: 0.92,
@@ -97,7 +99,11 @@ function rulesOf(game: ArenaGame): Rules {
       game,
       hearts: 3,
       duration:
-        game === "bomb" ? 0 : game === "paint" ? PAINT_DURATION : DURATION,
+        game === "bomb" || game === "destruction"
+          ? 0
+          : game === "paint"
+            ? PAINT_DURATION
+            : DURATION,
       crazy: false,
     },
   };
@@ -166,6 +172,9 @@ interface GameFigures {
   shots?: number;
   shotsHit?: number;
   shotsNear?: number;
+  /** Destruction : points/manches/tête-à-queue/épaves de chacun, chaque manche (s) */
+  scores?: string[];
+  roundsAt?: number[];
 }
 
 /** Each game's own figure, its name in the report */
@@ -176,6 +185,7 @@ const GAME_FIGURE: Record<string, string> = {
   zone: "zones prises",
   flag: "prises",
   paint: "sol peint (%)",
+  destruction: "épaves",
 };
 
 describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
@@ -432,7 +442,9 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
         ? BOMB_MOST
         : game === "paint"
           ? PAINT_DURATION
-          : DURATION;
+          : game === "destruction"
+            ? DESTRUCTION_MOST
+            : DURATION;
     const ticks = (COUNTDOWN_DURATION + limit + BATTLE_END_DELAY) / STEP + 60;
     let overAt = 0;
     let escaped = 0;
@@ -442,6 +454,10 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
     let slowed = 0;
     let faster = 0;
     let steps = 0;
+    // (Destruction : la durée de chaque manche, s)
+    const roundsAt: number[] = [];
+    let roundFrom = 0;
+    let phase = "";
     for (let t = 0; t < ticks && !run.result; t++) {
       vi.advanceTimersByTime(STEP);
       const now = performance.now();
@@ -451,6 +467,17 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
       }
       if (now < run.startTime || run.over) {
         continue;
+      }
+      if (game === "destruction") {
+        const hud = playing?.hud?.(now) as DestructionHud;
+        if (hud.phase !== phase) {
+          if (hud.phase === "fight") {
+            roundFrom = now;
+          } else if (hud.phase === "end") {
+            roundsAt.push(Math.round((now - roundFrom) / 1000));
+          }
+          phase = hud.phase;
+        }
       }
       if (game === "bomb" && t % 6 === 0) {
         const hud = playing?.hud?.(now) as BombHud | undefined;
@@ -473,7 +500,13 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
         const hits = (hitsOf.get(racer) ?? 0) + (racer.spinUntil > now ? 1 : 0);
         hitsOf.set(racer, hits);
         const seen = last.get(racer);
-        if (!seen || run.carrying(racer) || racer.fallStart >= 0) {
+        if (
+          !seen ||
+          run.carrying(racer) ||
+          racer.fallStart >= 0 ||
+          // (une épave, un kart qui attend la manche)
+          playing?.holds?.(racer)
+        ) {
           last.set(racer, { x: racer.x, y: racer.y, at: now, hits });
           continue;
         }
@@ -517,6 +550,13 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
         figure = teams[0] + teams[1];
         break;
       }
+      case "destruction": {
+        figure = standings.reduce(
+          (sum, standing) => sum + (standing.facts?.wrecks ?? 0),
+          0
+        );
+        break;
+      }
       case "paint": {
         figure = Math.round((playing as PaintMode).coverage() * 100);
         break;
@@ -551,6 +591,15 @@ describe.each(ARENAS)("Jeux d'arène sur l'île, %s", (ARENA) => {
       escaped,
       carried,
       stuck: [...stuck],
+      ...(game === "destruction"
+        ? {
+            scores: standings.map(
+              ({ facts }) =>
+                `${facts?.points}/${facts?.rounds}m/${facts?.spins}t/${facts?.wrecks}e`
+            ),
+            roundsAt,
+          }
+        : {}),
       ...(game === "paint"
         ? {
             coverage: figure,

@@ -194,6 +194,9 @@ export class HubBattle extends HubRace {
     }
   }
 
+  private readonly bumped = (a: Racer, b: Racer, impulse: number) =>
+    this.host.bumped?.(a, b, impulse);
+
   /** The battle is over (its end shown, the results to come or come) */
   get over(): boolean {
     return this.overAt > 0;
@@ -262,7 +265,11 @@ export class HubBattle extends HubRace {
       }
       if (this.outside(racer.x, racer.y)) {
         this.startCarry(racer, now, "dome");
-      } else if (racer.ai && this.isWedged(racer)) {
+      } else if (
+        racer.ai &&
+        !this.game?.holds?.(racer) &&
+        this.isWedged(racer)
+      ) {
         this.startCarry(racer, now, "offroad");
       }
     }
@@ -283,7 +290,7 @@ export class HubBattle extends HubRace {
         }
       },
       levelsApart,
-      undefined,
+      this.game?.bumps ? this.bumped : undefined,
       ISLAND_KART_SIZE
     );
     this.items?.update(now);
@@ -384,6 +391,39 @@ export class HubBattle extends HubRace {
     ) {
       this.startCarry(racer, now, "offroad");
     }
+  }
+
+  /** Destruction : un kart remis à sa place de départ, arrêté (la manche suivante) */
+  replace(
+    racer: Racer,
+    place: { x: number; y: number; h: number; rotation: number }
+  ) {
+    this.carries.delete(racer);
+    this.host.cancelDrift(racer);
+    racer.fallStart = -1;
+    racer.respawned = false;
+    racer.airborne = false;
+    racer.vz = 0;
+    racer.knockX = racer.knockY = 0;
+    racer.speed = racer.accelerationLevel = 0;
+    racer.x = racer.lastDryX = place.x;
+    racer.y = racer.lastDryY = place.y;
+    racer.rotation = racer.heading = place.rotation;
+    racer.angle = (place.rotation * Math.PI) / 180;
+    if (racer.ai) {
+      racer.ai.recoverTicks = racer.ai.stuckTicks = 0;
+    }
+    this.gameTargets.delete(racer);
+    this.paths.delete(racer);
+    // (à son niveau : le Toit Néon, pas la ville dessous)
+    racer.h = place.h;
+    this.replaced(racer);
+    racer.h = racer.prevH = place.h;
+    HubRace.savePrevious(racer);
+  }
+
+  protected override apply(racer: Racer, actions: Actions) {
+    super.apply(racer, this.game?.steer?.(racer, actions, this.now) ?? actions);
   }
 
   /** The knocked out leave the game; the end (the player out, one left, the time up) */

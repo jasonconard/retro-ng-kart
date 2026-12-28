@@ -9,6 +9,7 @@ import {
   type TextureRead,
   followTexture,
   followUniform,
+  followWords,
   packedArray,
   sharedArray,
   sharedUniform,
@@ -57,6 +58,8 @@ export interface HubGlowNodes {
   uGlowMap: (uv: Node) => TextureNode;
   /** Its tiles' index sampled at uv */
   uGlowIndex: (uv: Node) => TextureNode;
+  /** Les deux en un tampon (WebGPU) */
+  uGlowWords: ReturnType<typeof followWords>;
   uGlowGrid: Node;
   uGlowAtlas: Node;
 }
@@ -90,6 +93,8 @@ export interface HubMistNodes {
 export interface HubShadowNodes {
   /** L'image lue en uv (niveau 0 : au sommet comme au pixel) */
   uShadowMap: (uv: Node, read?: TextureRead) => TextureNode;
+  /** La même en tampon (WebGPU) */
+  uShadowWords: ReturnType<typeof followWords>;
   uShadowMapBox: Node;
   uShadowMapFade: Node;
   uShadowMapLight: Node;
@@ -138,6 +143,7 @@ export function buildHubUniforms(): HubUniformNodes {
     glow: {
       uGlowMap: followTexture("uGlowMap", HUB_GLOW.uGlowMap),
       uGlowIndex: followTexture("uGlowIndex", HUB_GLOW.uGlowIndex),
+      uGlowWords: followWords("uGlowWords", HUB_GLOW.uGlowWords),
       uGlowGrid: sharedUniform("uGlowGrid", HUB_GLOW.uGlowGrid),
       uGlowAtlas: sharedUniform("uGlowAtlas", HUB_GLOW.uGlowAtlas),
     },
@@ -166,6 +172,7 @@ export function buildHubUniforms(): HubUniformNodes {
     },
     shadow: {
       uShadowMap: followTexture("uShadowMap", HUB_SHADOW_MAP.uShadowMap),
+      uShadowWords: followWords("uShadowWords", HUB_SHADOW_MAP.uShadowWords),
       uShadowMapBox: sharedUniform(
         "uShadowMapBox",
         HUB_SHADOW_MAP.uShadowMapBox

@@ -136,6 +136,7 @@ import {
   HUB_LIGHT,
   disposeHubGlow,
   setHubGlow,
+  setHubPlotGlow,
   setHubGround,
   setHubLight,
 } from "./hub-light";
@@ -150,6 +151,7 @@ import {
 import { HubMarkers, PAD_TRIGGER } from "./hub-markers";
 import {
   AdaptiveResolution,
+  FoundResolution,
   HUB_PROFILES,
   HubProfile,
   hubProfile,
@@ -212,6 +214,8 @@ import {
   plotShore,
 } from "./archipel/plot";
 import { PlotsFar, farPlot } from "./archipel/plot-far";
+import { plotGlows } from "./archipel/plot-light";
+import { PLOT_SIZE } from "./archipel/plot-shape";
 import { PlotWork } from "./archipel/plot-work";
 import { MAX_PIECES } from "./archipel/track";
 import { treantStride } from "./hub-wildlife";
@@ -307,6 +311,7 @@ import {
   CompileOptions,
   WARM_LAYER,
   compileEverywhere,
+  hurryFrames,
   keepCompiled,
 } from "./hub-compile";
 import {
@@ -814,6 +819,16 @@ import {
   lookStats,
 } from "../../menu/menu-state.service";
 import { CIRCUITS } from "../../menu/catalog";
+import { crateFor } from "../world/item-crates";
+import {
+  SERIES_BONUS,
+  SERIES_BOOST,
+  TRAIL_HOPS,
+  TrailHops,
+  trailStrips,
+} from "./trail-hops";
+import { RACE_TREATS, treatPads, treatStrips } from "./race/race-treats";
+import { COIN_BOOST, RaceCoins, TreatHops } from "./race/race-treats-view";
 import { PowerHost, Powers, PowersOptions } from "../world/powers";
 import { Volcano } from "../world/volcano";
 import { SurfacePlacer } from "../world/antigravity-place";
@@ -1054,6 +1069,9 @@ const WAVE_CAMERA_SMOOTHING = 380;
 const BOSS_LEAVE = 60;
 /** A boss's arena made for the debug where the kart is (px: its radius) */
 const DEBUG_ARENA_RADIUS = 200;
+/** Destruction : la caméra derrière un survivant (px) */
+const SPECTATE_BACK = 38;
+const SPECTATE_UP = 20;
 /**
  * The belvedere's shot (the prelude done, HubService.playPanorama): its time (ms); the
  * camera over the ledge (px behind its middle, over its floor), the points it looks
@@ -1170,6 +1188,31 @@ function readPipelineCounts(): Record<string, number> {
     return raw ? (JSON.parse(raw) as Record<string, number>) : {};
   } catch {
     return {};
+  }
+}
+
+/** The resolution found on this device, by profile and display settings */
+const RESOLUTIONS_KEY = "retro-ng-kart.resolution.v2";
+
+function readResolutions(): Record<string, FoundResolution> {
+  try {
+    const raw = globalThis.localStorage?.getItem(RESOLUTIONS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, FoundResolution>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeResolution(key: string, { ratio, ceiling }: AdaptiveResolution) {
+  // (an infinite ceiling: none written)
+  const found = Number.isFinite(ceiling) ? { ratio, ceiling } : { ratio };
+  try {
+    globalThis.localStorage?.setItem(
+      RESOLUTIONS_KEY,
+      JSON.stringify({ ...readResolutions(), [key]: found })
+    );
+  } catch {
+    // (no room: found again at the next game)
   }
 }
 
@@ -1469,6 +1512,16 @@ export class HubService implements HubDebugHost {
   private shipPads: HubBoostPads | null = null;
   /** Celles de la Station orbitale (dessinées avec elle) */
   private stationPads: HubBoostPads | null = null;
+  /** Les planches et les mini-tremplins des courses (race/race-treats.ts) */
+  private treatPads: HubBoostPads | null = null;
+  private treatHops: TreatHops | null = null;
+  /** Les pièces de la course en cours, s'il y en a */
+  private coins: RaceCoins | null = null;
+  /** Les bosses de la route et leurs pièces, en balade (trail-hops.ts) */
+  private trail: TrailHops | null = null;
+  /** Une série prise en l'air : son turbo à la réception */
+  private trailTurbo = false;
+  onTrailCoin: ((coins: number) => void) | null = null;
   /** Celles de la piste construite (archipel/) */
   private builtPads: HubBoostPads | null = null;
   /** A jump's glowing rings (Lava Works' over its ravine): a boost through each */
@@ -1814,7 +1867,11 @@ export class HubService implements HubDebugHost {
         island.info.decalPages,
         this.profile.decalScale
       );
-      setHubGlow(ISLAND, island.info.glow);
+      setHubGlow(
+        ISLAND,
+        island.info.glow,
+        PLOTS.map(({ x, y }) => ({ x, y, half: PLOT_SIZE / 2 }))
+      );
       // (Wukong's grove lit by its paper lanterns at night: the karts and the boss
       // in their warm light there, hub-kart3d.ts)
       setLanternGlows(
@@ -1916,6 +1973,8 @@ export class HubService implements HubDebugHost {
               ...fairStrips(),
               leapStrip(),
               ...hopStrips(),
+              ...treatStrips(),
+              ...trailStrips(),
               ...forgeStrips(),
               ...shopStrips(),
               ...railStrips(),
@@ -2168,6 +2227,14 @@ export class HubService implements HubDebugHost {
         island.info.station?.boosts ?? [],
         true
       );
+      if (island.info.id === "island1") {
+        this.treatPads = new HubBoostPads(this.scene, treatPads());
+        this.treatHops = new TreatHops(this.scene, [
+          ...treatStrips(),
+          ...trailStrips(),
+        ]);
+        this.trail = new TrailHops(this.scene);
+      }
       const rings = (island.info.decks ?? []).flatMap(
         (deck) => deck.rings ?? []
       );
@@ -2426,6 +2493,9 @@ export class HubService implements HubDebugHost {
     }
     if (paused && !this.paused) {
       this.race?.pauseKeys(performance.now());
+      if (!this.online) {
+        this.raiseResolution();
+      }
     }
     // (a race together goes on for the others: the kart rolls on without its keys,
     // nothing waits)
@@ -2441,6 +2511,7 @@ export class HubService implements HubDebugHost {
         this.race.shift(this.pausedAt, waited);
         this.dome?.shift(waited);
         this.powers?.shift(waited);
+        this.coins?.shift(waited);
         this.volcano?.shift(waited);
       } else {
         if (player.spinUntil > this.pausedAt) {
@@ -2643,6 +2714,7 @@ export class HubService implements HubDebugHost {
     }
     const plot = PLOTS[k];
     this.plotWorks[k] = new PlotWork(plot.coast);
+    setHubPlotGlow(k, []);
     const { island } = this;
     if (island?.info.id !== "island1") {
       return;
@@ -2770,6 +2842,12 @@ export class HubService implements HubDebugHost {
     } else if (work.rest) {
       work.rest = false;
       archipel.layTrack(k);
+      // (ses lampes éclairent autour d'elles)
+      const ground = { land: landFor(work.plan), pieces: work.plan.pieces };
+      setHubPlotGlow(
+        k,
+        plotGlows(plotBase(plot), standing(work.decor, ground))
+      );
       if (work.moved) {
         work.moved = false;
         this.grass?.invalidate();
@@ -3199,6 +3277,12 @@ export class HubService implements HubDebugHost {
     this.shipPads = null;
     this.stationPads?.dispose();
     this.stationPads = null;
+    this.treatPads?.dispose();
+    this.treatPads = null;
+    this.treatHops?.dispose();
+    this.treatHops = null;
+    this.trail?.dispose();
+    this.trail = null;
     this.platforms?.dispose();
     this.platforms = null;
     this.mothership?.dispose();
@@ -3488,8 +3572,45 @@ export class HubService implements HubDebugHost {
       // (aimed at 60 frames a second at most: beyond, the frames are a bonus)
       cap > 0 ? Math.min(cap, 60) : 60,
       // (a compromise: lowered only under these)
-      adaptiveResolution === "on" ? 0 : Number(adaptiveResolution)
+      adaptiveResolution === "on" ? 0 : Number(adaptiveResolution),
+      // (where the last game left it: not a minute of late frames at each launch)
+      readResolutions()[this.resolutionKey(profile)] ?? null
     );
+  }
+
+  private applyRatio(ratio: number, before: string) {
+    this.compileWatch.note(`résolution ×${ratio.toFixed(2)}`);
+    this.compileWatch.qualityChanged(before, this.qualityNow());
+    this.resize();
+    writeResolution(this.resolutionKey(this.profile), this.resolution);
+  }
+
+  /**
+   * The step up earned by the resolution, taken under the pause: on an iPad each
+   * change flashes and hitches, never while driving
+   */
+  private raiseResolution() {
+    if (this.settings.value.retroPixels || this.sweep || this.race) {
+      return;
+    }
+    const before = this.qualityNow();
+    const ratio = this.resolution.rise();
+    if (ratio !== null) {
+      this.applyRatio(ratio, before);
+    }
+  }
+
+  /** The device's found resolution depends on these */
+  private resolutionKey(profile: HubProfile): string {
+    const { antialias, maxFps, adaptiveResolution, viewDistance } =
+      this.settings.value;
+    return [
+      profile.id,
+      antialias ? "aa" : "-",
+      maxFps,
+      adaptiveResolution,
+      viewDistance,
+    ].join(".");
   }
 
   /**
@@ -3924,9 +4045,7 @@ export class HubService implements HubDebugHost {
       const before = this.qualityNow();
       const ratio = this.resolution.frame(raw);
       if (ratio !== null) {
-        this.compileWatch.note(`résolution ×${ratio.toFixed(2)}`);
-        this.compileWatch.qualityChanged(before, this.qualityNow());
-        this.resize();
+        this.applyRatio(ratio, before);
       }
     }
     if (delta > 0) {
@@ -7444,6 +7563,9 @@ export class HubService implements HubDebugHost {
       }
       racer.trick = false;
     }
+    if (event === "landing" && racer === this.player) {
+      this.landSeries(racer);
+    }
     this.figureTick(racer, event === "landing", now);
     this.isletBounce(racer);
     this.capBounce(racer, fell);
@@ -7451,10 +7573,85 @@ export class HubService implements HubDebugHost {
     if (
       this.shipPads?.tick(racer) ||
       this.stationPads?.tick(racer) ||
+      this.treatPads?.tick(racer) ||
       this.builtPads?.tick(racer)
     ) {
       this.padBoost(racer);
     }
+    this.pickCoins(racer, now);
+    this.pickTrail(racer, now);
+  }
+
+  /** Les pièces des bosses : en balade, ni course ni défi */
+  private trailOpen(): boolean {
+    return this.race === null && this.challengeMarks === null;
+  }
+
+  private pickTrail(racer: Racer, now: number) {
+    const { trail } = this;
+    if (!trail || racer !== this.player || !this.trailOpen()) {
+      return;
+    }
+    const event = trail.tick(racer, now);
+    if (!event) {
+      return;
+    }
+    this.playGame("course-piece", 0.8, 1 + trail.streak * 0.07);
+    this.onTrailCoin?.(event === "series" ? 1 + SERIES_BONUS : 1);
+    if (event === "series") {
+      this.trailTurbo = true;
+      if (!racer.airborne) {
+        this.landSeries(racer);
+      }
+    }
+  }
+
+  /** Retombé après une série complète : son turbo */
+  private landSeries(racer: Racer) {
+    if (!this.trailTurbo) {
+      return;
+    }
+    this.trailTurbo = false;
+    if (racer.bonus < SERIES_BOOST.boost) {
+      this.racerService.setBonus(racer, SERIES_BOOST.boost, SERIES_BOOST.time);
+    }
+    this.speedFx.trigger("drift1");
+    this.playGame("kart-mini-turbo", 0.8);
+  }
+
+  private readonly installBosse = addHubDebug("bosse", async (n = 1) => {
+    const hop = TRAIL_HOPS[Number(n) - 1];
+    if (!hop) {
+      return `bosses de la route : de 1 à ${TRAIL_HOPS.length}`;
+    }
+    const a = (hop[2] * Math.PI) / 180;
+    await this.teleport(hop[0] - Math.cos(a) * 260, hop[1] - Math.sin(a) * 260);
+    if (this.player) {
+      this.player.rotation = (90 - hop[2] + 360) % 360;
+    }
+    return `bosse ${n} : tout droit, sur le côté marqué de chevrons`;
+  });
+
+  /** Une pièce de la course : de l'argent, et un mini boost qui ne se cumule jamais */
+  private pickCoins(racer: Racer, now: number) {
+    const { coins, race } = this;
+    if (!coins || !race || racer !== this.player || this.raceResult()) {
+      return;
+    }
+    if (racer.fallStart >= 0 || !coins.tick(racer, now)) {
+      return;
+    }
+    race.coins = coins.taken;
+    // (un turbo plus fort court déjà : gardé)
+    if (racer.bonus <= COIN_BOOST.boost) {
+      this.racerService.setBonus(
+        racer,
+        COIN_BOOST.boost,
+        COIN_BOOST.time,
+        true
+      );
+    }
+    this.playGame("course-piece", 0.8, 1 + Math.min(5, coins.streak) * 0.07);
   }
 
   /** On one of the atoll's mushrooms: thrown up, never left at a stand on it */
@@ -7859,6 +8056,9 @@ export class HubService implements HubDebugHost {
     this.boostPads?.render(now, beltLight);
     this.shipPads?.render(now);
     this.stationPads?.render(now);
+    this.treatPads?.render(now, beltLight);
+    this.treatHops?.render(beltLight);
+    this.trail?.render(player, now, this.trailOpen());
     this.builtPads?.render(now, beltLight);
     this.lanes?.render(
       this.lanesClock(now),
@@ -8924,6 +9124,10 @@ export class HubService implements HubDebugHost {
       (1 - Math.exp(-delta / CAMERA_SLOPE_SMOOTHING));
     // (the belvedere's flyover: its own shot, nothing else)
     if (this.panoramaCamera(now)) {
+      return;
+    }
+    // (Destruction : le joueur hors course, la caméra derrière un survivant)
+    if (this.spectate(alpha, delta, now)) {
       return;
     }
     // (l'archipel : la construction, vue du ciel)
@@ -10596,6 +10800,7 @@ export class HubService implements HubDebugHost {
       "zone",
       "flag",
       "paint",
+      "destruction",
     ];
     const chosen = (known.includes(game) ? game : "battle") as ArenaGame;
     // (the arena menu's defaults: 3 hearts, 3 minutes (the Peinture: 2), 7 rivals,
@@ -10605,7 +10810,8 @@ export class HubService implements HubDebugHost {
       mode: GameMode.arena,
       laps: null,
       items,
-      difficulty: Difficulty.cc100,
+      difficulty:
+        chosen === "destruction" ? Difficulty.cc200 : Difficulty.cc100,
       opponents: 7,
       countdown: true,
       aiSkill: 0.92,
@@ -10613,7 +10819,11 @@ export class HubService implements HubDebugHost {
         game: chosen,
         hearts: 3,
         duration:
-          chosen === "bomb" ? 0 : chosen === "paint" ? 120_000 : 180_000,
+          chosen === "bomb" || chosen === "destruction"
+            ? 0
+            : chosen === "paint"
+              ? 120_000
+              : 180_000,
         crazy: false,
       },
     });
@@ -10858,6 +11068,58 @@ export class HubService implements HubDebugHost {
         },
       };
     });
+  }
+
+  /** Destruction : le kart suivi, la caméra qui passe de l'un à l'autre (NaN : posée) */
+  private readonly spectated = { yaw: Number.NaN, x: 0, y: 0, z: 0 };
+
+  /** Le joueur hors course termine la manche (le bouton) */
+  endArenaRound() {
+    const race = this.race;
+    if (race instanceof HubBattle && !this.paused) {
+      race.game?.skip?.(this.raceClock(performance.now()));
+    }
+  }
+
+  /** La caméra derrière le kart que le jeu d'arène suit (faux : celle du joueur) */
+  private spectate(alpha: number, delta: number, frame: number): boolean {
+    const race = this.race;
+    const seen =
+      race instanceof HubBattle && !this.raceResult()
+        ? race.game?.watched?.(this.raceClock(frame))
+        : null;
+    const eye = this.spectated;
+    if (!seen || !this.camera) {
+      eye.yaw = Number.NaN;
+      return false;
+    }
+    const x = seen.prevX + (seen.x - seen.prevX) * alpha;
+    const y = seen.prevY + (seen.y - seen.prevY) * alpha;
+    const z = seen.prevH + (seen.h - seen.prevH) * alpha;
+    if (Number.isNaN(eye.yaw)) {
+      Object.assign(eye, { yaw: seen.rotation, x, y, z });
+    }
+    // (d'un kart à l'autre, et dans ses tête-à-queue : elle glisse)
+    const ease = 1 - Math.exp(-delta / 260);
+    const near = 1 - Math.exp(-delta / 90);
+    eye.yaw += normalizeAngle(seen.rotation - eye.yaw) * ease;
+    eye.x += (x - eye.x) * near;
+    eye.y += (y - eye.y) * near;
+    eye.z += (z - eye.z) * near;
+    const a = degToRad(eye.yaw);
+    this.camera.position.set(
+      eye.x - Math.sin(a) * SPECTATE_BACK,
+      -(eye.y - Math.cos(a) * SPECTATE_BACK),
+      eye.z + SPECTATE_UP
+    );
+    this.lookTarget.set(eye.x, -eye.y, eye.z + 6);
+    this.camera.lookAt(this.lookTarget);
+    this.kart3d.hidden = false;
+    this.blurAmount = 0;
+    this.speedLines?.draw(0, this.speedFx.tint, 0);
+    this.cameraYaw = eye.yaw;
+    this.cameraPull = 0;
+    return true;
   }
 
   /** The belvedere's shot this frame on the camera; false: none (or just over) */
@@ -11429,9 +11691,11 @@ export class HubService implements HubDebugHost {
     show();
     const timer = setInterval(show, 100);
     const begun = performance.now();
+    const frames = hurryFrames();
     try {
       await compiling;
     } finally {
+      frames();
       clearInterval(timer);
     }
     counts[key] = watch.started - from.started;
@@ -12241,6 +12505,12 @@ export class HubService implements HubDebugHost {
               );
             }
           },
+          // (sa fin entendue comme un K.O., même loin ; le kart reste là, en épave)
+          wrecked: (racer) =>
+            this.playGame(
+              "course-ko",
+              Math.max(0.3, itemVolume(racer.x - player.x, racer.y - player.y))
+            ),
           boost: (racer, amount, duration) =>
             this.racerService.setBonus(racer, amount, duration),
           spin: (racer, at) =>
@@ -12300,6 +12570,11 @@ export class HubService implements HubDebugHost {
         }
         race.waitStart();
       }
+      const treats = arena || boss ? null : RACE_TREATS[course.id];
+      if (treats) {
+        this.coins = new RaceCoins(scene, treats.coins);
+        race.coins = 0;
+      }
       const spots = arena ? arena.itemSpots : course.boxes;
       if (rules.items && spots.length > 0) {
         // The circuit's item boxes where its race has them, on the island's relief
@@ -12307,6 +12582,7 @@ export class HubService implements HubDebugHost {
         const walls = this.features?.antiGravity() ?? null;
         const options: PowersOptions = {
           spots,
+          crate: crateFor(arena?.id ?? course?.id),
           surface: walls ? new SurfacePlacer(walls.rig.track) : null,
           // (la Cité engloutie : les objets flottent dans l'eau, rien sur une route)
           relief: !(race instanceof CityRace),
@@ -12919,6 +13195,8 @@ export class HubService implements HubDebugHost {
     // (the boxes, the objects and what they left on the road: gone with the race)
     this.powers?.dispose();
     this.powers = null;
+    this.coins?.dispose();
+    this.coins = null;
     this.volcano?.dispose();
     this.volcano = null;
     this.hearts?.dispose();
@@ -14083,6 +14361,7 @@ export class HubService implements HubDebugHost {
     this.dome?.render(now);
     this.magnets?.render(now);
     this.powers?.render(now);
+    this.coins?.render(now);
     this.volcano?.render(now);
     this.serpentView?.render(now);
     this.guardianView?.render(now);

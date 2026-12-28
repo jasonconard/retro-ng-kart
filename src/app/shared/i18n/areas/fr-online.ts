@@ -138,6 +138,7 @@ export const FR_ONLINE = {
   "online.game.zone": "Zone",
   "online.game.flag": "Drapeau",
   "online.game.paint": "Peinture",
+  "online.game.destruction": "Destruction",
   "online.call.launchesArena": "{host} lance une partie d'arène",
   "online.call.launchesRace": "{host} lance une course",
   "online.call.notedArena":

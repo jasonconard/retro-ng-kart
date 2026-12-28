@@ -28,6 +28,8 @@ export interface IslandArenaDeps {
   sound(kind: "good" | "bad" | "boom"): void;
   /** Faster (a speed factor) for a while (ms): the bomb's holder */
   boost(racer: Racer, amount: number, duration: number): void;
+  /** Destruction : un kart en épave s'entend (il reste en piste) */
+  wrecked?(racer: Racer, now: number): void;
   /** A hit: spins out a moment (true: hit, not protected) */
   spin?(racer: Racer, now: number): boolean;
 }
@@ -54,6 +56,8 @@ export function islandArenaHost(
     bases: arena.bases,
     knockOut: (racer, now) => battle.knockOut(racer, now),
     spin: (racer, now) => deps.spin?.(racer, now) ?? false,
+    wrecked: (racer, now) => deps.wrecked?.(racer, now),
+    replace: (racer, place) => battle.replace(racer, place),
     sound: (kind) => deps.sound(kind),
     boost: (racer, amount, duration) => deps.boost(racer, amount, duration),
     elapsed: (now) => Math.max(0, now - battle.startTime),

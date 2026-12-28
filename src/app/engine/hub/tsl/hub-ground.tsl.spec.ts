@@ -170,7 +170,12 @@ describe("the island's ground in TSL (step 4)", () => {
         // (the glow's two, the noise, the decals' page(s); the far: the shore; the
         // near ones: the ground shadows' mask, hub-shadow-map.ts)
         expect(budget.textures).toBeLessThanOrEqual(MAX_STAGE_TEXTURES);
-        expect(budget.textures).toBe(3 + info.decalPages.length + 1);
+        // (en WebGPU, les lueurs et le masque des ombres sont des tampons)
+        expect(budget.textures).toBe(
+          (backend === "wgsl" ? Number(mode === "far") : 3) +
+            info.decalPages.length +
+            1
+        );
       });
     }
 

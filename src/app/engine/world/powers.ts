@@ -8,6 +8,7 @@ import {
   CylinderGeometry,
   DoubleSide,
   Group,
+  LinearFilter,
   Mesh,
   MeshBasicMaterial,
   NearestFilter,
@@ -31,6 +32,7 @@ import {
   topClass,
 } from "../ai/top-class";
 import { bounceOff } from "./bounce";
+import { CRATE, CRATE_TURN, CrateStyle, crateGeometry } from "./item-crates";
 import { RacingLine } from "../ai/racing-line";
 import { Racer } from "../models/racer";
 import {
@@ -81,16 +83,15 @@ export type PowerSoundKind = "pickup" | "roll" | "use" | "hit" | "flip";
 const BOX_ROWS = [0.12, 0.38, 0.63, 0.86];
 const BOXES_PER_ROW = 4;
 const BOX_SPACING = 9;
-const BOX_SIZE = 6;
+/** A box's halo, the same on every circuit; how much a box bobs, its return (ms) */
+const HALO_SIZE = 13;
+const BOX_BOB = 0.45;
+const BOX_POP = 260;
 const BOX_PICKUP = 6;
 const BOX_RESPAWN = 2500;
-/**
- * A box on an anti-gravity section: a cube (its side) standing on the surface, turned
- * to its normal, spinning round it (ms a turn); a sprite there would face the camera,
- * flat on the wall seen from anywhere else
- */
-const SURFACE_BOX = 5.4;
-const SURFACE_BOX_TURN = 2600;
+/** The boxes' angle now (radians): all turn together */
+const crateTurn = (now: number) =>
+  ((now % CRATE_TURN) / CRATE_TURN) * Math.PI * 2;
 
 /** Hits: spin-out times (ms), the speed kept */
 const SPIN_HIT = 1100;
@@ -479,6 +480,8 @@ export interface PowersOptions {
   boxLift?: (x: number, y: number) => number;
   /** Time before a box taken comes back (ms) */
   respawn?: number;
+  /** The boxes' looks, the circuit's (item-crates.ts) */
+  crate?: CrateStyle;
   /** The circuit's anti-gravity sections: what lies on them drawn on their surface */
   surface?: SurfacePlacer | null;
   /**
@@ -515,9 +518,9 @@ interface Box {
   /** Its ground's height, on a track with levels (NaN: the only ground) */
   h: number;
   takenAt: number;
-  /** A sprite (facing the camera), a cube on an anti-gravity section */
-  sprite: Sprite | Mesh;
-  /** A sprite's height as put down (px) */
+  /** Its crate, the halo its child */
+  crate: Mesh;
+  /** Its height as put down (px); none: on an anti-gravity section */
   foot?: number;
 }
 
@@ -784,8 +787,13 @@ export class Powers {
     ball: BufferGeometry;
   } | null = null;
   private ticks = 0;
-  /** The cubes' shape (the boxes on the sections), made with the first one */
-  private boxGeometry: BoxGeometry | null = null;
+  private readonly crateStyle: CrateStyle;
+  /** What the boxes share, made with the first one (item-crates.ts) */
+  private crates: {
+    geometry: BufferGeometry;
+    body: MeshBasicMaterial;
+    halo: SpriteMaterial;
+  } | null = null;
   /** The slicks' sheen on the sections (made with the first one there) */
   private sheen: { rim: Mesh; glint: Mesh } | null = null;
 
@@ -830,10 +838,10 @@ export class Powers {
     this.foe = options.foe ?? null;
     this.upgrades = options.upgrades ?? null;
     this.line = options.line ?? line;
+    this.crateStyle = options.crate ?? "colis";
     if (options.spots) {
-      const material = this.spriteMaterial(IMG + "item-box.png");
       for (const spot of options.spots) {
-        this.addBox(material, spot.x, spot.y, spot.level);
+        this.addBox(spot.x, spot.y, spot.level);
       }
     } else if (line) {
       this.placeBoxes(line);
@@ -908,60 +916,59 @@ export class Powers {
     return this.boxes.filter((box) => now - box.takenAt >= this.boxRespawn);
   }
 
-  private addBox(
-    shared: SpriteMaterial,
-    x: number,
-    y: number,
-    spotLevel?: number
-  ) {
+  /** The circuit's crate and its halo: one model, two materials for all its boxes */
+  private crateParts() {
+    if (!this.crates) {
+      const body = new MeshBasicMaterial({
+        vertexColors: true,
+        side: DoubleSide,
+      });
+      const glow = this.texture(IMG + "box-halo.png");
+      // (a soft light, not pixel art)
+      glow.magFilter = LinearFilter;
+      const halo = new SpriteMaterial({
+        map: glow,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+      });
+      this.materials.push(body, halo);
+      this.crates = { geometry: crateGeometry(this.crateStyle), body, halo };
+    }
+    return this.crates;
+  }
+
+  private addBox(x: number, y: number, spotLevel?: number) {
     // (a track with levels: the box on its own level's ground)
     const level =
       this.levels === null || spotLevel === undefined ? Number.NaN : spotLevel;
     const h = Number.isNaN(level) ? Number.NaN : this.ground(x, y, level);
-    // (on an anti-gravity section: a cube standing on it, turned to its normal)
+    const { geometry, body, halo } = this.crateParts();
+    const crate = new Mesh(geometry, body);
+    const glow = new Sprite(halo);
+    glow.scale.set(HALO_SIZE, HALO_SIZE, 1);
+    crate.add(glow);
+    this.scene.add(crate);
+    const box: Box = { x, y, h, takenAt: -Infinity, crate };
+    this.boxes.push(box);
+    // (on an anti-gravity section: standing on it, turned to its normal)
     if (this.surface?.poseAt(x, y, this.surfaceLevel(level))) {
-      this.boxGeometry ??= new BoxGeometry(
-        SURFACE_BOX,
-        SURFACE_BOX,
-        SURFACE_BOX
-      );
-      const material = new MeshBasicMaterial({
-        map: shared.map,
-        transparent: true,
-        alphaTest: 0.05,
-      });
-      this.materials.push(material);
-      const cube = new Mesh(this.boxGeometry, material);
-      this.putCube(cube, x, y, 0);
-      this.scene.add(cube);
-      this.boxes.push({ x, y, h, takenAt: -Infinity, sprite: cube });
+      this.putCrate(crate, x, y, 0);
       return;
     }
-    const sprite = new Sprite(shared);
-    sprite.scale.set(BOX_SIZE, BOX_SIZE, 1);
-    this.put(sprite, x, y, BOX_SIZE / 2 + 1, false, 0, level);
-    this.scene.add(sprite);
-    const foot = sprite.position.z;
-    this.boxes.push({ x, y, h, takenAt: -Infinity, sprite, foot });
+    this.put(crate, x, y, CRATE / 2 + 1, false, 0, level);
+    box.foot = crate.position.z;
   }
 
-  /** A box's cube on its section: its centre over the surface, spun round its normal */
-  private putCube(cube: Mesh, x: number, y: number, now: number) {
-    this.put(
-      cube,
-      x,
-      y,
-      SURFACE_BOX / 2 + 1,
-      true,
-      ((now % SURFACE_BOX_TURN) / SURFACE_BOX_TURN) * Math.PI * 2
-    );
+  /** A box's crate on its section: its centre over the surface, spun round its normal */
+  private putCrate(crate: Mesh, x: number, y: number, now: number) {
+    this.put(crate, x, y, CRATE / 2 + 1, true, crateTurn(now));
   }
 
   // ---- Boxes ----
 
   private placeBoxes(line: RacingLine) {
     const points = line.points;
-    const material = this.spriteMaterial(IMG + "item-box.png");
     for (const share of BOX_ROWS) {
       const index = Math.floor(points.length * share);
       const p = points[index];
@@ -974,7 +981,7 @@ export class Powers {
       const spacing = Math.min(BOX_SPACING, (2 * room) / (BOXES_PER_ROW - 1));
       for (let i = 0; i < BOXES_PER_ROW; i++) {
         const offset = (i - (BOXES_PER_ROW - 1) / 2) * spacing;
-        this.addBox(material, p.x + ax * offset, p.y + ay * offset);
+        this.addBox(p.x + ax * offset, p.y + ay * offset);
       }
     }
   }
@@ -3428,7 +3435,7 @@ export class Powers {
 
   /** Every screen frame: the boxes spin, the shields follow their karts */
   render(now: number) {
-    const spin = Math.cos(now / 260);
+    const turn = crateTurn(now);
     if (this.sheen) {
       const pulse = 0.5 + 0.5 * Math.sin(now / 320);
       (this.sheen.rim.material as MeshBasicMaterial).opacity =
@@ -3437,16 +3444,23 @@ export class Powers {
         0.3 + 0.4 * (1 - pulse);
     }
     for (const box of this.boxes) {
-      const taken = now - box.takenAt < this.boxRespawn;
-      box.sprite.visible = !taken;
-      if (box.sprite instanceof Sprite) {
-        box.sprite.scale.x = BOX_SIZE * (0.75 + 0.25 * Math.abs(spin));
-        if (this.boxLift && box.foot !== undefined) {
-          box.sprite.position.z = box.foot + this.boxLift(box.x, box.y);
-        }
-      } else if (!taken) {
-        this.putCube(box.sprite, box.x, box.y, now);
+      const { crate } = box;
+      const back = now - box.takenAt - this.boxRespawn;
+      crate.visible = back >= 0;
+      if (!crate.visible) {
+        continue;
       }
+      // (back again: it swells up from nothing)
+      crate.scale.setScalar(Math.min(1, 0.05 + back / BOX_POP));
+      if (box.foot === undefined) {
+        this.putCrate(crate, box.x, box.y, now);
+        continue;
+      }
+      crate.rotation.z = turn;
+      crate.position.z =
+        box.foot +
+        (this.boxLift?.(box.x, box.y) ?? 0) +
+        Math.sin(now / 420 + box.x) * BOX_BOB;
     }
     for (const [racer, bubble] of this.shields) {
       // (un kart rapetissé : sa bulle à sa taille, sinon la caméra est dedans)
@@ -3848,10 +3862,10 @@ export class Powers {
     }
     this.things = [];
     for (const box of this.boxes) {
-      this.scene.remove(box.sprite);
+      this.scene.remove(box.crate);
     }
-    this.boxGeometry?.dispose();
-    this.boxGeometry = null;
+    this.crates?.geometry.dispose();
+    this.crates = null;
     for (const racer of this.shields.keys()) {
       this.removeShield(racer);
     }

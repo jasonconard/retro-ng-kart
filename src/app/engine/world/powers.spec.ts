@@ -507,9 +507,7 @@ describe("objects", () => {
       low.update(1000);
       expect(under.power).toBeNull();
       expect(low.availableBoxes(1000)).toHaveLength(1);
-      const box = scene.children.find(
-        (child): child is Sprite => child instanceof Sprite
-      );
+      const box = scene.children.find((child) => child instanceof Mesh);
       expect(box.position.z).toBeGreaterThan(88);
       const over = on(kart(0, 0), 88);
       const high = new Powers(new Scene(), [over], floors, null, {

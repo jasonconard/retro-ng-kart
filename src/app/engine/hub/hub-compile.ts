@@ -159,3 +159,53 @@ export function keepCompiled(renderer: HubRenderer) {
     };
   }
 }
+
+/** Under the loading screen, a real frame waited for this often (ms): its gauge */
+const REAL_FRAME_EVERY = 400;
+
+/**
+ * Three's compileAsync waits for the next frame after every 8 ms of work, 100 ms when
+ * none comes: on an iPad compiling, none does, hundreds of waits, over a minute of a
+ * first loading. Under the loading screen there is nothing to keep smooth: until the
+ * returned function is called, a frame asked for comes at once (in a task of its own),
+ * a real one now and then for the gauge.
+ */
+export function hurryFrames(target: Window = window): () => void {
+  const real = target.requestAnimationFrame;
+  const channel = new MessageChannel();
+  let waiting: FrameRequestCallback[] = [];
+  let last = performance.now();
+  channel.port1.onmessage = () => {
+    const now = performance.now();
+    const due = waiting;
+    waiting = [];
+    for (const callback of due) {
+      callback(now);
+    }
+  };
+  const hurried = (callback: FrameRequestCallback): number => {
+    const now = performance.now();
+    if (now - last >= REAL_FRAME_EVERY) {
+      last = now;
+      return real.call(target, callback);
+    }
+    waiting.push(callback);
+    if (waiting.length === 1) {
+      channel.port2.postMessage(null);
+    }
+    return 0;
+  };
+  target.requestAnimationFrame = hurried;
+  return () => {
+    if (target.requestAnimationFrame === hurried) {
+      target.requestAnimationFrame = real;
+    }
+    // (those still waiting: with the next real frame)
+    const left = waiting;
+    waiting = [];
+    for (const callback of left) {
+      real.call(target, callback);
+    }
+    channel.port1.close();
+  };
+}

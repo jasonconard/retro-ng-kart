@@ -20,6 +20,18 @@
     </button>
   }
 
+  @if (section() === "display") {
+    <button
+      foot-secondary
+      class="defaults-btn bench-btn"
+      type="button"
+      (click)="bench()"
+    >
+      <app-icon name="rocket" />
+      <span>{{ "bench.again" | t }}</span>
+    </button>
+  }
+
   <div class="settings-page">
     <!-- The sections: a starting grid on a computer, tabs on a phone -->
     <nav class="sections" [attr.aria-label]="'set.sections' | t">

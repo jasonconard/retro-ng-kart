@@ -203,6 +203,7 @@
         [touch]="isTouchScreen"
         [readies]="multi.raceReadies()"
         [markers]="hub.arenaView.markers()"
+        (roundEnded)="hub.endArenaRound()"
       />
     }
     <!-- Its objects and its slipstream: the races' own HUD (shared) -->
@@ -901,6 +902,7 @@
     <app-hub-arena-choice
       [arenaId]="arena.id"
       [place]="hub.hud().biome"
+      [together]="multi.active()"
       [proposeTo]="multi.role() === 'guest' ? multi.hostName() : null"
       (launched)="launchArena()"
       (closed)="closeArena()"

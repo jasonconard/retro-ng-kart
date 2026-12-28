@@ -317,6 +317,7 @@ const GAME_NAMES: Record<ArenaGame, string> = {
   zone: "Zone",
   flag: "Drapeau",
   paint: "Peinture",
+  destruction: "Destruction",
 };
 const TEAMS = ["Bleus", "Rouges"];
 
@@ -329,6 +330,7 @@ const STATS: Record<ArenaGame, { icon: string; label: string }> = {
   zone: { icon: "target", label: "Zones prises" },
   flag: { icon: "flag", label: "Drapeaux rendus" },
   paint: { icon: "paint-roller", label: "Peinture posée" },
+  destruction: { icon: "rotate-ccw", label: "Tête-à-queue provoqués" },
 };
 /** A stat's unit after its value (the Peinture's m²) */
 const STAT_UNITS: Partial<Record<ArenaGame, string>> = { paint: " m²" };
@@ -413,6 +415,13 @@ function arenaCells(
         main: captures > 0 ? plural(captures, "prise") : "0",
         side: TEAMS[team],
         team: team === 1 ? "red" : "blue",
+      };
+    }
+    case "destruction": {
+      return {
+        main: plural(facts.points ?? 0, "point"),
+        side: plural(facts.rounds ?? 0, "manche"),
+        team: null,
       };
     }
     case "paint": {
@@ -530,6 +539,11 @@ function arenaHeading(
           : "Aucun drapeau ramené";
       break;
     }
+    case "destruction": {
+      const wrecks = facts.wrecks ?? 0;
+      summary = `${plural(facts.points ?? 0, "point")} · ${plural(facts.rounds ?? 0, "manche")} · ${plural(wrecks, "épave")}`;
+      break;
+    }
     case "paint": {
       const [blues, reds] = battle?.teams ?? [0, 0];
       const mine = facts.team === 1 ? 1 : 0;
@@ -607,12 +621,27 @@ export function arenaScores(
   let info = `${GAME_NAMES[game]} · ${count} pilotes`;
   if ((game === "survival" || game === "virus") && minutes > 0) {
     info = `${GAME_NAMES[game]} · ${minutes} min`;
-  } else if (game === "zone") {
-    info = "Zone · premier à 5";
-  } else if (game === "flag" || game === "paint") {
-    const blues = standings.filter((s) => s.facts?.team !== 1).length;
-    info = `${GAME_NAMES[game]} · ${blues} contre ${count - blues}`;
-  }
+  } else
+    switch (game) {
+      case "destruction": {
+        info = "Destruction · 3 manches";
+
+        break;
+      }
+      case "zone": {
+        info = "Zone · premier à 5";
+
+        break;
+      }
+      case "flag":
+      case "paint": {
+        const blues = standings.filter((s) => s.facts?.team !== 1).length;
+        info = `${GAME_NAMES[game]} · ${blues} contre ${count - blues}`;
+
+        break;
+      }
+      // No default
+    }
   // (the Peinture: the player laid the most paint of all, a badge)
   const mine = standings.find((s) => s.isPlayer)?.facts?.painted ?? 0;
   const bestPainter =

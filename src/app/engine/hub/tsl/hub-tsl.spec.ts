@@ -219,8 +219,7 @@ describe("the island's TSL functions", () => {
         "uStyle",
         "uGlowGrid",
         "uGlowAtlas",
-        "uGlowMap",
-        "uGlowIndex",
+        ...(backend === "wgsl" ? ["uGlowWords"] : ["uGlowMap", "uGlowIndex"]),
       ]) {
         expect(fragment, name).toContain(name);
       }
@@ -268,8 +267,8 @@ describe("the island's TSL functions", () => {
     for (const backend of ["glsl", "wgsl"] as TslBackend[]) {
       const { budget } = compileTsl({ color: litGraph() }, backend);
       expect(overBudget(budget), backend).toEqual([]);
-      // (the glow's two textures)
-      expect(budget.textures, backend).toBe(2);
+      // (the glow's two textures; none in WebGPU: hub-buffers.ts)
+      expect(budget.textures, backend).toBe(backend === "wgsl" ? 0 : 2);
     }
   });
 });

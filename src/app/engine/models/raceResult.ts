@@ -34,7 +34,7 @@ export interface ArenaFacts {
   /** ...its contaminations by its potions' puddles, contaminated by one itself */
   potions?: number;
   byPotion?: boolean;
-  /** Zone: its points */
+  /** Zone, Destruction: its points */
   points?: number;
   /** Flag, Peinture: its team (0 blues, 1 reds); Flag: the flags it brought home */
   team?: number;
@@ -45,6 +45,10 @@ export interface ArenaFacts {
    */
   share?: number;
   painted?: number;
+  /** Destruction : ses manches gagnées, ses tête-à-queue provoqués, ses épaves */
+  rounds?: number;
+  spins?: number;
+  wrecks?: number;
 }
 
 export interface RaceResult {

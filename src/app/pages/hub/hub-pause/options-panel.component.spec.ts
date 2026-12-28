@@ -1,4 +1,5 @@
 import { TestBed } from "@angular/core/testing";
+import { Router } from "@angular/router";
 import { OptionsPanelComponent } from "./options-panel.component";
 import { SettingsService } from "../../../shared/services/settings.service";
 import { AudioService } from "../../../engine/services/audio.service";
@@ -79,6 +80,20 @@ describe("OptionsPanelComponent", () => {
     expect(panel.focus()).toBe(-1);
     // (the column: Escape left to the pause, to close it)
     expect(key("Escape")).toBe(false);
+  });
+
+  it("offers the device test under the display settings", () => {
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), "navigate")
+      .mockResolvedValue(true);
+    panel.selectSection("display");
+    panel.focus.set(panel.rows().length - 1);
+    key("ArrowDown");
+    expect(panel.focus()).toBe(panel.rows().length);
+    key("Enter");
+    expect(navigate).toHaveBeenCalledWith(["/performances"], {
+      queryParams: { de: "ile" },
+    });
   });
 
   it("asks before going back to the title, and before erasing", () => {

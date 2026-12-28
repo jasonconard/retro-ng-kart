@@ -531,6 +531,17 @@ describe("HubPageComponent: the pause menu", () => {
     expect(hub.setPaused).toHaveBeenLastCalledWith(true, true);
   });
 
+  it("propose tous les jeux d'arène à un joueur seul, Destruction compris", async () => {
+    const site = { id: "crater-arena", kind: "arena", name: "Cratère" };
+    fixture.componentInstance.openArena(site as IslandSite);
+    await fixture.whenStable();
+    const names = [...element.querySelectorAll(".game-name")].map((name) =>
+      name.textContent?.trim()
+    );
+    expect(names).toHaveLength(8);
+    expect(names).toContain("Destruction");
+  });
+
   it("opens with the Pause button, resumes with Reprendre", async () => {
     element.querySelector<HTMLElement>(".hud .back").click();
     await fixture.whenStable();

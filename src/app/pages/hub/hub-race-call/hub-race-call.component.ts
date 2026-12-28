@@ -40,6 +40,7 @@ const GAME_NAMES: Record<ArenaGame, TextKey> = {
   zone: "online.game.zone",
   flag: "online.game.flag",
   paint: "online.game.paint",
+  destruction: "online.game.destruction",
 };
 
 /**

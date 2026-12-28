@@ -95,6 +95,7 @@ import {
   starsWon,
 } from "../models/challenge";
 import { COIN_PICKUP, ChallengeObjects } from "../world/challenge-objects";
+import { crateFor } from "../world/item-crates";
 import { PowerHost, Powers } from "../world/powers";
 import {
   PowerKey,
@@ -604,6 +605,7 @@ export class GameService {
               this.line,
               {
                 surface: this.surface,
+                crate: crateFor(race.circuit.id),
               }
             );
           }

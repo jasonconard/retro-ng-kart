@@ -11,6 +11,7 @@ import {
   signal,
   viewChild,
 } from "@angular/core";
+import { Router } from "@angular/router";
 import { version } from "../../../../../package.json";
 import { BossService } from "../../../engine/hub/boss/boss.service";
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
@@ -128,6 +129,7 @@ export class OptionsPanelComponent {
   private readonly fullscreen = inject(FullscreenService);
   private readonly saves = inject(SaveService);
   private readonly i18n = inject(I18nService);
+  private readonly router = inject(Router);
   readonly update = inject(AppUpdateService);
   readonly carnet = inject(CarnetService);
 
@@ -150,11 +152,14 @@ export class OptionsPanelComponent {
       (row) => row.key !== "fullscreen" || this.canFullscreen
     )
   );
-  /** The lines the keys move through (Général: « Retour au titre » last) */
+  /**
+   * The lines the keys move through (Général: « Retour au titre » last; Affichage:
+   * « Tester l'appareil »)
+   */
   private readonly lineCount = computed(
     () =>
       this.rows().length +
-      (this.section() === "general" || this.section() === "help" ? 1 : 0)
+      (["general", "display", "help"].includes(this.section()) ? 1 : 0)
   );
   /** The help (Aide) shown: its keys and hints */
   readonly help = viewChild(HelpPanelComponent);
@@ -266,6 +271,13 @@ export class OptionsPanelComponent {
     if (row.key !== "fullscreen" && row.key !== "details") {
       this.set(row.key, value);
     }
+  }
+
+  /** Le test de performances, puis retour sur l'île */
+  bench() {
+    void this.router.navigate(["/performances"], {
+      queryParams: { de: "ile" },
+    });
   }
 
   exportSave() {
@@ -384,6 +396,11 @@ export class OptionsPanelComponent {
           focus === this.rows().length
         ) {
           this.confirming.set("quit");
+        } else if (
+          this.section() === "display" &&
+          focus === this.rows().length
+        ) {
+          this.bench();
         }
         return true;
       }

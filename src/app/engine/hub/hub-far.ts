@@ -65,9 +65,28 @@ export class FarFacets {
       "hubBiome",
       new Float32BufferAttribute(this.biomes, 1)
     );
+    geometry.setAttribute("hubCentre", facetCentres(this.positions));
     geometry.computeBoundingSphere();
     return geometry;
   }
+}
+
+/** Each facet's middle (x, y) on its three corners (tsl farHoleLit) */
+export function facetCentres(
+  positions: ArrayLike<number>
+): Float32BufferAttribute {
+  const count = positions.length / 3;
+  const centres = new Float32Array(count * 2);
+  for (let v = 0; v < count; v += 3) {
+    const p = v * 3;
+    const x = (positions[p] + positions[p + 3] + positions[p + 6]) / 3;
+    const y = (positions[p + 1] + positions[p + 4] + positions[p + 7]) / 3;
+    for (let k = v; k < v + 3; k++) {
+      centres[k * 2] = x;
+      centres[k * 2 + 1] = y;
+    }
+  }
+  return new Float32BufferAttribute(centres, 2);
 }
 
 /** A coarse grid of the ground: its points (words as the regions'), where they lie */
@@ -209,7 +228,7 @@ export function farGround(
 /**
  * The whole island, coarse (tools/hub/far_terrain.py: a point every few cells, the
  * peaks kept), drawn beyond the chunks: the mountains and the volcano on the horizon.
- * Its fragments near the camera are dropped (the chunks are drawn there). Its shores
+ * Its facets near the camera are not drawn (the chunks are, there: farHoleLit). Its shores
  * are cut along the waterline as the chunks' (the sea's part left to the plane below),
  * its rivers and lakes in the water's own tones (hub-water.ts FAR_WATER: the shore
  * map's bands and shallows, read in the ground's shader on the water's facets only), so

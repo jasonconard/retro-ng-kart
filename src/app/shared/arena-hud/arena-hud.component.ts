@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -15,6 +16,7 @@ import {
   ArenaHudKart,
   ArenaHudState,
   ArenaMarker,
+  DestructionGain,
   metres,
   seconds,
 } from "../../engine/arena/arena-hud";
@@ -38,7 +40,17 @@ const ICONS: Record<ArenaHudState["game"], string> = {
   zone: "target",
   flag: "flag",
   paint: "paint-roller",
+  destruction: "swords",
 };
+
+/** Une zone abîmée de 0 à 1 : du blanc au jaune, puis au rouge */
+export function wearColor(wear: number): string {
+  if (wear <= 0) {
+    return "hsl(205 30% 88%)";
+  }
+  const hue = Math.round(52 * (1 - Math.min(1, wear)));
+  return `hsl(${hue} 95% ${Math.round(62 - 10 * wear)}%)`;
+}
 
 /** The lines of a board shown: the first 3, the player's always among them */
 function podium<T extends ArenaHudKart>(rows: T[]): (T & { rank: number })[] {
@@ -87,6 +99,9 @@ export class ArenaHudComponent {
   /** The game has objects: the column under the object's box */
   readonly items = input(false);
 
+  /** Destruction : le joueur hors course termine la manche */
+  readonly roundEnded = output<void>();
+
   readonly marks = viewChild<ElementRef<HTMLElement>>("marks");
   /** A Bataille's hearts' arc (the shared component's host), null: none */
   readonly heartsArc = viewChild(HeartsArcComponent, { read: ElementRef });
@@ -127,6 +142,9 @@ export class ArenaHudComponent {
     if (state?.game === "virus" && state.infected) {
       return "green";
     }
+    if (state?.game === "destruction" && state.outside) {
+      return "red";
+    }
     return null;
   });
 
@@ -157,6 +175,37 @@ export class ArenaHudComponent {
   readonly paint = computed(() => {
     const state = this.state();
     return state?.game === "paint" ? state : null;
+  });
+
+  readonly wreck = computed(() => {
+    const state = this.state();
+    return state?.game === "destruction" ? state : null;
+  });
+  /** Destruction : chaque zone du kart, sa couleur (blanche, puis jusqu'au rouge) */
+  readonly panels = computed(() => {
+    const wreck = this.wreck();
+    if (!wreck) {
+      return null;
+    }
+    const { front, back, left, right } = wreck.wear;
+    return {
+      front: wearColor(front),
+      back: wearColor(back),
+      left: wearColor(left),
+      right: wearColor(right),
+      engine: wearColor(Math.max(wreck.heat, front * 0.6)),
+      heat: Math.round(wreck.heat * 100),
+    };
+  });
+  readonly wreckBoard = computed(() => {
+    const wreck = this.wreck();
+    return wreck ? podium(wreck.scores) : [];
+  });
+  readonly wreckTime = computed(() => {
+    const left = this.wreck()?.timeLeft;
+    return left
+      ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`
+      : null;
   });
 
   /** The bomb: who has it, its fuse left (share), its seconds */
@@ -230,6 +279,8 @@ export class ArenaHudComponent {
         return "biohazard";
       case "base":
         return "house";
+      case "heat":
+        return "flame";
       default:
         return mark.kind;
     }
@@ -251,6 +302,10 @@ export class ArenaHudComponent {
   /** The distance of a base's mark (« 12 m ») */
   markDistance(mark: ArenaMarker): string {
     return mark.label.split(" · ")[1] ?? "";
+  }
+
+  gainKey(kind: DestructionGain["kind"]) {
+    return `hud.arena.gain.${kind}` as const;
   }
 
   ms(ms: number): string {

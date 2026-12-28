@@ -1,4 +1,5 @@
 import {
+  Float32BufferAttribute,
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
@@ -229,7 +230,7 @@ describe("the island's isolated materials in TSL", () => {
       ).toBeTruthy();
     });
 
-    it("the coarse island's hole (discard round the camera)", () => {
+    it("the coarse island's hole (its facets drawn in, no pixel dropped)", () => {
       const material = new MeshBasicMaterial({ vertexColors: true });
       hubLitMaterial(
         material,
@@ -238,9 +239,14 @@ describe("the island's isolated materials in TSL", () => {
           uHole: { value: 100 },
         })
       );
-      const out = compileMaterial(material, new PlaneGeometry(2, 2), backend);
-      expect(out.fragment).toContain("discard");
-      expect(out.fragment).toMatch(/uHole/);
+      const geometry = new PlaneGeometry(2, 2);
+      geometry.setAttribute(
+        "hubCentre",
+        new Float32BufferAttribute(new Float32Array(8), 2)
+      );
+      const out = compileMaterial(material, geometry, backend);
+      expect(out.fragment).not.toContain("discard");
+      expect(out.vertex).toMatch(/uHole/);
     });
 
     it("l'horizon : sorti du sol selon la distance, dans une seule des deux passes", () => {

@@ -40,6 +40,12 @@ export const routes: Routes = [
       ),
   },
   {
+    // Le test de performances : au premier lancement, et depuis les paramètres
+    path: "performances",
+    loadComponent: () =>
+      import("./pages/bench/bench.component").then((m) => m.BenchComponent),
+  },
+  {
     path: "parametres",
     loadComponent: () =>
       import("./pages/settings/settings.component").then(

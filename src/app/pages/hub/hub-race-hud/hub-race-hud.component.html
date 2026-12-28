@@ -6,6 +6,7 @@
     [timeLeft]="hud().battle?.timeLeft ?? null"
     [items]="hud().items"
     [markers]="markers()"
+    (roundEnded)="roundEnded.emit()"
   />
 } @else {
   <!-- Top centre: the lap and the time -->
@@ -13,6 +14,11 @@
     <span class="race-name">{{ hud().name }}</span>
     <b>{{ "hud.race.lap" | t: { lap: hud().lap, laps: hud().laps } }}</b>
     <span class="time">{{ hud().time | time }}</span>
+    @if (hud().coins; as coins) {
+      <span class="coins" [attr.aria-label]="'hud.race.coins' | t: { n: coins }"
+        ><app-icon name="coins" />{{ coins }}</span
+      >
+    }
   </div>
 
   <!-- Right: the position, big -->
