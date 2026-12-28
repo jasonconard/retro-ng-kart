@@ -9,8 +9,8 @@ import { AudioService } from "../engine/services/audio.service";
 import { DriverService } from "../engine/services/driver.service";
 import { EFFECT_COLORS, KART_GADGETS } from "./catalog";
 import { PARTS_EN } from "./catalog-en";
+import { GarageStockService } from "./garage-stock.service";
 import { MenuStateService, kart3dLookOf } from "./menu-state.service";
-import { ShopAislesService } from "./shop-aisles.service";
 import { VehicleShopService } from "./vehicle-shop.service";
 import { ZONE_COLORS, zoneGoods } from "./zone-goods";
 
@@ -91,52 +91,44 @@ describe("chez un marchand de zone", () => {
     return {
       state,
       shop: TestBed.inject(VehicleShopService),
-      stock: TestBed.inject(ShopAislesService),
+      stock: TestBed.inject(GarageStockService),
       coins: TestBed.inject(ChallengeService),
     };
   }
 
-  it("la boutique s'ouvre sur ce qui ne se vend que là ; ailleurs, rien n'en paraît", async () => {
+  it("ne vend que ce qui ne se trouve que là ; ailleurs, rien n'en paraît", async () => {
     const { shop, stock } = await create();
-    const ids = () => stock.aisles().map((aisle) => aisle.id);
-    shop.open.set(true);
-    expect(ids()).toEqual([
-      "vehicles",
-      "outfits",
-      "paints",
-      "parts",
-      "effects",
-    ]);
+    const ids = () => stock.sold().map(({ id }) => id);
+    // (le garage de la pause : rien ne s'achète)
+    expect(ids()).toEqual([]);
+    shop.openAt("campagne");
+    expect(new Set(stock.sold().map(({ kind }) => kind))).toEqual(
+      new Set(["vehicle", "outfit", "paint", "tyres", "gadget", "color"])
+    );
     for (const id of ["zone-ville-metro", "taxi-antenna", "effets-ville"]) {
-      expect(stock.find(id), id).toBeUndefined();
+      expect(ids()).not.toContain(id);
       expect(stock.buy(id), id).toBe(false);
     }
     shop.open.set(false);
     shop.openAt("ville");
-    expect(ids()[0]).toBe("zone");
-    expect(stock.aisles()[0].items.map((item) => item.id)).toEqual([
-      "zone-ville-metro",
-      "taxi-antenna",
-      "effets-ville",
-    ]);
-    // (fermée, puis rouverte au garage : le marchand est loin)
+    expect(ids()).toEqual(["zone-ville-metro", "taxi-antenna", "effets-ville"]);
     shop.open.set(false);
-    shop.open.set(true);
-    expect(shop.zone()).toBeNull();
-    expect(ids()).not.toContain("zone");
+    expect(ids()).toEqual([]);
   });
 
-  it("acheté là, gardé partout : au garage, dans les autres rayons, sur le kart", async () => {
+  it("acheté là, gardé partout : au garage, sur le kart", async () => {
     const { shop, stock, coins, state } = await create();
-    coins.earn(5000);
     for (const { id: zone } of CARNET_REGIONS) {
       shop.openAt(zone);
-      for (const { id, price } of stock.aisles()[0].items) {
-        const before = coins.coins();
+      const { paints, colors, gadgets } = zoneGoods(zone);
+      const own = new Set(
+        [...paints, ...colors, ...gadgets].map(({ id }) => id)
+      );
+      for (const { id, price } of stock
+        .sold()
+        .filter((item) => own.has(item.id))) {
         expect(price, id).toBeGreaterThan(0);
-        if (before < price) {
-          coins.earn(price);
-        }
+        coins.earn(price);
         const held = coins.coins();
         expect(stock.buy(id), id).toBe(true);
         expect(coins.coins(), id).toBe(held - price);
@@ -144,18 +136,12 @@ describe("chez un marchand de zone", () => {
       }
       shop.open.set(false);
     }
-    shop.open.set(true);
-    const aisle = (id: string) =>
-      stock.aisles().find((one) => one.id === id)!.items;
-    expect(aisle("effects").map((item) => item.id)).toEqual([
-      ...COSMETICS.map(({ id }) => id),
-      ...ZONE_COLORS.map(({ id }) => id),
-    ]);
-    expect(stock.zoneColors()).toHaveLength(13);
-    expect(aisle("parts")).toHaveLength(12);
-    expect(
-      aisle("paints").filter(({ id }) => id.startsWith("zone-"))
-    ).toHaveLength(13);
+    const mine = (list: "paint" | "gadget" | "neon", start: RegExp) =>
+      stock
+        .lists()
+        [list].filter(({ id, state: s }) => start.test(id) && s === "owned");
+    expect(mine("paint", /^zone-/)).toHaveLength(13);
+    expect(mine("neon", /^effets-/)).toHaveLength(13);
     // (le dernier accessoire et la dernière peinture achetés : sur le kart)
     expect(state.gadget().id).toBe("buoy-bumper");
     expect(state.kartLook()).toMatchObject({

@@ -3,85 +3,87 @@
 <!-- design/roam-riders.pen, « 4 · Pause »: one bar against the top (the place's
   pill, the tabs between their keys, « Reprendre »); upright: the place over the tab,
   the tabs at the bottom; on its side: a rail, « Reprendre » at its head -->
-<header class="bar">
-  <span class="pill">{{ place() }}</span>
-  <div class="where">
-    <span class="eyebrow">{{ where().eyebrow }}</span>
-    <b>{{ where().name }}</b>
-  </div>
-  @if (!touch) {
-    <button
-      type="button"
-      class="shoulder left"
-      tabindex="-1"
-      aria-hidden="true"
-      (click)="cycle(-1)"
-    >
-      {{ padActive() ? "LB" : "⇧ Tab" }}
-    </button>
-  }
-  <nav #tabsNav class="tabs" role="tablist">
-    <!-- (the gold mark under the tab shown: one, gliding from tab to tab) -->
-    <span #ink class="ink" aria-hidden="true"></span>
-    <!-- (a phone on its side: « Reprendre » heads the rail) -->
-    <button
-      type="button"
-      class="tab rail-resume"
-      style="--i: 0"
-      data-sfx="back"
-      (click)="resume()"
-    >
-      <app-icon name="play" />
-      <span class="label">{{ "pause.resume" | t }}</span>
-    </button>
-    @for (item of tabs; track item.id) {
+@if (!trading()) {
+  <header class="bar">
+    <span class="pill">{{ place() }}</span>
+    <div class="where">
+      <span class="eyebrow">{{ where().eyebrow }}</span>
+      <b>{{ where().name }}</b>
+    </div>
+    @if (!touch) {
       <button
         type="button"
-        role="tab"
-        class="tab"
-        [class.on]="tab() === item.id"
-        [style.--i]="$index + 1"
-        [attr.aria-selected]="tab() === item.id"
-        (click)="select(item.id)"
+        class="shoulder left"
+        tabindex="-1"
+        aria-hidden="true"
+        (click)="cycle(-1)"
       >
-        <app-icon [name]="item.icon" />
-        <span class="label">{{ item.label | t }}</span>
-        @if (item.id === "progression" && carnet.freshCount() > 0) {
-          <i
-            class="badge"
-            role="img"
-            [attr.aria-label]="
-              'pause.freshBadge' | t: { n: carnet.freshCount() }
-            "
-          ></i>
-        }
-        @if (item.id === "online" && partySize() > 0) {
-          <i
-            class="badge cyan"
-            role="img"
-            [attr.aria-label]="'pause.playersBadge' | t: { n: partySize() }"
-          ></i>
-        }
+        {{ padActive() ? "LB" : "⇧ Tab" }}
       </button>
     }
-  </nav>
-  @if (!touch) {
-    <button
-      type="button"
-      class="shoulder right"
-      tabindex="-1"
-      aria-hidden="true"
-      (click)="cycle(1)"
-    >
-      {{ padActive() ? "RB" : "Tab" }}
+    <nav #tabsNav class="tabs" role="tablist">
+      <!-- (the gold mark under the tab shown: one, gliding from tab to tab) -->
+      <span #ink class="ink" aria-hidden="true"></span>
+      <!-- (a phone on its side: « Reprendre » heads the rail) -->
+      <button
+        type="button"
+        class="tab rail-resume"
+        style="--i: 0"
+        data-sfx="back"
+        (click)="resume()"
+      >
+        <app-icon name="play" />
+        <span class="label">{{ "pause.resume" | t }}</span>
+      </button>
+      @for (item of tabs; track item.id) {
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          [class.on]="tab() === item.id"
+          [style.--i]="$index + 1"
+          [attr.aria-selected]="tab() === item.id"
+          (click)="select(item.id)"
+        >
+          <app-icon [name]="item.icon" />
+          <span class="label">{{ item.label | t }}</span>
+          @if (item.id === "progression" && carnet.freshCount() > 0) {
+            <i
+              class="badge"
+              role="img"
+              [attr.aria-label]="
+                'pause.freshBadge' | t: { n: carnet.freshCount() }
+              "
+            ></i>
+          }
+          @if (item.id === "online" && partySize() > 0) {
+            <i
+              class="badge cyan"
+              role="img"
+              [attr.aria-label]="'pause.playersBadge' | t: { n: partySize() }"
+            ></i>
+          }
+        </button>
+      }
+    </nav>
+    @if (!touch) {
+      <button
+        type="button"
+        class="shoulder right"
+        tabindex="-1"
+        aria-hidden="true"
+        (click)="cycle(1)"
+      >
+        {{ padActive() ? "RB" : "Tab" }}
+      </button>
+    }
+    <button type="button" class="resume" data-sfx="back" (click)="resume()">
+      <app-icon name="play" />
+      <span>{{ "pause.resume" | t }}</span>
+      <kbd>{{ i18n.language() === "en" ? "Esc" : "Échap" }}</kbd>
     </button>
-  }
-  <button type="button" class="resume" data-sfx="back" (click)="resume()">
-    <app-icon name="play" />
-    <span>{{ "pause.resume" | t }}</span>
-    <kbd>{{ i18n.language() === "en" ? "Esc" : "Échap" }}</kbd>
-  </button>
-</header>
+  </header>
+}
 
 <main class="content" [class]="'content tab-' + tab()">
   @switch (tab()) {
@@ -136,6 +138,7 @@
         [animate.enter]="enterClass()"
         [inPause]="true"
         (confirmed)="resume()"
+        (left)="resume()"
       />
     }
     @case ("online") {
@@ -168,7 +171,7 @@
       </span>
     }
   </span>
-  @if (tab() !== "options") {
+  @if (tab() !== "options" && tab() !== "garage") {
     <button type="button" class="to-title" (click)="select('options')">
       <app-icon name="log-out" />
       {{ "pause.toTitle" | t }}

@@ -628,3 +628,22 @@ kbd {
     left: calc(50% + 8px);
   }
 }
+
+// ---- The garage: edge to edge (« 18 · Garage 2 »), its own margins inside ----
+
+:host(.garage) {
+  .content {
+    margin: 0;
+  }
+  @media #{$landscape} {
+    gap: 0;
+    padding: 0;
+  }
+}
+:host(.trading) {
+  grid-template-areas:
+    "content"
+    "keys";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}

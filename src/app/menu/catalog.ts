@@ -964,7 +964,7 @@ export interface GaragePart {
   feat?: VehicleFeat;
 }
 
-/** What wins a vehicle: a place in a race of the island, or a challenge's medal */
+/** What wins a vehicle or an accessory: a place in a race of the island, or a challenge's medal */
 export interface VehicleFeat {
   /** The race's id (island.json's sites), the last place that counts */
   race?: { id: string; place: number };
@@ -1213,6 +1213,7 @@ export const KART_GADGETS: GaragePart[] = [
     icon: "rocket",
     description: "Mini-turbos plus longs",
     deltas: { acceleration: 1, traction: -1 },
+    model: "reacteur",
   },
   {
     id: "anchor",
@@ -1220,6 +1221,7 @@ export const KART_GADGETS: GaragePart[] = [
     icon: "anchor",
     description: "Ne se fait plus pousser",
     deltas: { weight: 2, acceleration: -1 },
+    model: "ancre",
   },
   {
     id: "umbrella",
@@ -1227,8 +1229,18 @@ export const KART_GADGETS: GaragePart[] = [
     icon: "umbrella",
     description: "Ignore la glisse sous la pluie",
     deltas: { traction: 1, handling: -1 },
-    unlock: "3 étoiles au défi « Les pontons »",
+    unlock: "Argent au défi «\u00a0La marée montante\u00a0»",
+    // (gagné dans l'ancien mode Défis, fermé : il reste à qui l'avait)
     unlockKey: "stars:city-4:3",
+    model: "parapluie",
+    feat: {
+      challenge: { id: "escape-basalte", medal: 2 },
+      goal: "Argent au défi «\u00a0La marée montante\u00a0»",
+      goalEn: "Silver in “The rising tide”",
+      way: "Gagne la médaille d'argent (ou l'or) au défi «\u00a0La marée montante\u00a0». Yvon le pêcheur t'attend au bord de la mer, sur la lande de basalte.",
+      wayEn:
+        "Win the silver medal (or gold) in “The rising tide”. Yvon the fisherman is waiting by the sea, on the basalt moor.",
+    },
   },
   {
     id: "dune-crest",
@@ -1238,6 +1250,7 @@ export const KART_GADGETS: GaragePart[] = [
     deltas: { traction: 1, speed: -1 },
     unlock: "Bats le Serpent des sables",
     unlockKey: "boss:sand-serpent",
+    model: "crete",
   },
   // (à la boutique : différentes, jamais meilleures : un point pris, un point rendu)
   {

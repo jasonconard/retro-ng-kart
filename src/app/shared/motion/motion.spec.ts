@@ -1,6 +1,6 @@
 import { Component } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { statTrends } from "../../pages/workshop/garage-board.component";
+import { statTrends } from "../../pages/workshop/garage-stats";
 import { PAUSE_TABS } from "../../pages/hub/hub-pause/hub-pause.component";
 import { tabEnterClass } from "./pause-tabs";
 import {

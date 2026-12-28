@@ -101,6 +101,8 @@ export interface KartLook {
   legend?: boolean;
   /** Les roues runiques */
   runes?: boolean;
+  /** Sa lanterne spectrale cachée */
+  noLantern?: boolean;
   /** Sa tenue (menu/outfits.ts ; absente ou inconnue : celle d'origine) */
   outfit?: string;
   /** Sa peinture (menu/paints.ts ; absente ou inconnue : les couleurs du pilote) */
@@ -524,6 +526,7 @@ function readLook(value: unknown): KartLook | null {
       : {}),
     ...(look.legend === true ? { legend: true } : {}),
     ...(look.runes === true ? { runes: true } : {}),
+    ...(look.noLantern === true ? { noLantern: true } : {}),
     ...(look.outfit && shortText(look.outfit, 40)
       ? { outfit: look.outfit }
       : {}),

@@ -1,353 +1,361 @@
 @use "../../../styles/rr" as *;
 
+// The garage (design/roam-riders.pen, « 18 · Garage 2 »): the scene (the sheet on its left,
+// the abilities on its right), the categories' band, the tiles. The same order on every
+// screen, its sizes only change: a computer, a tablet, a phone (on its side or upright).
+
+$tablet: "(max-width: 1720px)";
+$small: "(max-width: 760px), (max-height: 520px)";
+$portrait: "(max-width: 760px) and (orientation: portrait)";
+$landscape: "(max-height: 520px) and (orientation: landscape)";
+
 :host {
-  display: block;
+  --side: max(56px, var(--safe-left));
+  --side-r: max(56px, var(--safe-right));
+  --top: 28px;
+  --sheet: 400px;
+  --pad: 20px;
+  --band: 68px;
+  --tile-w: 154px;
+  --few-w: 210px;
+  --pic: 132px;
+  --cap: 44px;
+  --gap: 11px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) var(--band) auto;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   color: $rr-text;
   font-family: $rr-font;
-}
 
-.board {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr) minmax(300px, 420px);
-  gap: 20px;
-  height: 100%;
-  min-height: 0;
-}
-
-.gpanel {
-  @include rr-panel;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  min-height: 0;
-}
-
-.eyebrow {
-  @include rr-eyebrow;
-  margin: 0;
-}
-
-.subtabs {
-  display: none;
-}
-
-// ---- Pilots ----
-
-.pilots.focus,
-.parts.focus {
-  border-color: $rr-cyan;
-}
-
-// (the vehicle chosen: ↑ to the pilots, said on their panel)
-.up-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: 10px;
-  color: $rr-cyan;
-  letter-spacing: 0;
-
-  kbd {
-    padding: 1px 6px;
-    border: 1px solid $rr-cyan;
-    border-radius: 4px;
-    font: inherit;
-    font-weight: 900;
+  @media #{$tablet} {
+    --side: max(20px, var(--safe-left));
+    --side-r: max(20px, var(--safe-right));
+    --top: 18px;
+    --sheet: 300px;
+    --pad: 14px;
+    --band: 56px;
+    --tile-w: 132px;
+    --few-w: 170px;
+    --pic: 104px;
+    --cap: 36px;
+    --gap: 10px;
+  }
+  @media #{$small} {
+    --side: 12px;
+    --side-r: max(12px, var(--safe-right));
+    --top: 10px;
+    --sheet: 212px;
+    --pad: 8px;
+    --band: 48px;
+    --tile-w: 104px;
+    --few-w: 150px;
+    --pic: 74px;
+    --cap: 26px;
+    --gap: 8px;
   }
 }
-:host-context(.touch) .up-hint {
-  display: none;
-}
-@media (hover: none) and (pointer: coarse) {
-  .up-hint {
-    display: none;
+:host(.merchant) {
+  grid-template-rows: auto minmax(0, 1fr) var(--band) auto;
+
+  @media #{$small} {
+    --side: max(12px, var(--safe-left));
+    --pic: 70px;
+    --cap: 32px;
   }
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 8px;
-}
-
-.cell {
-  aspect-ratio: 1;
-  padding: 0;
-  overflow: hidden;
-  border: 1.5px solid $rr-line;
-  border-radius: 8px;
-  background: #24486b;
+button {
+  color: inherit;
+  font-family: $rr-font;
   cursor: pointer;
-
-  img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    // (a finger sliding on a face scrolls the list, it does not drag the picture)
-    pointer-events: none;
-    -webkit-user-drag: none;
-    user-select: none;
-  }
-  &.on {
-    border: 3px solid $rr-gold;
-    background: #7a5200;
-    box-shadow: 0 0 14px rgba(255, 200, 61, 0.55);
-  }
-  // (un pilote à gagner : son ombre et un cadenas)
-  &.locked {
-    position: relative;
-    background: #14283c;
-
-    img {
-      filter: brightness(0) opacity(0.55);
-    }
-    app-icon {
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      color: $rr-text;
-      font-size: 20px;
-    }
-  }
-  &.asked {
-    border-color: $rr-cyan;
-  }
 }
 
-.lock-hint {
+// ---- At a merchant's: their header ----
+
+.trader {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: $rr-cyan;
-  font-size: 13px;
-  font-weight: 700;
-}
+  gap: 14px;
+  box-sizing: border-box;
+  height: calc(96px + var(--safe-top));
+  padding: var(--safe-top) var(--side-r) 0 var(--side);
+  border-bottom: 2px solid $rr-gold;
+  background: rgba(8, 18, 29, 0.9);
 
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px;
-  border: 1px solid $rr-line;
-  border-radius: 8px;
-  background: #0b1826;
-}
-
-.card-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-
-  b {
-    @include rr-display(24px);
-    @include rr-gold-text;
-    text-transform: uppercase;
-  }
-  span {
-    font-size: 13px;
-    font-weight: 700;
-    font-style: italic;
-  }
-}
-
-.role {
-  margin: 0;
-  font-size: 13px;
-  color: $rr-text-2;
-}
-
-.talent {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px;
-  border: 1px solid rgba(255, 200, 61, 0.4);
-  border-radius: 8px;
-  background: rgba(255, 200, 61, 0.07);
-
-  b {
-    font-size: 14px;
-    font-weight: 800;
+  .shop {
+    width: 28px;
+    height: 28px;
     color: $rr-gold;
   }
-  p {
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.35;
-    color: $rr-text-2;
+  .who {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+
+    small {
+      @include rr-eyebrow;
+      line-height: 14px;
+    }
+    b {
+      @include rr-display(28px);
+      overflow: hidden;
+      color: $rr-gold;
+      line-height: 34px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+  .coins,
+  .leave {
+    @include rr-button-dark;
+    flex: none;
+    padding: 0 16px;
+    font-size: 18px;
+
+    app-icon {
+      width: 18px;
+      height: 18px;
+    }
+  }
+  .coins {
+    cursor: default;
+
+    app-icon {
+      color: $rr-gold;
+    }
+  }
+  .leave {
+    min-height: 52px;
+    background: rgba(11, 22, 34, 0.9);
+  }
+
+  @media #{$tablet} {
+    height: calc(72px + var(--safe-top));
+
+    .leave {
+      min-height: 44px;
+      font-size: 15px;
+    }
+  }
+  @media #{$small} {
+    height: calc(56px + var(--safe-top));
+
+    .shop {
+      width: 20px;
+      height: 20px;
+    }
+    .who small {
+      font-size: 11px;
+      line-height: 13px;
+    }
+    .who b {
+      font-size: 18px;
+      line-height: 22px;
+    }
+    .leave {
+      font-size: 14px;
+    }
   }
 }
 
-// ---- Stage ----
+// ---- The scene ----
 
-.stage {
-  @include rr-panel;
+.scene {
   position: relative;
   min-height: 0;
   overflow: hidden;
-  // (the picture is set in the template, from the game's base: see the title)
-  background: #0b1826 center / cover no-repeat;
-}
-
-.stage-top {
-  position: absolute;
-  inset: 12px 12px auto;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-
-.random {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border: 0;
-  border-radius: 14px;
-  background: rgba(8, 18, 29, 0.8);
-  color: $rr-text;
-  font-family: $rr-font;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-
-  app-icon {
-    width: 16px;
-    height: 16px;
-  }
-}
-
-.podium {
-  position: absolute;
-  left: 12%;
-  right: 12%;
-  bottom: 9%;
-  height: 18%;
-  border: 3px solid $rr-gold;
-  border-radius: 50%;
-  background: #1a2633;
-  box-shadow: 0 0 24px rgba(255, 200, 61, 0.65);
+  background: radial-gradient(
+    ellipse 62% 78% at 50% 62%,
+    #1f4a68 0%,
+    #12293d 48%,
+    #0a1624 100%
+  );
 }
 
 .showroom {
   position: absolute;
-  inset: 8% 4% 6%;
+  inset: 0;
 }
 
-.note {
+.loading {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
-  z-index: 2;
-  display: inline-flex;
+  top: 44%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 6px 12px;
-  border-radius: 14px;
-  background: rgba(8, 18, 29, 0.8);
-  font-size: 13px;
-  font-weight: 600;
-  color: $rr-text-2;
+  gap: 16px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 
-  app-icon {
-    width: 16px;
-    height: 16px;
-    color: $rr-cyan;
+  .wheel {
+    display: grid;
+    place-items: center;
+    width: 84px;
+    height: 84px;
+    color: $rr-gold;
+
+    &::before {
+      content: "";
+      grid-area: 1 / 1;
+      box-sizing: border-box;
+      width: 100%;
+      height: 100%;
+      border: 7px solid #24405c;
+      border-top-color: $rr-gold;
+      border-radius: 50%;
+      animation: turning 0.9s linear infinite;
+    }
+    app-icon {
+      grid-area: 1 / 1;
+      width: 35px;
+      height: 35px;
+    }
+  }
+  b {
+    @include rr-display(20px);
+    text-shadow: 0 1px 6px $rr-bg;
+    white-space: nowrap;
+  }
+}
+@keyframes turning {
+  to {
+    transform: rotate(1turn);
   }
 }
 
-// ---- Parts and stats ----
+// ---- The sheet ----
 
-.side {
+.sheet {
+  position: absolute;
+  top: var(--top);
+  left: var(--side);
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  min-height: 0;
+  gap: 12px;
+  box-sizing: border-box;
+  width: var(--sheet);
+  max-height: calc(100% - var(--top) * 2);
+  padding: var(--pad);
+  border: 1.5px solid $rr-line-2;
+  border-radius: 4px 18px 4px 18px;
+  background: rgba(11, 24, 38, 0.85);
+
+  .eyebrow {
+    @include rr-eyebrow;
+    line-height: 14px;
+  }
+  h2 {
+    @include rr-display(46px);
+    margin: 0;
+    color: $rr-gold;
+    line-height: 1.05;
+    overflow-wrap: anywhere;
+
+    &.long {
+      font-size: 36px;
+    }
+  }
+  p {
+    margin: 0;
+  }
+  .text {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 21px;
+  }
+
+  @media #{$tablet} {
+    gap: 8px;
+
+    h2 {
+      font-size: 34px;
+
+      &.long {
+        font-size: 27px;
+      }
+    }
+    .text {
+      font-size: 14px;
+      line-height: 18px;
+    }
+  }
+  @media #{$small} {
+    gap: 5px;
+
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      line-height: 13px;
+    }
+    h2 {
+      font-size: 24px;
+
+      &.long {
+        font-size: 19px;
+      }
+    }
+    .text {
+      display: none;
+    }
+  }
 }
 
-.part {
+.how {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 56px;
-  padding: 0 6px 0 10px;
-  border: 1px solid $rr-line;
-  border-radius: 8px;
-  background: #0b1826;
-  cursor: pointer;
-
-  &.on {
-    border: 2px solid $rr-cyan;
-    background: #155a7a;
-  }
-}
-
-.part-icon {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  color: $rr-text-2;
-
-  .on & {
-    color: $rr-cyan;
-  }
-}
-
-.part-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-
-  small {
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: $rr-gold;
-  }
-  b {
-    overflow: hidden;
-    font-size: 15px;
-    font-weight: 700;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-}
-
-.part-pos {
-  font-size: 12px;
+  padding: 11px 12px;
+  border: 1.5px solid $rr-gold;
+  border-radius: 4px 10px 4px 10px;
+  background: rgba(58, 44, 10, 0.9);
+  font-size: 16px;
   font-weight: 700;
-  color: $rr-text-3;
-}
-
-.arrow {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: $rr-panel-2;
-  color: $rr-gold;
-  cursor: pointer;
+  line-height: 20px;
 
   app-icon {
-    width: 18px;
-    height: 18px;
+    width: 22px;
+    height: 22px;
+    color: $rr-gold;
+  }
+  &.clue {
+    border-color: $rr-line-2;
+    background: $rr-panel-2;
+
+    app-icon {
+      color: $rr-cyan;
+    }
+  }
+  @media #{$tablet} {
+    padding: 9px 10px;
+    font-size: 14px;
+    line-height: 17px;
+  }
+  @media #{$small} {
+    gap: 6px;
+    padding: 6px 7px;
+    font-size: 11px;
+    line-height: 13px;
+
+    app-icon {
+      width: 15px;
+      height: 15px;
+    }
+  }
+}
+
+.stats {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+
+  @media #{$tablet} {
+    gap: 6px;
+  }
+  @media #{$small} {
+    gap: 4px;
   }
 }
 
@@ -355,393 +363,618 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
+  font-size: 14px;
+  line-height: 17px;
 
-.stat-name {
-  width: 104px;
-  font-size: 13px;
-  font-weight: 600;
-  color: $rr-text-2;
-}
-
-.cells {
-  position: relative;
-  display: flex;
-  flex: 1;
-  gap: 2px;
-
-  // (a notch's colour on a layer that grows or shrinks: they glide to a new value,
-  // styles/_motion.scss)
-  i {
-    position: relative;
-    flex: 1;
-    height: 9px;
-    overflow: hidden;
-    border-radius: 2px;
-    background: #24405c;
-    color: #24405c;
-
-    &::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: currentColor;
-      transform: scaleX(0);
-      transform-origin: left;
-    }
-    &.on {
-      color: $rr-gold;
-    }
-    &.gain {
-      color: $rr-green;
-    }
-    &.loss {
-      color: $rr-red;
-    }
-    &.on::after,
-    &.gain::after,
-    &.loss::after {
-      transform: none;
-    }
-  }
-  .mm-flash {
-    position: absolute;
-    inset: -3px -4px;
-    border-radius: 4px;
-    background: $rr-green;
-    opacity: 0;
-    pointer-events: none;
-
-    &.down {
-      background: $rr-red;
-    }
-  }
-}
-
-.gdelta {
-  width: 22px;
-  font-size: 12px;
-  font-weight: 800;
-  text-align: right;
-  color: $rr-green;
-
-  &.minus {
-    color: $rr-red;
-  }
-}
-
-// ---- Effects ----
-
-.fx-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  display: grid;
-  place-items: center;
-  background: rgba(8, 18, 29, 0.7);
-}
-
-.fx {
-  width: min(560px, 100%);
-  max-height: 100%;
-  overflow: auto;
-  border-color: $rr-gold;
-}
-
-.fx-title {
-  @include rr-display(24px);
-  @include rr-gold-text;
-  margin: 0;
-}
-
-.fx-row {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 6px 12px;
-  padding: 10px;
-  border: 1px solid $rr-line;
-  border-radius: 8px;
-  background: #0b1826;
-
-  &.off {
-    opacity: 0.7;
-  }
-  // (the line under the keys)
-  &.focus {
-    border-color: $rr-cyan;
-    box-shadow: 0 0 0 1px $rr-cyan;
-    opacity: 1;
-  }
-  .part-text small {
-    letter-spacing: 0;
-    text-transform: none;
-    color: $rr-text-3;
-  }
-}
-
-.switch:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.switch {
-  position: relative;
-  width: 52px;
-  height: 30px;
-  padding: 3px;
-  border: 0;
-  border-radius: 15px;
-  background: #24405c;
-  cursor: pointer;
-
-  i {
-    display: block;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: #fff;
-    transition: transform 0.15s ease;
-  }
-  &[aria-checked="true"] {
-    background: $rr-green;
-    i {
-      transform: translateX(22px);
-    }
-  }
-}
-
-.swatches {
-  display: flex;
-  flex-wrap: wrap;
-  grid-column: 1 / -1;
-  gap: 6px;
-}
-
-.swatch {
-  width: 26px;
-  height: 26px;
-  border: 2px solid transparent;
-  border-radius: 50%;
-  cursor: pointer;
-
-  &.on {
-    border-color: #fff;
-    box-shadow: 0 0 0 2px $rr-gold;
-  }
-}
-
-// (un autocollant d'animal rare, son dessin de 48 px)
-.sticker {
-  width: 52px;
-  height: 52px;
-  padding: 0;
-  border: 2px solid transparent;
-  border-radius: 50%;
-  background: none;
-  cursor: pointer;
-
-  img {
-    display: block;
-    width: 48px;
-    height: 48px;
-    image-rendering: pixelated;
-  }
-  &.on {
-    border-color: #fff;
-    box-shadow: 0 0 0 2px $rr-gold;
-  }
-}
-
-.fx-note {
-  margin: 0;
-  font-size: 12px;
-  color: $rr-text-3;
-}
-
-.fx-done {
-  @include rr-button-gold;
-  align-self: flex-end;
-  font-size: 15px;
-
-  &.focus {
-    outline: 2px solid $rr-cyan;
-    outline-offset: 3px;
-  }
-}
-
-// ---- Tablets and foldables: narrower columns ----
-
-@media (max-width: 1280px) {
-  .board {
-    grid-template-columns: minmax(220px, 260px) minmax(0, 1fr) minmax(260px, 320px);
-    gap: 14px;
-  }
-  .part {
-    min-height: 46px;
-  }
-  .arrow {
-    width: 34px;
-    height: 34px;
-  }
-  .card-name b {
-    font-size: 20px;
-  }
   .stat-name {
-    width: 86px;
-    font-size: 12px;
+    flex: none;
+    width: 100px;
+    font-weight: 600;
   }
-}
-
-// ---- Phones: the stage and one panel (sub-tabs) ----
-
-@mixin phone {
-  .board {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 8px;
-  }
-  .subtabs {
+  .cells {
+    position: relative;
     display: flex;
-    gap: 4px;
-    padding: 4px;
-    border-radius: 10px;
-    background: rgba(8, 18, 29, 0.8);
+    flex: 1;
+    gap: 2px;
+    height: 9px;
 
-    button {
-      @include rr-display(14px);
+    > i {
+      position: relative;
       flex: 1;
-      height: 34px;
-      border: 0;
-      border-radius: 7px;
-      background: none;
-      color: $rr-text-2;
-      text-transform: uppercase;
-      cursor: pointer;
+      overflow: hidden;
+      border-radius: 2px;
+      background: #24405c;
 
-      &.on {
-        background: $rr-gold-grad;
-        color: $rr-ink;
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: $rr-gold;
+        transform: scaleX(1);
+        transform-origin: left;
+      }
+      &.off::after {
+        transform: scaleX(0);
+      }
+      &.gain::after {
+        background: $rr-green;
+      }
+      &.loss::after {
+        background: $rr-red;
+      }
+    }
+    > .mm-flash {
+      --flash: #{$rr-green};
+      position: absolute;
+      inset: -3px;
+      border-radius: 4px;
+      background: var(--flash);
+      opacity: 0;
+
+      &.down {
+        --flash: #{$rr-red};
       }
     }
   }
-  .pilots,
-  .side .parts,
-  .side .statbox {
+  .gdelta {
+    flex: none;
+    width: 20px;
+    color: $rr-green;
+    font-weight: 800;
+    text-align: right;
+
+    &.minus {
+      color: $rr-red;
+    }
+  }
+
+  @media #{$tablet} {
+    font-size: 13px;
+    line-height: 16px;
+
+    .stat-name {
+      width: 84px;
+    }
+    .cells {
+      height: 8px;
+    }
+  }
+  @media #{$small} {
+    font-size: 11px;
+    line-height: 13px;
+
+    .stat-name {
+      width: 74px;
+    }
+    .cells {
+      height: 6px;
+    }
+  }
+}
+
+.talent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 10px;
+  border-top: 1px solid $rr-line;
+  font-size: 14px;
+  line-height: 18px;
+
+  b {
+    color: $rr-cyan;
+    font-weight: 800;
+  }
+  span {
+    color: $rr-text-2;
+  }
+  @media #{$tablet} {
+    padding-top: 7px;
+    font-size: 13px;
+    line-height: 16px;
+  }
+  @media #{$small} {
+    padding-top: 4px;
+    font-size: 11px;
+    line-height: 13px;
+
+    span {
+      display: none;
+    }
+  }
+}
+
+.deal {
+  @include rr-button-gold;
+  flex: none;
+  gap: 10px;
+  min-height: 60px;
+  font-size: 22px;
+
+  app-icon {
+    width: 22px;
+    height: 22px;
+  }
+  .narrow {
     display: none;
   }
-  .board[data-sub="pilot"] .pilots,
-  .board[data-sub="vehicle"] .side .parts,
-  .board[data-sub="stats"] .side .statbox {
+  &.off {
+    border-color: $rr-line;
+    background: #0b1826;
+    color: $rr-text-2;
+    cursor: default;
+  }
+  @media #{$tablet} {
+    min-height: 48px;
+    font-size: 17px;
+  }
+  @media #{$small} {
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 14px;
+
+    app-icon {
+      width: 16px;
+      height: 16px;
+    }
+    .wide {
+      display: none;
+    }
+    .narrow {
+      display: inline;
+    }
+  }
+}
+
+.powers {
+  position: absolute;
+  top: var(--top);
+  right: var(--side-r);
+}
+
+// ---- The second choice ----
+
+.second {
+  position: absolute;
+  bottom: 18px;
+  left: var(--side);
+  display: flex;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 3px;
+  border: 1.5px solid $rr-line-2;
+  border-radius: 4px 12px 4px 12px;
+  background: rgba(8, 18, 29, 0.9);
+
+  button {
     display: flex;
-  }
-  // (the column of the vehicle and the stats shares the pilots' place: empty on
-  // the pilots, it would still lie over them and take their taps and scrolling)
-  .board[data-sub="pilot"] .side {
-    display: none;
-  }
-  .side {
-    gap: 0;
-    overflow: auto;
-  }
-  .pilots {
-    overflow: auto;
-  }
-  // (their boxes keep their height: the column scrolls, nothing is cut)
-  .pilots > *,
-  .side > * {
-    flex-shrink: 0;
-  }
-  // (the shop: as tall as the column, its shelves scroll by themselves; the sub-tabs
-  // hidden, their place its own)
-  .side > app-vehicle-shop {
-    flex-shrink: 1;
-  }
-  .board.shopping .subtabs {
-    display: none;
-  }
-  .grid {
-    grid-template-columns: repeat(7, 1fr);
-  }
-}
-
-@media (max-width: 760px) and (orientation: portrait) {
-  @include phone;
-  // (a short phone: a smaller showroom and a tighter sheet, so the pilot's sheet,
-  // its talent with it, shows whole without scrolling)
-  .board {
-    grid-template-rows: clamp(150px, 26svh, 236px) auto minmax(0, 1fr);
-  }
-  .grid {
-    gap: 5px;
-  }
-  .gpanel {
+    align-items: center;
+    justify-content: center;
     gap: 8px;
-    padding: 10px;
+    min-width: 159px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 3px 9px 3px 9px;
+    background: none;
+    color: $rr-text-2;
+    font-size: 16px;
+    font-style: italic;
+    font-weight: 900;
+
+    app-icon {
+      width: 16px;
+      height: 16px;
+    }
+    &.on {
+      background: $rr-gold-grad;
+      color: $rr-ink;
+    }
   }
-  .card,
-  .talent {
-    gap: 2px;
-    padding: 7px 10px;
+
+  @media #{$tablet} {
+    bottom: 14px;
+
+    button {
+      min-width: 118px;
+      font-size: 14px;
+    }
   }
-  .card-name b {
-    font-size: 20px;
+  @media #{$small} {
+    bottom: 8px;
+
+    button {
+      min-width: 60px;
+      padding: 0 9px;
+      font-size: 12px;
+    }
   }
-  .role,
-  .talent p {
+}
+
+.runes-how {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: 260px;
+  padding: 8px 10px;
+  border-radius: 4px 10px 4px 10px;
+  background: rgba(11, 24, 38, 0.92);
+  font-size: 14px;
+  line-height: 18px;
+
+  @media #{$small} {
+    width: 190px;
+    font-size: 11px;
+    line-height: 14px;
+  }
+}
+
+// ---- The categories ----
+
+.cats {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 var(--side-r) 0 var(--side);
+  overflow-x: auto;
+  border-top: 1.5px solid $rr-line-2;
+  border-bottom: 1.5px solid $rr-line-2;
+  background: rgba(8, 18, 29, 0.95);
+  scrollbar-width: none;
+
+  @media #{$small} {
+    gap: 0;
+    padding: 0 6px;
+  }
+}
+.cat {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: max-content;
+  padding: 0 8px;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  background: none;
+  color: $rr-text-2;
+  font-size: 19px;
+  font-style: italic;
+  font-weight: 900;
+  text-transform: uppercase;
+
+  app-icon {
+    width: 24px;
+    height: 24px;
+  }
+  &:hover {
+    color: $rr-text;
+  }
+  &.on {
+    border-bottom-color: $rr-gold;
+    background: rgba(255, 200, 61, 0.12);
+    color: $rr-gold;
+  }
+
+  @media #{$tablet} {
+    gap: 8px;
+    font-size: 15px;
+
+    app-icon {
+      width: 20px;
+      height: 20px;
+    }
+  }
+  @media #{$small} {
+    gap: 5px;
+    border-bottom-width: 3px;
     font-size: 12px;
+
+    app-icon {
+      width: 15px;
+      height: 15px;
+    }
   }
-  .pilots,
-  .side {
-    overscroll-behavior: contain;
-  }
-  .stage {
-    grid-row: 1;
-  }
-  .subtabs {
-    grid-row: 2;
-  }
-  .pilots,
-  .side {
-    grid-row: 3;
+}
+:host(.merchant) .cat {
+  flex: 0 1 220px;
+
+  @media #{$small} {
+    flex: 1 1 0;
   }
 }
 
-@media (max-height: 520px) and (orientation: landscape) {
-  @include phone;
-  .board {
-    grid-template-columns: 300px minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+// ---- The tiles ----
+
+.tiles {
+  display: flex;
+  gap: var(--gap);
+  min-width: 0;
+  padding: 22px var(--side-r) 14px var(--side);
+  overflow-x: auto;
+  background: $rr-bg;
+  scroll-padding: 0 60px;
+  scrollbar-width: none;
+
+  &.few {
+    --tile-w: var(--few-w);
   }
-  .stage {
-    grid-row: 1 / 3;
-    grid-column: 1;
+  @media #{$tablet} {
+    padding-top: 16px;
+    padding-bottom: 10px;
   }
-  .subtabs {
-    grid-column: 2;
-  }
-  .pilots,
-  .side {
-    grid-column: 2;
-    grid-row: 2;
-  }
-  .grid {
-    grid-template-columns: repeat(7, 1fr);
-    gap: 6px;
+  @media #{$small} {
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
 }
 
-@media (max-height: 520px) and (orientation: landscape) {
-  .random {
+.tile {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--tile-w);
+  height: calc(var(--pic) + var(--cap));
+  padding: 0;
+  overflow: hidden;
+  border: 1.5px solid $rr-line-2;
+  border-radius: 4px 14px 4px 14px;
+  background: $rr-panel;
+
+  &:hover {
+    border-color: $rr-cyan;
+  }
+  &.locked {
+    background: #24486b;
+
+    img,
+    .picto,
+    .swatch {
+      opacity: 0.45;
+    }
+  }
+  &.secret img {
+    filter: brightness(0);
+    opacity: 0.6;
+  }
+  &.worn {
+    border-color: $rr-cyan;
+  }
+  &.on {
+    border: 3px solid $rr-gold;
+    background: #3a2c0a;
+    box-shadow: 0 0 16px rgba(255, 200, 61, 0.35);
+
+    &.locked {
+      background: #5a4a1e;
+    }
+    .legend b {
+      color: $rr-gold;
+    }
+  }
+}
+
+.pic {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  padding: 10px 10px 4px;
+
+  img {
+    display: block;
+    max-width: 100%;
+    max-height: calc(var(--pic) - 14px);
+    object-fit: contain;
+  }
+  .picto {
+    width: 46%;
+    height: 46%;
+    color: $rr-text-2;
+  }
+  @media #{$small} {
+    padding: 6px 6px 2px;
+
+    img {
+      max-height: calc(var(--pic) - 8px);
+    }
+  }
+}
+
+.swatch {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 18px var(--c);
+
+  @media #{$tablet} {
+    width: 56px;
+    height: 56px;
+  }
+  @media #{$small} {
+    width: 40px;
+    height: 40px;
+    box-shadow: 0 0 10px var(--c);
+  }
+}
+
+.mark {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: $rr-cyan;
+  color: $rr-bg;
+
+  app-icon {
+    width: 17px;
+    height: 17px;
+  }
+  &.lock {
+    background: rgba(8, 18, 29, 0.9);
+    color: $rr-text-2;
+
+    app-icon {
+      width: 15px;
+      height: 15px;
+    }
+  }
+  @media #{$small} {
+    width: 20px;
+    height: 20px;
+
+    app-icon,
+    &.lock app-icon {
+      width: 11px;
+      height: 11px;
+    }
+  }
+}
+
+.legend {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: var(--cap);
+  padding: 0 6px;
+
+  b {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 17px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  small {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: $rr-gold;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 17px;
+
+    app-icon {
+      width: 14px;
+      height: 14px;
+    }
+    &.short {
+      color: $rr-text-2;
+    }
+    &.yours {
+      color: $rr-green;
+    }
+  }
+  @media #{$tablet} {
+    b,
+    small {
+      font-size: 13px;
+      line-height: 15px;
+    }
+  }
+  @media #{$small} {
     gap: 0;
-    font-size: 0;
+
+    b,
+    small {
+      font-size: 11px;
+      line-height: 12px;
+    }
+  }
+}
+:host(.merchant) .legend {
+  b {
+    -webkit-line-clamp: 1;
   }
 }
 
-// (a narrow phone upright: « Aléatoire » its icon alone, the cc's buttons in the row)
-@media (max-width: 380px) and (orientation: portrait) {
-  .random {
-    gap: 0;
-    font-size: 0;
+// ---- A phone upright: the sheet and the abilities side by side over the kart ----
+
+@media #{$portrait} {
+  .cat {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 10px;
+    font-style: normal;
+    text-transform: none;
+
+    app-icon {
+      width: 17px;
+      height: 17px;
+    }
+  }
+  :host {
+    --sheet: min(212px, 54vw);
+  }
+  .trader {
+    gap: 8px;
+
+    .shop {
+      display: none;
+    }
+    .who b {
+      font-size: 16px;
+    }
+    .coins,
+    .leave {
+      padding: 0 10px;
+      font-size: 14px;
+    }
+  }
+}
+
+// ---- A phone on its side: little height, the buttons go to the right of the kart ----
+
+@media #{$landscape} {
+  .second.runes {
+    right: var(--side-r);
+    left: auto;
+  }
+  .runes-how {
+    right: 0;
+    left: auto;
+  }
+  // (a header over the scene too: the merchant's, the first launch's)
+  :host(.short) {
+    --top: 6px;
+
+    .sheet {
+      gap: 3px;
+      padding: 6px 8px;
+    }
+    .stats {
+      gap: 2px;
+    }
+  }
+  :host(.merchant) {
+    .sheet {
+      bottom: var(--top);
+    }
+    .deal {
+      position: absolute;
+      bottom: 4px;
+      left: calc(100vw - var(--side) - var(--side-r) - 196px);
+      width: 196px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading .wheel::before {
+    animation-duration: 3s;
   }
 }

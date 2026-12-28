@@ -7,13 +7,14 @@ import { AudioService } from "../engine/services/audio.service";
 import { DriverService } from "../engine/services/driver.service";
 import { GaragePart, KART_GADGETS, STATS, TYRES, VEHICLES } from "./catalog";
 import { PARTS_EN } from "./catalog-en";
+import { GarageStockService } from "./garage-stock.service";
 import {
   PLAYER_STORAGE_KEY,
   MenuStateService,
   kart3dLookOf,
   sumDeltas,
 } from "./menu-state.service";
-import { ShopAislesService } from "./shop-aisles.service";
+import { VehicleShopService } from "./vehicle-shop.service";
 import { ShopStoreService } from "./shop-store.service";
 
 // (les accessoires teints des zones : zone-goods.spec.ts)
@@ -113,9 +114,10 @@ describe("les pièces achetées", () => {
     TestBed.inject(DriverService).loadDrivers(drivers);
     const state = TestBed.inject(MenuStateService);
     state.mode.set(GameMode.hub);
+    TestBed.inject(VehicleShopService).openAt("campagne");
     return {
       state,
-      stock: TestBed.inject(ShopAislesService),
+      stock: TestBed.inject(GarageStockService),
       coins: TestBed.inject(ChallengeService),
       store: TestBed.inject(ShopStoreService),
     };
@@ -124,8 +126,12 @@ describe("les pièces achetées", () => {
   it("achetées, montées, démontées ; leurs écarts comptent sur le kart", async () => {
     const { state, stock, coins } = await create();
     coins.earn(1000);
-    expect(state.lookWith(stock.preview("solid-discs")).wheel).toBe("pleine");
-    expect(state.lookWith(stock.preview("horseshoe")).accessory).toBe("fer");
+    expect(
+      state.lookWith(stock.find("sold", "solid-discs")!.change).wheel
+    ).toBe("pleine");
+    expect(
+      state.lookWith(stock.find("sold", "horseshoe")!.change).accessory
+    ).toBe("fer");
     expect(stock.buy("solid-discs")).toBe(true);
     expect(stock.buy("horseshoe")).toBe(true);
     expect(coins.coins()).toBe(50);
@@ -134,13 +140,13 @@ describe("les pièces achetées", () => {
       wheel: "pleine",
       accessory: "fer",
     });
-    stock.undress("solid-discs");
-    stock.undress("horseshoe");
+    stock.take(stock.find("tyres", "standard")!);
+    stock.take(stock.find("gadget", "none")!);
     expect(state.deltas()).toEqual({});
-    stock.take("horseshoe");
+    stock.take(stock.find("gadget", "horseshoe")!);
     expect(state.gadget().id).toBe("horseshoe");
     // (pas à soi : ne se monte pas)
-    stock.take("wire-wheels");
+    stock.take(stock.find("tyres", "wire-wheels")!);
     expect(state.tyres().id).toBe("standard");
   });
 

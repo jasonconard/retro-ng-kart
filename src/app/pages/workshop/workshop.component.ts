@@ -9,6 +9,7 @@ import { GameMode } from "../../engine/models/rules";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { IconComponent } from "../../menu/ui/icon.component";
 import { TranslatePipe } from "../../shared/i18n/i18n.service";
+import { KeyCapComponent } from "../../shared/pad-key/pad-key.component";
 import { RrLogoComponent } from "../../shared/rr-logo/rr-logo.component";
 import { GarageBoardComponent } from "./garage-board.component";
 
@@ -19,50 +20,33 @@ import { GarageBoardComponent } from "./garage-board.component";
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: "app-workshop",
-  template: `
-    <div
-      class="workshop"
-      style="
-        background-image:
-          linear-gradient(180deg, rgba(8, 18, 29, 0.82), rgba(8, 18, 29, 0.94)),
-          url(assets/img/roam/workshop.webp);
-      ">
-      <header class="top">
-        <app-rr-logo
-          class="logo"
-          [slogan]="false" />
-        <h1>{{ "garage.title" | t }}</h1>
-        <button
-          type="button"
-          class="go"
-          data-sfx="confirm"
-          (click)="go()">
-          {{ "garage.go" | t }}<app-icon name="play" />
-        </button>
-      </header>
-      <app-garage-board
-        #garage
-        class="board"
-        (confirmed)="go()" />
-      <footer
-        class="hints"
-        aria-hidden="true">
-        @for (hint of garage.hints(); track hint.label) {
-          <span
-            ><kbd>{{
-              hint.key === "Échap" ? ("garage2.key.esc" | t) : hint.key
-            }}</kbd
-            >{{ hint.label }}</span
-          >
-        }
-        @if (
-          !garage.windowOpen() && !garage.rowOpens() && garage.row() !== "pilot"
-        ) {
-          <span><kbd>↵</kbd>{{ "garage.hint.go" | t }}</span>
-        }
-      </footer>
-    </div>
-  `,
+  template: `<div class="workshop">
+    <header class="top">
+      <app-rr-logo
+        class="logo"
+        [slogan]="false" />
+      <h1>{{ "garage.title" | t }}</h1>
+      <button
+        type="button"
+        class="go"
+        data-sfx="confirm"
+        (click)="go()">
+        {{ "garage.go" | t }}<app-icon name="play" />
+      </button>
+    </header>
+    <app-garage-board
+      #garage
+      class="board"
+      (confirmed)="go()" />
+    <footer
+      class="hints"
+      aria-hidden="true">
+      @for (hint of garage.hints(); track hint.label) {
+        <span><app-key-cap [key]="hint.key" />{{ hint.label }}</span>
+      }
+      <span><app-key-cap key="↵" />{{ "garage.go" | t }}</span>
+    </footer>
+  </div>`,
   styles: `
     @use "../../../styles/rr" as *;
     :host {
@@ -72,19 +56,21 @@ import { GarageBoardComponent } from "./garage-board.component";
     .workshop {
       display: flex;
       flex-direction: column;
-      gap: 16px;
       height: 100%;
-      padding: calc(var(--safe-top) + 18px) max(40px, var(--safe-right))
-        max(16px, var(--safe-bottom)) max(40px, var(--safe-left));
-      // (the picture is set in the template, from the game's base: see the title)
-      background: $rr-bg center / cover no-repeat;
+      background: $rr-bg;
       color: $rr-text;
       font-family: $rr-font;
     }
     .top {
       display: flex;
+      flex: none;
       align-items: center;
       gap: 20px;
+      box-sizing: border-box;
+      height: calc(96px + var(--safe-top));
+      padding: var(--safe-top) max(56px, var(--safe-right)) 0
+        max(56px, var(--safe-left));
+      border-bottom: 2px solid $rr-gold;
     }
     .logo {
       font-size: 22px;
@@ -111,38 +97,42 @@ import { GarageBoardComponent } from "./garage-board.component";
     .hints {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px 24px;
-      font-size: 14px;
+      gap: 8px 32px;
+      padding: 12px max(56px, var(--safe-right)) max(16px, var(--safe-bottom))
+        max(56px, var(--safe-left));
       color: $rr-text-2;
+      font-size: 16px;
+      font-weight: 600;
       span {
         display: inline-flex;
         align-items: center;
         gap: 8px;
       }
-      kbd {
-        padding: 2px 8px;
-        border-radius: 6px;
-        background: #f2f6fa;
-        color: #0b1622;
-        font-family: $rr-font;
-        font-size: 12px;
-        font-weight: 900;
-      }
     }
-    @media (max-width: 1280px) {
-      .workshop {
-        padding-left: max(20px, var(--safe-left));
+    @media (max-width: 1720px) {
+      .top {
+        height: calc(72px + var(--safe-top));
         padding-right: max(20px, var(--safe-right));
+        padding-left: max(20px, var(--safe-left));
       }
       h1 {
         font-size: 26px;
       }
+      .hints {
+        padding-right: max(20px, var(--safe-right));
+        padding-left: max(20px, var(--safe-left));
+        font-size: 15px;
+      }
     }
     @media (max-width: 760px), (max-height: 520px) {
       .workshop {
-        gap: 8px;
-        padding: calc(var(--safe-top) + 8px) max(10px, var(--safe-right))
-          max(8px, var(--safe-bottom)) max(10px, var(--safe-left));
+        box-sizing: border-box;
+        padding-bottom: var(--safe-bottom);
+      }
+      .top {
+        height: calc(48px + var(--safe-top));
+        padding-right: max(12px, var(--safe-right));
+        padding-left: max(12px, var(--safe-left));
       }
       .logo,
       .hints {
@@ -161,6 +151,7 @@ import { GarageBoardComponent } from "./garage-board.component";
     GarageBoardComponent,
     RrLogoComponent,
     IconComponent,
+    KeyCapComponent,
     TranslatePipe,
   ],
   host: {

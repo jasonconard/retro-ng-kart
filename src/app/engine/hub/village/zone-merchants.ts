@@ -1,6 +1,12 @@
 import type { CarnetRegionId } from "../carnet/carnet-catalog";
 import type { VillagerLook } from "../hub-props";
-import { ADULT, GARAGE_KEEPER, VillageFolk } from "./village-folk";
+import {
+  ADULT,
+  GARAGE_KEEPER,
+  VILLAGE_FOLK,
+  VillageFolk,
+} from "./village-folk";
+import { ZONE_FOLK } from "./zone-folk";
 
 /**
  * Les MARCHANDS DE ZONE : dans chaque zone, quelqu'un ouvre la boutique du garage sur ce
@@ -200,4 +206,16 @@ export const SHOP_KEEPERS: ReadonlyMap<string, CarnetRegionId> = new Map<
 /** La zone dont cet habitant vend les spécialités (pas un marchand : null) */
 export function shopZone(npc: string | undefined): CarnetRegionId | null {
   return SHOP_KEEPERS.get(npc ?? "") ?? null;
+}
+
+/** Le nom du marchand d'une zone (le garage dit chez qui trouver ses spécialités) */
+export function merchantName(
+  zone: CarnetRegionId,
+  language: "fr" | "en" = "fr"
+): string {
+  const id = [...SHOP_KEEPERS].find(([, at]) => at === zone)?.[0];
+  const folk = [...ZONE_MERCHANTS, ...VILLAGE_FOLK, ...ZONE_FOLK].find(
+    (one) => one.id === id
+  );
+  return (language === "en" ? folk?.nameEn : undefined) ?? folk?.name ?? "";
 }

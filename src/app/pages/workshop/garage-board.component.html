@@ -1,366 +1,214 @@
-<div class="board" [attr.data-sub]="sub()" [class.shopping]="shop.open()">
-  <!-- Phones: one panel at a time -->
-  <nav class="subtabs" role="tablist">
-    @for (
-      item of [
-        ["pilot", "garage.pilot"],
-        ["vehicle", "garage.vehicleRows"],
-        ["stats", "garage.stats"],
-      ];
-      track item[0]
-    ) {
-      <button
-        type="button"
-        role="tab"
-        [class.on]="sub() === item[0]"
-        [attr.aria-selected]="sub() === item[0]"
-        (click)="sub.set($any(item[0]))"
-      >
-        {{ $any(item[1]) | t }}
-      </button>
-    }
-  </nav>
+@let shown = item();
 
-  <!-- The pilots -->
-  <section class="gpanel pilots" [class.focus]="row() === 'pilot'">
-    <h3 class="eyebrow">
-      {{ "garage.pilot" | t }} · {{ driver().name }}
-      <!-- (on the vehicle: Escape comes back here, said where it shows) -->
-      @if (row() !== "pilot") {
-        <span class="up-hint" aria-hidden="true"
-          ><kbd>{{ "key.esc" | t }}</kbd
-          >{{ "garage.hint.back" | t }}</span
-        >
-      }
-    </h3>
-    <div class="grid">
-      @for (d of drivers(); track d.id) {
-        <button
-          type="button"
-          class="cell"
-          [class.on]="d.id === driver().id"
-          [class.locked]="!isOpen(d)"
-          [class.asked]="d.id === lockedPick()"
-          [attr.aria-label]="isOpen(d) ? d.name : ('garage2.pilot.locked' | t)"
-          [attr.aria-pressed]="d.id === driver().id"
-          (click)="selectDriver(d)"
-        >
-          <img [src]="portrait(d)" alt="" loading="lazy" draggable="false" />
-          @if (!isOpen(d)) {
-            <app-icon name="lock" />
-          }
-        </button>
-      }
+<!-- At a merchant's: who they are, the coins, back to the island -->
+@if (trading()) {
+  <header class="trader">
+    <app-icon class="shop" name="store" />
+    <div class="who">
+      <small>{{ merchant().zone }}</small>
+      <b>{{ merchant().name }}</b>
     </div>
-    @if (lockHint(); as hint) {
-      <p class="lock-hint" role="status"><app-icon name="lock" />{{ hint }}</p>
-    }
-    @let card = bio();
-    <div class="card">
-      <div class="card-name">
-        <b>{{ driver().name }}</b>
-        @if (card.nickname) {
-          <span
-            >{{ "garage2.nickname" | t: { name: card.nickname } }} ·
-            {{ card.gabarit }}</span
-          >
-        }
-      </div>
-      @if (card.role) {
-        <p class="role">{{ card.role }}</p>
-      }
-    </div>
-    <!-- The special power: a box of its own, its name, then what it does -->
-    @if (card.talent; as talent) {
-      <div class="talent">
-        <b>✦ {{ talent.name }}</b>
-        <p>{{ talent.description }}</p>
-      </div>
-    }
-  </section>
+    <span class="coins"><app-icon name="coins" />{{ coins() }}</span>
+    <button type="button" class="leave" data-sfx="back" (click)="left.emit()">
+      <app-icon name="arrow-left" />{{ "garage3.island" | t }}
+    </button>
+  </header>
+}
 
-  <!-- The kart on its podium -->
-  <section
-    class="stage"
-    style="
-      background-image:
-        linear-gradient(180deg, rgba(8, 18, 29, 0.1), rgba(8, 18, 29, 0.55)),
-        url(assets/img/roam/workshop.webp);
-    "
-  >
-    <div class="stage-top">
-      <button type="button" class="random" (click)="random()">
-        <app-icon name="shuffle" />{{ "garage.random" | t }}
-      </button>
+<!-- The kart on its podium -->
+<section class="scene">
+  <app-kart-showroom
+    class="showroom"
+    [look]="look()"
+    [pose]="pose()"
+    [shadow]="shadow()"
+    [room]="room()"
+    [detail]="detail()"
+    [lantern]="lanternLit()"
+  />
+  @if (waiting()) {
+    <div class="loading" role="status">
+      <span class="wheel"><app-icon name="car" /></span>
+      <b>{{ "garage3.loading" | t }}</b>
     </div>
-    <div class="podium" aria-hidden="true"></div>
-    <app-kart-showroom class="showroom" [look]="podiumLook()" />
-    @if (podiumLocked()) {
-      <p class="note">
-        <app-icon name="lock" />{{ "garage2.shop.locked" | t }}
-      </p>
-    } @else if (inPause()) {
-      <p class="note">
-        <app-icon name="info" />{{ "garage.applyOnResume" | t }}
+  }
+
+  <!-- What is looked at: its name, its stats, where to find it -->
+  <article class="sheet" aria-live="polite">
+    <span class="eyebrow">{{ eyebrow() }}</span>
+    <h2 [class.long]="shown.name.length > 11">
+      {{ shown.secret ? ("garage3.unknown" | t) : shown.name }}
+    </h2>
+    @if (shown.description) {
+      <p class="text">{{ shown.description }}</p>
+    }
+    @if (!trading() && shown.how) {
+      <p class="how" [class.clue]="shown.secret">
+        <app-icon [name]="shown.secret ? 'circle-help' : 'map-pin'" />
+        <span>{{ shown.how }}</span>
       </p>
     }
-  </section>
-
-  <!-- The parts, the effects, the stats -->
-  <section class="side">
-    @if (shop.open()) {
-      <app-vehicle-shop [(picked)]="shopPick" (closed)="shop.open.set(false)" />
-    } @else {
-      <div class="gpanel parts" [class.focus]="row() !== 'pilot'">
-        <h3 class="eyebrow">
-          {{ "garage.vehicleRows" | t }}
-          <!-- (on the pilot: Enter comes here) -->
-          @if (row() === "pilot") {
-            <span class="up-hint" aria-hidden="true"
-              ><kbd>↵</kbd>{{ "garage.hint.vehicle" | t }}</span
-            >
-          }
-        </h3>
-        @for (part of parts(); track part.row) {
-          <div
-            class="part"
-            [class.on]="row() === part.row"
-            (click)="row.set(part.row)"
-          >
-            <app-icon class="part-icon" [name]="part.icon" />
-            <span class="part-text">
-              <small>{{ part.label | t }}</small>
-              <b>{{ part.name }}</b>
-            </span>
-            <span class="part-pos">{{ part.position }}</span>
-            <button
-              type="button"
-              class="arrow"
-              [attr.aria-label]="(part.label | t) + ' −'"
-              (click)="$event.stopPropagation(); step(part.row, -1)"
-            >
-              <app-icon name="chevron-left" />
-            </button>
-            <button
-              type="button"
-              class="arrow"
-              [attr.aria-label]="(part.label | t) + ' +'"
-              (click)="$event.stopPropagation(); step(part.row, 1)"
-            >
-              <app-icon name="chevron-right" />
-            </button>
-          </div>
-        }
-        <div
-          class="part"
-          [class.on]="row() === 'custom'"
-          (click)="openEffects()"
-        >
-          <app-icon class="part-icon" name="palette" />
-          <span class="part-text">
-            <small>{{ "garage.custom" | t }}</small>
-            <b>{{ effectsText() }}</b>
-          </span>
-          <button
-            type="button"
-            class="arrow"
-            [attr.aria-label]="'garage.custom' | t"
-            (click)="$event.stopPropagation(); openEffects()"
-          >
-            <app-icon name="chevron-right" />
-          </button>
-        </div>
-        <div
-          class="part shop-line"
-          [class.on]="row() === 'shop'"
-          (click)="openShop()"
-        >
-          <app-icon class="part-icon" name="store" />
-          <span class="part-text">
-            <small>{{ "garage2.shop.title" | t }}</small>
-            <b>{{ shopCoins() }}</b>
-          </span>
-          <button
-            type="button"
-            class="arrow"
-            [attr.aria-label]="'garage2.shop.title' | t"
-            (click)="$event.stopPropagation(); openShop()"
-          >
-            <app-icon name="chevron-right" />
-          </button>
-        </div>
-      </div>
-
-      <div class="gpanel statbox">
-        <h3 class="eyebrow">{{ "garage.stats" | t }}</h3>
+    @if (statLines().length > 0) {
+      <div class="stats">
         @for (line of statLines(); track line.key) {
-          @let trend = statTrend()[line.key];
+          @let trend = trends()[line.key];
           <div class="stat">
             <span class="stat-name">{{ line.label | t }}</span>
             <span class="cells">
               @for (cell of line.cells; track $index) {
                 <i [class]="cell" [style.--n]="$index"></i>
               }
-              <!-- (the stat went up or down: a green or red tint, played again each time) -->
+              <!-- (it went up or down: a green or red tint, played again each time) -->
               @if (trend) {
                 @for (stamp of [trend.stamp]; track stamp) {
                   <b class="mm-flash" [class.down]="trend.down"></b>
                 }
               }
             </span>
-            <span class="gdelta" [class.minus]="line.delta < 0">
-              {{
-                line.delta > 0
-                  ? "+" + line.delta
-                  : line.delta < 0
-                    ? "−" + -line.delta
-                    : ""
-              }}
-            </span>
+            <span class="gdelta" [class.minus]="line.delta < 0">{{
+              line.change
+            }}</span>
           </div>
         }
       </div>
     }
-  </section>
-
-  @if (effectsOpen()) {
-    <div class="fx-backdrop" (click)="effectsOpen.set(false)">
-      <div class="gpanel fx" role="dialog" (click)="$event.stopPropagation()">
-        <h3 class="fx-title">{{ "garage.effectsTitle" | t }}</h3>
-        @for (fx of effects; track fx.id) {
-          @let choice = state.effects()[fx.id];
-          <div
-            class="fx-row"
-            [class.off]="!choice.on"
-            [class.focus]="fxIndex() === $index"
-            (click)="fxIndex.set($index)"
-          >
-            <app-icon
-              class="part-icon"
-              [name]="fx.icon"
-              [style.color]="choice.on ? choice.color : null"
-            />
-            <span class="part-text">
-              <b>{{ fx.name }}</b>
-              <small>{{ fx.description }}</small>
-            </span>
-            <button
-              class="switch"
-              type="button"
-              role="switch"
-              [attr.aria-checked]="choice.on"
-              [attr.aria-label]="fx.name"
-              (click)="toggleEffect(fx.id)"
-            >
-              <i></i>
-            </button>
-            <span class="swatches">
-              @for (color of colors(); track color) {
-                <button
-                  type="button"
-                  class="swatch"
-                  staggerKind="pop"
-                  [appStagger]="$index"
-                  [class.on]="choice.color === color"
-                  [style.background]="color"
-                  [attr.aria-label]="fx.name + ' ' + color"
-                  (click)="colorEffect(fx.id, color)"
-                ></button>
-              }
-            </span>
-          </div>
+    @if (talent(); as talent) {
+      <p class="talent">
+        <b>✦ {{ talent.name }}</b>
+        <span>{{ talent.description }}</span>
+      </p>
+    }
+    @if (trading()) {
+      @let act = deal();
+      <button
+        type="button"
+        class="deal"
+        data-sfx="none"
+        [class.off]="!act.can"
+        [attr.aria-disabled]="!act.can"
+        (click)="press()"
+      >
+        <app-icon [name]="act.icon" />
+        <span [class.wide]="act.short">{{ act.text }}</span>
+        @if (act.short) {
+          <span class="narrow">{{ act.short }}</span>
         }
-        <div
-          class="fx-row"
-          [class.focus]="fxIndex() === effects.length"
-          (click)="fxIndex.set(effects.length)"
-        >
-          <app-icon class="part-icon" name="sparkles" />
-          <span class="part-text">
-            <b>{{ "garage.sticker" | t }}</b>
-            <small>{{
-              (stickers().length > 1
-                ? "garage.sticker.text"
-                : "garage.sticker.hint"
-              ) | t
-            }}</small>
-          </span>
-          <span class="swatches">
-            @for (one of stickers(); track one.id) {
-              <button
-                type="button"
-                class="sticker"
-                [class.on]="sticker() === one.id"
-                [attr.aria-label]="one.name"
-                [title]="one.name"
-                (click)="stick(one.id)"
-              >
-                <img [src]="one.url" alt="" draggable="false" />
-              </button>
-            }
-          </span>
-        </div>
-        <div
-          class="fx-row"
-          [class.focus]="fxIndex() === effects.length + 1"
-          (click)="fxIndex.set(effects.length + 1)"
-        >
-          <app-icon class="part-icon" name="paw-print" />
-          <span class="part-text">
-            <b>{{ "garage.legend" | t }}</b>
-            <small>{{
-              legendWon()
-                ? ("garage.legend.text" | t)
-                : ("garage.legend.hint"
-                  | t: { n: raresSeen(), total: raresTotal })
-            }}</small>
-          </span>
-          <button
-            class="switch"
-            type="button"
-            role="switch"
-            [disabled]="!legendWon()"
-            [attr.aria-checked]="legend()"
-            [attr.aria-label]="'garage.legend' | t"
-            (click)="toggleLegend()"
-          >
-            <i></i>
-          </button>
-        </div>
-        <div
-          class="fx-row"
-          [class.focus]="fxIndex() === effects.length + 2"
-          (click)="fxIndex.set(effects.length + 2)"
-        >
-          <app-icon class="part-icon" name="gem" />
-          <span class="part-text">
-            <b>{{ "garage.runes" | t }}</b>
-            <small>{{
-              runesWon() ? ("garage.runes.text" | t) : ("garage.runes.hint" | t)
-            }}</small>
-          </span>
-          <button
-            class="switch"
-            type="button"
-            role="switch"
-            [disabled]="!runesWon()"
-            [attr.aria-checked]="runes()"
-            [attr.aria-label]="'garage.runes' | t"
-            (click)="toggleRunes()"
-          >
-            <i></i>
-          </button>
-        </div>
-        <p class="fx-note">{{ "garage.effectsNote" | t }}</p>
+      </button>
+    }
+  </article>
+
+  @if (!trading()) {
+    <app-kart-powers class="powers" />
+  }
+
+  <!-- The second choice: paint or sticker, which effect; the runic wheels' switch -->
+  @if (lists().length > 1) {
+    <div class="second" role="group">
+      @for (id of lists(); track id) {
         <button
           type="button"
-          class="fx-done"
-          [class.focus]="fxIndex() === effects.length + 3"
-          (click)="effectsOpen.set(false)"
+          [class.on]="id === list()"
+          [attr.aria-pressed]="id === list()"
+          (click)="selectList(id)"
         >
-          {{ "garage.done" | t }}
+          {{ $any("garage3.list." + id) | t }}
         </button>
-      </div>
+      }
     </div>
+  } @else if (!trading() && category() === "tyres") {
+    <div class="second runes">
+      <button
+        type="button"
+        role="switch"
+        [class.on]="runes() || runesTried()"
+        [attr.aria-checked]="runes()"
+        (click)="toggleRunes()"
+      >
+        <app-icon [name]="runesWon() ? 'sparkles' : 'lock'" />
+        {{ "garage3.runes" | t }}
+      </button>
+      @if (runesTried()) {
+        <span class="runes-how">{{ "garage3.runes.how" | t }}</span>
+      }
+    </div>
+  } @else if (lanternLit()) {
+    <div class="second runes">
+      <button
+        type="button"
+        role="switch"
+        [class.on]="lanternShown()"
+        [attr.aria-checked]="lanternShown()"
+        (click)="toggleLantern()"
+      >
+        <app-icon [name]="lanternShown() ? 'eye' : 'eye-off'" />
+        {{ "garage3.lantern" | t }}
+      </button>
+    </div>
+  }
+</section>
+
+<!-- The categories -->
+<nav class="cats" role="tablist">
+  @for (tab of tabs(); track tab.id) {
+    <button
+      type="button"
+      role="tab"
+      class="cat"
+      [class.on]="tab.on"
+      [attr.aria-selected]="tab.on"
+      (click)="select(tab.id)"
+    >
+      <app-icon [name]="tab.icon" />
+      <span>{{ $any("garage3.cat." + tab.id) | t }}</span>
+    </button>
+  }
+</nav>
+
+<!-- The tiles -->
+<div class="tiles" [class.few]="trading() || items().length < 4">
+  @for (tile of items(); track tile.id) {
+    <button
+      type="button"
+      class="tile"
+      [appStagger]="$index"
+      [class.on]="tile === shown"
+      [class.worn]="tile.worn && !trading()"
+      [class.locked]="tile.state !== 'owned' && !trading()"
+      [class.secret]="tile.secret"
+      [attr.aria-pressed]="tile === shown"
+      [attr.aria-label]="tile.secret ? ('garage3.secret' | t) : tile.name"
+      (click)="pick(tile)"
+    >
+      <span class="pic">
+        @if (tile.color) {
+          <i class="swatch" [style.--c]="tile.color"></i>
+        } @else if (tile.image) {
+          <img [src]="tile.image" alt="" loading="lazy" draggable="false" />
+        } @else {
+          <app-icon class="picto" [name]="tile.icon" />
+        }
+        @if (!trading()) {
+          @if (tile.worn) {
+            <span class="mark"><app-icon name="check" /></span>
+          } @else if (tile.state !== "owned") {
+            <span class="mark lock"><app-icon name="lock" /></span>
+          }
+        }
+      </span>
+      <span class="legend">
+        <b>{{ tile.secret ? ("garage3.secret" | t) : tile.name }}</b>
+        @if (trading()) {
+          @if (tile.state === "owned") {
+            <small class="yours"
+              ><app-icon name="check" />{{ "garage3.yours" | t }}</small
+            >
+          } @else {
+            <small [class.short]="tile.state === 'short'"
+              ><app-icon name="coins" />{{ stock.number(tile.price) }}</small
+            >
+          }
+        }
+      </span>
+    </button>
   }
 </div>

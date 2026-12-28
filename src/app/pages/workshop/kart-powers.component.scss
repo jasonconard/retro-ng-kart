@@ -1,0 +1,145 @@
+@use "../../../styles/rr" as *;
+
+// (design/roam-riders.pen, « 18 · Garage 2 », « Capacités »)
+$tablet: "(max-width: 1720px)";
+$small: "(max-width: 760px), (max-height: 520px)";
+
+:host {
+  --hex: 38px;
+  --off: 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 236px;
+  padding: 14px;
+  border: 1.5px solid $rr-line-2;
+  border-radius: 4px 18px 4px 18px;
+  background: rgba(11, 24, 38, 0.85);
+  pointer-events: none;
+
+  @media #{$tablet} {
+    --hex: 30px;
+    --off: 27px;
+    gap: 9px;
+    width: 186px;
+    padding: 12px;
+  }
+  @media #{$small} {
+    --hex: 22px;
+    --off: 21px;
+    gap: 6px;
+    width: 138px;
+    padding: 8px;
+  }
+}
+
+h3 {
+  @include rr-eyebrow;
+  margin: 0;
+  line-height: 14px;
+
+  @media #{$small} {
+    font-size: 11px;
+    line-height: 13px;
+  }
+}
+
+.power {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  b {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  @media #{$tablet} {
+    b {
+      font-size: 14px;
+    }
+  }
+  @media #{$small} {
+    gap: 6px;
+
+    b {
+      font-size: 11px;
+    }
+  }
+}
+
+.hex {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--hex);
+  height: var(--hex);
+  clip-path: polygon(50% 0, 93.3% 25%, 93.3% 75%, 50% 100%, 6.7% 75%, 6.7% 25%);
+  // (son liseré : un second hexagone, un peu plus petit, par-dessus)
+  background: $rr-gold;
+  color: $rr-gold;
+
+  &::before {
+    content: "";
+    grid-area: 1 / 1;
+    width: calc(100% - 3px);
+    height: calc(100% - 3px);
+    clip-path: inherit;
+    background: #7a5200;
+  }
+  app-icon {
+    grid-area: 1 / 1;
+    z-index: 1;
+    width: 50%;
+    height: 50%;
+  }
+  &.off {
+    width: var(--off);
+    height: var(--off);
+    background: $rr-line;
+
+    &::before {
+      background: #0b1826;
+    }
+    i {
+      grid-area: 1 / 1;
+      z-index: 1;
+      width: 40%;
+      height: 40%;
+      clip-path: polygon(
+        50% 0,
+        93.3% 25%,
+        93.3% 75%,
+        50% 100%,
+        6.7% 75%,
+        6.7% 25%
+      );
+      background: $rr-line;
+    }
+  }
+}
+
+.unknown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  @media #{$small} {
+    gap: 3px;
+  }
+}
+
+// (beaucoup de capacités sur un petit écran : leurs médaillons seulement, en rangées)
+:host(.many) {
+  @media #{$small} {
+    flex-flow: row wrap;
+
+    h3 {
+      width: 100%;
+    }
+    .power b {
+      display: none;
+    }
+  }
+}

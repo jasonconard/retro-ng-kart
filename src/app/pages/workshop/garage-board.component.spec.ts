@@ -1,15 +1,15 @@
-import { signal } from "@angular/core";
 import { BOSSES_STORAGE_KEY } from "../../engine/hub/boss/boss-catalog";
 import { CARNET_RARE_SPECIES } from "../../engine/hub/carnet/carnet-catalog";
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { SanctuaryService } from "../../engine/hub/sanctuary/sanctuary.service";
 import { CarnetService } from "../../engine/hub/carnet/carnet.service";
 import { TestBed } from "@angular/core/testing";
-import { Component, input } from "@angular/core";
+import { Component, input, signal } from "@angular/core";
 import { GarageBoardComponent } from "./garage-board.component";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { GameMode } from "../../engine/models/rules";
 import { AudioService } from "../../engine/services/audio.service";
+import { VehicleShopService } from "../../menu/vehicle-shop.service";
 import { KartShowroomComponent } from "../../menu/ui/kart-showroom.component";
 import { SettingsService } from "../../shared/services/settings.service";
 import {
@@ -45,11 +45,20 @@ async function drivers(): Promise<DriverJson[]> {
 @Component({ selector: "app-kart-showroom", template: "" })
 class FakeShowroom {
   readonly look = input<unknown>();
+  readonly pose = input<string>();
+  readonly shadow = input<boolean>();
+  readonly room = input<boolean>();
+  readonly detail = input<string>();
+  readonly lantern = input<boolean>();
+  readonly waiting = signal(false);
   turn = vi.fn();
 }
 
 describe("GarageBoardComponent", () => {
-  async function create(language: "fr" | "en" = "fr") {
+  async function create(
+    language: "fr" | "en" = "fr",
+    { merchant = false, coins = 0, before = (): unknown => null } = {}
+  ) {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [GarageBoardComponent],
@@ -69,372 +78,290 @@ describe("GarageBoardComponent", () => {
     TestBed.inject(DriverService).loadDrivers(await drivers());
     const state = TestBed.inject(MenuStateService);
     state.mode.set(GameMode.hub);
+    before();
+    const wallet = TestBed.inject(ChallengeService);
+    wallet.earn(coins);
+    if (merchant) {
+      TestBed.inject(VehicleShopService).openAt("campagne");
+    }
     const fixture = TestBed.createComponent(GarageBoardComponent);
     await fixture.whenStable();
-    return { fixture, state, board: fixture.componentInstance };
+    const el: HTMLElement = fixture.nativeElement;
+    const board = fixture.componentInstance;
+    return {
+      fixture,
+      state,
+      wallet,
+      board,
+      el,
+      key: async (key: string, more: KeyboardEventInit = {}) => {
+        const used = board.onKey(
+          new KeyboardEvent("keydown", { key, ...more })
+        );
+        await fixture.whenStable();
+        return used;
+      },
+      look: async (id: string) => {
+        board.pick(board.items().find((item) => item.id === id)!);
+        await fixture.whenStable();
+      },
+    };
   }
 
-  it("shows the pilots, the parts and the stats", async () => {
-    const { fixture, state } = await create();
-    const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelectorAll(".cell").length).toBe(
-      fixture.componentInstance.drivers().length
-    );
-    // (the vehicle, the tyres, the accessory, the cylinder class, the effects, the shop)
-    expect(el.querySelectorAll(".part").length).toBe(5);
-    expect(el.querySelectorAll(".stat").length).toBe(6);
-    expect(el.textContent).toContain(state.driver().name);
-  });
-
-  it("opens phones on the pilots, a tap on one choosing it", async () => {
-    const { fixture, state, board } = await create();
-    const el: HTMLElement = fixture.nativeElement;
-    expect(board.sub()).toBe("pilot");
-    expect(el.querySelector(".board")!.getAttribute("data-sub")).toBe("pilot");
-    const other = board.drivers().find((d) => d.id !== state.driver().id)!;
-    el.querySelector<HTMLButtonElement>(
-      `.cell[aria-label="${other.name}"]`
-    )!.click();
-    await fixture.whenStable();
-    expect(state.driver().id).toBe(other.id);
-  });
-
-  it("un pilote à gagner : son ombre, le boss à battre, puis pris une fois battu", async () => {
-    const { fixture, state, board } = await create();
-    const el: HTMLElement = fixture.nativeElement;
-    const cell = () => el.querySelectorAll<HTMLButtonElement>(".cell")[12];
-    const before = state.driver().id;
-    expect(cell().classList).toContain("locked");
-    expect(cell().getAttribute("aria-label")).not.toContain("Capitaine");
-    cell().click();
-    await fixture.whenStable();
-    expect(state.driver().id).toBe(before);
-    expect(el.querySelector(".lock-hint")!.textContent).toContain(
-      "Bats le Capitaine fantôme"
-    );
-    // (les flèches le sautent)
-    for (let k = 0; k < board.drivers().length; k++) {
-      board.step("pilot", 1);
-      expect(state.driver().id).not.toBe("capitaine-fantome");
-    }
-    localStorage.setItem(
-      BOSSES_STORAGE_KEY,
-      JSON.stringify({ beaten: ["capitaine"] })
-    );
-    cell().click();
-    await fixture.whenStable();
-    expect(state.driver().id).toBe("capitaine-fantome");
-    expect(el.querySelector(".lock-hint")).toBeNull();
-    // (quatorze pilotes, deux lignes pleines au téléphone ; DJ Néon, lui, encore fermé)
-    const cells = el.querySelectorAll<HTMLButtonElement>(".cell");
-    expect(cells).toHaveLength(14);
-    expect(cells[13].classList).toContain("locked");
-    // (la partie remise à zéro : plus à lui)
-    localStorage.removeItem(BOSSES_STORAGE_KEY);
-    state.selectDriver(state.driver());
-    expect(state.driver().id).toBe(board.drivers()[0].id);
-  });
-
-  it("changes a part with the arrows and moves between the lines", async () => {
-    const { fixture, state, board } = await create();
-    board.row.set("tyres");
-    const before = state.tyres().id;
-    expect(
-      board.onKey(new KeyboardEvent("keydown", { key: "ArrowRight" }))
-    ).toBe(true);
-    await fixture.whenStable();
-    expect(state.tyres().id).not.toBe(before);
-    const index = TYRES.findIndex((t) => t.id === state.tyres().id);
-    expect(fixture.nativeElement.textContent).toContain(
-      `${index + 1}/${TYRES.length}`
-    );
-
-    board.onKey(new KeyboardEvent("keydown", { key: "ArrowUp" }));
-    expect(board.row()).toBe("vehicle");
-  });
-
-  it("changes the pilot from its line, and opens the effects", async () => {
-    const { fixture, state, board } = await create();
-    const first = state.driver().id;
-    board.row.set("pilot");
-    board.onKey(new KeyboardEvent("keydown", { key: "ArrowRight" }));
-    expect(state.driver().id).not.toBe(first);
-
-    board.row.set("custom");
-    board.onKey(new KeyboardEvent("keydown", { key: "Enter" }));
-    await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector(".fx")).not.toBeNull();
-    board.onKey(new KeyboardEvent("keydown", { key: "Escape" }));
-    await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector(".fx")).toBeNull();
-  });
-
-  it("the pilot first, Enter to the vehicle, Escape back", async () => {
-    const { board, state } = await create();
-    const key = (k: string) =>
-      board.onKey(new KeyboardEvent("keydown", { key: k }));
-    expect(board.row()).toBe("pilot");
-    const drivers = board.drivers();
-    state.selectDriver(drivers[0]);
-    key("ArrowDown");
-    // (a row down: 5 pilots further)
-    expect(drivers.findIndex((d) => d.id === state.driver().id)).toBe(5);
-    key("Enter");
-    expect(board.row()).toBe("vehicle");
-    // (the vehicle's top: ↑ stays, Escape goes back)
-    key("ArrowUp");
-    expect(board.row()).toBe("vehicle");
-    expect(key("Escape")).toBe(true);
-    expect(board.row()).toBe("pilot");
-    // (on the pilot, Escape is the host's)
-    expect(key("Escape")).toBe(false);
-  });
-
-  it("works the effects' window with the keys", async () => {
-    const { fixture, state, board } = await create();
-    const key = (k: string) =>
-      board.onKey(new KeyboardEvent("keydown", { key: k }));
-    board.row.set("custom");
-    key("Enter");
-    await fixture.whenStable();
-    const first = board.effects[0].id;
-    const on = state.effects()[first].on;
-    key("Enter");
-    expect(state.effects()[first].on).toBe(!on);
-    const color = state.effects()[first].color;
-    key("ArrowRight");
-    expect(state.effects()[first].color).not.toBe(color);
-    expect(state.effects()[first].on).toBe(true);
-    key("ArrowDown");
-    expect(board.fxIndex()).toBe(1);
-    await fixture.whenStable();
-    expect(
-      fixture.nativeElement.querySelectorAll(".fx-row")[1].classList
-    ).toContain("focus");
-    // (l'autocollant, puis la livrée légendaire, pas encore gagnée : rien)
-    for (let i = 0; i < board.effects.length; i++) {
-      key("ArrowDown");
-    }
-    key("Enter");
-    expect(board.legend()).toBe(false);
-    expect(state.loadout().legend).toBeUndefined();
-    // (les roues runiques, pas gagnées non plus)
-    key("ArrowDown");
-    key("Enter");
-    expect(state.loadout().runes).toBeUndefined();
-    expect(board.effectsOpen()).toBe(true);
-    key("ArrowDown");
-    key("Enter");
-    await fixture.whenStable();
-    expect(board.effectsOpen()).toBe(false);
-  });
-
-  it("the shop: the locked vehicles seen, one bought after a question", async () => {
-    const { fixture, state, board } = await create();
-    const el: HTMLElement = fixture.nativeElement;
-    const key = (k: string) =>
-      board.onKey(new KeyboardEvent("keydown", { key: k }));
-    const coins = TestBed.inject(ChallengeService);
-    coins.earn(2500);
-    board.row.set("shop");
-    key("Enter");
-    await fixture.whenStable();
-    expect(el.querySelectorAll(".offer").length).toBe(8);
-    expect(el.textContent).toContain("Bats DJ Néon");
-    expect(el.textContent).toContain("Podium à la Station orbitale");
-    expect(el.textContent).toContain(
-      "Argent au défi «\u00a0L'avalanche\u00a0»"
-    );
-    expect(el.textContent).toContain("Encore 500 pièces");
-    // (the podium: the vehicle looked at, not driven yet)
-    expect(board.podiumLook().vehicle).toBe("kaminari");
-    expect(el.querySelector(".note")!.textContent).toContain("Pas encore");
-    expect(state.vehicle().id).toBe("kart");
-    // (the question refused, then accepted)
-    key("Enter");
-    await fixture.whenStable();
-    expect(el.querySelector(".ask")!.textContent).toContain("Kaminari");
-    expect(board.hints().map((h) => h.label)).toEqual(["Confirmer", "Annuler"]);
-    key("Escape");
-    expect(coins.coins()).toBe(2500);
-    key("Enter");
-    key("Enter");
-    await fixture.whenStable();
-    expect(coins.coins()).toBe(500);
-    expect(state.vehicle().id).toBe("kaminari");
-    expect(el.textContent).toContain("est à toi");
-    // (a boss's: Enter does nothing; Escape closes the shop, then the line)
-    key("ArrowDown");
-    key("ArrowDown");
-    key("ArrowDown");
-    expect(board.shopPick()).toBe("moto-neon");
-    key("Enter");
-    expect(state.vehicle().id).toBe("kaminari");
-    // (un exploit : où aller, au pied de la boutique)
-    board.shopPick.set("traineau");
-    await fixture.whenStable();
-    expect(el.querySelector(".soon")!.textContent).toContain("Sigrid");
-    key("Enter");
-    expect(state.vehicle().id).toBe("kaminari");
-    key("Escape");
-    await fixture.whenStable();
-    expect(el.querySelector(".offer")).toBeNull();
-    expect(board.podiumLook().vehicle).toBe("kaminari");
-  });
-
-  it("the shop: an effects' colour bought, shown on the podium first", async () => {
-    const { fixture, state, board } = await create();
-    const el: HTMLElement = fixture.nativeElement;
-    const coins = TestBed.inject(ChallengeService);
-    coins.earn(400);
-    board.openShop();
-    const vehicle = state.vehicle().id;
-    board.shopPick.set("cyan-neon");
-    await fixture.whenStable();
-    // (son rayon ouvert avec elle)
-    expect(el.querySelector(".aisles .on")!.textContent).toContain("Effets");
-    expect(board.podiumLook().vehicle).toBe(state.kartLook().vehicle);
-    expect(board.podiumLook().effects?.neon).toEqual({
-      on: true,
-      color: "#35d6ff",
-    });
-    expect(board.podiumLocked()).toBe(true);
-    const enter = () =>
-      board.onKey(new KeyboardEvent("keydown", { key: "Enter" }));
-    enter();
-    enter();
-    await fixture.whenStable();
-    expect(coins.owned()).toEqual(["cyan-neon"]);
-    expect(coins.coins()).toBe(100);
-    expect(state.vehicle().id).toBe(vehicle);
-    expect(board.podiumLocked()).toBe(false);
-    expect(coins.extraColors()).toEqual(["#35d6ff"]);
-    // (the next one: 400 coins short)
-    board.shopPick.set("fluo-pink");
-    await fixture.whenStable();
-    expect(el.textContent).toContain("Encore 400 pièces");
-  });
-
-  it("the shop's aisles: LB / RB, the grid's arrows, an outfit bought, worn, taken off", async () => {
-    const { fixture, state, board } = await create();
-    const el: HTMLElement = fixture.nativeElement;
-    const key = (k: string, shiftKey = false) =>
-      board.onKey(new KeyboardEvent("keydown", { key: k, shiftKey }));
-    const coins = TestBed.inject(ChallengeService);
-    coins.earn(1600);
-    const tooney = board.drivers().find((d) => d.id === "tooney")!;
-    state.selectDriver(tooney);
-    board.openShop();
-    await fixture.whenStable();
-    key("Tab");
-    await fixture.whenStable();
-    // (celle du pilote choisi d'abord ; les quatorze sont là)
-    expect(board.shopPick()).toBe("tooney-super-carotte");
+  it("s'ouvre sur le pilote : ses statistiques, son talent, les sept catégories", async () => {
+    const { el, state, board } = await create();
+    expect(el.querySelectorAll(".cat")).toHaveLength(7);
     expect(el.querySelectorAll(".tile")).toHaveLength(14);
-    expect(el.querySelector(".tile.on img")!.getAttribute("src")).toBe(
-      "assets/img/outfits/tooney.webp"
+    expect(el.querySelectorAll(".stat")).toHaveLength(6);
+    expect(el.querySelector("h2")!.textContent).toContain(state.driver().name);
+    expect(el.querySelector(".talent")!.textContent).toContain(
+      TALENTS[state.driver().id].name
     );
-    expect(board.podiumLook()).toMatchObject({
-      driver: "tooney",
-      outfit: "tooney-tenue",
+    expect(board.pose()).toBe("face");
+    expect(el.querySelector(".trader")).toBeNull();
+  });
+
+  it("à soi : pris aussitôt ; pas à soi : essayé seulement, avec où le trouver", async () => {
+    const { el, state, board, fixture, look } = await create();
+    board.select("vehicle");
+    await fixture.whenStable();
+    expect(board.item().id).toBe("kart");
+    await look("drakkar");
+    expect(state.vehicle().id).toBe("drakkar");
+    await look("kaminari");
+    expect(state.vehicle().id).toBe("drakkar");
+    expect(board.look().vehicle).toBe("kaminari");
+    expect(el.querySelector(".how")!.textContent).toContain("village");
+    expect(board.shadow()).toBe(false);
+    // (une autre catégorie : le kart redevient le sien)
+    board.select("paint");
+    await fixture.whenStable();
+    expect(board.look().vehicle).toBe("drakkar");
+    expect(board.pose()).toBe("side");
+    expect(el.querySelectorAll(".stat")).toHaveLength(0);
+  });
+
+  it("une surprise : son ombre, un indice, ni son nom ni ses statistiques", async () => {
+    const { el, board, fixture, look } = await create();
+    board.select("vehicle");
+    await fixture.whenStable();
+    await look("moto-neon");
+    expect(board.shadow()).toBe(true);
+    expect(el.querySelector("h2")!.textContent).toContain("? ? ?");
+    expect(el.querySelector(".how.clue")).not.toBeNull();
+    expect(el.querySelectorAll(".stat")).toHaveLength(0);
+    const name = VEHICLES.find(({ id }) => id === "moto-neon")!.name;
+    expect(el.innerHTML).not.toContain(name);
+    expect(el.innerHTML).not.toContain("DJ Néon");
+  });
+
+  it("les flèches : ← → les articles, ↑ ↓ les catégories, en boucle", async () => {
+    const { state, board, key } = await create();
+    const first = state.driver().id;
+    expect(await key("ArrowRight")).toBe(true);
+    expect(state.driver().id).not.toBe(first);
+    await key("ArrowLeft");
+    expect(state.driver().id).toBe(first);
+    await key("ArrowUp");
+    expect(board.category()).toBe("effects");
+    await key("ArrowDown");
+    expect(board.category()).toBe("pilot");
+    // (Tab et Échap : à la pause)
+    expect(await key("Tab")).toBe(false);
+    expect(await key("Escape")).toBe(false);
+  });
+
+  it("Entrée : le garage est fini, sauf sur un article pas à soi", async () => {
+    const { board, key, fixture, look } = await create();
+    const done = vi.fn();
+    board.confirmed.subscribe(done);
+    await key("Enter");
+    expect(done).toHaveBeenCalledTimes(1);
+    board.select("tyres");
+    await fixture.whenStable();
+    await look("wire-wheels");
+    await key("Enter");
+    expect(done).toHaveBeenCalledTimes(1);
+  });
+
+  it("le second choix : l'autocollant, les effets l'un après l'autre", async () => {
+    const { el, state, board, key, fixture } = await create();
+    expect(el.querySelector(".second")).toBeNull();
+    board.select("paint");
+    await fixture.whenStable();
+    expect(el.querySelectorAll(".second button")).toHaveLength(2);
+    await key("f");
+    expect(board.list()).toBe("sticker");
+    board.select("effects");
+    await fixture.whenStable();
+    await key("f");
+    expect(board.list()).toBe("neon");
+    board.pick(board.items()[1]);
+    expect(state.effects().neon).toEqual({
+      on: true,
+      color: board.items()[1].color,
     });
-    expect(state.kartLook().outfit).toBeUndefined();
-    expect(board.podiumLocked()).toBe(true);
-    // (achetée : une question, puis portée)
-    key("Enter");
+    board.pick(board.items()[0]);
+    expect(state.effects().neon.on).toBe(false);
+    // (retenu quand on revient)
+    board.select("paint");
+    expect(board.list()).toBe("sticker");
+  });
+
+  it("chaque écart sur les statistiques : gagné, perdu", async () => {
+    const { board, fixture, look } = await create();
+    board.select("tyres");
     await fixture.whenStable();
-    expect(el.querySelector(".ask")!.textContent).toContain("1\u202f000");
-    key("Tab");
-    expect(board.shopPick()).toBe("tooney-super-carotte");
-    key("Enter");
-    await fixture.whenStable();
-    expect(coins.coins()).toBe(600);
-    expect(state.kartLook().outfit).toBe("tooney-tenue");
-    expect(el.querySelector(".sheet")!.textContent).toContain("la porte déjà");
-    expect(board.hints().map((h) => h.label)).toContain("Remettre l'originale");
-    // (l'originale remise, la tenue gardée)
-    key("Enter");
-    expect(state.kartLook().outfit).toBeUndefined();
-    await fixture.whenStable();
-    expect(el.querySelector(".sheet")!.textContent).toContain("Porter");
-    // (une autre, sur son pilote : le podium la montre, trop chère : rien ne se passe)
-    key("ArrowLeft");
-    key("ArrowLeft");
-    key("ArrowLeft");
-    key("ArrowLeft");
-    expect(board.shopPick()).toBe("loki-vacances");
-    expect(board.podiumLook().driver).toBe("loki");
-    key("Enter");
-    await fixture.whenStable();
-    expect(el.querySelector(".ask")).toBeNull();
-    expect(el.querySelector(".sheet")!.textContent).toContain(
-      "Encore 900 pièces"
+    await look("solid-discs");
+    const { deltas } = TYRES.find(({ id }) => id === "solid-discs")!;
+    for (const line of board.statLines()) {
+      const change = (deltas as Record<string, number>)[line.key] ?? 0;
+      expect(line.cells.filter((c) => c === "gain")).toHaveLength(
+        Math.max(0, line.delta)
+      );
+      expect(line.cells.filter((c) => c === "loss")).toHaveLength(
+        Math.max(0, -line.delta)
+      );
+      expect(Math.sign(line.delta) === Math.sign(change) || !line.delta).toBe(
+        true
+      );
+    }
+  });
+
+  it("au hasard : seulement ce qu'on a", async () => {
+    const { state, key } = await create();
+    for (let k = 0; k < 25; k++) {
+      await key("c");
+      for (const part of [state.vehicle(), state.tyres(), state.gadget()]) {
+        expect(state.isLocked(part), part.id).toBe(false);
+      }
+    }
+  });
+
+  it("chez le marchand : son nom, ses prix, essayé puis acheté et équipé", async () => {
+    const { el, state, board, wallet, key, fixture, look } = await create(
+      "fr",
+      { merchant: true, coins: 2500 }
     );
-    key("ArrowUp");
-    expect(board.shopPick()).toBe("loki-vacances");
-    // (celle d'un pilote à gagner : vue, avec ce qui la bloque)
-    board.shopPick.set("dj-neon-disco");
-    await fixture.whenStable();
-    expect(el.querySelector(".sheet")!.textContent).toContain("Bats DJ Néon");
-    key("Enter");
-    expect(state.driver().id).toBe("tooney");
-    // (en boucle : des tenues aux peintures, aux pièces, aux effets, aux véhicules)
-    key("Tab");
-    await fixture.whenStable();
-    expect(el.querySelectorAll(".tile").length).toBeGreaterThan(20);
-    expect(board.podiumLook().paint).toBe(board.shopPick());
-    key("Tab");
-    await fixture.whenStable();
-    expect(el.querySelectorAll(".offer")).toHaveLength(6);
-    key("Tab");
-    key("Tab");
-    await fixture.whenStable();
-    expect(el.querySelectorAll(".offer")).toHaveLength(8);
-    key("Tab", true);
-    await fixture.whenStable();
-    expect(el.querySelector(".aisles .on")!.textContent).toContain("Effets");
+    expect(el.querySelector(".trader .who")!.textContent).toContain("Clémence");
+    expect(el.querySelector(".coins")!.textContent).toContain("2\u202f500");
+    expect(el.querySelector("app-kart-powers")).toBeNull();
+    expect(board.item().id).toBe("kaminari");
+    expect(state.vehicle().id).toBe("kart");
+    expect(el.querySelector(".deal")!.textContent).toContain("Acheter");
+    // (tenue enfoncée : rien ne s'achète)
+    await key("Enter", { repeat: true });
+    expect(wallet.coins()).toBe(2500);
+    await key("Enter");
+    expect(wallet.coins()).toBe(500);
+    expect(state.vehicle().id).toBe("kaminari");
+    expect(el.querySelector(".tile.on .yours")).not.toBeNull();
+    // (encore : rien de plus)
+    await key("Enter");
+    expect(wallet.coins()).toBe(500);
+    // (trop cher : ce qui manque, et rien ne se passe)
+    await look("loki-vacances");
+    expect(el.querySelector(".deal")!.textContent).toContain("1\u202f000");
+    expect(board.look().outfit).toBeTruthy();
+    await key("Enter");
+    expect(wallet.coins()).toBe(500);
+    expect(state.outfitWorn("loki")).toBeNull();
+    // (Tab : ses rayons, « Tout » d'abord)
+    expect(await key("Tab")).toBe(true);
+    expect(board.aisle()).toBe("outfit");
+    expect(board.items().every(({ kind }) => kind === "outfit")).toBe(true);
+    await key("Tab", { shiftKey: true });
+    expect(board.aisle()).toBe("all");
+    // (Échap : à la pause, qui rend l'île ; le marchand fermé avec elle)
+    expect(await key("Escape")).toBe(false);
+    fixture.destroy();
+    expect(TestBed.inject(VehicleShopService).open()).toBe(false);
   });
 
-  it("the shop in English", async () => {
-    const { fixture, board } = await create("en");
-    board.openShop();
-    await fixture.whenStable();
-    const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain("Garage shop");
-    expect(text).toContain("Beat The Harvester");
-    expect(text).not.toContain("pièces");
+  it("the merchant's in English", async () => {
+    const { el } = await create("en", { merchant: true, coins: 5000 });
+    expect(el.textContent).toContain("Buy");
+    expect(el.textContent).not.toContain("Acheter");
+    expect(el.textContent).not.toContain("Encore");
   });
 
-  it("offers the legendary livery once every rare animal is met", async () => {
-    const { state, board } = await create();
-    const carnet = TestBed.inject(CarnetService);
+  it("la livrée légendaire : une fois tous les animaux rares rencontrés", async () => {
     const met = signal<Record<string, unknown>>({});
-    Object.assign(carnet, { species: met });
+    const { state, board, look, fixture } = await create("fr", {
+      before: () =>
+        Object.assign(TestBed.inject(CarnetService), { species: met }),
+    });
     const all = CARNET_RARE_SPECIES.map((s) => [s.id, {}] as const);
+    board.select("paint");
     met.set(Object.fromEntries(all.slice(1)));
-    board.toggleLegend();
-    expect(board.legend()).toBe(false);
+    await fixture.whenStable();
+    await look("legend");
+    expect(state.lookWith({}).legend).toBeUndefined();
+    expect(board.look().legend).toBe(true);
     met.set(Object.fromEntries(all));
-    board.toggleLegend();
-    expect(board.legend()).toBe(true);
+    await look("legend");
     expect(state.lookWith({}).legend).toBe(true);
-    board.toggleLegend();
+    await look("paint-none");
     expect(state.lookWith({}).legend).toBeUndefined();
   });
 
-  it("offers the runic wheels once the sanctuary's heart is reached", async () => {
-    const { state, board } = await create();
+  it("les roues runiques : essayées, puis gardées une fois le sanctuaire fini", async () => {
+    const { el, state, board, key, fixture } = await create();
     const place = TestBed.inject(SanctuaryService);
     place.reset();
-    board.toggleRunes();
+    board.select("tyres");
+    await fixture.whenStable();
+    await key("f");
     expect(state.lookWith({}).runes).toBeUndefined();
+    expect(board.look().runes).toBe(true);
+    expect(el.querySelector(".runes-how")).not.toBeNull();
     place.finish();
-    board.toggleRunes();
+    await key("f");
     expect(board.runes()).toBe(true);
     expect(state.lookWith({}).runes).toBe(true);
-    board.toggleRunes();
+    await key("f");
     expect(state.lookWith({}).runes).toBeUndefined();
     place.reset();
+  });
+
+  it("la lanterne spectrale : gagnée, elle se cache et se remontre", async () => {
+    const { el, state, board, key, fixture } = await create();
+    const { AbilityService } =
+      await import("../../engine/hub/progression/ability.service");
+    board.select("gadget");
+    await fixture.whenStable();
+    // (pas gagnée : rien n'en paraît)
+    expect(el.querySelector(".second")).toBeNull();
+    expect(await key("f")).toBe(true);
+    expect(state.loadout().noLantern).toBeUndefined();
+    TestBed.inject(AbilityService).grant("lanterne");
+    await fixture.whenStable();
+    const toggle = () => el.querySelector<HTMLButtonElement>(".second button")!;
+    expect(toggle().getAttribute("aria-checked")).toBe("true");
+    toggle().click();
+    await fixture.whenStable();
+    expect(toggle().getAttribute("aria-checked")).toBe("false");
+    expect(state.kartLook().noLantern).toBe(true);
+    await key("f");
+    expect(state.kartLook().noLantern).toBeUndefined();
+  });
+
+  it("les capacités : gagnées avec leur nom, les autres muettes", async () => {
+    const { el, fixture } = await create();
+    const { AbilityService } =
+      await import("../../engine/hub/progression/ability.service");
+    const { ABILITIES } =
+      await import("../../engine/hub/progression/abilities");
+    const panel = () => el.querySelector("app-kart-powers")!;
+    expect(panel().querySelectorAll(".off")).toHaveLength(ABILITIES.length);
+    for (const { name } of ABILITIES) {
+      expect(panel().innerHTML).not.toContain(name);
+    }
+    const abilities = TestBed.inject(AbilityService);
+    abilities.grant(ABILITIES[0].id);
+    await fixture.whenStable();
+    expect(panel().textContent).toContain(ABILITIES[0].name);
+    expect(panel().querySelectorAll(".off")).toHaveLength(ABILITIES.length - 1);
   });
 
   it("has an English text for each of the garage's catalogue texts", () => {
@@ -462,57 +389,37 @@ describe("GarageBoardComponent", () => {
   });
 
   it("in English, the garage no longer shows the catalogue's French texts", async () => {
-    const { fixture, state, board } = await create("en");
-    const el: HTMLElement = fixture.nativeElement;
-    const text = async () => {
-      await fixture.whenStable();
-      return el.textContent ?? "";
-    };
-    // (each pilot: its talent and its nickname; those of the bosses won)
+    const { el, board, fixture } = await create("en");
     localStorage.setItem(
       BOSSES_STORAGE_KEY,
       JSON.stringify({ beaten: ["capitaine", "dj-neon"] })
     );
-    for (const driver of board.drivers()) {
-      board.selectDriver(driver);
-      const shown = await text();
-      const talent = TALENTS[driver.id];
+    board.stock.refresh();
+    for (const item of board.items()) {
+      board.pick(item);
+      await fixture.whenStable();
+      const talent = TALENTS[item.id];
       if (talent) {
-        expect(shown).not.toContain(talent.description);
-        expect(shown).toContain(TALENTS_EN[driver.id].name);
-      }
-      const nickname = PILOT_BIOS[driver.id]?.nickname;
-      if (nickname && nickname !== NICKNAMES_EN[driver.id]) {
-        expect(shown).not.toContain(`« ${nickname} »`);
+        expect(el.textContent).toContain(TALENTS_EN[item.id].name);
+        expect(el.textContent).not.toContain(talent.description);
       }
     }
-    // (each part on its line)
-    const lines = [
+    for (const [category, list] of [
       ["vehicle", VEHICLES],
       ["tyres", TYRES],
-      ["gadget", state.gadgets()],
-    ] as const;
-    for (const [row, list] of lines) {
-      for (let i = 0; i < list.length; i++) {
-        board.step(row, 1);
-        const shown = await text();
-        const part = list.find((p) => shown.includes(PARTS_EN[p.id].name));
-        expect(part, row).toBeTruthy();
-        for (const p of list) {
-          if (p.name !== PARTS_EN[p.id].name) {
-            expect(shown).not.toContain(p.name);
-          }
+      ["gadget", KART_GADGETS],
+    ] as const) {
+      board.select(category);
+      await fixture.whenStable();
+      for (const part of list) {
+        if (part.name !== PARTS_EN[part.id].name) {
+          expect(
+            [...el.querySelectorAll(".tile b")].map((b) =>
+              b.textContent!.trim()
+            )
+          ).not.toContain(part.name);
         }
       }
     }
-    // (the effects' window)
-    board.openEffects();
-    const shown = await text();
-    for (const fx of EFFECTS) {
-      expect(shown).not.toContain(fx.name);
-      expect(shown).not.toContain(fx.description);
-      expect(shown).toContain(EFFECTS_EN[fx.id].name);
-    }
-    expect(shown).not.toContain("Échap");
   });
 });

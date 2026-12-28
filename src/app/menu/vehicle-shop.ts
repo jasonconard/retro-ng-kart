@@ -11,7 +11,7 @@ import { GaragePart } from "./catalog";
  * - un défi : 20 / 40 / 80 pièces au total (MEDAL_COINS), ~3 min avec le trajet et un
  *   second essai, l'argent en moyenne : ~40 pièces, soit ~800 à l'heure (91 défis : de
  *   1 820 pièces tout en bronze à 7 280 tout en or) ;
- * - une petite quête d'habitant : 40 à 80 pièces (29 quêtes : 1 340 en tout) ;
+ * - une petite quête d'habitant : 40 à 80 pièces (30 quêtes : 1 390 en tout) ;
  * - en plus, une seule fois : les boss (150 à 600, 7 170 en tout), les îlots (50 à 200),
  *   les animaux rares (100 chacun).
  * En mélangeant : ~800 à 1 000 pièces à l'heure.
@@ -27,7 +27,7 @@ import { GaragePart } from "./catalog";
  * - les spécialités des zones, 200 à 700 (trente-deux, 12 650), dont une à 400 au plus
  *   chez chaque marchand : le détour vaut le coup dès la première visite.
  * Au total 46 050 pièces, une cinquantaine d'heures : personne n'a à tout acheter. Ce qui
- * ne se gagne qu'une fois (défis en or, boss, quêtes : 15 790) en paie un bon tiers. Trois
+ * ne se gagne qu'une fois (défis en or, boss, quêtes : 15 840) en paie un bon tiers. Trois
  * peintures coûtent moins de 300 pièces, et de prix en prix il n'y a jamais plus de 200
  * pièces à trouver : il y a toujours quelque chose à portée. Vérifié par
  * shop-prices.spec.ts : un prix change, les sommes d'ici aussi.

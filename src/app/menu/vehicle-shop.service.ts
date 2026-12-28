@@ -23,7 +23,7 @@ import { MenuStateService } from "./menu-state.service";
 import { offerOf, shopParts, wonByMedals, wonByRace } from "./vehicle-shop";
 import { PAINTS, isPrize } from "./paints";
 import { StyleRewardsService } from "./style-rewards.service";
-import { VehicleStoreService } from "./vehicle-store.service";
+import { VehicleStoreService, WINNABLE } from "./vehicle-store.service";
 
 /** Une couleur d'effets à vendre : à soi, à portée, ou des pièces manquent */
 export interface ColorOffer {
@@ -86,7 +86,7 @@ export class VehicleShopService {
   constructor() {
     // (une médaille d'avant cette version compte aussi : donné à l'ouverture de l'île)
     effect(() => {
-      const won = wonByMedals(VEHICLES, this.challenges.medals());
+      const won = wonByMedals(WINNABLE, this.challenges.medals());
       untracked(() => this.win(won));
     });
     effect(() => {
