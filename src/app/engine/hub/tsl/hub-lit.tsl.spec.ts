@@ -126,7 +126,11 @@ describe("litByHub in TSL (step 3)", () => {
   for (const backend of BACKENDS) {
     it(`compiles to ${backend}: the light, the biome flat, the windows`, () => {
       const out = compileMaterial(nodeLit(), islandBox(), backend);
-      for (const name of [...LIGHT_FUNCTIONS, ...LIGHT_UNIFORMS, ...glowOf(backend)]) {
+      for (const name of [
+        ...LIGHT_FUNCTIONS,
+        ...LIGHT_UNIFORMS,
+        ...glowOf(backend),
+      ]) {
         expect(out.fragment, name).toContain(name);
       }
       // (the uniform arrays: the cover, the wetness, the local lights)
