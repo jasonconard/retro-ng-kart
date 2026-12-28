@@ -17,6 +17,7 @@ import {
 } from "three";
 import type { Camera } from "three";
 import type { Island, IslandProp } from "./island";
+import { wordBuffer } from "./hub-buffers";
 import { hubNodes } from "./hub-node-materials";
 import type { HubUniformsMaterial } from "./hub-node-materials";
 import { propGround } from "./hub-tunnels";
@@ -346,6 +347,22 @@ export interface ShadowRenderer {
   getRenderTarget(): RenderTarget | null;
   setRenderTarget(target: RenderTarget | null): void;
   render(scene: Scene, camera: Camera): unknown;
+  /** Celui de three (WebGPU : le masque recopié en tampon) ; absent : les tests */
+  backend?: unknown;
+}
+
+/** Ce que la copie du masque demande au WebGPUBackend de three */
+interface CopyBackend {
+  isWebGPUBackend?: boolean;
+  createStorageAttribute(attribute: BufferAttribute): void;
+  get(of: object): { texture: unknown; buffer: unknown };
+  device: {
+    createCommandEncoder(): {
+      copyTextureToBuffer(from: object, to: object, size: number[]): void;
+      finish(): unknown;
+    };
+    queue: { submit(commands: unknown[]): void };
+  };
 }
 
 /** Le centre plein de la tache (sa part du rayon), puis le fondu jusqu'au bord */
@@ -477,6 +494,8 @@ export class HubShadows {
   readonly scene = new Scene();
   readonly camera: OrthographicCamera;
   readonly target: RenderTarget;
+  /** Le masque en tampon (toWords) */
+  private words: BufferAttribute | null = null;
   /** Le côté du carré du masque (px) */
   readonly side: number;
   private readonly geometry: InstancedBufferGeometry;
@@ -647,7 +666,36 @@ export class HubShadows {
     renderer.setRenderTarget(this.target);
     renderer.render(this.scene, this.camera);
     renderer.setRenderTarget(before);
+    this.toWords(renderer);
     this.draws++;
+  }
+
+  /**
+   * Le masque recopié (sur la carte graphique) dans le tampon que lisent les matériaux
+   * en WebGPU ; créé au premier dessin : rien pour qui n'a pas d'ombres
+   */
+  private toWords(renderer: ShadowRenderer) {
+    const backend = renderer.backend as CopyBackend | undefined;
+    if (!backend?.isWebGPUBackend) {
+      return;
+    }
+    const { size } = this;
+    const held = HUB_SHADOW_MAP.uShadowWords;
+    this.words ??= wordBuffer(
+      new Uint32Array(size * size * 2),
+      "hub-shadow-map"
+    );
+    held.value = this.words;
+    backend.createStorageAttribute(this.words);
+    const encoder = backend.device.createCommandEncoder();
+    // (8 octets par texel : la ligne d'un masque de 512 et plus tombe sur les 256
+    // octets que demande la copie)
+    encoder.copyTextureToBuffer(
+      { texture: backend.get(this.target.texture).texture },
+      { buffer: backend.get(this.words).buffer, bytesPerRow: size * 8 },
+      [size, size]
+    );
+    backend.device.queue.submit([encoder.finish()]);
   }
 
   /**

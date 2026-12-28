@@ -4,6 +4,7 @@ import {
   If,
   Loop,
   abs,
+  clamp,
   cameraPosition,
   cos,
   cross,
@@ -27,12 +28,14 @@ import {
   sin,
   smoothstep,
   step,
+  uint,
+  unpackHalf2x16,
   varying,
   vec2,
   vec3,
   vec4,
 } from "three/tsl";
-import type { Node } from "three/webgpu";
+import type { Node, NodeBuilder } from "three/webgpu";
 import {
   CRATER_AMBIENT,
   CRATER_GLOW,
@@ -60,7 +63,12 @@ import {
   SHADOW_TOP_SOFT,
 } from "../hub-shadow-map";
 import { TRAMPLE_INNER, TRAMPLE_MAX, TRAMPLE_OUTER } from "../hub-trample";
-import { HubUniformNodes, hubUniforms } from "./hub-uniforms.tsl";
+import {
+  HubGlowNodes,
+  HubShadowNodes,
+  HubUniformNodes,
+  hubUniforms,
+} from "./hub-uniforms.tsl";
 import {
   styleAmbient,
   styleBands,
@@ -399,9 +407,12 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
     inputs: [{ name: "biome", type: "float" }],
   });
 
-  const hubGlowAt = Fn(([world, glowNight]: [V3, F]) => {
+  const hubGlowAt = Fn(([world, glowNight]: [V3, F], builder: NodeBuilder) => {
     const g = vec2(world.x, world.y.negate()).div(glowGrid.x).toVar();
     const tile = floor(g).toVar();
+    if (readsWords(builder)) {
+      return glowFromWords(G, g, tile).mul(glowNight.mul(0.95).add(0.2));
+    }
     const slot = floor(
       G.uGlowIndex(tile.add(0.5).div(glowGrid.yz)).rg.mul(255).add(0.5)
     ).toVar();
@@ -855,6 +866,104 @@ export function buildHubFunctions(u: HubUniformNodes): HubFunctions {
 }
 
 /**
+ * Les images partagées lues en tampons (hub-buffers.ts) : en WebGPU ; en WebGL 2 (pas
+ * de tampon), les images
+ */
+const readsWords = (builder: NodeBuilder) =>
+  (builder as unknown as { isAvailable(name: string): boolean }).isAvailable(
+    "storageBuffer"
+  );
+
+type U = Node<"uint">;
+/** `k` dans 0..`last` (flottants entiers), en indice */
+const cellAt = (k: F, last: F) => clamp(k, 0, last).toUint() as unknown as U;
+
+/** Le mélange de quatre texels (la lecture filtrée d'une image) */
+const bilinear = <T extends V3 | V4>(
+  read: (x: F, y: F) => T,
+  from: V2,
+  part: V2
+): T => {
+  const at = (x: number, y: number) =>
+    read(from.x.add(x) as F, from.y.add(y) as F) as V4;
+  return mix(
+    mix(at(0, 0), at(1, 0), part.x),
+    mix(at(0, 1), at(1, 1), part.x),
+    part.y
+  ) as unknown as T;
+};
+
+/** hubGlowAt depuis le tampon : rien lu de plus sur une case noire */
+function glowFromWords(G: HubGlowNodes, g: V2, tile: V2): V3 {
+  const grid = G.uGlowGrid as V3;
+  const atlas = G.uGlowAtlas as V4;
+  const light = vec3(0).toVar();
+  const inside = min(tile.x, tile.y)
+    .greaterThanEqual(0)
+    .and(tile.x.lessThan(grid.y))
+    .and(tile.y.lessThan(grid.z));
+  If(inside, () => {
+    const slot = G.uGlowWords
+      .element(tile.y.mul(grid.y).add(tile.x).toUint() as unknown as Node)
+      .toVar();
+    If(slot.notEqual(uint(0)), () => {
+      const start = grid.y.mul(grid.z).toUint().toVar();
+      const px = vec2(
+        slot.bitAnd(uint(0xff_ff)).toFloat(),
+        slot.shiftRight(uint(16)).toFloat()
+      )
+        .mul(atlas.x)
+        .add(atlas.y)
+        .add(g.sub(tile).mul(atlas.x.sub(atlas.y.mul(2))))
+        .sub(0.5)
+        .toVar();
+      const from = floor(px).toVar();
+      const texel = (x: F, y: F) => {
+        const word = G.uGlowWords
+          .element(
+            start
+              .add(cellAt(y, atlas.w.sub(1) as F).mul(atlas.z.toUint()))
+              .add(cellAt(x, atlas.z.sub(1) as F)) as unknown as Node
+          )
+          .toVar();
+        const root = vec3(
+          word.bitAnd(uint(1023)).toFloat(),
+          word.shiftRight(uint(10)).bitAnd(uint(1023)).toFloat(),
+          word.shiftRight(uint(20)).bitAnd(uint(1023)).toFloat()
+        )
+          .div(1023)
+          .toVar();
+        return root.mul(root) as unknown as V3;
+      };
+      light.assign(bilinear(texel, from as V2, px.sub(from) as V2));
+    });
+  });
+  return light as unknown as V3;
+}
+
+const half = (word: U) => unpackHalf2x16(word) as unknown as V2;
+
+/** Le texel filtré du masque des ombres en `uv` depuis le tampon */
+function shadowFromWords(S: HubShadowNodes, uv: V2): V4 {
+  const size = (S.uShadowMapLight as V4).w;
+  const last = size.sub(1) as F;
+  const px = uv.mul(size).sub(0.5).toVar();
+  const from = floor(px).toVar();
+  const texel = (x: F, y: F) => {
+    const at = cellAt(y, last)
+      .mul(size.toUint())
+      .add(cellAt(x, last))
+      .mul(uint(2))
+      .toVar();
+    return vec4(
+      half(S.uShadowWords.element(at as unknown as Node)),
+      half(S.uShadowWords.element(at.add(uint(1)) as unknown as Node))
+    ) as unknown as V4;
+  };
+  return bilinear(texel, from as V2, px.sub(from) as V2);
+}
+
+/**
  * La force des ombres au sol en un point (monde) : le masque (hub-shadow-map.ts) lu à
  * sa place (x, y), sa tranche de hauteur (le point dedans), le fondu autour du kart ;
  * 0 coupé. `above` (un grand décor : son sommet, monde) : seulement l'ombre d'un objet
@@ -872,17 +981,25 @@ export function hubShadowAt(world: V3, above?: F): F {
   // (lignes retournées : la ligne 0 du masque est son bord nord)
   const at = world.xy.sub(box.xy).mul(box.z);
   const uv = vec2(at.x, f(1).sub(at.y));
-  const texel = (
-    S.uShadowMap(uv as unknown as Node, {
-      level: float(0) as unknown as Node,
-    }) as unknown as V4
-  ).toVar();
+  const far = length(world.xy.sub(fade.xy)).toVar();
+  // (coupé ou trop loin : rien de lu en tampon — `light.z` et le fondu l'effacent)
+  const texel = Fn((_: unknown, builder: NodeBuilder) => {
+    if (!readsWords(builder)) {
+      return S.uShadowMap(uv as unknown as Node, {
+        level: float(0) as unknown as Node,
+      });
+    }
+    const read = vec4(0).toVar();
+    If(light.z.greaterThan(0).and(far.lessThan(fade.w)), () => {
+      read.assign(shadowFromWords(S, uv as unknown as V2));
+    });
+    return read;
+  })().toVar() as unknown as V4;
   const z = world.z.sub(box.w).toVar();
   const lo = texel.z.negate();
   const inside = smoothstep(lo.sub(SHADOW_MAP_SOFT), lo, z).mul(
     f(1).sub(smoothstep(texel.y, texel.y.add(SHADOW_MAP_SOFT), z))
   );
-  const far = length(world.xy.sub(fade.xy));
   const shade = texel.x
     .mul(inside)
     .mul(f(1).sub(smoothstep(fade.z, fade.w, far)))

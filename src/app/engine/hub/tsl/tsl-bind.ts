@@ -1,5 +1,11 @@
-import type { Texture } from "three";
-import { renderGroup, texture, uniform, uniformArray } from "three/tsl";
+import type { BufferAttribute, Texture } from "three";
+import {
+  renderGroup,
+  storage,
+  texture,
+  uniform,
+  uniformArray,
+} from "three/tsl";
 import { Vector4 } from "three/webgpu";
 import type { Node, TextureNode, UniformArrayNode } from "three/webgpu";
 
@@ -141,6 +147,20 @@ export function packedArray(
   fill();
   node.onRenderUpdate(fill);
   return node;
+}
+
+/**
+ * Un tampon d'entiers (hub-buffers.ts) qui suit sa source : un seul nœud, partagé par
+ * tous les matériaux
+ */
+export function followWords(
+  name: string,
+  source: GlslUniform<BufferAttribute>
+): { element(index: Node): Node<"uint"> } {
+  const node = storage(source.value, "uint", 0).toReadOnly();
+  node.setName(name);
+  node.onRenderUpdate(() => source.value as never);
+  return node as unknown as { element(index: Node): Node<"uint"> };
 }
 
 /**

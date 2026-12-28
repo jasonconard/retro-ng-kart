@@ -10,6 +10,7 @@ import {
   Vector3,
 } from "three";
 import { HubLitExtra, hubNodes } from "./hub-node-materials";
+import { packGlow, packGlowTexels, wordBuffer } from "./hub-buffers";
 import { type Glow, type GlowArea, PlotGlows } from "./hub-glow";
 import type { IslandGlow } from "./island";
 import { SkyState } from "./time-of-day";
@@ -179,6 +180,7 @@ export const HEADLIGHT_FALL = 0.000_06;
 
 const NO_GLOW = new DataTexture(new Uint8Array(4), 1, 1);
 NO_GLOW.needsUpdate = true;
+const NO_GLOW_WORDS = wordBuffer(new Uint32Array(2), "hub-glow");
 
 /**
  * The light the glowing mushrooms, the crystals, the swamp's glowing reeds, Forêt
@@ -194,6 +196,8 @@ NO_GLOW.needsUpdate = true;
 export const HUB_GLOW = {
   uGlowMap: { value: NO_GLOW as Texture },
   uGlowIndex: { value: NO_GLOW as Texture },
+  /** Les deux en un tampon (WebGPU : hub-buffers.ts packGlow) */
+  uGlowWords: { value: NO_GLOW_WORDS },
   /** The tiles: their size (map px), the grid's columns and rows (none: one black tile) */
   uGlowGrid: { value: new Vector3(1e9, 1, 1) },
   /** The image: a tile's side in it (px, its border included), its border (px), its
@@ -238,6 +242,13 @@ export function setHubPlotGlow(plot: number, glows: readonly Glow[]) {
   const map = HUB_GLOW.uGlowMap.value;
   if (plotGlows?.lay(plot, glows) && map !== NO_GLOW) {
     map.needsUpdate = true;
+    const words = HUB_GLOW.uGlowWords.value;
+    packGlowTexels(
+      words.array as Uint32Array,
+      plotGlows.index.length,
+      plotGlows.pixels
+    );
+    words.needsUpdate = true;
   }
 }
 
@@ -284,7 +295,8 @@ let glowLoad = 0;
 function setGlowIndex(
   tiles: NonNullable<IslandGlow["tiles"]>,
   slots: readonly number[],
-  rows: number
+  rows: number,
+  image: Parameters<typeof packGlow>[2] = null
 ) {
   const index = new Uint8Array(tiles.columns * rows * 4);
   slots.forEach((slot, k) => {
@@ -297,6 +309,7 @@ function setGlowIndex(
     HUB_GLOW.uGlowIndex.value.dispose();
   }
   HUB_GLOW.uGlowIndex.value = lookup;
+  setGlowWords(slots, tiles.across, image);
   HUB_GLOW.uGlowGrid.value.set(tiles.size, tiles.columns, rows);
 }
 
@@ -311,24 +324,44 @@ function withPlots(
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  const context = areas.length > 0 ? canvas.getContext("2d") : null;
+  const context = canvas.getContext("2d");
   if (!context) {
     return loaded;
   }
   context.drawImage(image, 0, 0);
-  const glows = new PlotGlows(
-    tiles,
-    context.getImageData(0, 0, width, height),
-    areas
-  );
+  const pixels = context.getImageData(0, 0, width, height);
+  if (areas.length === 0) {
+    setGlowWords(tiles.index, tiles.across, pixels);
+    return loaded;
+  }
+  const glows = new PlotGlows(tiles, pixels, areas);
   plotGlows = glows;
   plotLit.forEach((lit, plot) => glows.lay(plot, lit));
-  setGlowIndex(tiles, glows.index, glows.rows);
+  setGlowIndex(tiles, glows.index, glows.rows, {
+    data: glows.pixels,
+    width: glows.width,
+    height: glows.height,
+  });
   loaded.dispose();
   return new DataTexture(glows.pixels, glows.width, glows.height);
 }
 
+/** Le tampon des lueurs refait (l'index, l'image) */
+function setGlowWords(...glow: Parameters<typeof packGlow>) {
+  disposeGlowWords();
+  HUB_GLOW.uGlowWords.value = wordBuffer(packGlow(...glow), "hub-glow");
+}
+
+function disposeGlowWords() {
+  const words = HUB_GLOW.uGlowWords;
+  if (words.value !== NO_GLOW_WORDS) {
+    words.value.dispose();
+    words.value = NO_GLOW_WORDS;
+  }
+}
+
 export function disposeHubGlow() {
+  disposeGlowWords();
   glowLoad++;
   plotGlows = null;
   for (const key of ["uGlowMap", "uGlowIndex"] as const) {
