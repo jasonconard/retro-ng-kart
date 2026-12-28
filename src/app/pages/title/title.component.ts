@@ -87,7 +87,7 @@ export class TitleComponent {
       .subscribe(() => this.start());
   }
 
-  /** The game starts: the garage the first time, else the island */
+  /** The game starts: the device's test then the garage the first time, else the island */
   start() {
     if (this.leaving() || this.updating() || this.iosHelp()) {
       return;
@@ -98,7 +98,7 @@ export class TitleComponent {
       this.state.mode.set(GameMode.hub);
     }
     setTimeout(
-      () => void this.router.navigate(known ? ["/hub"] : ["/atelier"]),
+      () => void this.router.navigate(known ? ["/hub"] : ["/performances"]),
       280
     );
   }

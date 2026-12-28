@@ -324,6 +324,13 @@ export class SettingsComponent implements OnDestroy {
     this.settingsService.update({ [key]: value } as Partial<Settings>);
   }
 
+  /** Le test de performances : le profil conseillé, à valider */
+  bench() {
+    void this.router.navigate(["/performances"], {
+      queryParams: { de: "parametres" },
+    });
+  }
+
   /** The section's settings back to their default values */
   defaults() {
     const keys = ROWS[this.section()]

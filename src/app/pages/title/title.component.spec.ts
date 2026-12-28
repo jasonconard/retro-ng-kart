@@ -42,7 +42,7 @@ describe("TitleComponent", () => {
     vi.useFakeTimers();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
     vi.runAllTimers();
-    expect(navigate).toHaveBeenCalledWith(["/atelier"]);
+    expect(navigate).toHaveBeenCalledWith(["/performances"]);
   });
 
   it("takes a known player straight to the island", async () => {

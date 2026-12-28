@@ -1,0 +1,56 @@
+<app-menu-screen
+  [eyebrow]="'bench.eyebrow' | t"
+  [title]="'bench.title' | t"
+  [primaryLabel]="'bench.go' | t"
+  primaryIcon="check"
+  [primaryDisabled]="running()"
+  (back)="back()"
+  (primary)="validate()"
+>
+  @if (!running()) {
+    <button foot-secondary class="again" type="button" (click)="test()">
+      <app-icon name="rotate-ccw" />
+      <span>{{ "bench.retry" | t }}</span>
+    </button>
+  }
+  <div class="bench">
+    <header class="says" role="status">
+      @if (running()) {
+        <h2>{{ "bench.running" | t }}</h2>
+        <p>{{ "bench.runningSub" | t }}</p>
+      } @else {
+        <h2>{{ headline() }}</h2>
+        <p>{{ measured() }}</p>
+      }
+    </header>
+    @if (running()) {
+      <span class="bar" aria-hidden="true"><i></i></span>
+    } @else {
+      <div
+        class="choices"
+        role="radiogroup"
+        [attr.aria-label]="'bench.title' | t"
+      >
+        @for (profile of profiles; track profile.id) {
+          <button
+            class="choice"
+            type="button"
+            role="radio"
+            [class.on]="chosen() === profile.id"
+            [attr.aria-checked]="chosen() === profile.id"
+            (click)="chosen.set(profile.id)"
+          >
+            <span class="choice-head">
+              <b>{{ profile.name | t }}</b>
+              @if (advised() === profile.id) {
+                <span class="tag">{{ "bench.advised" | t }}</span>
+              }
+            </span>
+            <span class="choice-sub">{{ profile.sub | t }}</span>
+          </button>
+        }
+      </div>
+      <p class="change">{{ "bench.change" | t }}</p>
+    }
+  </div>
+</app-menu-screen>
