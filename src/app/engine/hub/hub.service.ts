@@ -508,6 +508,7 @@ import {
 } from "./progression/amphibious";
 import { AbilityId, COURSE_NEEDS } from "./progression/abilities";
 import { challengePowers } from "./progression/allowed";
+import { roofUnder } from "./progression/flight-roofs";
 import { KartSky, SkyHud } from "./progression/kart-sky";
 import {
   BOUNCY_CAPS,
@@ -837,9 +838,8 @@ const AIR_RACE = 300;
 const LANTERN_GLOW_PAST = 220;
 
 /** The glider's sounds: its sail opened, folded, taken up by a wind */
-/** Sous un toit de halle : jusqu'à cette hauteur du sol ; en vol, on passe au-dessus */
+/** Sous un toit de halle : jusqu'à cette hauteur du sol (au-dessus : flight-roofs.ts) */
 const HALL_DOOR = 90;
-const HALL_ROOF = 130;
 /** La part des sauts où un adversaire tente une figure, s'il en a le temps */
 const AI_FIGURES = 0.4;
 const GLIDE_SOUNDS = {
@@ -4875,7 +4875,13 @@ export class HubService implements HubDebugHost {
     ) {
       return true;
     }
-    return h - floor < HALL_DOOR && this.overHall(x, y);
+    if (!this.overHall(x, y)) {
+      return false;
+    }
+    // (déjà en vol : une arête de la montagne passée de près ne le fait pas tomber)
+    return this.kartSky.flying
+      ? h - floor < HALL_DOOR
+      : h < roofUnder(x, y, floor) - HALL_DOOR / 2;
   }
 
   private overHall(x: number, y: number): boolean {
@@ -4920,7 +4926,9 @@ export class HubService implements HubDebugHost {
       mayJump: mayJump && free && !this.racerService.afloat(player),
       mayFly: mayFly && free,
       ground,
-      low: this.overHall(player.x, player.y) ? ground + HALL_ROOF : -Infinity,
+      low: this.overHall(player.x, player.y)
+        ? roofUnder(player.x, player.y, ground)
+        : -Infinity,
     });
     if (drift) {
       this.racerService.startDrift(player);

@@ -58,7 +58,8 @@ export class Flight {
     if (!input.may) {
       return this.stow() ? "stowed" : null;
     }
-    if (twice) {
+    // (au-dessus d'un toit : jamais rangées, il tomberait au travers)
+    if (twice && !(this.on && input.low > -Infinity)) {
       if (this.stow()) {
         return "stowed";
       }

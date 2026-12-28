@@ -5,6 +5,7 @@ import { signal } from "@angular/core";
 import { Router, provideRouter } from "@angular/router";
 import { HubPageComponent, TOUCH_ROW } from "./hub-page.component";
 import { HubService } from "../../engine/hub/hub.service";
+import type { SkyHud } from "../../engine/hub/progression/kart-sky";
 import type { ObsidianHud } from "../../engine/hub/progression/obsidian";
 import type { ShrinkHud } from "../../engine/hub/progression/kart-shrink";
 import type { DiveHud } from "../../engine/hub/deep/dive-gauge";
@@ -109,6 +110,7 @@ class FakeHub {
   focusHud = signal<string | null>(null);
   diveHud = signal<DiveHud | null>(null);
   obsidianHud = signal<ObsidianHud | null>(null);
+  skyHud = signal<SkyHud | null>(null);
   aloft = { round: signal(null) };
   tiny = { round: signal(null) };
   sanctuary = { round: signal(null) };
