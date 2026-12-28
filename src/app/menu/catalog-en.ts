@@ -44,6 +44,10 @@ export const PARTS_EN: Record<string, { name: string; description: string }> = {
     name: "Flying carp",
     description: "A lucky cloth carp, its scales in the wind",
   },
+  nuage: {
+    name: "Wukong's cloud",
+    description: "A golden cloud that floats without a single wheel",
+  },
   rover: {
     name: "Mars rover",
     description: "Six wheels, a camera on its mast and two solar panels",
@@ -51,6 +55,10 @@ export const PARTS_EN: Record<string, { name: string; description: string }> = {
   traineau: {
     name: "Santa's sleigh",
     description: "Two golden runners, jingle bells and a sack full of presents",
+  },
+  fusee: {
+    name: "Champion's rocket",
+    description: "Three wheels, three fins and one very big engine",
   },
   none: { name: "None", description: "The kart as it leaves the factory" },
   wing: { name: "Spoiler", description: "Holds better when drifting" },

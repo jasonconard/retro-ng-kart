@@ -2,7 +2,7 @@ import { GaragePart } from "./catalog";
 
 /**
  * Les véhicules à gagner : à la boutique du garage (`price`, en pièces), sur un boss
- * (`boss`) ou par un exploit sur l'île (`feat` : un podium, une médaille). Les règles seulement, pures ; la sauvegarde : vehicle-store.service.ts ;
+ * (`boss`) ou par un exploit sur l'île (`feat` : un podium, une médaille, les coupes). Les règles seulement, pures ; la sauvegarde : vehicle-store.service.ts ;
  * l'achat : vehicle-shop.service.ts.
  *
  * LES PRIX. Ce que rapporte une heure de jeu ordinaire, d'après les récompenses :
@@ -91,4 +91,15 @@ export function wonByMedals(
     const challenge = feat?.challenge;
     return !!challenge && (medals[challenge.id] ?? 0) >= challenge.medal;
   });
+}
+
+/** Les véhicules que gagne l'or à toutes ces coupes (`bestPlace` : 1, gagnée) */
+export function wonByCups(
+  parts: readonly GaragePart[],
+  cups: readonly string[],
+  bestPlace: (cup: string) => number
+): GaragePart[] {
+  return cups.every((cup) => bestPlace(cup) === 1)
+    ? parts.filter(({ feat }) => feat?.cups)
+    : [];
 }

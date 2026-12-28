@@ -189,7 +189,7 @@ export const wingHallModel = (): BufferGeometry =>
       b.turn(from, [0, 0, 0], -a - PI / 2);
       b.shift(from, u, -v);
     }
-    // La place d'honneur : un pas de tir en damier, vide
+    // La place d'honneur : un pas de tir en damier (la fusée s'y pose : championModel)
     b.prism(
       [0, 0, 0],
       [0, 0, 1.6],
@@ -221,6 +221,81 @@ export const honourLampModel = (lit: boolean): BufferGeometry =>
     b.prism([0, 0, 0], [0, 0, 1], 1.5, 1.2, 6, DARK, GOLD[2]);
     b.blob([0, 0, 2], 1.3, 1.6, lit ? "#ffe27a" : "#5d5560", 0.05, lit);
   }, 89);
+
+/**
+ * La fusée du champion (design/vehicles/blender/fusee.py), debout sur le pas de tir, une
+ * fois les cinq coupes gagnées : ses proportions, sur ses ailerons, son cockpit et ses
+ * trois roues tournés vers l'entrée (-x).
+ */
+export const championModel = (): BufferGeometry =>
+  lowPoly((b) => {
+    const [red, dark, shell, tyre] = [
+      "#e23b32",
+      "#b3262a",
+      "#f8f4ea",
+      "#2b2d38",
+    ];
+    const hull: readonly (readonly [number, number, string])[] = [
+      [2.6, 2.1, red],
+      [4.2, 2.75, shell],
+      [7.2, 3.35, red],
+      [14.4, 3.2, GOLD[0]],
+      [15, 3.15, shell],
+      [18.8, 2.45, red],
+      [21, 1.7, red],
+      [22.6, 0.8, GOLD[1]],
+      [23.4, 0.3, GOLD[1]],
+    ];
+    for (let k = 0; k + 1 < hull.length; k++) {
+      const [z, r, color] = hull[k];
+      const [top, next] = hull[k + 1];
+      b.prism([0, 0, z], [0, 0, top], r, next, 12, color);
+    }
+    // (la tuyère)
+    b.prism([0, 0, 1.6], [0, 0, 2.7], 1.3, 1.3, 10, tyre);
+    b.prism([0, 0, 0.3], [0, 0, 1.6], 2.2, 1.4, 10, "#d6dce4", "#ffb02e");
+    // (les trois ailerons, leurs pointes au sol)
+    for (const a of [0, (TAU * 7) / 24, (-TAU * 7) / 24]) {
+      const outline = [
+        [2, 8.6],
+        [4.4, 6.6],
+        [6.4, 3.6],
+        [7, 0.6],
+        [6, 0],
+        [4.8, 1],
+        [2, 3.4],
+      ] as const;
+      const at = ([r, z]: readonly [number, number], s: number): Vec => [
+        cos(a) * r - sin(a) * s * 0.3,
+        sin(a) * r + cos(a) * s * 0.3,
+        z,
+      ];
+      for (let k = 1; k + 1 < outline.length; k++) {
+        // (chaque joue tournée vers l'extérieur)
+        b.tri(at(outline[0], 1), at(outline[k], 1), at(outline[k + 1], 1), red);
+        b.tri(
+          at(outline[0], -1),
+          at(outline[k + 1], -1),
+          at(outline[k], -1),
+          red
+        );
+      }
+      for (const [k, one] of outline.entries()) {
+        const next = outline[(k + 1) % outline.length];
+        quad(
+          b,
+          [at(one, -1), at(next, -1), at(next, 1), at(one, 1)],
+          dark,
+          red
+        );
+      }
+    }
+    // (les hublots)
+    for (const s of [-1, 1]) {
+      b.prism([0, s * 2.5, 16.8], [0, s * 3.05, 16.8], 1.15, 1.1, 10, GOLD[1]);
+      b.prism([0, s * 3, 16.8], [0, s * 3.2, 16.8], 0.8, 0.75, 10, "#5cc8f0");
+    }
+  }, 101);
 
 // ---- Les trophées ----
 
