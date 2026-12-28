@@ -96,6 +96,8 @@ interface RemoteKart {
   shown: boolean;
   /** Its tilt on the ground as shown */
   tilt: Tilt;
+  /** Ses hélices (progression/flight.ts : 0 rangées … 1 lancées) */
+  rotors: number;
   /** Its size as shown (progression/shrink.ts) */
   size: number;
 }
@@ -330,11 +332,20 @@ export class HubRemoteKarts {
       // Its 3D kart: turned as the player's own is (less than the sprite's view
       // when steering, a spin or a trick whole), its wheels at its speed
       racer.speed = at.speed;
-      const lean = Math.max(-1, Math.min(1, at.turn / LEAN_ANGLE));
-      const turn =
-        Math.abs(at.turn) > SPIN_TURN
-          ? at.turn
-          : at.turn * (drift ? 0.65 : 0.2);
+      const lean =
+        (at.flags & KART_FLAGS.barrel) === 0
+          ? Math.max(-1, Math.min(1, at.turn / LEAN_ANGLE))
+          : 0;
+      const barrel = (at.flags & KART_FLAGS.barrel) !== 0;
+      let turn = 0;
+      if (!barrel) {
+        turn =
+          Math.abs(at.turn) > SPIN_TURN
+            ? at.turn
+            : at.turn * (drift ? 0.65 : 0.2);
+      }
+      const spread = (at.flags & KART_FLAGS.fly) === 0 ? -dt : dt;
+      kart.rotors = Math.min(1, Math.max(0, kart.rotors + spread * 2.4));
       let side = 0;
       if (at.flags & KART_FLAGS.driftLeft) {
         side = -1;
@@ -374,10 +385,13 @@ export class HubRemoteKarts {
           fx: this.driftFx?.() ?? undefined,
           // (over the sea under its sail: no floats)
           float:
-            (at.flags & KART_FLAGS.glide) === 0 && this.afloat?.(at.x, at.y)
+            (at.flags & (KART_FLAGS.glide | KART_FLAGS.fly)) === 0 &&
+            this.afloat?.(at.x, at.y)
               ? 1
               : 0,
           sail: (at.flags & KART_FLAGS.glide) === 0 ? 0 : 1,
+          rotors: kart.rotors,
+          barrel: barrel ? (at.turn * Math.PI) / 180 : 0,
           claws: (at.flags & KART_FLAGS.climb) === 0 ? 0 : 1,
           obsidian: (at.flags & KART_FLAGS.lava) === 0 ? 0 : 1,
           lantern: (at.flags & KART_FLAGS.lantern) === 0 ? 0 : 1,
@@ -581,6 +595,7 @@ export class HubRemoteKarts {
       kart3d: new HubKart3d(),
       driftSince: -1,
       tilt: { pitch: 0, roll: 0 },
+      rotors: 0,
       size: 1,
     };
     this.paintLabel(kart);

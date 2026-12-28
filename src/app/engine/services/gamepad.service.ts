@@ -265,6 +265,8 @@ export class GamepadService {
   held: Partial<Record<ControlsKey, boolean>> = {};
   /** The right stick, driving (dead zone taken out, -1..1, y down): the objects' aim */
   stick = { x: 0, y: 0 };
+  /** The left stick, driving (-1..1, y down): a ring drawn with it (race/figure.ts) */
+  readonly lead = { x: 0, y: 0 };
   /** The left stick's steering, driving (-1..1; 0: at rest, or the cross steers) */
   steer = 0;
   /** Plain flags for the game loops (no signal read per tick) */
@@ -343,6 +345,7 @@ export class GamepadService {
     if (!pad) {
       this.held = {};
       this.stick = { x: 0, y: 0 };
+      this.lead.x = this.lead.y = 0;
       this.steer = 0;
       return;
     }
@@ -356,6 +359,8 @@ export class GamepadService {
     const driving = this.driving;
     this.held = driving ? driveKeys(s, this.diving) : {};
     this.stick = driving ? { x: s.rx, y: s.ry } : { x: 0, y: 0 };
+    this.lead.x = driving ? s.lx : 0;
+    this.lead.y = driving ? s.ly : 0;
     this.steer =
       driving && !s.buttons[PAD.LEFT] && !s.buttons[PAD.RIGHT]
         ? stickSteer(pad.axes[0] ?? 0)

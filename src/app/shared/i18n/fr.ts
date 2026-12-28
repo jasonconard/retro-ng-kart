@@ -310,6 +310,10 @@ export const FR = {
   "ch.desc.climb":
     "Grimpe les parois marquées jusqu'à {to} en passant les {gates} portes, le plus vite possible. Si tu tombes, remonte : le temps continue.",
   "ch.locked.climb": "Il faut les pneus à griffes",
+  "ch.locked.glide": "Il faut le planeur",
+  "ch.locked.superJump": "Il faut le super saut",
+  "ch.locked.fly": "Il faut savoir voler",
+  "ch.locked.power": "Il te manque un pouvoir",
   "ch.kind.duel": "Duel",
   "ch.kind.chase": "Poursuite",
   "ch.kind.escape": "Fuite",

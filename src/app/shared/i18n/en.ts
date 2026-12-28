@@ -304,6 +304,10 @@ export const EN: Record<TextKey, string> = {
   "ch.desc.climb":
     "Climb the marked walls up to {to} through the {gates} gates, as fast as you can. If you fall, climb again: the clock keeps running.",
   "ch.locked.climb": "You need the claw tyres",
+  "ch.locked.glide": "You need the glider",
+  "ch.locked.superJump": "You need the super jump",
+  "ch.locked.fly": "You need to be able to fly",
+  "ch.locked.power": "You are missing a power",
   "ch.kind.duel": "Duel",
   "ch.kind.chase": "Chase",
   "ch.kind.escape": "Escape",

@@ -1,4 +1,5 @@
 import { Racer } from "./racer";
+import { figureTurn } from "../race/figure";
 
 /**
  * A heavy hit (the explosive rock's): in place of a spin-out, the kart is thrown up
@@ -40,5 +41,9 @@ export function flipPose(
  * one somersaults instead (no spin)
  */
 export function spinTurn(racer: Racer, now: number): number {
-  return racer.spinUntil > now && !flipping(racer, now) ? (now / 2.2) % 360 : 0;
+  if (racer.spinUntil > now && !flipping(racer, now)) {
+    return (now / 2.2) % 360;
+  }
+  // (une figure : race/figure.ts)
+  return racer.figure > 0 && !racer.figureRoll ? figureTurn(racer) : 0;
 }

@@ -18,4 +18,6 @@ export enum ControlsKey {
   shrink,
   /** Sous l'eau : pique vers le fond, tant qu'elle est gardée (progression/dive.ts) */
   dive,
+  /** Une figure en l'air (au clavier ; sinon un rond du stick : race/figure.ts) */
+  figure,
 }

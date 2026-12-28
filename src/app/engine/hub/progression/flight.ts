@@ -31,6 +31,8 @@ export interface FlightInput {
   may: boolean;
   h: number;
   ground: number;
+  /** Jamais plus bas ici (px) : au-dessus du toit d'une halle (sans : le sol) */
+  low?: number;
 }
 
 export type FlightEvent = "off" | "stowed" | "landed" | null;
@@ -71,11 +73,13 @@ export class Flight {
       0,
       Math.min(1, (FLIGHT_CEILING - input.h) / CEILING_SOFT)
     );
-    const want = input.sink
-      ? -FLIGHT_SINK
-      : input.held
-        ? FLIGHT_RISE * room
-        : 0;
+    const low = input.low ?? -Infinity;
+    if (input.h < low) {
+      this.vz += (FLIGHT_RISE * 1.6 - this.vz) * 0.2;
+      return null;
+    }
+    const sinking = input.sink && input.h > low + 6;
+    const want = sinking ? -FLIGHT_SINK : input.held ? FLIGHT_RISE * room : 0;
     this.vz += (want - this.vz) * FLIGHT_EASE;
     if (input.sink && input.h - input.ground <= FLIGHT_LAND) {
       this.stow();

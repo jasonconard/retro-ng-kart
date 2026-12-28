@@ -57,6 +57,7 @@ import { buildSail, setSail } from "./kart-sail";
 import { buildClaws, setClaws } from "./kart-claws";
 import { buildStuds, setStuds } from "./kart-studs";
 import { buildObsidian, setObsidian } from "./kart-obsidian";
+import { Rotor, buildRotors, setRotors } from "./kart-rotors";
 import { buildRuneGlow, buildRunes, setRuneGlow } from "./kart-runes";
 import { buildLantern, Lantern, setLantern } from "./kart-lantern";
 import { mergeSkinned, mergeStatic } from "./kart3d-merge";
@@ -1062,6 +1063,8 @@ export interface Kart3dState {
   obsidian?: number;
   /** 0 put away … 1: the spectral lantern hung out, lit (kart-lantern.ts) */
   lantern?: number;
+  /** 0 stowed … 1: its wheels laid flat, turning as rotors (kart-rotors.ts) */
+  rotors?: number;
 }
 
 /**
@@ -1088,6 +1091,8 @@ const SPARK_EVERY = 0.03;
 export class Kart3d {
   readonly group = new Group();
   private time = 0;
+  /** Ses hélices, à la dernière image */
+  private spread = 0;
 
   private constructor(
     private readonly look: Kart3dLook,
@@ -1115,7 +1120,9 @@ export class Kart3d {
     private readonly bodies: {
       near: readonly Object3D[];
       distant: readonly Object3D[];
-    } = { near: [], distant: [] }
+    } = { near: [], distant: [] },
+    /** Les hélices du vol */
+    private readonly rotors: readonly Rotor[] = []
   ) {}
 
   private frames = 0;
@@ -1318,6 +1325,9 @@ export class Kart3d {
           return glow;
         })
       : [];
+    // (le vol : une hélice par roue, ou aux quatre coins)
+    const rotors = buildRotors(v.wheels, v.skis > 0, foot, ramps().cloth);
+    v.root.add(...rotors.map(({ mount }) => mount));
     const lantern = buildLantern(foot, ramps().cloth);
     v.body.add(lantern.group);
     // (its pieces moving together, alike but for their colour: one mesh each, ~60
@@ -1331,6 +1341,7 @@ export class Kart3d {
       ...claws,
       ...studs,
       ...obsidian,
+      ...rotors.flatMap(({ mount, blades }) => [mount, blades]),
       lantern.group,
       lantern.lamp,
       ...(flag ? [flag] : []),
@@ -1380,6 +1391,7 @@ export class Kart3d {
       setObsidian(tyre, 0);
     }
     setLantern(lantern, 0, 0);
+    setRotors(rotors, 0, 0);
     const kart = new Kart3d(
       look,
       v,
@@ -1399,7 +1411,8 @@ export class Kart3d {
       merged,
       runes,
       paint,
-      { near, distant }
+      { near, distant },
+      rotors
     );
     kart.group.add(group);
     group.scale.setScalar(GABARIT_SCALE[pl.gabarit]);
@@ -1439,6 +1452,11 @@ export class Kart3d {
         // drifting: the front wheels counter-steer
         w.pivot.rotation.y = drift ? drift * 0.3 : -s.steer * 0.42;
       }
+    }
+    const spread = s.rotors ?? 0;
+    if (spread > 0 || this.spread > 0) {
+      setRotors(this.rotors, spread, t);
+      this.spread = spread;
     }
     if (v.lean) {
       // a motorbike: all of it leans into the turn, its wheels too

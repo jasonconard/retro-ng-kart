@@ -139,6 +139,8 @@ export class ControlsService {
         return ControlsKey.shrink;
       case "KeyC":
         return ControlsKey.dive;
+      case "KeyX":
+        return ControlsKey.figure;
     }
     return null;
   }
@@ -395,6 +397,23 @@ export class ControlsService {
     }
     const actions = this.getAction();
     return !!(actions[MoveAction.go_forward] || actions[MoveAction.brake_turn]);
+  }
+
+  /**
+   * Where the driving stick is, whole (x right, y down, -1..1), the pad's left one or
+   * the finger's: a ring drawn with it is a figure (race/figure.ts)
+   */
+  public wholeStick(out: { x: number; y: number }) {
+    if (this.gamepad.isActive) {
+      out.x = this.gamepad.lead.x;
+      out.y = this.gamepad.lead.y;
+    } else if (this.stick) {
+      const reach = this.stick.radius - 10;
+      out.x = (this.stick.current.x - this.stick.begin.x) / reach;
+      out.y = (this.stick.current.y - this.stick.begin.y) / reach;
+    } else {
+      out.x = out.y = 0;
+    }
   }
 
   /**

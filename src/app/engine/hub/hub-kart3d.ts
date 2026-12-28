@@ -143,6 +143,7 @@ export class HubKart3d {
   private host: Object3D | null = null;
   private building = 0;
   private scale = 1;
+  private squashed = false;
   /** The model's top over its wheels' line (px, scene; 0: no model) */
   private top = 0;
   /** Its size as drawn (progression/shrink.ts) */
@@ -242,6 +243,12 @@ export class HubKart3d {
       obsidian?: number;
       /** Its spectral lantern (progression/spectral.ts: 0 put away … 1 lit) */
       lantern?: number;
+      /** Its wheels as rotors (progression/flight.ts: 0 stowed … 1 turning) */
+      rotors?: number;
+      /** Tassé par la charge du super saut (progression/super-jump.ts, 0 … 1) */
+      squash?: number;
+      /** Un tonneau (race/figure.ts, rad), autour de son milieu */
+      barrel?: number;
       /** Tilted on a wave (rad): nose up, its left side up */
       pitch?: number;
       roll?: number;
@@ -271,7 +278,20 @@ export class HubKart3d {
     // (round its axle: the model's width is its x)
     this.upright.rotation.x =
       Math.PI / 2 + (more.flip ?? 0) - (more.pitch ?? 0);
-    this.upright.rotation.z = more.roll ?? 0;
+    const barrel = more.barrel ?? 0;
+    this.upright.rotation.z = (more.roll ?? 0) + barrel;
+    if (barrel) {
+      this.root.position.z += (this.top / 2) * size * (1 - Math.cos(barrel));
+    }
+    const squash = more.squash ?? 0;
+    if (squash > 0 || this.squashed) {
+      // (chargé à fond, il tremble)
+      const shake = squash > 0.97 ? Math.sin(performance.now() * 0.09) : 0;
+      const flat = 1 - 0.24 * squash + 0.02 * shake;
+      const wide = 1 + 0.09 * squash;
+      this.upright.scale.set(wide, flat, wide);
+      this.squashed = squash > 0;
+    }
     this.kart.update(
       dt,
       {
@@ -287,6 +307,7 @@ export class HubKart3d {
         studs: more.studs ?? 0,
         obsidian: more.obsidian ?? 0,
         lantern: more.lantern ?? 0,
+        rotors: more.rotors ?? 0,
       },
       more.fx,
       more.far
