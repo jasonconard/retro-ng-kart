@@ -640,6 +640,7 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.beach.short": "Too short: more speed!",
   "hud.beach.long": "Too long: ease off a little",
   "hud.beach.missed": "Off to one side of the towel",
+  "hud.place.kermesse": "Auntie Rustine's Fair",
   "hud.place.frogs": "The Great Frog Orchestra",
   "hud.frogs.eyebrow": "The Five Drums",
   "hud.frogs.count": "{count} drums out of 5 without touching the water",

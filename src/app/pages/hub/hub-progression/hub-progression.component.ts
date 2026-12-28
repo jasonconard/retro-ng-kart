@@ -192,8 +192,11 @@ export class HubProgressionComponent {
   private readonly states = computed(() => {
     const save = this.save();
     return new Map<ZoneId, ZoneState>(
-      [...CARNET_REGIONS.map((r) => r.id), "prelude" as const, "ecole" as const]
-        .map((id) => [id, zoneState(id, save)])
+      [
+        ...CARNET_REGIONS.map((r) => r.id),
+        "prelude" as const,
+        "ecole" as const,
+      ].map((id) => [id, zoneState(id, save)])
     );
   });
   /** The zone the kart is in: its nearest place's */
@@ -557,8 +560,7 @@ export class HubProgressionComponent {
 
   /** The zone before / after, in the cards' order (none shut) */
   stepZone(delta: 1 | -1) {
-    const ids = this.cards()
-      .map((card) => card.id);
+    const ids = this.cards().map((card) => card.id);
     const at = ids.indexOf(this.zone()!);
     this.openZone(ids[(at + delta + ids.length) % ids.length]);
   }

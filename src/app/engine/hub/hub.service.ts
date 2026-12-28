@@ -490,10 +490,7 @@ import { Guardian, GuardianEvents } from "./prelude/guardian";
 import { GuardianView } from "./prelude/guardian-view";
 import { TargetRange, RangeEvents } from "./prelude/target-range";
 import { RangeView } from "./prelude/range-view";
-import {
-  PRELUDE_PLACES,
-  insidePrelude,
-} from "./prelude/prelude-catalog";
+import { insidePrelude } from "./prelude/prelude-catalog";
 import {
   HubChallengeCourses,
   challengeRamps,
@@ -700,6 +697,9 @@ import { beachNpcs } from "./beach/beach-folk";
 import { beachGrassless } from "./beach/beach-layout";
 import { LEAP_TOLD, TOWEL_PRIZE } from "./beach/beach-run";
 import { Frogs } from "./frogs/frogs";
+import { Kermesse } from "./kermesse/kermesse";
+import { kermesseNpcs } from "./kermesse/kermesse-folk";
+import { KERMESSE_GRASSLESS } from "./kermesse/kermesse-layout";
 import { frogsNpcs } from "./frogs/frogs-folk";
 import { frogsGrassless } from "./frogs/frogs-layout";
 import { DRUM_PRIZE } from "./frogs/frogs-round";
@@ -2273,6 +2273,7 @@ export class HubService implements HubDebugHost {
         this.dam.blocks(racer, x, y) ||
         this.beach.blocks(racer, x, y) ||
         this.frogs.blocks(racer, x, y) ||
+        this.kermesse.blocks(racer, x, y) ||
         (this.grottoView !== null && grottoBlocks(racer, x, y)) ||
         (this.nookView !== null && this.nooks.blocks(racer, x, y)) ||
         this.tiny.blocks(racer, x, y) ||
@@ -2585,12 +2586,7 @@ export class HubService implements HubDebugHost {
     const island = this.island;
     const player = this.player;
     // (a race on the island: nobody leaves its dome)
-    if (
-      !island ||
-      !player ||
-      !island.inside(x, y) ||
-      this.race
-    ) {
+    if (!island || !player || !island.inside(x, y) || this.race) {
       return null;
     }
     // (a travel: the challenge on given up, before anything waits)
@@ -3359,6 +3355,7 @@ export class HubService implements HubDebugHost {
     this.dam.dispose();
     this.beach.dispose();
     this.frogs.dispose();
+    this.kermesse.dispose();
     this.grottoView?.dispose();
     this.grottoView = null;
     this.spectralView?.dispose();
@@ -3792,6 +3789,7 @@ export class HubService implements HubDebugHost {
               ...damGrassless(),
               ...beachGrassless(),
               ...frogsGrassless(),
+              ...KERMESSE_GRASSLESS,
             ]
           : [],
     });
@@ -3910,6 +3908,7 @@ export class HubService implements HubDebugHost {
       this.dam.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.beach.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.frogs.build(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.kermesse.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.grottoView = new GrottoView(
         scene,
         farScene,
@@ -5279,6 +5278,8 @@ export class HubService implements HubDebugHost {
   private readonly beach = new Beach();
   /** Le Grand Orchestre des Grenouilles (frogs/) */
   private readonly frogs = new Frogs();
+  /** La kermesse de Tante Rustine, dans la cuvette du prélude (kermesse/) */
+  private readonly kermesse = new Kermesse();
   /** La Grotte engloutie (grotto/) */
   private grottoView: GrottoView | null = null;
   private debugObsidian = false;
@@ -8195,6 +8196,9 @@ export class HubService implements HubDebugHost {
           (this.frogs.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.frogs")
             : null) ??
+          (this.kermesse.inside(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.kermesse")
+            : null) ??
           (this.dam.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.dam")
             : null) ??
@@ -8569,6 +8573,7 @@ export class HubService implements HubDebugHost {
                 ...damNpcs(),
                 ...beachNpcs(),
                 ...frogsNpcs(),
+                ...kermesseNpcs(),
                 ...relayNpcs(),
                 ...treasureNpcs(),
                 ...orreryNpcs(),
@@ -8864,6 +8869,12 @@ export class HubService implements HubDebugHost {
         this.camera.quaternion
       );
       this.beach.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
+      );
+      this.kermesse.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y,
@@ -14832,6 +14843,7 @@ export class HubService implements HubDebugHost {
         relais: HubRelay.spots(),
         barrage: DAM_SPOTS,
         musee: HubTreasures.spots(),
+        kermesse: Kermesse.spots(),
       },
       async ({ x, y, h, way }) => {
         this.lendAll();

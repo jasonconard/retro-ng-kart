@@ -32,9 +32,7 @@ describe("HubProgressionComponent", () => {
   beforeEach(async () => {
     localStorage.clear();
     TestBed.configureTestingModule({
-      providers: [
-        { provide: AudioService, useValue: SILENT },
-      ],
+      providers: [{ provide: AudioService, useValue: SILENT }],
     });
     TestBed.inject(SettingsService).update({ language: "fr" });
     carnet = TestBed.inject(CarnetService);

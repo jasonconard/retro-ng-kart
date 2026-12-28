@@ -65,9 +65,8 @@ export class PreludeService {
   /** La cuvette jamais quittée : une partie y commence */
   readonly active = computed(() => !this.save().done);
   /** Les combats du prélude ouverts (leur arène marquée) : toujours */
-  readonly fights = signal<readonly PreludeFightId[]>(
-    PRELUDE_OPEN_FIGHTS
-  ).asReadonly();
+  readonly fights =
+    signal<readonly PreludeFightId[]>(PRELUDE_OPEN_FIGHTS).asReadonly();
   /** Le belvédère déjà vu */
   private readonly seen = computed(() => this.save().panorama);
   readonly permits = computed(() => this.save().permits);

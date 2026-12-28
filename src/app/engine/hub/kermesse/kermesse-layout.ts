@@ -1,0 +1,519 @@
+import type { Crag } from "../progression/climber";
+import {
+  PRELUDE_COURSES,
+  PRELUDE_PLACES,
+} from "../prelude/prelude-courses.data";
+import { ALLEY, HUT_WALLS, WAYS } from "./kermesse-ground.data";
+
+/**
+ * LA KERMESSE DE TANTE RUSTINE, dans la cuvette du prélude : ce que le jeu y pose. Le
+ * terrain, les allées et les pistes viennent de tools/hub/kermesse.py
+ * (kermesse-ground.data.ts, prelude-courses.data.ts). Une fête de village bricolée : du
+ * bois, de la tôle, des pneus peints, des fanions. Pur : px de la carte, hauteurs en px
+ * au-dessus de la mer. Les modèles : kermesse-models.ts ; la vue : kermesse-view.ts.
+ */
+
+/** Le fond de la cuvette */
+export const FLOOR = 16;
+export const KERMESSE = { x: 11_040, y: 21_360 } as const;
+const TAU = Math.PI * 2;
+
+/** Un point de l'allée principale à `s` px de son début, `off` px à droite (au sud) */
+export function onAlley(s: number, off = 0) {
+  let left = s;
+  for (let k = 1; k < ALLEY.length; k++) {
+    const [ax, ay] = ALLEY[k - 1];
+    const [bx, by] = ALLEY[k];
+    const long = Math.hypot(bx - ax, by - ay);
+    if (left <= long || k === ALLEY.length - 1) {
+      const [ux, uy] = [(bx - ax) / long, (by - ay) / long];
+      return {
+        x: ax + ux * left - uy * off,
+        y: ay + uy * left + ux * off,
+        way: Math.atan2(uy, ux),
+      };
+    }
+    left -= long;
+  }
+  return { x: ALLEY[0][0], y: ALLEY[0][1], way: 0 };
+}
+
+/** Jusqu'au bord de la voie la plus proche, allée ou piste (px, < 0 : dessus) */
+export function offWays(x: number, y: number): number {
+  let best = Infinity;
+  for (const { half, line } of WAYS) {
+    for (let k = 1; k < line.length; k++) {
+      const [ax, ay] = line[k - 1];
+      const [dx, dy] = [line[k][0] - ax, line[k][1] - ay];
+      const t = Math.min(
+        1,
+        Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))
+      );
+      best = Math.min(
+        best,
+        Math.hypot(x - ax - dx * t, y - ay - dy * t) - half
+      );
+    }
+  }
+  return best;
+}
+
+// ---- L'arrivée ----
+
+/** L'arche : deux piles de pneus de part et d'autre de l'allée, son enseigne */
+export const GATE = { x: 9790, y: 21_360, half: 40, tall: 52, r: 8 } as const;
+
+// ---- Le garage de Tante Rustine ----
+
+/** Ouvert au sud, vers l'allée : on y entre. Demi-côtés, hauteurs du toit */
+export const GARAGE = {
+  x: 10_890,
+  y: 21_272,
+  half: 104,
+  deep: 58,
+  eave: 42,
+  ridge: 64,
+  wall: 3,
+} as const;
+
+// ---- La Roue des Pneus ----
+
+/** À cheval sur le chemin du tunnel : on passe entre ses pieds */
+const TUNNEL_WAY = Math.atan2(21_200 - 21_340, 11_330 - 11_215);
+export const WHEEL = {
+  x: 11_246,
+  y: 21_302,
+  /** Son plan est en travers du chemin (rad, carte) */
+  way: TUNNEL_WAY + Math.PI / 2,
+  r: 84,
+  hub: FLOOR + 124,
+  cabins: 10,
+  /** Un tour (s) */
+  lap: 80,
+  leg: { u: 66, v: 26, r: 4.5 },
+} as const;
+export const wheelLegs = () =>
+  [-1, 1].flatMap((s) =>
+    [-1, 1].map((t) => {
+      const [c, n] = [Math.cos(WHEEL.way), Math.sin(WHEEL.way)];
+      const [u, v] = [s * WHEEL.leg.u, t * WHEEL.leg.v];
+      return { x: WHEEL.x + u * c - v * n, y: WHEEL.y + u * n + v * c };
+    })
+  );
+
+// ---- La gare des montagnes russes, encore en travaux ----
+
+export const YARD = { x: 11_208, y: 21_128 } as const;
+
+// ---- Les stands ----
+
+export type StallKind =
+  | "gaufres"
+  | "limonade"
+  | "barbe"
+  | "canards"
+  | "boulons"
+  | "glaces"
+  | "ballons";
+export interface Stall {
+  x: number;
+  y: number;
+  r: number;
+  kind: StallKind;
+  tint: number;
+}
+export const STALLS: readonly Stall[] = [
+  { x: 9990, y: 21_210, r: 17, kind: "gaufres", tint: 0 },
+  { x: 10_090, y: 21_236, r: 15, kind: "limonade", tint: 1 },
+  { x: 10_110, y: 21_480, r: 17, kind: "canards", tint: 3 },
+  { x: 10_460, y: 21_244, r: 16, kind: "barbe", tint: 4 },
+  { x: 11_346, y: 21_034, r: 15, kind: "boulons", tint: 2 },
+  { x: 11_590, y: 21_330, r: 17, kind: "glaces", tint: 1 },
+  { x: 11_990, y: 21_352, r: 16, kind: "ballons", tint: 0 },
+];
+
+/** La Loterie des objets : son chapiteau rond, ses mâts, sa roue */
+export const LOTTERY = {
+  x: 10_270,
+  y: 21_084,
+  r: 52,
+  masts: 8,
+  eave: 30,
+  high: 62,
+} as const;
+/** (aucun mât devant l'entrée, au sud) */
+export const lotteryMast = (k: number) => {
+  const a = ((k + 0.5) / LOTTERY.masts) * TAU;
+  return {
+    x: LOTTERY.x + Math.cos(a) * (LOTTERY.r - 3),
+    y: LOTTERY.y + Math.sin(a) * (LOTTERY.r - 3),
+  };
+};
+
+// ---- L'étang ----
+
+export const POND = { x: 12_200, y: 21_584, r: 96, level: 13 } as const;
+/** Le ponton, sur la rive nord-est ; les canards et leur ronde */
+export const PONTOON = { x: 12_262, y: 21_514, way: 2.3, long: 46 } as const;
+export const DUCKS = [
+  { r: 30, from: 0, lap: 46 },
+  { r: 36, from: 0.45, lap: 46 },
+  { r: 26, from: 0.85, lap: 46 },
+  { r: 52, from: 3.2, lap: -70 },
+  { r: 57, from: 3.55, lap: -70 },
+] as const;
+
+// ---- Les pistes : leurs pneus, leur portique ----
+
+export interface Tyre {
+  x: number;
+  y: number;
+  r: number;
+  /** Combien d'empilés */
+  stack: number;
+  tint: number;
+}
+
+const JUMP = PRELUDE_COURSES.jump!;
+const { guardian: ARENA, range: RANGE } = PRELUDE_PLACES;
+
+/** Rien ne se pose là : le saut de l'étang, les arènes, les départs */
+const reserved = (x: number, y: number) => {
+  const [rx] = JUMP.ramp.a;
+  return (
+    (Math.abs(x - rx) < 78 && y > JUMP.start.y - 40 && y < 21_830) ||
+    Math.hypot(x - ARENA.x, y - ARENA.y) < ARENA.radius + 20 ||
+    Math.hypot(x - RANGE.x, y - RANGE.y) < RANGE.radius + 16 ||
+    Math.hypot(x - POND.x, y - POND.y) < POND.r + 8
+  );
+};
+
+/** Des piles de pneus au bord d'une piste, dehors et dedans, par petits groupes */
+function kerbs(loop: number, more: number): Tyre[] {
+  const { half, line } = WAYS[loop];
+  const mid = line.reduce(
+    (sum, [x, y]) => [sum[0] + x / line.length, sum[1] + y / line.length],
+    [0, 0]
+  );
+  const out: Tyre[] = [];
+  let along = 0;
+  let last = -Infinity;
+  for (let k = 1; k < line.length; k++) {
+    const [ax, ay] = line[k - 1];
+    const [bx, by] = line[k];
+    const long = Math.hypot(bx - ax, by - ay);
+    along += long;
+    // (des groupes de cinq, un vide : on entre et on sort de la piste)
+    const gap = Math.floor(along / 118) % 3 === 2;
+    if (gap || along - last < 21) {
+      continue;
+    }
+    last = along;
+    const [nx, ny] = [(by - ay) / long, -(bx - ax) / long];
+    const away = Math.hypot(bx + nx - mid[0], by + ny - mid[1]);
+    const s = away > Math.hypot(bx - mid[0], by - mid[1]) ? 1 : -1;
+    const off = (half + more) * s;
+    const spot = { x: bx + nx * off, y: by + ny * off };
+    if (offWays(spot.x, spot.y) > more - 3 && !reserved(spot.x, spot.y)) {
+      const n = out.length;
+      out.push({ ...spot, r: 7.5, stack: 1 + ((n * 7) % 3 ? 1 : 0), tint: n });
+    }
+  }
+  return out;
+}
+/** Le Manège des Drifts, la Course des Voisins : les deux dernières voies */
+export const DRIFT_LOOP = WAYS.length - 2;
+export const RACE_LOOP = WAYS.length - 1;
+export const TYRES: readonly (readonly Tyre[])[] = [
+  kerbs(DRIFT_LOOP, 13),
+  kerbs(RACE_LOOP, 13),
+];
+
+/** Au milieu du Manège des Drifts : le grand kart de ferraille sur son socle */
+export const STATUE = { x: 10_560, y: 21_745, r: 34 } as const;
+
+/** Le portique de la Course des Voisins, en travers de sa ligne droite */
+export const GANTRY = { x: 11_610, y: 21_530, half: 46, tall: 40 } as const;
+
+/** Les gradins : au bord de la course, et autour de l'arène du Gardien */
+export interface Stand {
+  x: number;
+  y: number;
+  /** Vers où ils regardent (rad, carte) */
+  way: number;
+  half: number;
+}
+const byArena = (a: number): Stand => ({
+  x: ARENA.x + Math.cos(a) * (ARENA.radius + 46),
+  y: ARENA.y + Math.sin(a) * (ARENA.radius + 46),
+  way: a + Math.PI,
+  half: 44,
+});
+export const STAND_DEEP = 17;
+export const STANDS: readonly Stand[] = [
+  { x: 11_610, y: 21_606, way: -Math.PI / 2, half: 62 },
+  byArena(-0.72),
+  byArena(0.3),
+  byArena(1.95),
+];
+
+/** Les totems de pneus de l'arène du Gardien */
+export const TOTEMS = [-1.45, -0.1, 0.86, 2.5, -2.72].map((a) => ({
+  x: ARENA.x + Math.cos(a) * (ARENA.radius + 28),
+  y: ARENA.y + Math.sin(a) * (ARENA.radius + 28),
+  way: a + Math.PI,
+}));
+
+// ---- Les guirlandes ----
+
+/** Les poteaux de l'allée, des deux côtés en quinconce ; rien dans les branches */
+export const POLES: readonly { x: number; y: number; tall: number }[] =
+  Array.from({ length: 52 }, (_, k) => {
+    const s = 190 + k * 44;
+    return { ...onAlley(s, (k % 2 ? 1 : -1) * 38), tall: 30 + ((k * 3) % 5) };
+  }).filter(
+    ({ x, y }) =>
+      offWays(x, y) > 5 &&
+      !reserved(x, y) &&
+      Math.hypot(x - WHEEL.x, y - WHEEL.y) > 100 &&
+      // (la façade du garage se voit de l'allée)
+      !(Math.abs(x - GARAGE.x) < 90 && y < GARAGE.y + 160) &&
+      STALLS.every((one) => Math.hypot(x - one.x, y - one.y) > one.r + 12)
+  );
+
+export interface Rope {
+  a: readonly [number, number, number];
+  b: readonly [number, number, number];
+  sag: number;
+  /** Un fanion, une ampoule : tous les tant de px */
+  every: number;
+  /** La taille des fanions */
+  size: number;
+}
+export function onRope({ a, b, sag }: Rope, t: number) {
+  const at = (k: number) => a[k] + (b[k] - a[k]) * t;
+  return [at(0), at(1), at(2) - sag * 4 * t * (1 - t)] as const;
+}
+/** D'un poteau au suivant, s'ils sont voisins */
+export const ROPES: readonly Rope[] = POLES.flatMap((p, k) => {
+  const q = POLES[k + 1];
+  return q && Math.hypot(q.x - p.x, q.y - p.y) < 130
+    ? [
+        {
+          a: [p.x, p.y, FLOOR + p.tall] as const,
+          b: [q.x, q.y, FLOOR + q.tall] as const,
+          sag: 6,
+          every: 10,
+          size: 4.2,
+        },
+      ]
+    : [];
+});
+
+/** Les deux grandes, d'un bord à l'autre de la cuvette */
+export const GREAT_ROPES: readonly Rope[] = [
+  [HUT_WALLS[4], HUT_WALLS[9]],
+  [HUT_WALLS[2], HUT_WALLS[7]],
+].map(([p, q]) => ({
+  a: [p.x - p.nx * 14, p.y - p.ny * 14, p.top - 34],
+  b: [q.x - q.nx * 14, q.y - q.ny * 14, q.top - 34],
+  sag: 62,
+  every: 30,
+  size: 15,
+}));
+
+// ---- Les cabanes des falaises ----
+
+export interface Hut {
+  /** Le milieu de sa terrasse, son plancher */
+  x: number;
+  y: number;
+  z: number;
+  /** Vers la cuvette (rad, carte) */
+  way: number;
+  tint: number;
+  size: number;
+  /** Une échelle jusqu'à la terrasse voisine, le linge qui sèche */
+  linen: boolean;
+}
+/** La paroi recule de tant par px de haut */
+const LEAN = 24 / 216;
+export const HUTS: readonly Hut[] = HUT_WALLS.flatMap((wall, k) => {
+  const at = (n: number, side: number, z: number): Hut => {
+    const back = LEAN * (z - FLOOR) - 13;
+    return {
+      x: wall.x - wall.nx * back - wall.ny * side,
+      y: wall.y - wall.ny * back + wall.nx * side,
+      z,
+      way: Math.atan2(wall.ny, wall.nx),
+      tint: k * 2 + n,
+      size: 1 + (((k + n) * 5) % 3) * 0.1,
+      linen: (k + n) % 3 === 0,
+    };
+  };
+  // (deux étages tous les trois : les voisins du dessous et du dessus)
+  const low = 74 + ((k * 37) % 48);
+  return k % 3 === 1 ? [at(0, 0, low), at(1, 34, low + 58)] : [at(0, 0, low)];
+});
+
+// ---- Ce qui arrête le kart ----
+
+function block(
+  x: number,
+  y: number,
+  half: number,
+  deep: number,
+  way: number,
+  top: number
+): Crag {
+  const [c, s] = [Math.cos(way), Math.sin(way)];
+  return {
+    kind: "mass",
+    points: [
+      [-half, -deep],
+      [half, -deep],
+      [half, deep],
+      [-half, deep],
+    ].map(([u, v]) => [x + u * c - v * s, y + u * s + v * c] as const),
+    top,
+  };
+}
+
+/** Les murs, les stands, les gradins : la caméra les évite aussi (progression/climber.ts) */
+export function kermesseCrags(): Crag[] {
+  const { x, y, half, deep, wall } = GARAGE;
+  const top = FLOOR + GARAGE.eave;
+  return [
+    // Le garage : le fond, les deux côtés, l'établi
+    block(x, y - deep, half, wall, 0, top),
+    block(x - half, y, wall, deep, 0, top),
+    block(x + half, y, wall, deep, 0, top),
+    block(x - 58, y - deep + 13, 34, 8, 0, FLOOR + 12),
+    ...STALLS.map((one): Crag => ({
+      kind: "round",
+      x: one.x,
+      y: one.y,
+      r: one.r * 0.72,
+      top: FLOOR + 26,
+    })),
+    ...STANDS.map((one) =>
+      block(one.x, one.y, STAND_DEEP, one.half, one.way, FLOOR + 20)
+    ),
+    block(YARD.x, YARD.y, 30, 12, 0.12, FLOOR + 10),
+    { kind: "round", x: STATUE.x, y: STATUE.y, r: STATUE.r, top: FLOOR + 12 },
+  ];
+}
+
+interface Post {
+  x: number;
+  y: number;
+  r: number;
+  top: number;
+}
+const posts: readonly Post[] = [
+  ...[-1, 1].map((s) => ({
+    x: GATE.x,
+    y: GATE.y + s * GATE.half,
+    r: GATE.r + 2,
+    top: GATE.tall,
+  })),
+  ...[-1, 1].map((s) => ({
+    x: GANTRY.x,
+    y: GANTRY.y + s * GANTRY.half,
+    r: 4,
+    top: GANTRY.tall,
+  })),
+  ...wheelLegs().map((leg) => ({ ...leg, r: WHEEL.leg.r + 1, top: 40 })),
+  ...Array.from({ length: LOTTERY.masts }, (_, k) => ({
+    ...lotteryMast(k),
+    r: 2,
+    top: LOTTERY.eave,
+  })),
+  { x: LOTTERY.x, y: LOTTERY.y - 12, r: 15, top: 34 },
+  ...[-0.47, 0.47].map((s) => ({
+    x: GARAGE.x + s * 2 * GARAGE.half,
+    y: GARAGE.y + GARAGE.deep,
+    r: 2.5,
+    top: GARAGE.eave,
+  })),
+  ...POLES.map(({ x, y, tall }) => ({ x, y, r: 1.2, top: tall })),
+  ...TYRES.flat().map(({ x, y, r, stack }) => ({ x, y, r, top: 5 * stack })),
+  ...TOTEMS.map(({ x, y }) => ({ x, y, r: 9, top: 44 })),
+];
+
+/** Les poteaux et les pneus, rangés par cases : peu à regarder à chaque pas */
+const SQUARE = 64;
+const squares = new Map<number, Post[]>();
+const squareOf = (x: number, y: number) =>
+  Math.floor(y / SQUARE) * 4096 + Math.floor(x / SQUARE);
+const SKIN = 5;
+for (const one of posts) {
+  const reach = one.r + SKIN;
+  const keys = new Set(
+    [-1, 1].flatMap((u) =>
+      [-1, 1].map((v) => squareOf(one.x + u * reach, one.y + v * reach))
+    )
+  );
+  for (const key of keys) {
+    squares.set(key, [...(squares.get(key) ?? []), one]);
+  }
+}
+export const POSTS = posts;
+
+export function kermesseSolid(x: number, y: number, h: number): boolean {
+  const near = squares.get(squareOf(x, y));
+  if (!near) {
+    return false;
+  }
+  for (const one of near) {
+    if (
+      h < FLOOR + one.top &&
+      Math.hypot(x - one.x, y - one.y) < one.r + SKIN
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Le kart y entrerait (déjà dedans, il en sort) */
+export const kermesseBlocks = (
+  racer: { x: number; y: number; h: number },
+  x: number,
+  y: number
+) => kermesseSolid(x, y, racer.h) && !kermesseSolid(racer.x, racer.y, racer.h);
+
+/** L'herbe ne perce ni les planchers ni les socles (x0, y0, x1, y1) */
+const patch = (
+  x: number,
+  y: number,
+  u: number,
+  v = u
+): [number, number, number, number] => [x - u, y - v, x + u, y + v];
+export const KERMESSE_GRASSLESS: [number, number, number, number][] = [
+  patch(GARAGE.x, GARAGE.y + 6, GARAGE.half + 4, GARAGE.deep + 8),
+  patch(LOTTERY.x, LOTTERY.y, LOTTERY.r - 8),
+  patch(STATUE.x, STATUE.y, STATUE.r),
+  patch(YARD.x, YARD.y, 60, 24),
+  ...STALLS.map(({ x, y, r }) => patch(x, y, r)),
+  ...STANDS.map(({ x, y, half }) => patch(x, y, half * 0.7)),
+];
+
+/** À la kermesse : son nom à l'écran (pas sur les hauteurs, ni dans le tunnel) */
+export const inKermesse = (x: number, y: number, h: number) =>
+  Math.hypot((x - KERMESSE.x) / 1500, (y - KERMESSE.y) / 790) < 1 &&
+  h > 0 &&
+  h < 190;
+
+/** Où poser le kart d'essai (hubDebug.lieu("kermesse", …)) */
+export const KERMESSE_SPOTS = {
+  arrivee: { ...PRELUDE_PLACES.spawn, h: FLOOR, way: 90 },
+  garage: { x: GARAGE.x, y: GARAGE.y + 118, h: FLOOR, way: 180 },
+  roue: { x: 11_130, y: 21_436, h: FLOOR, way: 140 },
+  loterie: { x: LOTTERY.x, y: LOTTERY.y + 130, h: FLOOR, way: 180 },
+  etang: { x: JUMP.start.x, y: JUMP.start.y, h: FLOOR, way: 0 },
+  drifts: { x: 10_560, y: 21_480, h: FLOOR, way: 90 },
+  voisins: { x: 11_480, y: 21_530, h: FLOOR, way: 90 },
+  gardien: { x: ARENA.x - 330, y: ARENA.y + 10, h: FLOOR, way: 90 },
+  tunnel: { x: 11_560, y: 20_800, h: FLOOR, way: 180 },
+} as const;

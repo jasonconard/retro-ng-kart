@@ -74,7 +74,8 @@ WINDOW = (1240, 1460, 560, 820)
 
 #: Le départ du jeu et le mentor (px ; cap du kart en degrés : 0 vers le bas de la
 #: carte, dx = sin, dy = cos)
-SPAWN = (9930.0, 21360.0, 90)
+#: (2026-12-28 : devant l'arche de la kermesse, qu'on passe en arrivant)
+SPAWN = (9690.0, 21362.0, 90)
 MENTOR = {"id": "mentor", "name": "Tante Rustine", "at": (10010.0, 21268.0),
           "lines": ["Bienvenue dans la cuvette ! Approche, petit pilote."]}
 #: Le mentor : son échelle (%, comme Brumaire, npcs.py), le haut de son chapeau

@@ -128,8 +128,7 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
   },
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
-    tagline:
-      "Shoot the targets, then shield yourself from the cannonballs.",
+    tagline: "Shoot the targets, then shield yourself from the cannonballs.",
     boxes: "missiles, then shields",
     weakness: "the standing targets",
     noticeTitle: "The shooting range is open",

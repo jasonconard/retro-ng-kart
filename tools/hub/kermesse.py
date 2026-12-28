@@ -41,7 +41,7 @@ WATER, TUBE = 0x10, 0x03
 GROUND_TS = os.path.join(HERE, "../../src/app/engine/hub/kermesse/kermesse-ground.data.ts")
 
 #: Les allées de terre (px, demi-largeur)
-ALLEY = [(9790, 21360), (10020, 21352), (10250, 21345), (10500, 21368), (10760, 21400),
+ALLEY = [(9640, 21362), (9790, 21360), (10020, 21352), (10250, 21345), (10500, 21368), (10760, 21400),
          (11060, 21440), (11240, 21422), (11420, 21400), (11620, 21408), (11820, 21420),
          (12060, 21428)]
 PATHS = [
@@ -55,7 +55,7 @@ PATHS = [
     ([(10250, 21346), (10236, 21240), (10262, 21150)], 23),
     ([(10330, 21060), (10440, 20990), (10560, 20940)], 23),
     # le garage, puis le stand par l'est
-    ([(10700, 21393), (10772, 21352), (10818, 21342)], 23),
+    ([(10700, 21393), (10772, 21352), (10822, 21358)], 23),
     ([(10968, 21180), (10946, 21090), (10915, 21010)], 23),
     # le Gardien
     ([(11440, 21005), (11530, 21030), (11600, 21040)], 23),
@@ -68,7 +68,7 @@ RACE = [(11180, 21780), (11300, 21930), (11580, 21960), (11840, 21885), (11975, 
         (11945, 21590), (11780, 21535), (11500, 21530), (11265, 21590)]
 RACE_HALF, DRIFT_HALF = 34, 40
 #: Ce qu'on dégage (disques, px) : arrivée, loterie, garage, roue, gare, arènes, étang...
-ROOMS = [(9930, 21360, 130), (10010, 21268, 60), (10270, 21090, 100), (10890, 21275, 150),
+ROOMS = [(9690, 21362, 90), (9930, 21360, 130), (10010, 21268, 60), (10270, 21090, 100), (10890, 21275, 150),
          (11240, 21300, 120), (11260, 21140, 95), pre.RANGE,
          pre.GUARDIAN, (12122, 21710, 110), (12122, 21230, 60), (11610, 21725, 300),
          (9990, 21210, 40), (10110, 21480, 40), (10460, 21240, 40), (11590, 21270, 40),
@@ -163,6 +163,11 @@ def level(layers, unit):
     return floor | cut
 
 
+#: Six plantes sous un gradin, un totem ou un pneu (kermesse.spec.ts les trouve)
+SPOTS = [(12133, 21130), (11725, 21295), (11901, 21518), (11136, 21799), (11208, 21923),
+         (10632, 22059)]
+
+
 def tidy(info, layers, props, unit):
     """Rien de planté sur ce qui sert ; le mentor, le tunnel, la cascade restent"""
     types = info["propTypes"]
@@ -182,6 +187,7 @@ def tidy(info, layers, props, unit):
                           (xy[:, 1] - pre.CENTER[1]) / 880) < 1
         drop = {id(p) for p, away, z, near in zip(mine, d, ground, inside)
                 if near and z < 60 and away < (26 if p[0] == solid else 5)}
+        drop |= {id(p) for p in mine if (round(p[1]), round(p[2])) in SPOTS}
         gone += len(drop)
         props[key] = [p for p in region if id(p) not in drop]
     print("décors : %d enlevés" % gone)
@@ -290,6 +296,13 @@ def wall_at(h, degrees):
             "top": round(z(x - gx * 60, y - gy * 60))}
 
 
+def solids(info, props):
+    """Les rochers restés dans la cuvette (le jeu n'y pose rien) : px, rayon"""
+    t = info["propTypes"].index("sandstoneprop")
+    return [[p[1], p[2]] for region in props.values() for p in region if p[0] == t and
+            np.hypot((p[1] - pre.CENTER[0]) / 1500, (p[2] - pre.CENTER[1]) / 790) < 1]
+
+
 def ground(h):
     """Le pied des falaises et les lignes, pour le décor dessiné par le jeu"""
     def ts(v):
@@ -345,6 +358,7 @@ def build(out=OUT):
         if boss["id"] == "gardien":
             boss.update(guard)
     info["prelude"]["guardian"] = guard
+    info["prelude"]["spawn"] = dict(zip(("x", "y", "direction"), map(int, pre.SPAWN)))
     glow(info, base, out)
     write(info, layers, props, out)
     pre.write_courses(pre.lessons(h, CELL), info["prelude"])

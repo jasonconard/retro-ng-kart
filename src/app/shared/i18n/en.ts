@@ -283,8 +283,7 @@ export const EN: Record<TextKey, string> = {
     "Come back any time! The stalls never close, I lost the key.",
   "prelude.permit": "Beginner missile permit",
   "prelude.adventure": "The adventure begins!",
-  "prelude.adventureSub":
-    "The big island lies ahead · a hamlet awaits below",
+  "prelude.adventureSub": "The big island lies ahead · a hamlet awaits below",
   "prelude.belvedere": "Belvedere",
   "prelude.onlineFight": "Prelude fight: only outside an online game",
   "ch.kind.route": "Itinerary",

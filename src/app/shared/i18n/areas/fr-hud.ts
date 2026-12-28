@@ -660,6 +660,7 @@ export const FR_HUD = {
   "hud.beach.short": "Trop court : plus d'élan !",
   "hud.beach.long": "Trop long : levez un peu le pied",
   "hud.beach.missed": "À côté de la serviette",
+  "hud.place.kermesse": "La Kermesse de Tante Rustine",
   "hud.place.frogs": "Le Grand Orchestre des Grenouilles",
   "hud.frogs.eyebrow": "Les Cinq Tambours",
   "hud.frogs.count": "{count} tambours sur 5 sans toucher l'eau",
