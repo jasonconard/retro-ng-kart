@@ -23,8 +23,6 @@ export interface BackdropRules {
   awake(treasure: string): boolean;
   /** Les îles construites à soi ; aucune sur les autres cartes */
   plots: readonly PlotSketch[];
-  /** Pendant le prélude : seul ce cadre se voit */
-  veil: readonly number[] | null;
 }
 
 export class MiniBackdrop {
@@ -131,15 +129,6 @@ export class MiniBackdrop {
     }
     for (const plot of rules.plots) {
       drawPlot(pen, plot);
-    }
-    if (rules.veil) {
-      const [x0, y0, x1, y1] = rules.veil;
-      const [sx, sy] = pen.at(x0, y0);
-      ctx.fillStyle = "rgba(12, 20, 38, 0.86)";
-      ctx.beginPath();
-      ctx.rect(0, 0, sheet.width, sheet.height);
-      ctx.rect(sx, sy, (x1 - x0) * scale, (y1 - y0) * scale);
-      ctx.fill("evenodd");
     }
   }
 }

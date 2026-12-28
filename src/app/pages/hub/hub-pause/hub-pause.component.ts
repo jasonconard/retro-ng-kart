@@ -23,7 +23,6 @@ import {
   PadGlyph,
 } from "../../../shared/pad-key/pad-key.component";
 import { GamepadService } from "../../../engine/services/gamepad.service";
-import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import {
   I18nService,
@@ -212,7 +211,6 @@ export class HubPauseComponent implements OnDestroy {
   /** The Carte tab's column folded away: the map takes the whole width */
   readonly mapWide = signal(false);
   readonly padActive = inject(GamepadService).active;
-  private readonly prelude = inject(PreludeService);
   /** (no keys to show on a touch screen) */
   readonly touch = inject(ControlsService).isTouchDevice;
   private readonly mapView = viewChild(HubMapComponent);
@@ -275,13 +273,7 @@ export class HubPauseComponent implements OnDestroy {
     if (help) {
       return shown(HELP_HINTS[help.hints()]);
     }
-    const hints = PAUSE_HINTS[this.tab()];
-    // (l'archipel, fermé pendant le prélude)
-    return shown(
-      this.prelude.active()
-        ? hints.filter(({ label }) => label !== "pause.hint.isles")
-        : hints
-    );
+    return shown(PAUSE_HINTS[this.tab()]);
   }
 
   /** The online tab's badge: the party's size */

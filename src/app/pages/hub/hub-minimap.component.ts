@@ -16,11 +16,6 @@ import { ChallengeService } from "../../engine/hub/challenges/challenge.service"
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
 import { ArchipelService } from "../../engine/hub/archipel/archipel.service";
 import { QuestService } from "../../engine/hub/quests/quest.service";
-import {
-  PRELUDE_PLACES,
-  insidePrelude,
-} from "../../engine/hub/prelude/prelude-catalog";
-import { PreludeService } from "../../engine/hub/prelude/prelude.service";
 import { POI_COLORS, POI_ICONS } from "./hub-map/map-icons";
 import { MapPointsService } from "./hub-map/map-points.service";
 import type { MapPoi, PoiKind } from "./hub-map/map-poi";
@@ -112,7 +107,6 @@ export class HubMinimapComponent implements OnDestroy {
   private multi = inject(MultiService);
   private readonly challenges = inject(ChallengeService);
   private readonly points = inject(MapPointsService);
-  private readonly prelude = inject(PreludeService);
   private readonly aloft = inject(AloftService);
   private readonly archipel = inject(ArchipelService);
   private readonly quests = inject(QuestService);
@@ -123,11 +117,8 @@ export class HubMinimapComponent implements OnDestroy {
   private readonly interior = new MiniInterior();
   /** Les icônes à montrer : choisies quand les points changent, pas à chaque image */
   private readonly icons = computed(() => {
-    const veiled = this.prelude.active();
     return miniPois(
-      veiled
-        ? this.points.pois().filter((poi) => insidePrelude(poi.x, poi.y))
-        : this.points.pois(),
+      this.points.pois(),
       this.points.hidden(),
       this.points.trackedId(),
       ICON_APART
@@ -160,11 +151,10 @@ export class HubMinimapComponent implements OnDestroy {
   } | null = null;
 
   constructor() {
-    // (un filtre de la légende, un trésor du ciel, la fin du prélude : le fond refait)
+    // (un filtre de la légende, un trésor du ciel : le fond refait)
     effect(() => {
       this.points.hidden();
       this.aloft.chests();
-      this.prelude.active();
       this.archipel.sketches();
       this.backdrop?.touch();
     });
@@ -329,7 +319,6 @@ export class HubMinimapComponent implements OnDestroy {
       sky: !hidden.has("sky"),
       awake: (treasure) => this.aloft.chests().has(treasure),
       plots: info.id === "island1" ? this.archipel.sketches() : [],
-      veil: this.prelude.active() ? PRELUDE_PLACES.box : null,
     });
   }
 

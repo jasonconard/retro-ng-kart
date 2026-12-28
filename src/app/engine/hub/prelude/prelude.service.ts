@@ -21,6 +21,7 @@ import {
   MISSILE_PERMIT,
   PRELUDE_GUARDIAN,
   PRELUDE_LESSONS,
+  PRELUDE_OPEN_FIGHTS,
   PRELUDE_PLACES,
   PRELUDE_RANGE,
   PRELUDE_STORAGE_KEY,
@@ -35,21 +36,19 @@ import {
   lessonOf,
   mentorLines,
   migratePrelude,
-  preludeFights,
-  preludeGateOpen,
   preludeStep,
 } from "./prelude-catalog";
 
 /**
  * Le prélude d'une partie (prelude-catalog.ts) : sa sauvegarde (la migration des
- * parties d'avant lui : finies, rejouables), où en est le joueur, ce que le hub en
- * fait (le départ dans la cuvette, la cuvette fermée aux téléportations, la porte du
- * tunnel, les répliques du mentor, le court plan du belvédère à la sortie), les leçons gagnées (les
- * défis du prélude : ChallengeService), les combats du stand et du Gardien gagnés
- * (la page du hub : `defeated`).
+ * parties d'avant lui : finies, rejouables), ce que le hub en fait (le départ dans la
+ * cuvette tant qu'on ne l'a pas quittée, les répliques du mentor, le court plan du
+ * belvédère à la première sortie du tunnel), les leçons gagnées (les défis du prélude :
+ * ChallengeService), les combats du stand et du Gardien gagnés (la page du hub :
+ * `defeated`). Rien n'y ferme le reste de l'île.
  *
- * La console : `hubDebug.prelude("drive" | "jump" | "items" | "guardian" | "tunnel"
- * | "panorama" | "done" | "new")` met le prélude à cette étape (et le kart à sa
+ * La console : `hubDebug.prelude("new" | "drive" | "jump" | "items" | "guardian" |
+ * "tunnel" | "panorama" | "done")` met le prélude à cette étape (et le kart à sa
  * place) ; `hubDebug.prelude()` dit où il en est.
  */
 @Injectable({ providedIn: "root" })
@@ -61,15 +60,16 @@ export class PreludeService {
   private readonly school = inject(WeaponSchoolService);
   private readonly save = signal<PreludeSave>(PreludeService.load());
 
-  /** Où en est le joueur */
+  /** Ce que le mentor propose */
   readonly step = computed<PreludeStep>(() => preludeStep(this.save()));
-  /** Le prélude pas fini : la cuvette fermée, le départ dans la cuvette */
+  /** La cuvette jamais quittée : une partie y commence */
   readonly active = computed(() => !this.save().done);
-  readonly gateOpen = computed(() => preludeGateOpen(this.save()));
-  /** Les combats du prélude ouverts (leur arène marquée) */
-  readonly fights = computed<PreludeFightId[]>(() =>
-    preludeFights(this.save())
-  );
+  /** Les combats du prélude ouverts (leur arène marquée) : toujours */
+  readonly fights = signal<readonly PreludeFightId[]>(
+    PRELUDE_OPEN_FIGHTS
+  ).asReadonly();
+  /** Le belvédère déjà vu */
+  private readonly seen = computed(() => this.save().panorama);
   readonly permits = computed(() => this.save().permits);
   readonly legacy = computed(() => this.save().legacy === true);
   /** Le plan du belvédère en cours (la page cache ses panneaux) */
@@ -84,20 +84,20 @@ export class PreludeService {
         // (pas de stockage : gardé le temps de la page)
       }
     });
-    // Le hub : la cuvette fermée ou non, la porte, le départ, le mentor
+    // Le hub : le départ, le mentor, la sortie du tunnel
     effect(() => {
       const active = this.active();
-      const gateOpen = this.gateOpen();
+      const seen = this.seen();
       untracked(() =>
         this.hub.setPrelude({
-          confined: active,
-          gateOpen,
           spawn: active ? PRELUDE_PLACES.spawn : null,
           lines: (id) => (id === "mentor" ? this.mentorLines() : null),
           exitReached: () => this.exitReached(),
           exit: PRELUDE_PLACES.belvedere,
           exitReach: EXIT_REACH,
-          watchExit: active && gateOpen && !this.save().panorama,
+          watchExit: !seen,
+          watchLeave: active,
+          left: () => this.leave(),
         })
       );
     });
@@ -116,16 +116,14 @@ export class PreludeService {
     });
     // Les leçons 1 et 2 : leurs départs cherchés comme ceux des défis
     effect(() => {
-      // (toujours là : rejouables une fois le prélude fini)
       this.challenges.extras.set(LESSON_CHALLENGES);
     });
     // Les trois défis du prélude repérés de loin : une colonne de lumière au-dessus
-    // de leur départ, colorée par la médaille (le stand de tir : fait ou non, dès
-    // qu'il est ouvert) ; hub-challenge-starts.ts
+    // de leur départ, colorée par la médaille (le stand de tir : fait ou non) ;
+    // hub-challenge-starts.ts
     effect(() => {
       const best = this.challenges.best();
       const save = this.save();
-      const fights = this.fights();
       const marks = LESSON_CHALLENGES.flatMap((lesson) =>
         lesson.start
           ? [
@@ -138,15 +136,13 @@ export class PreludeService {
             ]
           : []
       );
-      if (save.lessons.items || fights.includes(PRELUDE_RANGE)) {
-        const range = PRELUDE_PLACES.range;
-        marks.push({
-          x: range.x,
-          y: range.y,
-          medal: save.lessons.items ? 3 : 0,
-          beacon: true,
-        });
-      }
+      const range = PRELUDE_PLACES.range;
+      marks.push({
+        x: range.x,
+        y: range.y,
+        medal: save.lessons.items ? 3 : 0,
+        beacon: true,
+      });
       untracked(() => this.hub.setChallengeStarts("prelude", marks));
     });
     // Une leçon gagnée (une médaille, bronze au moins)
@@ -179,8 +175,7 @@ export class PreludeService {
 
   /**
    * Un combat du prélude gagné (la page du hub, à l'issue) : le stand de tir, le
-   * permis missile débutant ; le Gardien, la porte du tunnel ouverte. Ce que la carte
-   * de victoire dit (BossReward : la première fois, les pièces, le succès)
+   * permis missile débutant ; le Gardien, ses pièces. Ce que la carte de victoire dit (BossReward : la première fois, les pièces, le succès)
    */
   defeated(id: string): BossReward | null {
     const info = bossInfo(id);
@@ -201,15 +196,6 @@ export class PreludeService {
     } else if (id === PRELUDE_GUARDIAN) {
       first = !save.guardian;
       this.save.set({ ...save, guardian: true });
-      if (first) {
-        this.notices.push({
-          kind: "boss",
-          eyebrow: "Prélude",
-          name: this.i18n.t("prelude.gateOpen"),
-          line: this.i18n.t("prelude.tunnel.1"),
-          waiting: this.i18n.t("prelude.gateOpen"),
-        });
-      }
     }
     if (first && info.coins > 0) {
       this.challenges.award(info.success, info.coins);
@@ -223,7 +209,7 @@ export class PreludeService {
     };
   }
 
-  /** La sortie du tunnel atteinte : le plan du belvédère, puis le prélude fini */
+  /** La sortie du tunnel atteinte la première fois : le plan du belvédère */
   private async exitReached() {
     if (this.save().panorama || this.panorama()) {
       return;
@@ -237,19 +223,21 @@ export class PreludeService {
     this.finish();
   }
 
-  /** Le prélude fini : la grande île ouverte, la carte dévoilée */
+  /**
+   * La cuvette quittée (par le tunnel, la carte, la navette) : les parties suivantes
+   * commencent au village ; ce qui n'y est pas fait reste à faire
+   */
+  private leave() {
+    this.save.set({ ...this.save(), done: true });
+  }
+
+  /** Le belvédère vu : l'aventure commence */
   finish() {
     const save = this.save();
     if (save.done && save.panorama) {
       return;
     }
-    this.save.set({
-      ...save,
-      done: true,
-      panorama: true,
-      guardian: true,
-      lessons: { drive: true, jump: true, items: true },
-    });
+    this.save.set({ ...save, done: true, panorama: true });
     this.notices.push({
       kind: "boss",
       eyebrow: this.i18n.t("prelude.belvedere"),
@@ -268,8 +256,8 @@ export class PreludeService {
 
   /**
    * Le prélude d'un fichier de sauvegarde ; un fichier sans lui (d'avant le prélude)
-   * vient d'un joueur qui a déjà joué : fini, rejouable (comme migratePrelude). Pas
-   * fini : le kart ramené dans la cuvette (s'il roule sur l'île)
+   * vient d'un joueur qui a déjà joué : fini, rejouable (comme migratePrelude).
+   * Jamais sorti de la cuvette : le kart y est ramené (s'il roule sur l'île)
    */
   import(raw: unknown) {
     this.save.set(decodePrelude(raw) ?? finishedPrelude(true));
@@ -282,7 +270,7 @@ export class PreludeService {
     this.toBasin();
   }
 
-  /** Le prélude pas fini et le kart hors de la cuvette : ramené à son départ */
+  /** Une partie jamais sortie de la cuvette, le kart ailleurs : ramené à son départ */
   private toBasin() {
     const kart = this.hub.kart();
     if (this.active() && kart && !insidePrelude(kart.x, kart.y)) {

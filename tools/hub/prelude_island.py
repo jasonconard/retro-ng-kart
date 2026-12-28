@@ -86,20 +86,24 @@ UNIT = 1.5
 #: milieu, rayons), à prendre dans le sens des aiguilles d'une montre vue de haut
 #: (y vers le bas : l'angle croît), DRIFT_GATES portes, leur demi-largeur. Assez large
 #: pour l'île en 200cc (2026-12-25 : 260 x 210 ne se bouclait pas à fond)
-DRIFT_LOOP = (10570.0, 21460.0, 400.0, 280.0)
+#: (2026-12-28, la kermesse : sous l'allée principale, kermesse.py)
+DRIFT_LOOP = (10560.0, 21745.0, 390.0, 265.0)
 DRIFT_GATES = 6
 DRIFT_HALF = 48.0
-#: La leçon 2, saut : le pied du tremplin, son cap (vers l'est), l'élan (px avant)
-JUMP_FOOT = (10660.0, 21860.0)
-JUMP_RUN = 260.0
-#: Le tremplin et les cibles : challenge-courses.ts RAMP et JUMP_TARGETS (les mêmes),
-#: les cibles un peu plus grandes (une leçon)
+#: La leçon 2, saut : le pied du tremplin, son cap (vers le sud : par-dessus le bord
+#: ouest de l'étang), l'élan (px avant)
+JUMP_FOOT = (12122.0, 21452.0)
+JUMP_WAY = (0, 1)
+JUMP_RUN = 250.0
+#: Le tremplin et les cibles : challenge-courses.ts RAMP et JUMP_TARGETS, les cibles un
+#: peu plus grandes (une leçon), toutes sur l'herbe au-delà de l'eau (un vol : 118 px à
+#: demi-vitesse, 245 à fond en 200cc)
 RAMP_LENGTH, RAMP_HEIGHT, RAMP_HALF = 64.0, 20.0, 24.0
-JUMP_TARGETS = [(118, -38, 34, 1), (178, 38, 34, 1.5), (240, -8, 32, 2)]
+JUMP_TARGETS = [(158, 32, 34, 1), (200, -32, 34, 1.5), (246, 4, 32, 2)]
 #: La leçon 3, objets : le stand de tir (une arène des combats, hub-boss.ts : son
 #: milieu, son rayon), l'arène du gardien devant la porte (son milieu, son rayon)
 RANGE = (10760.0, 20890.0, 200.0)
-GUARDIAN = (11600.0, 21000.0, 250.0)
+GUARDIAN = (11850.0, 21040.0, 250.0)
 #: L'étang et sa cascade, à l'est de la cuvette : l'étang (px : milieu, rayon), le
 #: ruisseau du haut de l'anneau jusqu'à la lèvre (px), son eau sous le haut (px)
 POND = (12200.0, 21584.0, 96.0)
@@ -316,8 +320,10 @@ def _flat_spots():
     leçons, les arènes"""
     cx, cy, rx, ry = DRIFT_LOOP
     fx, fy = JUMP_FOOT
+    wx, wy = JUMP_WAY
     spots = [(SPAWN[0], SPAWN[1], 120.0), (cx, cy, max(rx, ry) + DRIFT_HALF),
-             (fx - JUMP_RUN / 2, fy, JUMP_RUN / 2 + 30), (fx + 180, fy, 200.0),
+             (fx - wx * JUMP_RUN / 2, fy - wy * JUMP_RUN / 2, JUMP_RUN / 2 + 30),
+             (fx + wx * 180, fy + wy * 180, 200.0),
              (RANGE[0], RANGE[1], RANGE[2]), (GUARDIAN[0], GUARDIAN[1], GUARDIAN[2])]
     return spots
 
@@ -1122,13 +1128,18 @@ def lessons(h, cell):
     sx, sy = cx + rx * math.cos(a0), cy + ry * math.sin(a0)
     drift = {"start": {"x": round(sx), "y": round(sy), "rotation": 90}, "gates": gates}
     fx, fy = JUMP_FOOT
-    bx = fx + RAMP_LENGTH
-    targets = [{"x": round(bx + ahead), "y": round(fy + side), "z": z(bx + ahead, fy + side),
-                "r": r, "mult": mult} for ahead, side, r, mult in JUMP_TARGETS]
+    wx, wy = JUMP_WAY
+    bx, by = fx + wx * RAMP_LENGTH, fy + wy * RAMP_LENGTH
+    targets = []
+    for ahead, side, r, mult in JUMP_TARGETS:
+        # (à droite du cap positif : la carte a y vers le bas)
+        x, y = bx + wx * ahead - wy * side, by + wy * ahead + wx * side
+        targets.append({"x": round(x), "y": round(y), "z": z(x, y), "r": r, "mult": mult})
     zf = z(fx, fy)
-    jump = {"start": {"x": round(fx - JUMP_RUN), "y": round(fy), "rotation": 90},
-            "ramp": {"a": [round(fx), round(fy), zf], "b": [round(bx), round(fy),
-                                                            round(zf + RAMP_HEIGHT, 1)],
+    jump = {"start": {"x": round(fx - wx * JUMP_RUN), "y": round(fy - wy * JUMP_RUN),
+                      "rotation": round(_rot(wx, wy))},
+            "ramp": {"a": [round(fx), round(fy), zf],
+                     "b": [round(bx), round(by), round(zf + RAMP_HEIGHT, 1)],
                      "half": RAMP_HALF},
             "targets": targets}
     return {"drift": drift, "jump": jump}
@@ -1139,7 +1150,7 @@ def write_courses(courses, places, path=COURSES_TS):
     body = json.dumps(courses, ensure_ascii=False, separators=(",", ":"))
     spots = json.dumps(places, ensure_ascii=False, separators=(",", ":"))
     text = (
-        "// Généré par tools/hub/prelude_island.py (island1_map.py --export) : ne pas\n"
+        "// Généré par tools/hub/kermesse.py (prelude_island.py write_courses) : ne pas\n"
         "// modifier à la main.\n"
         "/* eslint-disable */\n"
         "import type { RegionCourses } from \"../challenges/challenge-courses\";\n"

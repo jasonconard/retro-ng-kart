@@ -443,7 +443,7 @@ export interface FightInfo extends Omit<BossInfo, "id" | "zone"> {
 
 /**
  * The prelude's fights (prelude/: the third lesson's shooting range, the Basin
- * Guardian before the tunnel): not the island's bosses (BossService knows them not:
+ * Guardian in its arena): not the island's bosses (BossService knows them not:
  * prelude.service.ts keeps them), their arenas in island.json's "bosses" all the same
  */
 export const PRELUDE_FIGHTS: readonly FightInfo[] = [
@@ -458,7 +458,7 @@ export const PRELUDE_FIGHTS: readonly FightInfo[] = [
     phases: 2,
     playerHp: 5,
     defeat: "LE CANON T'A EU",
-    tagline: "Leçon 3 : tirer sur les cibles, puis se protéger des boulets.",
+    tagline: "Tire sur les cibles, puis protège-toi des boulets.",
     boxes: "missiles, puis boucliers",
     weakness: "les cibles debout",
     notice: { zone: "Prélude", title: "Le stand de tir est ouvert" },
@@ -477,7 +477,7 @@ export const PRELUDE_FIGHTS: readonly FightInfo[] = [
     playerHp: 8,
     defeat: "LE GARDIEN T'A EU",
     tagline:
-      "Un golem de grès garde le tunnel. Il charge, frappe… et lance des rochers.",
+      "Un golem de grès, vedette de la kermesse. Il charge, frappe… et lance des rochers.",
     boxes: "missiles surtout, rochers explosifs",
     weakness: "quand il titube",
     notice: { zone: "Prélude", title: "Le Gardien de la cuvette s'éveille…" },

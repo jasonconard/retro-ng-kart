@@ -9,13 +9,15 @@ import {
 import { PRELUDE_COURSES, PRELUDE_PLACES } from "./prelude-courses.data";
 
 /*
- * L'île du prélude (docs : JEU.md « Prélude ») : là où commence le jeu. Une cuvette
- * fermée de falaises au sud de la grande île (tools/hub/prelude_island.py), le
- * mentor (Tante Rustine), trois leçons (conduite et drift, saut et figures, objets
- * au stand de tir), le Gardien de la cuvette devant le tunnel sous la mer ; battu, le
- * tunnel s'ouvre jusqu'au belvédère de la grande île (une corniche en hauteur, un court plan sur le panorama proche, la carte dévoilée).
+ * L'île du prélude (docs : JEU.md « Prélude ») : là où commence le jeu, la kermesse de
+ * Tante Rustine. Une cuvette entourée de falaises au sud de la grande île
+ * (tools/hub/prelude_island.py, kermesse.py), des leçons à prendre ou à laisser, dans
+ * l'ordre qu'on veut : conduite et drift, saut et figures, objets au stand de tir, le
+ * Gardien dans son arène. Le tunnel sous la mer est toujours ouvert, la carte aussi ; à
+ * sa sortie, un court plan sur le panorama du belvédère, la première fois.
  *
- * Données et règles pures (prelude-catalog.spec.ts) ; le service : prelude.service.ts.
+ * Données et règles pures (prelude-catalog.spec.ts) ; le service : prelude.service.ts ;
+ * le décor : ../kermesse/.
  */
 
 /** Les places du prélude (px de la carte), écrites par prelude_island.py */
@@ -38,9 +40,6 @@ export interface PreludePlaces {
 
 export { PRELUDE_COURSES, PRELUDE_PLACES };
 
-/** La galerie fermée tant que le prélude n'est pas fini (island.json `lock`) */
-export const PRELUDE_LOCK = "prelude";
-
 /** Les leçons, dans l'ordre */
 export type PreludeLesson = "drive" | "jump" | "items";
 export const PRELUDE_LESSONS: readonly PreludeLesson[] = [
@@ -57,16 +56,15 @@ export const PRELUDE_GUARDIAN: PreludeFightId = "gardien";
 /** Le permis gagné au stand de tir (l'école d'armes viendra au premier village) */
 export const MISSILE_PERMIT = "missile-debutant";
 
-/** Où en est le joueur : la leçon à faire, le Gardien, le tunnel, fini */
-export type PreludeStep =
-  "drive" | "jump" | "items" | "guardian" | "tunnel" | "done";
+/** Ce que le mentor propose : la première leçon pas faite, le Gardien, plus rien */
+export type PreludeStep = PreludeLesson | "guardian" | "done";
 
 export interface PreludeSave {
   version: 1;
-  /** Le prélude fini : la grande île ouverte, le départ au village */
+  /** La cuvette quittée une fois : les parties suivantes commencent au village */
   done: boolean;
   lessons: Record<PreludeLesson, boolean>;
-  /** Le Gardien battu : le tunnel ouvert */
+  /** Le Gardien battu */
   guardian: boolean;
   /** Le plan du belvédère vu */
   panorama: boolean;
@@ -175,39 +173,21 @@ export function migratePrelude(
   return [played ? finishedPrelude(true) : freshPrelude(), true];
 }
 
-/** Où en est le joueur avec cette sauvegarde */
+/** Ce qu'il reste à essayer avec cette sauvegarde (rien n'est obligatoire) */
 export function preludeStep(save: PreludeSave): PreludeStep {
-  if (save.done) {
-    return "done";
-  }
-  for (const lesson of PRELUDE_LESSONS) {
-    if (!save.lessons[lesson]) {
-      return lesson;
-    }
-  }
-  return save.guardian ? "tunnel" : "guardian";
+  return (
+    PRELUDE_LESSONS.find((lesson) => !save.lessons[lesson]) ??
+    (save.guardian ? "done" : "guardian")
+  );
 }
 
-/** Les combats du prélude ouverts à cette étape (leur arène marquée, son entrée) */
-export function preludeFights(save: PreludeSave): PreludeFightId[] {
-  const step = preludeStep(save);
-  const fights: PreludeFightId[] = [];
-  // (le stand de tir : dès la 3e leçon, rejouable ensuite ; le Gardien après)
-  if (save.lessons.items || step === "items") {
-    fights.push(PRELUDE_RANGE);
-  }
-  if (step === "guardian" || save.guardian) {
-    fights.push(PRELUDE_GUARDIAN);
-  }
-  return fights;
-}
+/** Les combats du prélude, toujours ouverts (leur arène marquée, son entrée) */
+export const PRELUDE_OPEN_FIGHTS: readonly PreludeFightId[] = [
+  PRELUDE_RANGE,
+  PRELUDE_GUARDIAN,
+];
 
-/** Le tunnel ouvert (le Gardien battu, ou le prélude fini) */
-export function preludeGateOpen(save: PreludeSave): boolean {
-  return save.done || save.guardian;
-}
-
-/** Marge autour de l'île (px) : une téléportation au-delà refusée */
+/** Marge autour de l'île (px) : au-delà, le kart l'a quittée */
 export const PRELUDE_BOX_MARGIN = 120;
 
 /** (x, y) sur l'île du prélude (sa boîte, avec sa marge) */
@@ -227,19 +207,17 @@ export function insidePrelude(
  */
 export const EXIT_REACH = 34;
 
-/** Les répliques du mentor à cette étape (des clés de fr.ts, dans l'ordre) */
+/** Tante Rustine : son accueil tant que rien n'est fait, puis ce qu'elle propose */
 export function mentorLines(step: PreludeStep): TextKey[] {
   switch (step) {
     case "drive":
-      return ["prelude.drive.1", "prelude.drive.2", "prelude.drive.3"];
+      return ["prelude.drive.1", "prelude.drive.2"];
     case "jump":
       return ["prelude.jump.1", "prelude.jump.2"];
     case "items":
       return ["prelude.items.1", "prelude.items.2"];
     case "guardian":
       return ["prelude.guardian.1", "prelude.guardian.2"];
-    case "tunnel":
-      return ["prelude.tunnel.1"];
     case "done":
       return ["prelude.done.1"];
   }
@@ -273,9 +251,9 @@ function lessonChallenges(): Challenge[] {
       ...base,
       id: "drift-prelude",
       kind: "drift",
-      name: "Leçon 1 · Conduite et drift",
-      nameEn: "Lesson 1 · Driving and drifting",
-      start: { x: drift.start.x, y: drift.start.y, name: "Cuvette" },
+      name: "Le Manège des Drifts",
+      nameEn: "The Drift Carousel",
+      start: { x: drift.start.x, y: drift.start.y, name: "Kermesse" },
       rotation: drift.start.rotation,
       window: LESSON_DRIFT_TIME.base + LESSON_DRIFT_TIME.gate * gates,
       tries: 0,
@@ -293,9 +271,9 @@ function lessonChallenges(): Challenge[] {
       ...base,
       id: "jump-prelude",
       kind: "jump",
-      name: "Leçon 2 · Saut et figures",
-      nameEn: "Lesson 2 · Jumps and tricks",
-      start: { x: jump.start.x, y: jump.start.y, name: "Cuvette" },
+      name: "Le Saut de l'étang",
+      nameEn: "The Pond Jump",
+      start: { x: jump.start.x, y: jump.start.y, name: "Kermesse" },
       rotation: jump.start.rotation,
       window: JUMP_TRY_TIME,
       tries: JUMP_TRIES,

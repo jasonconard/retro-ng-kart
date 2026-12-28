@@ -38,7 +38,7 @@ import {
 } from "../../../engine/hub/challenges/challenge-catalog";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import { HubService } from "../../../engine/hub/hub.service";
-import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
+import { insidePrelude } from "../../../engine/hub/prelude/prelude-catalog";
 import { ProgressionService } from "../../../engine/hub/progression/progression.service";
 import {
   ZONE_COVERS,
@@ -88,8 +88,6 @@ interface ZoneCard {
   boss: BossState | null;
   /** The kart is there */
   here: boolean;
-  /** Not yet: the prelude first */
-  locked: boolean;
   /** Something found there, not looked at yet */
   fresh: boolean;
   /** In place of the counters (the prelude, the school) */
@@ -152,7 +150,6 @@ export class HubProgressionComponent {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly texts = inject(ChallengeTexts);
-  readonly preludeLocked = inject(PreludeService).active;
   /** (the notebook pages' small map) */
   readonly minimap = `url("${this.hub.islandAsset("minimap.png")}")`;
 
@@ -196,24 +193,15 @@ export class HubProgressionComponent {
     const save = this.save();
     return new Map<ZoneId, ZoneState>(
       [...CARNET_REGIONS.map((r) => r.id), "prelude" as const, "ecole" as const]
-        // (the prelude over: done, its lessons' medals left or not)
-        .map((id) => {
-          const state = zoneState(id, save);
-          return [
-            id,
-            id === "prelude" && !this.preludeLocked()
-              ? { ...state, percent: 100 }
-              : state,
-          ];
-        })
+        .map((id) => [id, zoneState(id, save)])
     );
   });
   /** The zone the kart is in: its nearest place's */
   readonly here = computed<ZoneId>(() => {
-    if (this.preludeLocked()) {
+    const at = this.hub.position();
+    if (at && insidePrelude(at.x, at.y)) {
       return "prelude";
     }
-    const at = this.hub.position();
     let best: ZoneId = CARNET_REGIONS[0].id;
     let far = Infinity;
     for (const place of at ? CARNET_PLACES : []) {
@@ -249,7 +237,6 @@ export class HubProgressionComponent {
         state,
         boss: this.bossState(id),
         here: id === this.here(),
-        locked: this.preludeLocked() && id !== "prelude",
         fresh: this.freshIn(id),
         line: this.line(id, state),
       };
@@ -329,13 +316,8 @@ export class HubProgressionComponent {
   }
 
   private line(id: ZoneId, state: ZoneState): string {
-    if (this.preludeLocked()) {
-      return id === "prelude"
-        ? this.i18n.t("prog.lessons", { ...state.challenges })
-        : this.i18n.t("ch.afterPrelude");
-    }
     return id === "prelude"
-      ? this.i18n.t("prog.preludeDone")
+      ? this.i18n.t("prog.lessons", { ...state.challenges })
       : id === "ecole"
         ? this.i18n.t("prog.permits", { ...state.challenges })
         : "";
@@ -478,7 +460,7 @@ export class HubProgressionComponent {
   /** The zone's relay: open (fast travel), or how far its opening is */
   readonly relay = computed(() => {
     const region = this.region();
-    if (!region || this.preludeLocked() || !this.progression.relayOf(region)) {
+    if (!region || !this.progression.relayOf(region)) {
       return null;
     }
     const mine = bossChallenges(region);
@@ -538,11 +520,6 @@ export class HubProgressionComponent {
   // ---- Actions ----
 
   constructor() {
-    // (the zone kept from last time may be shut now, the save erased: its card instead)
-    if (this.preludeLocked() && this.zone() !== "prelude") {
-      this.zone.set(null);
-      this.openId.set(null);
-    }
     const presses = this.pad.pressed$.subscribe(({ button, driving }) => {
       if (button === PAD.X && !driving) {
         this.zoneOnMap();
@@ -566,9 +543,6 @@ export class HubProgressionComponent {
   private focusId: string | null = null;
 
   openZone(id: ZoneId) {
-    if (this.preludeLocked() && id !== "prelude") {
-      return;
-    }
     this.focusId = null;
     this.challenge.set(null);
     this.rare.set(null);
@@ -584,7 +558,6 @@ export class HubProgressionComponent {
   /** The zone before / after, in the cards' order (none shut) */
   stepZone(delta: 1 | -1) {
     const ids = this.cards()
-      .filter((card) => !card.locked)
       .map((card) => card.id);
     const at = ids.indexOf(this.zone()!);
     this.openZone(ids[(at + delta + ids.length) % ids.length]);
@@ -681,7 +654,7 @@ export class HubProgressionComponent {
     const cover = CARNET_PLACES.find(
       (place) => place.id === ZONE_COVERS[id as CarnetRegionId]
     );
-    if (id && cover && !this.preludeLocked()) {
+    if (id && cover) {
       const { x, y } = cover.points[0];
       this.showOnMap.emit({ x, y, name: this.zoneName(id as ZoneId) });
     }

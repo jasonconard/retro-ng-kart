@@ -313,10 +313,8 @@ describe("HubPageComponent: the pause menu", () => {
     const page = fixture.componentInstance;
     const teleport = vi.fn(async (x: number, y: number) => ({ x, y }));
     Object.assign(hub, { teleport, dock: () => "home" });
-    // (pas de navette avant la fin du prélude)
+    // (ouverte à une partie neuve aussi)
     expect(page.prelude.active()).toBe(true);
-    expect(page.dock()).toBeNull();
-    Object.assign(page.prelude, { active: () => false });
     hub.hud.update((hud) => ({ ...hud }));
     await fixture.whenStable();
     expect(element.querySelector(".site b")?.textContent).toContain(
@@ -1324,7 +1322,6 @@ describe("HubPageComponent: a game pad", () => {
 
   it("l'archipel est sur Select : A accélère, et n'ouvre rien", async () => {
     const page = fixture.componentInstance;
-    Object.assign(page.prelude, { active: () => false });
     const open = vi.spyOn(page.archipel, "open").mockResolvedValue(true);
     const board = vi.spyOn(page, "board").mockResolvedValue(undefined);
     hub.plot = 0;

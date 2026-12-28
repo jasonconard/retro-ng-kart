@@ -215,11 +215,15 @@ describe("HubMapComponent: the island's big map", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("shows only the prelude's island's points while it is not done", async () => {
+  it("shows the whole island to a new player too, the archipelago with it", async () => {
     localStorage.clear();
     await create();
-    expect(map.shown().length).toBe(0);
-    expect(element.querySelector(".poi.k-todo")).toBeNull();
+    expect(map.counts().todo).toBeGreaterThan(0);
+    expect(map.shown().length).toBeGreaterThan(0);
+    const asked = vi.fn();
+    map.isles.subscribe(asked);
+    await key("i");
+    expect(asked).toHaveBeenCalled();
   });
 
   it("montre l'école des armes une fois le prélude fini", async () => {
@@ -279,17 +283,6 @@ describe("HubMapComponent: the island's big map", () => {
     expect(name()).toBeNull();
     await key("i");
     expect(asked).toHaveBeenCalledTimes(2);
-  });
-
-  it("keeps the archipelago closed during the prelude", async () => {
-    localStorage.removeItem(PRELUDE_STORAGE_KEY);
-    await create();
-    const asked = vi.fn();
-    map.isles.subscribe(asked);
-    expect(map.prelude.active()).toBe(true);
-    expect(element.querySelector(".isles")).toBeNull();
-    await key("i");
-    expect(asked).not.toHaveBeenCalled();
   });
 
   it("opens where openMapAt asks, the place ringed", async () => {

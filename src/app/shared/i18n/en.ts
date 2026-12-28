@@ -62,7 +62,6 @@ export const EN: Record<TextKey, string> = {
   "prog.coins": "coins",
   "prog.here": "You are here",
   "prog.prelude": "Prelude",
-  "prog.preludeDone": "Done · Guardian beaten",
   "prog.lessons": "{found} lessons out of {total}",
   "prog.permits": "{found} permits out of {total}",
   "prog.boss": "Boss",
@@ -265,36 +264,27 @@ export const EN: Record<TextKey, string> = {
 
   "prelude.mentor": "Aunt Patch",
   "prelude.drive.1":
-    "Welcome to the basin! I'm Patch, I fix karts… and drivers.",
+    "Welcome to my village fair! I'm Patch, I fix karts… and drivers.",
   "prelude.drive.2":
-    "The tunnel to the big island is shut. The Guardian only opens it for real drivers!",
-  "prelude.drive.3":
-    "First lesson: the cones to the east. Brake before the turn, drift through it!",
+    "Try whatever you like, in any order. The tunnel to the big island is open.",
   "prelude.jump.1":
     "Nice drift! Blue sparks then red ones: that's your mini-turbo.",
   "prelude.jump.2":
-    "Second lesson: the ramp to the south. A trick at takeoff, aim for the targets!",
+    "Seen the ramp by the pond? A trick at takeoff, and aim for the targets!",
   "prelude.items.1":
-    "You fly like a seagull! Items are left: the shooting range to the north.",
+    "You fly like a seagull! The shooting range is left, to the north.",
   "prelude.items.2":
     "Break a box, fire your missiles at the targets, keep a shield for the cannonballs.",
   "prelude.guardian.1":
     "Here's your beginner missile permit! The weapons school waits in the first village.",
   "prelude.guardian.2":
-    "The Guardian sleeps by the tunnel, to the north-east. Drift to dodge it, strike when it staggers!",
-  "prelude.tunnel.1":
-    "You beat the Guardian! The tunnel is open: dash under the sea, the big island awaits.",
+    "The Guardian hits for fun, to the north-east. Drift to dodge it, strike when it staggers!",
   "prelude.done.1":
-    "Come back any time! The cones, the ramp and the range stay here.",
-  "prelude.lesson.drift": "Lesson 1 · Driving and drifting",
-  "prelude.lesson.jump": "Lesson 2 · Jumps and tricks",
-  "prelude.lockedMap": "Finish the prelude to leave the basin",
-  "prelude.gateShut": "The tunnel is shut: the Basin Guardian keeps it.",
-  "prelude.gateOpen": "The tunnel is open!",
+    "Come back any time! The stalls never close, I lost the key.",
   "prelude.permit": "Beginner missile permit",
   "prelude.adventure": "The adventure begins!",
   "prelude.adventureSub":
-    "The big island · the whole map revealed · a hamlet awaits below",
+    "The big island lies ahead · a hamlet awaits below",
   "prelude.belvedere": "Belvedere",
   "prelude.onlineFight": "Prelude fight: only outside an online game",
   "ch.kind.route": "Itinerary",
@@ -338,9 +328,6 @@ export const EN: Record<TextKey, string> = {
   "ch.sealsAll": "Every tier open",
   "ch.sealsToSpend": "{n} to exchange at the garage",
   "ch.relay": "Zone relay",
-  "ch.afterPrelude": "After the prelude",
-  "ch.preludeLocked":
-    "The big island's challenges, its relays and the weapons school open once the prelude is over.",
   "ch.relayOpen": "Open: fast travel",
   "ch.relayClosed":
     "Opens with bronze on the 3 base challenges ({done}/{total})",

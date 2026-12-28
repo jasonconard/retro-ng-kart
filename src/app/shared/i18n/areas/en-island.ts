@@ -74,7 +74,6 @@ export const EN_ISLAND: Record<keyof typeof FR_ISLAND, string> = {
   "island.map.water": "Water here",
   "island.map.destination": "Destination",
   "island.map.yourRecord": "Your record: {value}",
-  "island.map.preludeNote": "Finish the prelude to leave the basin.",
   "island.map.waterNote": "The kart can't go there (water or off the island).",
   "island.map.nearest": "Nearest point on land: x {x} · y {y} (yellow dot).",
   "island.map.searching": "Looking for the nearest point on land…",

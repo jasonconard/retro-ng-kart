@@ -490,9 +490,7 @@ import { Guardian, GuardianEvents } from "./prelude/guardian";
 import { GuardianView } from "./prelude/guardian-view";
 import { TargetRange, RangeEvents } from "./prelude/target-range";
 import { RangeView } from "./prelude/range-view";
-import { PreludeGate } from "./prelude/prelude-gate";
 import {
-  PRELUDE_LOCK,
   PRELUDE_PLACES,
   insidePrelude,
 } from "./prelude/prelude-catalog";
@@ -1090,10 +1088,6 @@ const BELVEDERE_VIEWS: readonly (readonly [number, number, number])[] = [
 
 /** What the hub needs of the prelude (prelude/prelude.service.ts) */
 export interface HubPrelude {
-  /** Its basin shut: no teleport out of it */
-  confined: boolean;
-  /** Its tunnel's door open */
-  gateOpen: boolean;
   /** Where a new start puts the kart (its basin), null: the island's spawn */
   spawn: { x: number; y: number; direction: number } | null;
   /** A character's lines now (its mentor's), null: its own */
@@ -1104,6 +1098,9 @@ export interface HubPrelude {
   /** The exit watched (the flyover not seen yet), told when reached */
   watchExit: boolean;
   exitReached: () => void;
+  /** The basin never left: told when the kart is out of it */
+  watchLeave: boolean;
+  left: () => void;
 }
 /** Ground under this value is a wall (the races' WALL) */
 const WALL = 0.05;
@@ -1728,8 +1725,6 @@ export class HubService implements HubDebugHost {
       this.driveMove = false;
     }
   }
-  /** The prelude's door's bars (prelude/prelude-gate.ts) */
-  private preludeGate: PreludeGate | null = null;
   /** The belvedere's flyover going on: its start, where, its end told */
   private panoramaShot: {
     start: number;
@@ -2026,8 +2021,6 @@ export class HubService implements HubDebugHost {
           ? (x, y, level) =>
               aloftWall(x, y, level) || skyGardenWall(x, y, level)
           : null;
-      // (the prelude's door shut until its guardian is beaten)
-      this.syncPreludeGate();
       // (back from a race in a tunnel: on its floor, not on the mountain over it)
       this.terrain.place(spawn.x, spawn.y, at?.tunnel);
       this.racerService.terrain = this.terrain;
@@ -2053,17 +2046,6 @@ export class HubService implements HubDebugHost {
       this.padEntered.set(null);
       this.buildScene(container);
       this.syncBossMarkers();
-      // (the prelude's door's bars, while it is shut)
-      if ((island.info.tunnels ?? []).some((t) => t.lock === PRELUDE_LOCK)) {
-        const gate = PRELUDE_PLACES.gate;
-        this.preludeGate = new PreludeGate(
-          this.scene,
-          gate.x,
-          gate.y,
-          island.heightAt(gate.x, gate.y + 24)
-        );
-        this.syncPreludeGate();
-      }
       this.challengeCourses = new HubChallengeCourses(
         this.scene,
         (x, y) => island.heightAt(x, y),
@@ -2312,8 +2294,7 @@ export class HubService implements HubDebugHost {
             x,
             y,
             racer.h - CAPITAINE_ARENA.floor!
-          )) ||
-        (this.preludeGate?.blocks(x, y) ?? false);
+          ));
       this.loadStep(0.72, "Arrivée du kart");
       // (its 3D model awaited before the materials are compiled: else built after,
       // its own materials compiled at once in the first frames)
@@ -2593,8 +2574,7 @@ export class HubService implements HubDebugHost {
   /**
    * The kart taken to a point of the island (map px), if it can drive there: never
    * in the water or the lava (it would be stuck); next to a tree or a building, the
-   * nearest free place. The place it went to, or null when refused (out of the
-   * prelude's basin while it is shut, but `free`: the console's).
+   * nearest free place. The place it went to, or null when refused.
    */
   async teleport(
     x: number,
@@ -2604,14 +2584,12 @@ export class HubService implements HubDebugHost {
   ): Promise<{ x: number; y: number } | null> {
     const island = this.island;
     const player = this.player;
-    // (a race on the island: nobody leaves its dome; the prelude's basin: nobody
-    // leaves it before its guardian is beaten)
+    // (a race on the island: nobody leaves its dome)
     if (
       !island ||
       !player ||
       !island.inside(x, y) ||
-      this.race ||
-      (!free && this.preludeShut(x, y))
+      this.race
     ) {
       return null;
     }
@@ -3106,7 +3084,7 @@ export class HubService implements HubDebugHost {
    */
   async landAt(x: number, y: number): Promise<{ x: number; y: number } | null> {
     const island = this.island;
-    if (!island || !island.inside(x, y) || this.preludeShut(x, y)) {
+    if (!island || !island.inside(x, y)) {
       return null;
     }
     await island.ensureAround(x, y, 600);
@@ -3308,8 +3286,6 @@ export class HubService implements HubDebugHost {
     this.challengeCourses = null;
     this.challengeStarts?.dispose();
     this.challengeStarts = null;
-    this.preludeGate?.dispose();
-    this.preludeGate = null;
     this.panoramaShot?.resolve();
     this.panoramaShot = null;
     this.challengeMarks = null;
@@ -4354,6 +4330,9 @@ export class HubService implements HubDebugHost {
           prelude.exitReach
       ) {
         prelude.exitReached();
+      }
+      if (prelude?.watchLeave && !insidePrelude(player.x, player.y)) {
+        prelude.left();
       }
       // Through a door (Toit Néon's tower): where it leads, at once
       const door = this.doors?.entered(player.x, player.y);
@@ -11048,33 +11027,11 @@ export class HubService implements HubDebugHost {
     this.gadget = gadget;
   }
 
-  // ---- The prelude (prelude/: its basin, its door, its mentor, its flyover) ----
+  // ---- The prelude (prelude/: its mentor, its flyover) ----
 
-  /** The prelude as prelude.service.ts has it now (its basin shut, its door, ...) */
+  /** The prelude as prelude.service.ts has it now (its start, its mentor's lines...) */
   setPrelude(prelude: HubPrelude) {
     this.prelude = prelude;
-    this.syncPreludeGate();
-  }
-
-  /** The prelude's basin shut and (x, y) out of it: no teleport there */
-  private preludeShut(x: number, y: number): boolean {
-    return !!this.prelude?.confined && !insidePrelude(x, y);
-  }
-
-  /** The prelude's door: its gallery locked and its bars shown, or open */
-  private syncPreludeGate() {
-    const open = this.prelude?.gateOpen ?? true;
-    // (la grille arrête le kart elle-même, PreludeGate.blocks : plus de galerie
-    // fermée derrière elle, un mur invisible)
-    if (this.terrain) {
-      this.terrain.locks = new Set();
-    }
-    if (this.preludeGate) {
-      if (open && this.preludeGate.shut && this.running && this.player) {
-        this.playGame("lieu-porte");
-      }
-      this.preludeGate.shut = !open;
-    }
   }
 
   /**

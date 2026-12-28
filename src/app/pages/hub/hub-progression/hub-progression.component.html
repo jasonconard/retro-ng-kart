@@ -130,9 +130,6 @@
         @if (zone() === "ecole") {
           <p class="note">{{ "ch.schoolWhere" | t }}</p>
         }
-        @if (preludeLocked()) {
-          <p class="note">{{ "ch.preludeLocked" | t }}</p>
-        }
         <div class="cards">
           @for (c of list(); track c.id) {
             <button
@@ -347,7 +344,6 @@
             [class.here]="card.here"
             [class.done]="card.state.percent === 100"
             [class.art]="card.id === 'prelude' || card.id === 'ecole'"
-            [disabled]="card.locked"
             (click)="openZone(card.id)"
           >
             <span class="image">
@@ -393,7 +389,7 @@
                     >
                   </span>
                 }
-                @if (card.boss && !card.locked) {
+                @if (card.boss) {
                   <span [class]="'boss-chip ' + card.boss">
                     <app-icon [name]="bossIcons[card.boss]" /><span
                       class="label"

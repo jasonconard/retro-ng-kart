@@ -1136,13 +1136,7 @@ export class HubPageComponent implements OnDestroy {
     );
     // The open boss not beaten yet: its arena's guide at the top (« Arène du boss »)
     effect(() => {
-      // (in the prelude: its guardian's, once its lessons are done; no other)
-      const step = this.prelude.step();
-      const id = this.prelude.active()
-        ? step === "guardian"
-          ? "gardien"
-          : null
-        : this.bosses.guide();
+      const id = this.bosses.guide();
       // (the island's description: read once it is loaded)
       const arena =
         id && !this.hub.loading()
@@ -1350,8 +1344,7 @@ export class HubPageComponent implements OnDestroy {
       !this.challenges.run() &&
       !this.pauseOpen() &&
       !this.teleporting() &&
-      !this.archipel.building() &&
-      !this.prelude.active();
+      !this.archipel.building();
     return free ? this.hub.dock() : null;
   });
 

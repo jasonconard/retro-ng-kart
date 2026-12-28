@@ -129,7 +129,7 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
   "prelude-range": {
     defeat: "THE CANNON GOT YOU",
     tagline:
-      "Lesson 3: shoot the targets, then shield yourself from the cannonballs.",
+      "Shoot the targets, then shield yourself from the cannonballs.",
     boxes: "missiles, then shields",
     weakness: "the standing targets",
     noticeTitle: "The shooting range is open",
@@ -138,7 +138,7 @@ const FIGHTS_EN: Readonly<Record<string, FightTexts>> = {
   gardien: {
     defeat: "THE GUARDIAN GOT YOU",
     tagline:
-      "A sandstone golem guards the tunnel. It charges, strikes… and throws rocks.",
+      "A sandstone golem, the star of the fair. It charges, strikes… and throws rocks.",
     boxes: "mostly missiles, exploding rocks",
     weakness: "when it staggers",
     noticeTitle: "The Guardian of the hollow awakens…",

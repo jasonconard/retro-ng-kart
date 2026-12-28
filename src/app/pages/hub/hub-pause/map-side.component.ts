@@ -11,7 +11,6 @@ import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { CARNET_REGIONS } from "../../../engine/hub/carnet/carnet-catalog";
 import { ArchipelService } from "../../../engine/hub/archipel/archipel.service";
 import { PLOTS } from "../../../engine/hub/archipel/plot";
-import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { BossService } from "../../../engine/hub/boss/boss.service";
 import { ChallengeService } from "../../../engine/hub/challenges/challenge.service";
 import {
@@ -68,7 +67,6 @@ export class MapSideComponent {
   readonly islandPercent = inject(BossService).islandPercent;
   readonly multi = inject(MultiService);
   readonly archipelago = inject(ArchipelService);
-  readonly prelude = inject(PreludeService);
   private readonly i18n = inject(I18nService);
 
   /** « Voyage rapide » done: the pause to close */

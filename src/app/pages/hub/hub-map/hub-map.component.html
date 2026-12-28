@@ -419,11 +419,7 @@
         }
         @if (targetState() === "water" && !aimedChallenge()) {
           <p class="note">
-            @if (prelude.active()) {
-              {{ "island.map.preludeNote" | t }}
-            } @else {
-              {{ "island.map.waterNote" | t }}
-            }
+            {{ "island.map.waterNote" | t }}
             @if (nearest(); as n) {
               {{ "island.map.nearest" | t: { x: coord(n.x), y: coord(n.y) } }}
             } @else {

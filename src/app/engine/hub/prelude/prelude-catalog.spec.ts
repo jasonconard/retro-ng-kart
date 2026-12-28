@@ -10,6 +10,7 @@ import {
   LESSON_CHALLENGES,
   MISSILE_PERMIT,
   PRELUDE_COURSES,
+  PRELUDE_OPEN_FIGHTS,
   PRELUDE_PLACES,
   PRELUDE_STORAGE_KEY,
   PreludeStep,
@@ -21,8 +22,6 @@ import {
   lessonOf,
   mentorLines,
   migratePrelude,
-  preludeFights,
-  preludeGateOpen,
   preludeStep,
 } from "./prelude-catalog";
 import { GUARDIAN_HOPS, GUARDIAN_RAMPS } from "./prelude-ramps";
@@ -40,7 +39,6 @@ describe("prelude-catalog: the prelude's save and its steps", () => {
     expect(made).toBe(true);
     expect(save).toEqual(freshPrelude());
     expect(preludeStep(save)).toBe("drive");
-    expect(preludeGateOpen(save)).toBe(false);
   });
 
   it("counts the prelude done for a game of before it (any of its saves there)", () => {
@@ -96,24 +94,23 @@ describe("prelude-catalog: the prelude's save and its steps", () => {
     expect(JSON.parse(store.get(PRELUDE_STORAGE_KEY)!).done).toBe(false);
   });
 
-  it("goes lesson by lesson, then the guardian, the tunnel, done", () => {
+  it("proposes what is left to try, whatever the order it was done in", () => {
     const save = freshPrelude();
-    const steps: PreludeStep[] = [];
-    steps.push(preludeStep(save));
-    save.lessons.drive = true;
-    steps.push(preludeStep(save));
-    save.lessons.jump = true;
-    steps.push(preludeStep(save));
-    expect(preludeFights(save)).toEqual(["prelude-range"]);
     save.lessons.items = true;
-    steps.push(preludeStep(save));
-    expect(preludeFights(save)).toEqual(["prelude-range", "gardien"]);
+    expect(preludeStep(save)).toBe("drive");
+    save.lessons.drive = true;
+    expect(preludeStep(save)).toBe("jump");
+    save.lessons.jump = true;
+    expect(preludeStep(save)).toBe("guardian");
     save.guardian = true;
-    steps.push(preludeStep(save));
-    expect(preludeGateOpen(save)).toBe(true);
-    expect(steps).toEqual(["drive", "jump", "items", "guardian", "tunnel"]);
+    expect(preludeStep(save)).toBe("done");
+    // (gone out of the basin: what is not done is still proposed)
+    expect(preludeStep({ ...freshPrelude(), done: true })).toBe("drive");
     expect(preludeStep(finishedPrelude())).toBe("done");
-    expect(preludeFights(freshPrelude())).toEqual([]);
+  });
+
+  it("has its two fights open from the start", () => {
+    expect(PRELUDE_OPEN_FIGHTS).toEqual(["prelude-range", "gardien"]);
   });
 
   it("gives the mentor lines in French and in English for each step", () => {
@@ -122,7 +119,6 @@ describe("prelude-catalog: the prelude's save and its steps", () => {
       "jump",
       "items",
       "guardian",
-      "tunnel",
       "done",
     ] as PreludeStep[]) {
       const keys = mentorLines(step);
@@ -172,6 +168,27 @@ describe("prelude-catalog: its places on the island", () => {
     // (easier medals than the zones' challenges)
     const lesson = LESSON_CHALLENGES[0];
     expect(lesson.medals[0]).toBeLessThan(60 * drift.gates.length);
+  });
+
+  it("keeps the arenas apart from the courses, their starts out of the fights", () => {
+    const { range, guardian } = PRELUDE_PLACES;
+    const { drift, jump } = PRELUDE_COURSES;
+    const points = [
+      drift!.start,
+      ...drift!.gates,
+      jump!.start,
+      { x: jump!.ramp.b[0], y: jump!.ramp.b[1] },
+      ...jump!.targets,
+      PRELUDE_PLACES.spawn,
+      PRELUDE_PLACES.gate,
+    ];
+    for (const { x, y } of points) {
+      for (const arena of [range, guardian]) {
+        expect(Math.hypot(x - arena.x, y - arena.y)).toBeGreaterThan(
+          arena.radius + 40
+        );
+      }
+    }
   });
 
   it("lays two ramps in the guardian's arena, facing its middle", () => {

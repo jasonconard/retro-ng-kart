@@ -54,12 +54,7 @@ import { POI_ICONS } from "./map-icons";
 import { MapPointsService } from "./map-points.service";
 import { MapTiles, SEA } from "./map-tiles";
 import { type MapIndex, type MapZone, ZoneLines, zoneNames } from "./map-zones";
-import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { ProgressionService } from "../../../engine/hub/progression/progression.service";
-import {
-  PRELUDE_PLACES,
-  insidePrelude,
-} from "../../../engine/hub/prelude/prelude-catalog";
 import { BossService } from "../../../engine/hub/boss/boss.service";
 import {
   MapPoi,
@@ -212,8 +207,6 @@ export class HubMapComponent {
   /** « Mon archipel », ou celui de l'ami dont on a rejoint la partie */
   readonly archipelTitle = this.archipel.title;
   private readonly progression = inject(ProgressionService);
-  /** The prelude not done: the big island veiled, its basin only (prelude.service.ts) */
-  readonly prelude = inject(PreludeService);
   private readonly points = inject(MapPointsService);
   /** The island's points, and the challenges' starts (to do, or won: a medal) */
   readonly pois = this.points.pois;
@@ -281,20 +274,15 @@ export class HubMapComponent {
    */
   readonly islesAt = computed(() => {
     const view = this.view();
-    if (this.prelude.active()) {
-      return null;
-    }
     const [sx, sy] = this.at(ISLES_AT.x, ISLES_AT.y);
     return sx < 0 || sy < 0 || sx > view.width || sy > view.height
       ? null
       : { left: sx, top: sy };
   });
 
-  /** La touche, le bouton de l'archipel : fermé pendant le prélude */
+  /** La touche, le bouton de l'archipel */
   private openIsles() {
-    if (!this.prelude.active()) {
-      this.isles.emit();
-    }
+    this.isles.emit();
   }
 
   /**
@@ -360,12 +348,7 @@ export class HubMapComponent {
   readonly hidden = this.points.hidden;
   readonly counts = computed(() => {
     const counts: Partial<Record<PoiKind, number>> = {};
-    // (the prelude not done: its island's points only, as shown)
-    const veiled = this.prelude.active();
     for (const poi of this.pois()) {
-      if (veiled && !insidePrelude(poi.x, poi.y)) {
-        continue;
-      }
       counts[poi.kind] = (counts[poi.kind] ?? 0) + 1;
     }
     counts.friend = this.players().length;
@@ -434,15 +417,13 @@ export class HubMapComponent {
     }
   }
 
-  /** Les noms des zones, carte entière (pas pendant le prélude : l'île est voilée) */
+  /** Les noms des zones, carte entière */
   readonly zoneNames = computed(() => {
     const view = this.view();
     const size = this.size();
-    return this.prelude.active()
-      ? []
-      : zoneNames(this.zones(), view.zoom, viewScale(view, size), (x, y) =>
-          toScreen(view, size, x, y)
-        );
+    return zoneNames(this.zones(), view.zoom, viewScale(view, size), (x, y) =>
+      toScreen(view, size, x, y)
+    );
   });
 
   /**
@@ -470,10 +451,7 @@ export class HubMapComponent {
   });
   /** The same, the point under the mouse named too */
   readonly shown = computed(() => {
-    // (the prelude not done: only its island's points, the big island veiled)
-    const layout = this.prelude.active()
-      ? this.layout().filter((p) => insidePrelude(p.poi.x, p.poi.y))
-      : this.layout();
+    const layout = this.layout();
     const cursor = this.cursor();
     const hover = cursor
       ? this.shownNear(...toScreen(this.view(), this.size(), ...cursor))
@@ -1087,23 +1065,6 @@ export class HubMapComponent {
       const plots = this.archipel.sketches();
       drawFreePlots(pen, plots.length);
       plots.forEach((plot) => drawPlot(pen, plot));
-    }
-    // (the prelude not done: a veil over all but its island, lifted at the
-    // belvedere's flyover)
-    if (this.prelude.active()) {
-      const [bx0, by0, bx1, by1] = PRELUDE_PLACES.box;
-      const [sx0, sy0] = toScreen(view, this.size(), bx0, by0);
-      const [sx1, sy1] = toScreen(view, this.size(), bx1, by1);
-      ctx.fillStyle = "rgba(12, 20, 38, 0.86)";
-      ctx.beginPath();
-      ctx.rect(0, 0, canvas.width, canvas.height);
-      ctx.rect(
-        sx0 * ratio,
-        sy0 * ratio,
-        (sx1 - sx0) * ratio,
-        (sy1 - sy0) * ratio
-      );
-      ctx.fill("evenodd");
     }
   }
 

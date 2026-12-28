@@ -73,7 +73,6 @@ export const FR_ISLAND = {
   "island.map.water": "De l'eau ici",
   "island.map.destination": "Destination",
   "island.map.yourRecord": "Ton record : {value}",
-  "island.map.preludeNote": "Termine le prélude pour quitter la cuvette.",
   "island.map.waterNote":
     "Le kart ne peut pas aller là (eau ou hors de l'île).",
   "island.map.nearest":

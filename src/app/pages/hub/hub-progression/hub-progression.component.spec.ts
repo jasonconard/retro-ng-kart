@@ -8,11 +8,9 @@ import {
 import { CarnetService } from "../../../engine/hub/carnet/carnet.service";
 import { zoneSpecies } from "../../../engine/hub/carnet/species-zones";
 import { BOSSES } from "../../../engine/hub/boss/boss-catalog";
-import { PreludeService } from "../../../engine/hub/prelude/prelude.service";
 import { zoneChallenges } from "../../../engine/hub/progression/zone-progress";
 import { SettingsService } from "../../../shared/services/settings.service";
 import { HubProgressionComponent } from "./hub-progression.component";
-import { signal } from "@angular/core";
 
 const SILENT = {
   setVolumes: () => undefined,
@@ -30,15 +28,12 @@ describe("HubProgressionComponent", () => {
   let view: HubProgressionComponent;
   let element: HTMLElement;
   let carnet: CarnetService;
-  const prelude = signal(false);
 
   beforeEach(async () => {
     localStorage.clear();
-    prelude.set(false);
     TestBed.configureTestingModule({
       providers: [
         { provide: AudioService, useValue: SILENT },
-        { provide: PreludeService, useValue: { active: prelude } },
       ],
     });
     TestBed.inject(SettingsService).update({ language: "fr" });
@@ -69,7 +64,6 @@ describe("HubProgressionComponent", () => {
     expect(cards[0].textContent).toContain("Tu es ici");
     expect(card("sakura").textContent).toMatch(/[1-9]\d* %/);
     expect(card("sakura").querySelector(".fresh")).not.toBeNull();
-    expect(card("prelude").textContent).toContain("100 %");
     expect(element.querySelector("h2")!.textContent).toContain("L'île n°1");
   });
 
@@ -178,14 +172,10 @@ describe("HubProgressionComponent", () => {
     expect(view.zone()).toBe("nord");
   });
 
-  it("keeps the other zones shut during the prelude", async () => {
-    prelude.set(true);
-    await create();
+  it("opens every zone to a new player, the kermesse with the others", async () => {
     const cards = [...element.querySelectorAll<HTMLButtonElement>(".card")];
-    expect(cards[0].dataset["card"]).toBe("prelude");
-    expect(cards.filter((c) => !c.disabled).length).toBe(1);
-    view.openZone("nord");
-    expect(view.zone()).toBeNull();
+    expect(cards.filter((c) => c.disabled).length).toBe(0);
+    expect(card("prelude").textContent).toContain("0 %");
     view.openZone("prelude");
     await fixture.whenStable();
     expect(element.querySelectorAll(".challenge").length).toBe(
