@@ -1123,19 +1123,6 @@ export class RacerService {
     }
   }
 
-  /** Un dérapage part d'ici, s'il tourne et roule assez vite (la charge du super saut) */
-  public startDrift(racer: Racer) {
-    if (
-      racer.status === RacerStatus.normal &&
-      racer.speed > DRIFT_MIN_SPEED * shrunkPedals(racer.size ?? 1) &&
-      racer.rotateDirection !== RotateDirection.front
-    ) {
-      racer.driftDirection = racer.rotateDirection;
-      racer.status = RacerStatus.drifting;
-      racer.driftingTime = performance.now();
-    }
-  }
-
   public jump(racer: Racer) {
     if (
       racer.canJump &&

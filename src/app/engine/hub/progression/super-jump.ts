@@ -2,9 +2,10 @@ import { GRAVITY } from "../../models/racer";
 
 /**
  * LE SUPER SAUT (capacité « super-saut », abilities.ts ; gagné contre Wukong) : la touche
- * de saut GARDÉE au sol, sans tourner, le charge en une seconde ; relâchée, le kart
- * s'envole. À fond, il monte au toit d'une maison. Un petit appui reste le petit saut de
- * toujours, et tourner pendant la charge la perd : on dérape, comme avant.
+ * de saut GARDÉE au sol le charge en une seconde ; relâchée, le kart s'envole. À fond, il
+ * monte au toit d'une maison. Un petit appui reste le petit saut de toujours. Tourner dès
+ * l'appui lance le dérapage, comme avant ; une fois la jauge partie, gauche et droite ne
+ * font plus que viser : le kart tourne, sans déraper ni perdre sa charge.
  *
  * Pur : ni three.js, ni service, rien d'alloué par pas (un pas : 1/60 s).
  */
@@ -17,7 +18,7 @@ export const CHARGE_AFTER = 14;
 export const CHARGE_TIME = 60;
 /** Relâchée avant cette part de la charge : rien (un appui un peu long) */
 export const CHARGE_LEAST = 0.2;
-/** Un stick poussé moins que ça (0..1) ne tourne pas vraiment : la charge continue */
+/** Avant la jauge, un stick poussé moins que ça (0..1) ne tourne pas vraiment */
 export const CHARGE_STEER = 0.35;
 
 export interface SuperJumpInput {
@@ -42,7 +43,7 @@ export function launchFor(height: number): number {
 export class SuperJump {
   /** La touche tenue depuis (pas) */
   private held = 0;
-  /** Perdue (il a tourné, il a décollé) : à relâcher avant de recharger */
+  /** Perdue (il a tourné trop tôt, il a décollé) : à relâcher avant de recharger */
   private lost = false;
 
   /** Sa charge, 0..1 */
@@ -61,7 +62,8 @@ export class SuperJump {
         ? launchFor(SUPER_JUMP_HEIGHT * charge)
         : null;
     }
-    if (!input.may || !input.ground || input.steer > CHARGE_STEER) {
+    const turns = this.held <= CHARGE_AFTER && input.steer > CHARGE_STEER;
+    if (!input.may || !input.ground || turns) {
       this.lost = true;
     }
     if (this.lost) {

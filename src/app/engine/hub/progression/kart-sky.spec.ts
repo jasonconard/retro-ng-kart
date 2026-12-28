@@ -16,7 +16,7 @@ const kart = () =>
   ({ h: 0, vz: 0, airborne: false, airTicks: 0, glideVz: null }) as Racer;
 
 describe("le super saut et le vol sur le kart", () => {
-  it("chargé puis lâché, il décolle ; tourné pendant la charge, il dérape", () => {
+  it("chargé puis lâché, il décolle, même s'il vise en tournant", () => {
     const sky = new KartSky();
     const racer = kart();
     for (let k = 0; k < CHARGE_AFTER + CHARGE_TIME; k++) {
@@ -27,13 +27,12 @@ describe("le super saut et le vol sur le kart", () => {
     expect(racer.vz).toBeGreaterThan(1);
     const other = new KartSky();
     const low = kart();
-    for (let k = 0; k < 40; k++) {
-      other.tick(low, { ...INPUT, held: true });
+    for (let k = 0; k < CHARGE_AFTER + CHARGE_TIME; k++) {
+      other.tick(low, { ...INPUT, held: true, steer: k > 40 ? 1 : 0 });
     }
-    expect(other.tick(low, { ...INPUT, held: true, steer: 1 }).drift).toBe(
-      true
-    );
     expect(low.airborne).toBe(false);
+    other.tick(low, { ...INPUT, steer: 1 });
+    expect(low.vz).toBeCloseTo(racer.vz, 5);
   });
 
   it("deux appuis : il vole ; rangé, la chute de toujours", () => {

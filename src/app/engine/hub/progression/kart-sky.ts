@@ -43,8 +43,6 @@ export interface SkyInput {
 export interface SkyEvents {
   jump: SuperJumpEvent;
   flight: FlightEvent;
-  /** La charge perdue en tournant : on dérape */
-  drift: boolean;
 }
 
 export class KartSky {
@@ -57,7 +55,6 @@ export class KartSky {
   private readonly events: SkyEvents = {
     jump: null,
     flight: null,
-    drift: false,
   };
 
   private flown = 0;
@@ -109,15 +106,12 @@ export class KartSky {
     } else if (flew) {
       racer.glideVz = null;
     }
-    const charged = this.jump.charge;
     events.jump = this.jump.tick({
       held: input.held,
       may: input.mayJump && !flight.on,
       ground: !racer.airborne,
       steer: input.steer,
     });
-    events.drift =
-      charged > 0 && this.jump.charge === 0 && input.held && !racer.airborne;
     if (typeof events.jump === "number") {
       racer.airborne = true;
       racer.airTicks = 0;

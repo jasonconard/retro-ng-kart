@@ -73,13 +73,13 @@ export const SKY_FOLK: readonly SkyFolk[] = [
       "Plus j'arrose, plus je m'allège, plus je monte. Le jardinage, c'est un métier d'altitude.",
       "Cet escargot de marbre ? Notre plus grand champion. Il court encore. Il arrive jeudi.",
       "J'ai perdu une fourche hier. Si quelqu'un en bas a crié, dis-lui que je m'excuse.",
-      "Reste une seconde sans tourner, le saut gardé : tu verras mes tulipes d'en haut.",
+      "Garde le saut une seconde, puis lâche : tu verras mes tulipes d'en haut.",
     ],
     linesEn: [
       "The more I water, the lighter I get, the higher I float. Gardening is a high-altitude job.",
       "That marble snail? Our greatest champion. He's still racing. He's due on Thursday.",
       "I dropped a pitchfork yesterday. If anyone screamed down there, tell them I'm sorry.",
-      "Hold the jump for a second without turning: you'll see my tulips from above.",
+      "Hold the jump for a second, then let go: you'll see my tulips from above.",
     ],
   },
   {

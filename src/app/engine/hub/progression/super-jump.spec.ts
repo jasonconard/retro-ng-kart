@@ -48,8 +48,25 @@ describe("le super saut", () => {
     expect(said.filter((one) => one === "ready")).toHaveLength(1);
   });
 
-  it("tourner, décoller ou n'avoir pas le droit : la charge est perdue", () => {
-    for (const no of [{ steer: 1 }, { ground: false }, { may: false }]) {
+  it("tourner dès l'appui : on dérape, rien ne se charge", () => {
+    const jump = new SuperJump();
+    for (let k = 0; k < 10; k++) {
+      jump.tick(FREE);
+    }
+    expect(press(jump, 80, { steer: 1 })).toBeNull();
+  });
+
+  it("une fois la jauge partie, tourner vise : la charge va au bout", () => {
+    const jump = new SuperJump();
+    for (let k = 0; k <= CHARGE_AFTER; k++) {
+      jump.tick(FREE);
+    }
+    const vz = press(jump, CHARGE_TIME, { steer: 1 });
+    expect(apex(vz as number)).toBeGreaterThan(SUPER_JUMP_HEIGHT * 0.96);
+  });
+
+  it("décoller ou n'avoir pas le droit : la charge est perdue", () => {
+    for (const no of [{ ground: false }, { may: false }]) {
       const jump = new SuperJump();
       for (let k = 0; k < 60; k++) {
         jump.tick(FREE);

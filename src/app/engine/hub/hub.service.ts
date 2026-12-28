@@ -4850,7 +4850,7 @@ export class HubService implements HubDebugHost {
     addHubDebug("supersaut", (on = true) => {
       this.debugSuperJump = on !== false;
       return this.debugSuperJump
-        ? "super saut : à l'essai (saut gardé une seconde sans tourner, puis lâché)"
+        ? "super saut : à l'essai (saut gardé une seconde, puis lâché ; gauche et droite visent)"
         : "super saut : selon la partie";
     }),
     addHubDebug("vol", (on = true) => {
@@ -4926,7 +4926,7 @@ export class HubService implements HubDebugHost {
       (player.size ?? 1) === 1 &&
       !this.kartClimb.on &&
       !this.shutIn(player, ground);
-    const { jump, flight, drift } = this.kartSky.tick(player, {
+    const { jump, flight } = this.kartSky.tick(player, {
       held: !!actions?.[MoveAction.jump],
       sink:
         !!actions?.[MoveAction.go_backward] ||
@@ -4948,9 +4948,6 @@ export class HubService implements HubDebugHost {
         ? roofUnder(player.x, player.y, ground)
         : -Infinity,
     });
-    if (drift) {
-      this.racerService.startDrift(player);
-    }
     if (typeof jump === "number") {
       this.racerService.cancelDrift(player);
       this.playGame("kart-saut", 1, 0.72);

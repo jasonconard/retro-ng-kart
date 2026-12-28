@@ -120,9 +120,9 @@ export const ABILITIES: readonly KartAbility[] = [
     id: "super-saut",
     name: "Super saut",
     nameEn: "Super jump",
-    text: "Garde la touche de saut sans tourner : le kart se charge, puis bondit à la hauteur d'un toit quand tu la relâches.",
+    text: "Garde la touche de saut : le kart se charge, puis bondit à la hauteur d'un toit quand tu la relâches. Pendant la charge, gauche et droite servent à viser.",
     textEn:
-      "Hold the jump button without steering: the kart charges up, then leaps as high as a rooftop when you let go.",
+      "Hold the jump button: the kart charges up, then leaps as high as a rooftop when you let go. While it charges, left and right let you aim.",
     from: { kind: "boss", region: "la bambouseraie", boss: "wukong" },
   },
   {
