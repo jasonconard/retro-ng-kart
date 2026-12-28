@@ -197,10 +197,18 @@ describe("litByHub in TSL (step 3)", () => {
           { albedo: () => ({ detail: positionGeometry.z }) }
         )
       );
-      const out = compileMaterial(material, islandBox(), backend);
+      const geometry = islandBox();
+      geometry.setAttribute(
+        "hubCentre",
+        new Float32BufferAttribute(
+          new Float32Array(geometry.getAttribute("position").count * 2),
+          2
+        )
+      );
+      const out = compileMaterial(material, geometry, backend);
       expect(out.fragment).toContain("uPadTime");
-      expect(out.fragment).toContain("uHole");
-      expect(out.fragment).toContain("discard");
+      expect(out.vertex).toContain("uHole");
+      expect(out.fragment).not.toContain("discard");
       expect(out.fragment).toContain("hubLit");
     });
   }
