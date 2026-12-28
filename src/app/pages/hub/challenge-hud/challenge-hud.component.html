@@ -105,6 +105,12 @@
         >{{ gain.text }}</span
       >
     }
+    @if (run.tip; as tip) {
+      <span class="tip" [class.now]="tip === 'drift' || tip === 'release'">
+        <app-icon name="lightbulb" />
+        {{ tipKeys[tip] | t: { jump: jumpName() } }}
+      </span>
+    }
   </section>
   @if (run.countdown > 0) {
     <div class="countdown" aria-live="assertive">

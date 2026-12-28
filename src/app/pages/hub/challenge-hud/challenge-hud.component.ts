@@ -19,7 +19,10 @@ import {
   medalOf,
   timed,
 } from "../../../engine/hub/challenges/challenge-catalog";
-import { DRIFT_POINTS } from "../../../engine/hub/challenges/challenge-rules";
+import {
+  ChallengeTip,
+  DRIFT_POINTS,
+} from "../../../engine/hub/challenges/challenge-rules";
 import {
   I18nService,
   TextKey,
@@ -60,6 +63,25 @@ export class ChallengeHudComponent {
   readonly started = output<void>();
 
   readonly distance = distanceText;
+
+  /** What each tip says (challenge-rules.ts) */
+  readonly tipKeys: Record<ChallengeTip, TextKey> = {
+    wait: "hud.ch.tip.wait",
+    drift: "hud.ch.tip.drift",
+    hold: "hud.ch.tip.hold",
+    release: "hud.ch.tip.release",
+    faster: "hud.ch.tip.faster",
+    slower: "hud.ch.tip.slower",
+    aim: "hud.ch.tip.aim",
+  };
+  /** The jump's control as the player has it: a pad's button, SAUT, the space bar */
+  readonly jumpName = computed(() =>
+    this.pad()
+      ? "RB"
+      : this.i18n.t(
+          this.touch() ? "hud.ch.tip.jumpTouch" : "hud.ch.tip.jumpKey"
+        )
+  );
 
   readonly name = computed(() => {
     const run = this.challenges.run();

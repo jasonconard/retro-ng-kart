@@ -2,6 +2,8 @@ import type { VillagerLook } from "../hub-props";
 import type { IslandNpc } from "../island";
 import { ADULT, CHILD } from "../village/village-folk";
 import {
+  BAYS,
+  COLISEUM,
   FLOOR,
   HUTS,
   LOTTERY,
@@ -10,6 +12,7 @@ import {
   STALLS,
   STANDS,
   STAND_DEEP,
+  STEP,
   onAlley,
 } from "./kermesse-layout";
 
@@ -53,8 +56,8 @@ export const HELPERS = [
     id: "kermesse-gaufres",
     name: "Firmin des Gaufres",
     nameEn: "Firmin of the Waffles",
-    x: WAFFLES.x + 24,
-    y: WAFFLES.y + 17,
+    x: WAFFLES.x + 17,
+    y: WAFFLES.y + 13,
     towards: onAlley(330),
     look: LOOKS[2],
     lines: [
@@ -72,8 +75,8 @@ export const HELPERS = [
     id: "kermesse-loterie",
     name: "Madame Tombola",
     nameEn: "Madam Raffle",
-    x: LOTTERY.x + 27,
-    y: LOTTERY.y + 26,
+    x: LOTTERY.x + 22,
+    y: LOTTERY.y + 20,
     towards: onAlley(620),
     look: LOOKS[4],
     lines: [
@@ -110,8 +113,8 @@ export const HELPERS = [
     id: "kermesse-ballons",
     name: "Odette Ballon",
     nameEn: "Odette Balloon",
-    x: BALLOONS.x - 22,
-    y: BALLOONS.y + 20,
+    x: BALLOONS.x - 15,
+    y: BALLOONS.y + 13,
     towards: onAlley(2300),
     look: LOOKS[6],
     lines: [
@@ -146,7 +149,7 @@ export function kermesseNpcs(): IslandNpc[] {
 const clients: Visitor[] = STALLS.flatMap((stall, k) =>
   Array.from({ length: 1 + ((k * 2) % 3) }, (_, n) => {
     const a = k * 1.9 + n * 1.1 + 2.6;
-    const away = stall.r + 7 + ((k + n) % 2) * 3;
+    const away = stall.r + 6 + ((k + n) % 2) * 3;
     const x = stall.x + Math.cos(a) * away;
     const y = stall.y + Math.sin(a) * away;
     return {
@@ -163,16 +166,16 @@ const clients: Visitor[] = STALLS.flatMap((stall, k) =>
 /** Sur les gradins : des rangs clairsemés, assis plus haut derrière */
 const benches: Visitor[] = STANDS.flatMap((stand, k) => {
   const [c, s] = [Math.cos(stand.way), Math.sin(stand.way)];
-  const count = Math.floor(stand.half / 7);
+  const count = Math.floor(stand.half / 3.2);
   return Array.from({ length: count }, (_, n) => {
-    const row = (n * 2 + k) % 3;
-    const u = STAND_DEEP - (row + 0.5) * 11.3;
+    const row = (n * 2 + k) % STEP.count;
+    const u = STAND_DEEP - (row + 0.5) * STEP.deep;
     const v =
       -stand.half + 8 + ((n + 0.3 * row) * (2 * stand.half - 16)) / count;
     return {
       x: stand.x + u * c - v * s,
       y: stand.y + u * s + v * c,
-      z: FLOOR + 6 + row * 6.6,
+      z: FLOOR + (row + 1) * STEP.tall,
       turn: facing(0, 0, c, s),
       size: (n + k) % 4 === 0 ? CHILD : ADULT,
       look: LOOKS[(n * 5 + k) % LOOKS.length],
@@ -180,14 +183,29 @@ const benches: Visitor[] = STANDS.flatMap((stand, k) => {
   });
 });
 
+/** Sur les gradins du colisée : trois par travée (l'angle, le rayon, la hauteur) */
+export const COLISEUM_CROWD = BAYS.flatMap(({ k, from, to }) =>
+  [0, 1, 2].map((n) => {
+    const row = (k * 3 + n * 2) % COLISEUM.steps;
+    const { deep, tall } = COLISEUM.step;
+    return {
+      a: from + ((n + 0.3 + ((k * 7 + n) % 5) * 0.09) / 3) * (to - from),
+      r: COLISEUM.inner + 4 + (row + 0.55) * deep,
+      z: COLISEUM.podium + (row + 1) * tall,
+      size: (k + n) % 5 === 0 ? 0.7 : 0.95,
+      look: LOOKS[(k * 3 + n * 5) % LOOKS.length],
+    };
+  })
+);
+
 /** Une cabane sur deux a quelqu'un sur sa terrasse */
 const neighbours: Visitor[] = HUTS.filter((_, k) => k % 2 === 0).map(
   (hut, k) => {
     const [c, s] = [Math.cos(hut.way), Math.sin(hut.way)];
-    const v = (k % 2 ? 1 : -1) * 13;
+    const v = (k % 2 ? 1 : -1) * 8;
     return {
-      x: hut.x + 14 * c - v * s,
-      y: hut.y + 14 * s + v * c,
+      x: hut.x + 9 * c - v * s,
+      y: hut.y + 9 * s + v * c,
       z: hut.z,
       turn: facing(0, 0, c, s),
       size: ADULT,

@@ -1,6 +1,8 @@
 import type { Mesh, Scene } from "three";
 import { type Glow, ShoreView } from "../eastcoast/shore-view";
 import {
+  BAYS,
+  COLISEUM,
   DUCKS,
   FLOOR,
   GANTRY,
@@ -17,6 +19,8 @@ import {
   WHEEL,
 } from "./kermesse-layout";
 import {
+  coliseumCrowdModel,
+  coliseumModel,
   crowdModel,
   duckModel,
   garageModel,
@@ -70,22 +74,30 @@ export function kermesseGlows(): Glow[] {
       );
     }),
     glow(GATE.x, GATE.y, GATE.tall + 10, 70, WARM, 0.007),
-    glow(GARAGE.x, GARAGE.y + GARAGE.deep + 14, GARAGE.eave + 8, 62),
-    glow(GARAGE.x, GARAGE.y, 24, 70),
-    glow(LOTTERY.x, LOTTERY.y, 26, 76, "#d9a0ff", 0.007),
+    glow(GARAGE.x, GARAGE.y + GARAGE.deep + 9, GARAGE.eave + 5, 50),
+    glow(GARAGE.x, GARAGE.y, 15, 56),
+    glow(LOTTERY.x, LOTTERY.y, 18, 66, "#d9a0ff", 0.007),
     glow(GANTRY.x, GANTRY.y, GANTRY.tall + 6, 52),
     glow(STATUE.x, STATUE.y, 30, 48, "#ff9a7a"),
-    ...STALLS.map((one) => glow(one.x, one.y, 20, 40)),
-    ...TOTEMS.map((one) => glow(one.x, one.y, 34, 30, "#ff9a4a")),
+    ...BAYS.filter((_, k) => k % 3 === 0).map(({ from }) =>
+      glow(
+        COLISEUM.x + Math.cos(from) * (COLISEUM.inner + 14),
+        COLISEUM.y + Math.sin(from) * (COLISEUM.inner + 14),
+        30,
+        46
+      )
+    ),
+    ...STALLS.map((one) => glow(one.x, one.y, 12, 28)),
+    ...TOTEMS.map((one) => glow(one.x, one.y, 23, 26, "#ff9a4a")),
     ...POLES.filter((_, k) => k % 2 === 0).map((one) =>
       glow(one.x, one.y, one.tall, 24)
     ),
     ...HUTS.map((one) =>
       glow(
-        one.x + 20 * Math.cos(one.way),
-        one.y + 20 * Math.sin(one.way),
-        one.z - FLOOR + 10,
-        34,
+        one.x + 12 * Math.cos(one.way),
+        one.y + 12 * Math.sin(one.way),
+        one.z - FLOOR + 6,
+        24,
         WARM,
         0.004
       )
@@ -123,12 +135,14 @@ export class KermesseView extends ShoreView {
         lotteryModel(),
         hutsModel(),
         tracksModel(),
+        coliseumModel(),
         greatRopesModel(),
       ],
       small: [
         tyresModel(),
         ropesModel(),
         crowdModel(),
+        coliseumCrowdModel(),
         yardModel(),
         pontoonModel(),
       ],
@@ -140,13 +154,14 @@ export class KermesseView extends ShoreView {
         lotteryModel(true),
         hutsModel(true),
         tracksModel(true),
+        coliseumModel(true),
         greatRopesModel(true),
       ],
       glows: kermesseGlows(),
       plumes: [
         {
-          x: GARAGE.x - 60,
-          y: GARAGE.y - 24,
+          x: GARAGE.x - 38,
+          y: GARAGE.y - 15,
           z: FLOOR + GARAGE.ridge,
           puffs: 5,
           size: 15,
@@ -178,7 +193,7 @@ export class KermesseView extends ShoreView {
     this.drum.position.set(
       LOTTERY.x - KERMESSE.x,
       KERMESSE.y - LOTTERY.y + 12,
-      FLOOR + 20
+      FLOOR + 16
     );
     this.small.add(this.drum);
     const duck = duckModel();

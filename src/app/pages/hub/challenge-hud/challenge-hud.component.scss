@@ -151,6 +151,27 @@
   }
 }
 
+// (a tip: the drift's gesture, why a jump missed; lit when it is time to act)
+.tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 360px;
+  margin-top: 2px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(53, 214, 255, 0.16);
+  color: #bfefff;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: center;
+
+  &.now {
+    background: $rr-gold;
+    color: #1a1406;
+  }
+}
+
 @keyframes gain-pop {
   from {
     transform: scale(1.4);

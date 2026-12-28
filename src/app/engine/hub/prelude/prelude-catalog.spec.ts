@@ -159,7 +159,13 @@ describe("prelude-catalog: its places on the island", () => {
       "jump",
     ]);
     const drift = PRELUDE_COURSES.drift!;
-    expect(drift.gates.length).toBeGreaterThanOrEqual(5);
+    expect(drift.gates.length).toBe(4);
+    // (in the bends only: at both ends of the oval, none on its long sides)
+    const xs = drift.gates.map((one) => one.x);
+    const mid = (Math.min(...xs) + Math.max(...xs)) / 2;
+    for (const x of xs) {
+      expect(Math.abs(x - mid)).toBeGreaterThan(300);
+    }
     for (const gate of drift.gates) {
       expect(insidePrelude(gate.x, gate.y)).toBe(true);
     }
@@ -204,9 +210,9 @@ describe("prelude-catalog: its places on the island", () => {
     }
   });
 
-  it("rings the guardian's arena with small ramps, never far from one", () => {
+  it("keeps the guardian's arena clear: two small ramps besides, spread out", () => {
     const { x, y, radius } = PRELUDE_PLACES.guardian;
-    expect(GUARDIAN_HOPS.length).toBeGreaterThanOrEqual(8);
+    expect(GUARDIAN_HOPS.length).toBe(2);
     const all = [
       ...GUARDIAN_HOPS,
       ...Object.values(GUARDIAN_RAMPS).map((c) => c.jump!.ramp),
@@ -227,22 +233,7 @@ describe("prelude-catalog: its places on the island", () => {
       for (let j = i + 1; j < all.length; j++) {
         const [ax, ay] = mid(all[i]);
         const [bx, by] = mid(all[j]);
-        expect(Math.hypot(ax - bx, ay - by)).toBeGreaterThan(50);
-      }
-    }
-    // (anywhere on the arena's ring where the kart drives, a ramp within ~110 px)
-    for (let k = 0; k < 36; k++) {
-      const a = (k / 36) * Math.PI * 2;
-      for (const r of [60, 140, 200]) {
-        const px = x + Math.cos(a) * r;
-        const py = y + Math.sin(a) * r;
-        const near = Math.min(
-          ...all.map((ramp) => {
-            const [mx, my] = mid(ramp);
-            return Math.hypot(mx - px, my - py);
-          })
-        );
-        expect(near).toBeLessThan(115);
+        expect(Math.hypot(ax - bx, ay - by)).toBeGreaterThan(150);
       }
     }
   });

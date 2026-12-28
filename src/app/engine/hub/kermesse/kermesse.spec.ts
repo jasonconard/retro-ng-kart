@@ -10,7 +10,10 @@ import { propsAround, readIsland } from "../tiny/island-bench";
 import { KERMESSE_CROWD, kermesseNpcs } from "./kermesse-folk";
 import { WAYS } from "./kermesse-ground.data";
 import {
+  BAYS,
+  COLISEUM,
   FLOOR,
+  FOLK,
   GARAGE,
   HUTS,
   KERMESSE,
@@ -18,6 +21,10 @@ import {
   POND,
   POSTS,
   STALLS,
+  STALL_SCALE,
+  STAND_DEEP,
+  STEP,
+  TYRE,
   WHEEL,
   kermesseCrags,
   kermesseSolid,
@@ -126,6 +133,42 @@ describe("la kermesse du prélude", () => {
     expect(offWays(WHEEL.x, WHEEL.y)).toBeLessThan(0);
   });
 
+  it("à l'échelle des habitants : un comptoir à leur taille, une toile au-dessus du kart", () => {
+    // (le comptoir est dessiné à 8, la toile à 25 : kermesse-models.ts stallsModel)
+    expect(8 * STALL_SCALE).toBeLessThan(FOLK * 0.7);
+    expect(25 * STALL_SCALE).toBeGreaterThan(FOLK * 1.4);
+    expect(25 * STALL_SCALE).toBeLessThan(FOLK * 2.2);
+    expect(STEP.tall).toBeLessThan(FOLK * 0.6);
+    expect(2 * STAND_DEEP).toBeCloseTo(STEP.deep * STEP.count);
+    expect(TYRE.tall).toBeLessThan(FOLK * 0.6);
+  });
+
+  it("le colisée : sur le fond, autour de l'arène, ses deux entrées ouvertes", () => {
+    const { x, y, inner, outer } = COLISEUM;
+    const { guardian } = PRELUDE_PLACES;
+    expect(inner).toBeGreaterThan(guardian.radius);
+    const bad: string[] = [];
+    for (const { from, to } of BAYS) {
+      for (const r of [inner, outer]) {
+        const a = (from + to) / 2;
+        const [px, py] = [x + Math.cos(a) * r, y + Math.sin(a) * r];
+        const h = island.heightAt(px, py);
+        if (Math.abs(h - FLOOR) > 2.5) {
+          bad.push(`${Math.round(px)},${Math.round(py)} : ${h}`);
+        }
+        expect(solid(x + Math.cos(a) * 278, y + Math.sin(a) * 278)).toBe(true);
+      }
+    }
+    expect(bad).toEqual([]);
+    // (à l'ouest et au sud, large comme trois karts)
+    for (let r = 200; r < outer + 30; r += 4) {
+      for (const off of [-24, 0, 24]) {
+        expect(solid(x - r, y + off), `ouest ${r} ${off}`).toBe(false);
+        expect(solid(x + off, y + r), `sud ${r} ${off}`).toBe(false);
+      }
+    }
+  });
+
   it("les modèles : de près, de loin, dans leur budget ; tout s'en va avec eux", () => {
     const [scene, farScene] = [new Scene(), new Scene()];
     const fair = new Kermesse();
@@ -147,7 +190,8 @@ describe("la kermesse du prélude", () => {
     );
     expect(count("kermesse"), said).toBeLessThan(42_000);
     expect(count("kermesse-detail"), said).toBeLessThan(48_000);
-    expect(count("kermesse-loin"), said).toBeLessThan(7000);
+    // (le colisée compris)
+    expect(count("kermesse-loin"), said).toBeLessThan(7500);
     const shown = (name: string) =>
       (scene.getObjectByName(name) ?? farScene.getObjectByName(name))!.visible;
     const face = new Object3D().quaternion;

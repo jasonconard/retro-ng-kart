@@ -57,6 +57,9 @@ import {
   JumpScorer,
   KartSample,
   TrialProgress,
+  ChallengeTip,
+  driftTip,
+  jumpTip,
 } from "./challenge-rules";
 import {
   GHOSTS_STORAGE_KEY,
@@ -183,6 +186,8 @@ export interface ChallengeRun {
   landed: number;
   /** The last gain's line (« +150 », « Porte sans dérapage »), its time left (s) */
   gain: { text: string; points: number; left: number } | null;
+  /** What to do, said under the figures: the drift's gesture, a missed jump; null: none */
+  tip: ChallengeTip | null;
   /** A time trial against its ghost: ahead (< 0) or behind it (s), null: none */
   ghostGap: number | null;
   /** A theme's HUD (étape 2), null: a base challenge */
@@ -405,6 +410,8 @@ export class ChallengeService {
   private markedGhost: GhostPoint | null = null;
   private drift: DriftScorer | null = null;
   private jump: JumpScorer | null = null;
+  /** In a drift since (ms), null: not drifting */
+  private driftSince: number | null = null;
   private trial: TrialProgress | null = null;
   private recorder: GhostRecorder | null = null;
   /** The time trial's ghost raced (its points), null: none */
@@ -854,6 +861,7 @@ export class ChallengeService {
     }
     this.result.set(null);
     this.nearby.set(null);
+    this.driftSince = null;
     this.drift = challenge.drift ? new DriftScorer(challenge.drift) : null;
     this.jump = challenge.jump ? new JumpScorer(challenge.jump) : null;
     this.trial = challenge.trial
@@ -882,6 +890,7 @@ export class ChallengeService {
       scores: [],
       landed: 0,
       gain: null,
+      tip: this.coached(challenge) ? "wait" : null,
       ghostGap: null,
       theme: this.themeRun
         ? this.themeHud(challenge, this.themeRun.state)
@@ -894,6 +903,15 @@ export class ChallengeService {
     }
     this.hub.setPaused(true, true);
     this.mark();
+  }
+
+  /** A drift told how while it has no medal yet (the prelude's lesson: always) */
+  private coached(challenge: Challenge): boolean {
+    return (
+      challenge.kind === "drift" &&
+      (challenge.id === "drift-prelude" ||
+        medalOf(challenge, this.save().best[challenge.id] ?? null) === 0)
+    );
   }
 
   /** The island's marks of a run taken away (none shown: nothing asked of it) */
@@ -1304,6 +1322,7 @@ export class ChallengeService {
       return;
     }
     const step = scorer.step(s);
+    this.driftSince = s.drifting ? (this.driftSince ?? s.now) : null;
     if (scorer.done || elapsed >= challenge.window) {
       const total = challenge.drift!.gates.length;
       this.finish(challenge, scorer.total(challenge.window - elapsed), {
@@ -1339,6 +1358,13 @@ export class ChallengeService {
       bank: scorer.bank.length,
       ...this.aimAt(aim.x, aim.y),
       gain: line,
+      tip:
+        run.tip === null
+          ? null
+          : driftTip(
+              this.driftSince === null ? null : s.now - this.driftSince,
+              Math.hypot(aim.x - s.x, aim.y - s.y)
+            ),
     });
     if (step) {
       this.mark();
@@ -1376,6 +1402,8 @@ export class ChallengeService {
         value: run.value + landing.points,
         scores,
         landed: LANDING_PAUSE,
+        // (kept through the next try's run-up, until its landing)
+        tip: jumpTip(challenge.jump!, landing),
         gain: {
           text:
             landing.points > 0

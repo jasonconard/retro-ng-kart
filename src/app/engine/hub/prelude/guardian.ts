@@ -23,8 +23,7 @@ import {
  *   dessus frappe ses cristaux (SPRING_DAMAGE) ;
  * - la FRAPPE : il lève les poings longtemps (un anneau rouge clignote au sol, à la
  *   portée de l'onde), les abat, une onde de choc s'élargit lentement ; on la saute
- *   (« SAUTE ! », ground-wave.ts ; ou les petits tremplins tout autour de l'arène :
- *   prelude-ramps.ts) ou on s'en tient loin ;
+ *   (« SAUTE ! », ground-wave.ts ; ou l'un des deux petits tremplins : prelude-ramps.ts) ou on s'en tient loin ;
  * - les ROCHERS (phase 2 et 3) : il en lance sur le kart, leurs ombres d'abord.
  *
  * Pur (guardian.spec.ts) ; dessiné par guardian-view.ts. Distances en px de la carte,

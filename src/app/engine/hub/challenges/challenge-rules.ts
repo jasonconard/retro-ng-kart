@@ -5,6 +5,7 @@ import {
   crossedGate,
   landingOn,
 } from "./challenge-courses";
+import { DRIFT_BLUE_TIME } from "../../models/racer";
 
 /**
  * Les règles des défis du socle, sans le jeu autour (challenge.service.ts les nourrit
@@ -102,9 +103,21 @@ export class DriftScorer {
     if (!prev || this.done) {
       return null;
     }
-    const gate = this.course.gates[this.next];
-    if (!crossedGate(gate, prev.x, prev.y, s.x, s.y)) {
-      return null;
+    const { gates, lesson } = this.course;
+    const passed = (k: number) =>
+      k < gates.length &&
+      crossedGate(
+        lesson ? { ...gates[k], half: gates[k].half + LESSON_SLACK } : gates[k],
+        prev.x,
+        prev.y,
+        s.x,
+        s.y
+      );
+    if (!passed(this.next)) {
+      if (!lesson || !passed(this.next + 1)) {
+        return null;
+      }
+      this.next++;
     }
     const drifted = s.drifting || s.now - this.lastDrift <= DRIFT_POINTS.grace;
     let points = 0;
@@ -139,11 +152,17 @@ export class DriftScorer {
 
   /** Le score final : le parcours fini, son bonus et le temps qui reste */
   total(secondsLeft: number): number {
-    return this.done
-      ? this.score +
-          DRIFT_POINTS.finish +
-          DRIFT_POINTS.perSecond * Math.max(0, Math.floor(secondsLeft))
-      : this.score;
+    if (!this.done) {
+      return this.score;
+    }
+    const bonus =
+      DRIFT_POINTS.finish +
+      DRIFT_POINTS.perSecond * Math.max(0, Math.floor(secondsLeft));
+    // (une leçon courte, faite vite sans un dérapage : jamais une médaille)
+    const share = this.course.lesson
+      ? this.drifted / this.course.gates.length
+      : 1;
+    return this.score + Math.round(bonus * share);
   }
 }
 
@@ -207,6 +226,53 @@ export class JumpScorer {
     this.trick = false;
     this.wasAirborne = false;
   }
+}
+
+/** Un conseil pendant un défi, dit sous ses chiffres (challenge-hud) */
+export type ChallengeTip =
+  "wait" | "drift" | "hold" | "release" | "faster" | "slower" | "aim";
+
+/**
+ * Le geste du drift, dit au bon moment : attendre le virage, tourner en tenant le
+ * saut, tenir jusqu'aux flammes, lâcher. `held` : en dérapage depuis (ms), null : non
+ */
+export function driftTip(held: number | null, toGate: number): ChallengeTip {
+  if (held !== null) {
+    return held >= DRIFT_BLUE_TIME ? "release" : "hold";
+  }
+  return toGate < DRIFT_TIP_NEAR ? "drift" : "wait";
+}
+/** Le virage est là : à cette distance de sa porte (px) */
+const DRIFT_TIP_NEAR = 160;
+/** Une leçon : on passe jusqu'à ça à côté de ses cônes (px) */
+const LESSON_SLACK = 26;
+
+/**
+ * Un saut à côté des cibles : trop court (accélérer), trop loin (ralentir avant le
+ * tremplin), ou de travers ; selon la cible la plus proche. null : une cible touchée
+ */
+export function jumpTip(
+  course: JumpCourse,
+  landing: { x: number; y: number; points: number }
+): ChallengeTip | null {
+  if (landing.points > 0 || course.targets.length === 0) {
+    return null;
+  }
+  const { a, b } = course.ramp;
+  const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  const [ux, uy] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+  const away = (one: { x: number; y: number }) =>
+    Math.hypot(one.x - landing.x, one.y - landing.y);
+  const target = course.targets.reduce((best, one) =>
+    away(one) < away(best) ? one : best
+  );
+  const [dx, dy] = [landing.x - target.x, landing.y - target.y];
+  const over = dx * ux + dy * uy;
+  const side = Math.abs(dx * uy - dy * ux);
+  if (side > Math.abs(over)) {
+    return "aim";
+  }
+  return over > 0 ? "slower" : "faster";
 }
 
 /**

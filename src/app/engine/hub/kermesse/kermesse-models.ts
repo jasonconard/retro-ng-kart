@@ -2,14 +2,17 @@ import type { BufferGeometry } from "three";
 import type { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { villagerModel } from "../hub-props";
 import { lowPoly, pick, quad } from "../progression/climb-models";
-import { KERMESSE_CROWD } from "./kermesse-folk";
+import { COLISEUM_CROWD, KERMESSE_CROWD } from "./kermesse-folk";
 import {
+  BAYS,
+  COLISEUM,
   FLOOR,
   GANTRY,
   GARAGE,
   GATE,
   GREAT_ROPES,
   HUTS,
+  HUT_SCALE,
   type Hut,
   KERMESSE,
   LOTTERY,
@@ -18,16 +21,20 @@ import {
   ROPES,
   type Rope,
   STALLS,
+  STALL_SCALE,
   STANDS,
   STAND_DEEP,
   STATUE,
+  STEP,
   type Stall,
   TOTEMS,
+  TYRE,
   TYRES,
   WHEEL,
   YARD,
   lotteryMast,
   onRope,
+  isDoor,
 } from "./kermesse-layout";
 import {
   BULBS,
@@ -71,6 +78,10 @@ function frame(x: number, y: number, way: number, base = FLOOR): Frame {
   const [c, s] = [Math.cos(way), Math.sin(way)];
   return (u, v, z) => here(x + u * c - v * s, y + u * s + v * c, base + z);
 }
+
+/** Ce qui est dessiné depuis `from` réduit autour de ce point, posé au sol */
+const shrink = (b: LowPolyBuilder, from: number, foot: Vec, k: number) =>
+  b.turn(from, foot, 0, k);
 
 /** Des planches debout, côte à côte, de u0 à u1 ; leur pied et leur tête */
 function fence(
@@ -164,7 +175,10 @@ export function gateModel(far = false): BufferGeometry {
 // ---- Le garage de Tante Rustine ----
 
 export function garageModel(far = false): BufferGeometry {
-  const { x, y, half, deep, eave, ridge } = GARAGE;
+  const { x, y, scale } = GARAGE;
+  // (ses cotes de dessin, avant GARAGE.scale : kermesse-layout.ts a les vraies)
+  const [half, deep, eave, ridge] = [104, 58, 42, 64];
+  const small = (b: LowPolyBuilder) => shrink(b, 0, here(x, y, FLOOR), scale);
   return lowPoly((b) => {
     const at = frame(x, y, 0);
     const planks = far ? 4 : 26;
@@ -229,6 +243,7 @@ export function garageModel(far = false): BufferGeometry {
       WOOD_DARK
     );
     if (far) {
+      small(b);
       return;
     }
     write(b, at, "RUSTINE", [0, deep + 12.6, eave + 3], 11, 1, CREAM);
@@ -248,20 +263,20 @@ export function garageModel(far = false): BufferGeometry {
       ],
       "#8f8a80"
     );
-    slab(b, at, [-92, -24], [-53, -38], [9, 12], WOOD[2]);
+    slab(b, at, [-92, -24], [-53, -38], [5, 7.4], WOOD[2]);
     for (const u of [-90, -58, -27]) {
-      slab(b, at, [u - 1.5, u + 1.5], [-51, -40], [0, 9], WOOD_DARK);
+      slab(b, at, [u - 1.5, u + 1.5], [-51, -40], [0, 5], WOOD_DARK);
     }
-    drum(b, at, [-84, -45, 12], 3, 6, "#3f9a5b");
-    drum(b, at, [-76, -47, 12], 2.4, 4.6, YELLOW);
-    slab(b, at, [-62, -50], [-48, -42], [12, 17], RED, "#b3352c");
-    bar(b, at(-44, -42, 12.8), at(-34, -46, 12.8), 0.8, TIN[0]);
+    drum(b, at, [-84, -45, 7.4], 2.4, 5, "#3f9a5b");
+    drum(b, at, [-76, -47, 7.4], 2, 4, YELLOW);
+    slab(b, at, [-62, -50], [-48, -42], [7.4, 11], RED, "#b3352c");
+    bar(b, at(-44, -42, 8), at(-34, -46, 8), 0.8, TIN[0]);
     // (les outils pendus au mur du fond)
     for (let k = 0; k < 6; k++) {
       const u = -88 + k * 11;
       const long = 5 + ((k * 3) % 4);
-      bar(b, at(u, -55, 30), at(u + 1, -55, 30 - long), 0.7, TIN[k % 3]);
-      slab(b, at, [u - 1.8, u + 1.8], [-56, -54.4], [29, 31.4], pick(RUST, k));
+      bar(b, at(u, -55, 21), at(u + 1, -55, 21 - long), 0.7, TIN[k % 3]);
+      slab(b, at, [u - 1.8, u + 1.8], [-56, -54.4], [20.4, 22], pick(RUST, k));
     }
     for (let j = 0; j < 2; j++) {
       slab(b, at, [22, 96], [-55, -43], [13 + j * 15, 14.4 + j * 15], WOOD[1]);
@@ -296,6 +311,7 @@ export function garageModel(far = false): BufferGeometry {
     plank(b, at, [58, ridge + 15], [80, ridge + 15], 0, 2.6, TIN[2], 1.4);
     plank(b, at, [80, ridge + 15], [85, ridge + 18], 0, 2.6, TIN[2], 1.4);
     plank(b, at, [80, ridge + 15], [85, ridge + 12], 0, 2.6, TIN[2], 1.4);
+    small(b);
   });
 }
 
@@ -434,7 +450,7 @@ function goods(b: LowPolyBuilder, at: Frame, { kind, r }: Stall) {
           [over + z, over + z + 9],
           "#d99a45"
         );
-        for (const d of [-1.4, 1.4]) {
+        for (const d of [-0.7, 0.7]) {
           slab(
             b,
             at,
@@ -533,7 +549,7 @@ function goods(b: LowPolyBuilder, at: Frame, { kind, r }: Stall) {
     drum(
       b,
       at,
-      [Math.cos(a) * away, Math.sin(a) * away, 9.6],
+      [Math.cos(a) * away, Math.sin(a) * away, 8],
       1.4,
       3 + (k % 2),
       pick(PAINTS, k + r),
@@ -546,7 +562,10 @@ function goods(b: LowPolyBuilder, at: Frame, { kind, r }: Stall) {
 export function stallsModel(far = false): BufferGeometry {
   return lowPoly((b) => {
     for (const one of STALLS) {
-      const { x, y, r, tint } = one;
+      const { x, y, tint } = one;
+      const from = b.vertexCount;
+      const small = () => shrink(b, from, here(x, y, FLOOR), STALL_SCALE);
+      const r = one.r / STALL_SCALE;
       const at = frame(x, y, tint * 0.7);
       const [color, pale] = AWNINGS[tint % AWNINGS.length];
       const sides = far ? 8 : 12;
@@ -566,7 +585,7 @@ export function stallsModel(far = false): BufferGeometry {
       const inner = r * 0.82;
       b.prism(
         at(0, 0, -1),
-        at(0, 0, 8.4),
+        at(0, 0, 7),
         inner,
         inner,
         sides,
@@ -574,11 +593,12 @@ export function stallsModel(far = false): BufferGeometry {
         WOOD[2]
       );
       if (far) {
+        small();
         continue;
       }
       b.prism(
-        at(0, 0, 8.4),
-        at(0, 0, 9.6),
+        at(0, 0, 7),
+        at(0, 0, 8),
         inner + 1.4,
         inner + 1.4,
         sides,
@@ -586,14 +606,15 @@ export function stallsModel(far = false): BufferGeometry {
         WOOD[2],
         true
       );
-      b.prism(at(0, 0, 9), at(0, 0, 41), 1.1, 1.1, 6, WOOD_DARK);
+      b.prism(at(0, 0, 7), at(0, 0, 41), 1.1, 1.1, 6, WOOD_DARK);
       for (let k = 0; k < 6; k++) {
         const a = ((k + 0.5) / 6) * TAU;
         const [u, v] = [Math.cos(a) * r, Math.sin(a) * r];
-        bar(b, at(u * 0.9, v * 0.9, 9), at(u, v, 25), 0.7, CREAM);
+        bar(b, at(u * 0.9, v * 0.9, 8), at(u, v, 25), 0.7, CREAM);
         bulb(b, at(u * 1.2, v * 1.2, 21), 1.2, pick(BULBS, k + tint));
       }
-      goods(b, at, one);
+      goods(b, at, { ...one, r });
+      small();
     }
   });
 }
@@ -609,7 +630,7 @@ export function lotteryModel(far = false): BufferGeometry {
       [0, 0],
       [
         [r + 3, eave],
-        [r * 0.55, eave + 13],
+        [r * 0.55, eave + 10],
         [0.1, high],
       ],
       sides,
@@ -642,7 +663,7 @@ export function lotteryModel(far = false): BufferGeometry {
       const a = ((k + 0.5) / sides) * TAU;
       bulb(
         b,
-        at(Math.cos(a) * (r + 4), Math.sin(a) * (r + 4), eave - 5),
+        at(Math.cos(a) * (r + 4), Math.sin(a) * (r + 4), eave - 4),
         1.3,
         pick(BULBS, k)
       );
@@ -654,31 +675,31 @@ export function lotteryModel(far = false): BufferGeometry {
     }
     for (let k = 0; k < 5; k++) {
       const a = Math.PI * (1.12 + k * 0.19);
-      const size = 6 + (k % 3);
-      const [u, v] = [Math.cos(a) * 34, Math.sin(a) * 34];
+      const size = 3 + (k % 3) * 0.6;
+      const [u, v] = [Math.cos(a) * 29, Math.sin(a) * 29];
       const box = frame(x + u, y + v, k);
       slab(
         b,
         box,
         [-size, size],
         [-size, size],
-        [0, size * 1.7],
+        [0, size * 1.5],
         pick(PAINTS, k + 1)
       );
       slab(
         b,
         box,
         [-size - 0.2, size + 0.2],
-        [-1.4, 1.4],
-        [0, size * 1.7 + 0.3],
+        [-0.7, 0.7],
+        [0, size * 1.5 + 0.3],
         CREAM
       );
       slab(
         b,
         box,
-        [-1.4, 1.4],
+        [-0.7, 0.7],
         [-size - 0.2, size + 0.2],
-        [0, size * 1.7 + 0.3],
+        [0, size * 1.5 + 0.3],
         CREAM
       );
     }
@@ -751,6 +772,7 @@ export function yardModel(): BufferGeometry {
       );
     }
     tyre(b, at, [40, 4, 6], 6, 5, "z", RED, 10);
+    shrink(b, 0, here(YARD.x, YARD.y, FLOOR), 0.55);
   });
 }
 
@@ -851,7 +873,9 @@ function hut(b: LowPolyBuilder, one: Hut, far: boolean) {
 export function hutsModel(far = false): BufferGeometry {
   return lowPoly((b) => {
     for (const one of HUTS) {
+      const from = b.vertexCount;
       hut(b, one, far);
+      shrink(b, from, here(one.x, one.y, one.z), HUT_SCALE);
     }
   });
 }
@@ -912,9 +936,9 @@ export function tyresModel(): BufferGeometry {
         for (let k = 0; k < stack; k++) {
           kerb(
             b,
-            here(x, y, FLOOR + k * 5),
+            here(x, y, FLOOR + k * TYRE.tall),
             r,
-            5,
+            TYRE.tall,
             pick(colors, tint + k),
             k === stack - 1
           );
@@ -930,21 +954,21 @@ export function tracksModel(far = false): BufferGeometry {
     const statue = frame(STATUE.x, STATUE.y, 0);
     b.prism(
       statue(0, 0, -2),
-      statue(0, 0, 12),
+      statue(0, 0, 8),
       STATUE.r,
       STATUE.r - 4,
       12,
       WOOD[1],
       WOOD[2]
     );
-    const big: Frame = (u, v, z) => statue(u * 1.9, v * 1.9, 12 + z * 1.9);
+    const big: Frame = (u, v, z) => statue(u * 1.6, v * 1.6, 8 + z * 1.6);
     scrapKart(b, big, 3, RED);
     // Le portique des Voisins : en travers de la piste, qui va vers l'est
     const gantry = frame(GANTRY.x, GANTRY.y, Math.PI / 2);
     for (const s of [-1, 1]) {
       b.prism(
         gantry(s * GANTRY.half, 0, -2),
-        gantry(s * GANTRY.half, 0, GANTRY.tall + 14),
+        gantry(s * GANTRY.half, 0, GANTRY.tall + 11),
         3,
         2.6,
         6,
@@ -960,29 +984,30 @@ export function tracksModel(far = false): BufferGeometry {
           gantry,
           [-GANTRY.half + (k * wide) / n, -GANTRY.half + ((k + 1) * wide) / n],
           [-1.2, 1.2],
-          [GANTRY.tall + j * 6, GANTRY.tall + (j + 1) * 6],
+          [GANTRY.tall + j * 5, GANTRY.tall + (j + 1) * 5],
           (k + j) % 2 ? CREAM : RUBBER
         );
       }
     }
-    // Les gradins : trois marches de planches, face à la piste
+    // Les gradins : des marches de planches, face à la piste
     for (const [k, one] of STANDS.entries()) {
       const at = frame(one.x, one.y, one.way);
-      for (let j = 0; j < 3; j++) {
-        const u0 = STAND_DEEP - (j + 1) * 11.3;
+      for (let j = 0; j < STEP.count; j++) {
+        const u0 = STAND_DEEP - (j + 1) * STEP.deep;
         slab(
           b,
           at,
-          [u0, u0 + 11.3],
+          [u0, u0 + STEP.deep],
           [-one.half, one.half],
-          [-1, 6 + j * 6.6],
+          [-1, (j + 1) * STEP.tall],
           pick(["#c94f4a", "#3f7fb0", YELLOW], j),
           pick(WOOD, j + k)
         );
       }
     }
-    // Les totems de l'arène : des pneus empilés, une tête de golem dessus
+    // Les totems des entrées du colisée : des pneus empilés, une tête de golem dessus
     for (const [k, one] of TOTEMS.entries()) {
+      const from = b.vertexCount;
       const at = frame(one.x, one.y, one.way);
       pile(b, at, [0, 0, -1], 9, far ? 2 : 5, k, far ? 6 : 10, far ? 14 : 5.6);
       slab(b, at, [-7, 7], [-8, 8], [27, 42], "#c9a069", "#b58a55");
@@ -996,6 +1021,274 @@ export function tracksModel(far = false): BufferGeometry {
         ];
         face(b, p, at(0, 0, 33), "#ff9a4a", true);
       }
+      shrink(b, from, here(one.x, one.y, FLOOR), 0.66);
+    }
+  });
+}
+
+// ---- Le colisée du Gardien ----
+
+const STONE = ["#d2a86c", "#c79c60", "#dab37a", "#bd9156"];
+const STONE_DARK = "#a47a48";
+const SHADE = "#4b3322";
+
+/** Un point du colisée : l'angle (carte), le rayon, au-dessus du fond */
+const round = (a: number, r: number, z: number): Vec =>
+  here(COLISEUM.x + Math.cos(a) * r, COLISEUM.y + Math.sin(a) * r, FLOOR + z);
+
+/** Une arcade sombre dans son cadre clair, sur la face d'une travée (`out` : dehors) */
+function arch(
+  b: LowPolyBuilder,
+  [from, to]: readonly [number, number],
+  r: number,
+  z: number,
+  tall: number,
+  out: 1 | -1,
+  far = false
+) {
+  const mid = (from + to) / 2;
+  const core = round(mid, r - out * 30, z);
+  const frames = [
+    [1.24, "#e6c48e", 0.35],
+    [1, SHADE, 0.7],
+  ] as const;
+  const turns = far ? 2 : 4;
+  for (const [grow, color, off] of far ? frames.slice(1) : frames) {
+    const w = ((to - from) / 2) * grow;
+    const rise = tall * 0.38 * grow;
+    const foot = tall * 0.62;
+    const points = [round(mid - w, r + out * off, z)];
+    for (let k = 0; k <= turns; k++) {
+      const t = Math.PI * (1 - k / turns);
+      points.push(
+        round(
+          mid + Math.cos(t) * w,
+          r + out * off,
+          z + foot + Math.sin(t) * rise
+        )
+      );
+    }
+    points.push(round(mid + w, r + out * off, z));
+    face(b, points, core, color);
+  }
+}
+
+export function coliseumModel(far = false): BufferGeometry {
+  const { inner, outer, podium, steps, step, storey, bays } = COLISEUM;
+  const wall = inner + 4 + steps * step.deep;
+  const seats = podium + steps * step.tall;
+  return lowPoly((b) => {
+    /** Une bande de la travée : de (r0, z0) à (r1, z1), vue de `see` */
+    const strip = (
+      [from, to]: readonly [number, number],
+      [r0, z0]: readonly [number, number],
+      [r1, z1]: readonly [number, number],
+      see: readonly [number, number],
+      color: string
+    ) => {
+      const mid = (from + to) / 2;
+      const [cr, cz] = [r0 + r1 - see[0], z0 + z1 - see[1]];
+      face(
+        b,
+        [
+          round(from, r0, z0),
+          round(to, r0, z0),
+          round(to, r1, z1),
+          round(from, r1, z1),
+        ],
+        round(mid, cr, cz),
+        color
+      );
+    };
+    for (const { k, from, to, tall } of BAYS) {
+      const span = [from, to] as const;
+      const stone = pick(STONE, k * 3);
+      // Le mur bas, peint d'une bande, puis les gradins
+      strip(span, [inner, -2], [inner, podium - (far ? 0 : 2)], [0, 3], stone);
+      if (!far) {
+        strip(
+          span,
+          [inner, podium - 2],
+          [inner, podium],
+          [0, podium],
+          k % 2 ? RED : CREAM
+        );
+      }
+      strip(span, [inner, podium], [inner + 4, podium], [inner, 99], STONE[2]);
+      if (far) {
+        strip(span, [inner + 4, podium], [wall, seats], [inner, 99], STONE[1]);
+      } else {
+        for (let j = 0; j < steps; j++) {
+          const r = inner + 4 + j * step.deep;
+          const z = podium + j * step.tall;
+          strip(span, [r, z], [r, z + step.tall], [0, z], STONE_DARK);
+          strip(
+            span,
+            [r, z + step.tall],
+            [r + step.deep, z + step.tall],
+            [r, 99],
+            pick(STONE, k + j)
+          );
+        }
+      }
+      // La façade : dedans, dessus, dehors
+      const top = Math.max(tall, seats + 1);
+      strip(span, [wall, seats], [wall, top], [0, seats], stone);
+      strip(span, [wall, top], [outer, top], [wall, 999], STONE[2]);
+      strip(span, [outer, -2], [outer, top], [999, top / 2], stone);
+      // (les bouts, là où la travée d'à côté manque ou est plus basse)
+      const core = (from + to) / 2;
+      for (const a of [from, to].filter(
+        (_, n) => !far || isDoor(k + (n ? 1 : -1))
+      )) {
+        face(
+          b,
+          [
+            round(a, inner, -2),
+            round(a, inner, podium),
+            round(a, wall, seats),
+            round(a, wall, top),
+            round(a, outer, top),
+            round(a, outer, -2),
+          ],
+          round(core, wall, top / 2),
+          STONE_DARK
+        );
+      }
+      const storeys = Math.floor(top / storey);
+      const step2 = (to - from) / 2;
+      for (let j = 0; j < storeys; j++) {
+        for (const n of far ? [0.5] : [0, 1]) {
+          const a = from + n * step2;
+          arch(
+            b,
+            [a + step2 * 0.2, a + step2 * 0.8],
+            outer,
+            j * storey + 1,
+            storey * 0.76,
+            1,
+            far
+          );
+          if (j && !far) {
+            arch(
+              b,
+              [a + step2 * 0.26, a + step2 * 0.74],
+              wall,
+              seats + 1.5,
+              storey * 0.62,
+              -1
+            );
+          }
+        }
+        if (far) {
+          continue;
+        }
+        // (la corniche de l'étage)
+        const z = (j + 1) * storey;
+        strip(
+          span,
+          [outer + 1.6, z - 2],
+          [outer + 1.6, z],
+          [999, z],
+          "#e6c48e"
+        );
+        strip(span, [outer, z], [outer + 1.6, z], [outer, 999], "#e6c48e");
+      }
+      if (far) {
+        continue;
+      }
+      // (un pilier au bord de chaque travée ; des pierres tombées devant les ruines)
+      const pillar = frame(
+        COLISEUM.x + Math.cos(from) * outer,
+        COLISEUM.y + Math.sin(from) * outer,
+        from
+      );
+      slab(b, pillar, [-1, 2], [-2.4, 2.4], [-2, top], STONE[2], "#e6c48e");
+      if (top < storey * 1.9) {
+        for (let n = 0; n < 2; n++) {
+          const a = from + (n + 0.4) * step2;
+          const block = frame(
+            COLISEUM.x + Math.cos(a) * (wall + 3),
+            COLISEUM.y + Math.sin(a) * (wall + 3),
+            a + n
+          );
+          slab(
+            b,
+            block,
+            [-3, 3],
+            [-5, 5],
+            [top - 1, top + 3 + ((k * 5 + n * 3) % 5)],
+            pick(STONE, k + n)
+          );
+        }
+      } else {
+        // Un fanion, et une bannière de la kermesse toutes les trois travées
+        const mast = round(from, wall + 3, top);
+        bar(b, mast, round(from, wall + 3, top + 13), 0.5, WOOD_DARK);
+        b.tri(
+          round(from, wall + 3, top + 13),
+          round(from, wall + 3, top + 8),
+          round(from + 0.03, wall + 3, top + 10.5),
+          pick(PAINTS, k),
+          true
+        );
+        if (k % 3 === 0) {
+          const cloth = pick(PAINTS, k / 3);
+          const [a, c] = [from + step2 * 0.7, from + step2 * 1.3];
+          const see = round(core, wall + 20, top);
+          face(
+            b,
+            [
+              round(a, wall - 1.4, top - 1),
+              round(c, wall - 1.4, top - 1),
+              round(c, wall - 1.4, seats + 5),
+              round((a + c) / 2, wall - 1.4, seats + 1),
+              round(a, wall - 1.4, seats + 5),
+            ],
+            see,
+            cloth
+          );
+        }
+      }
+      for (let n = 0; n < 3; n++) {
+        const [u, v, z] = round(
+          from + ((n + 0.5) / 3) * (to - from),
+          inner - 0.6,
+          podium + 0.4
+        );
+        bulb(b, [u, v, z], 0.8, pick(BULBS, k + n));
+      }
+    }
+    // Les entrées : une enseigne de bois d'un bord à l'autre
+    for (const k of [10, 20]) {
+      const a = (k / bays) * TAU;
+      const mid = (wall + outer) / 2;
+      const sign = frame(
+        COLISEUM.x + Math.cos(a) * mid,
+        COLISEUM.y + Math.sin(a) * mid,
+        a - Math.PI / 2
+      );
+      slab(b, sign, [-48, 48], [-1.5, 1.5], [27, 41], "#8d5c33", WOOD_DARK);
+      if (!far) {
+        for (const side of [1, -1] as const) {
+          write(b, sign, "GARDIEN", [0, side * 2, 30], 8, side, CREAM);
+          for (let n = 0; n <= 12; n++) {
+            bulb(b, sign(-46 + n * 7.6, side * 2.4, 41.4), 0.9, pick(BULBS, n));
+          }
+        }
+      }
+    }
+  });
+}
+
+/** Ses spectateurs, tout petits : un corps, une tête, un chapeau */
+export function coliseumCrowdModel(): BufferGeometry {
+  return lowPoly((b) => {
+    for (const { a, r, z, size, look } of COLISEUM_CROWD) {
+      const p = (up: number) => round(a, r, z + up * size);
+      b.prism(p(0), p(4.6), 1.7 * size, 1.1 * size, 5, look.tunic);
+      b.prism(p(4.6), p(6.6), 1.1 * size, 1 * size, 5, "#e8b98c");
+      b.prism(p(6.2), p(7.8), 2 * size, 0.2 * size, 5, look.hat);
     }
   });
 }
@@ -1012,17 +1305,17 @@ export function pontoonModel(): BufferGeometry {
         b,
         at,
         [u, u + PONTOON.long / n - 0.6],
-        [-7, 7],
-        [0.4, 1.8],
+        [-5, 5],
+        [0.4, 1.4],
         WOOD[(k * 2) % 3]
       );
     }
-    for (const u of [4, 24, 44]) {
+    for (const u of [4, 21, 38]) {
       for (const s of [-1, 1]) {
-        b.prism(at(u, s * 6.4, -22), at(u, s * 6.4, 6), 1.2, 1.2, 5, WOOD_DARK);
+        b.prism(at(u, s * 4.6, -22), at(u, s * 4.6, 4), 0.8, 0.8, 5, WOOD_DARK);
       }
     }
-    bar(b, at(44, 6.4, 6), at(62, 7, 13), 0.4, WOOD[2]);
+    bar(b, at(38, 4.6, 4), at(50, 5, 9), 0.25, WOOD[2]);
   });
 }
 
@@ -1033,6 +1326,7 @@ export function duckModel(): BufferGeometry {
     b.blob([3.6, 0, 6], 2.7, 2.7, "#f4c531", 0.05);
     b.prism([5.8, 0, 5.8], [8.6, 0, 5.3], 1.2, 0.5, 4, "#ef7d3c");
     b.tri([-4, -1.6, 2.6], [-4, 1.6, 2.6], [-7.4, 0, 5.4], "#dba91f", true);
+    shrink(b, 0, [0, 0, 0], 0.62);
   });
 }
 

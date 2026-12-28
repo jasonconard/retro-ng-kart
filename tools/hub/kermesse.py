@@ -58,7 +58,8 @@ PATHS = [
     ([(10700, 21393), (10772, 21352), (10822, 21358)], 23),
     ([(10968, 21180), (10946, 21090), (10915, 21010)], 23),
     # le Gardien
-    ([(11440, 21005), (11530, 21030), (11600, 21040)], 23),
+    ([(11440, 21005), (11520, 21036), (11590, 21040)], 23),
+    ([(11843, 21404), (11850, 21370), (11850, 21300)], 23),
     # le Manège des Drifts, la Course des Voisins
     ([(10520, 21372), (10480, 21420), (10470, 21470)], 23),
     ([(11062, 21440), (11110, 21530), (11170, 21640)], 23),
@@ -67,10 +68,12 @@ PATHS = [
 RACE = [(11180, 21780), (11300, 21930), (11580, 21960), (11840, 21885), (11975, 21740),
         (11945, 21590), (11780, 21535), (11500, 21530), (11265, 21590)]
 RACE_HALF, DRIFT_HALF = 34, 40
+#: Le colisée autour du Gardien, ses pierres et un passage (kermesse-layout.ts COLISEUM)
+COLISEUM = (pre.GUARDIAN[0], pre.GUARDIAN[1], 304)
 #: Ce qu'on dégage (disques, px) : arrivée, loterie, garage, roue, gare, arènes, étang...
 ROOMS = [(9690, 21362, 90), (9930, 21360, 130), (10010, 21268, 60), (10270, 21090, 100), (10890, 21275, 150),
          (11240, 21300, 120), (11260, 21140, 95), pre.RANGE,
-         pre.GUARDIAN, (12122, 21710, 110), (12122, 21230, 60), (11610, 21725, 300),
+         COLISEUM, (12122, 21710, 110), (12122, 21230, 60), (11610, 21725, 300),
          (9990, 21210, 40), (10110, 21480, 40), (10460, 21240, 40), (11590, 21270, 40),
          (11330, 21020, 40), (10090, 21230, 40), (12000, 21350, 40), (9790, 21640, 40),
          (12330, 21300, 40), (11070, 21890, 40)]
@@ -151,11 +154,16 @@ def level(layers, unit):
     room = np.full(X.shape, np.inf)
     for line, half in tracks():
         room = np.minimum(room, off(line, X, Y) - half)
-    for cx, cy, r in (pre.RANGE, pre.GUARDIAN):
+    for cx, cy, r in (pre.RANGE, pre.GUARDIAN, COLISEUM):
         room = np.minimum(room, np.hypot(X - cx, Y - cy) - r)
     # (jamais près de la porte du tunnel : sa paroi est la sienne)
     door = np.hypot(X - pre.TUNNEL_X, Y - 20640) < 150
     cut = (room < WALL_GAP) & ~floor & dry & ellipse & ~door
+    # (une pointe restée seule au bord de la découpe, un coin de falaise : à plat aussi)
+    for _ in range(4):
+        now = np.where(floor | cut, FLOOR, h)
+        cut |= ((now - ndimage.median_filter(now, 3) > 50) & ~floor & dry & ~door &
+                (room < 2 * WALL_GAP))
     new = np.where((floor | cut) & dry & ~door, FLOOR, h)
     heights[win] = np.where(new != h, np.round(new / unit), heights[win]).astype(np.int16)
     print("fond : %d points à plat, %d pris à la falaise" % (
@@ -166,6 +174,15 @@ def level(layers, unit):
 #: Six plantes sous un gradin, un totem ou un pneu (kermesse.spec.ts les trouve)
 SPOTS = [(12133, 21130), (11725, 21295), (11901, 21518), (11136, 21799), (11208, 21923),
          (10632, 22059)]
+
+
+def sand(info, layers):
+    """Le sol du colisée : du sable, jusque sous ses gradins (le bord ne se voit pas)"""
+    names = [b["id"] for b in info["biomes"]]
+    cx, cy, r = pre.GUARDIAN
+    rows, cols = layers[2].shape
+    Y, X = np.mgrid[0:rows, 0:cols] * CELL
+    layers[2][np.hypot(X - cx, Y - cy) < r + 26] = names.index("desert")
 
 
 def tidy(info, layers, props, unit):
@@ -350,6 +367,7 @@ def build(out=OUT):
             props[key] = [p for p in props[key] if not own(p)] + \
                 [p for p in was_props[key] if own(p)]
     level(layers, unit)
+    sand(info, layers)
     tidy(info, layers, props, unit)
     roads(info, was)
     h = layers[0] * unit

@@ -12,6 +12,8 @@ import {
   JumpScorer,
   KartSample,
   TrialProgress,
+  driftTip,
+  jumpTip,
 } from "./challenge-rules";
 
 /** Gates along +x every 200 px (heading 90: dx = sin 90 = 1) */
@@ -239,5 +241,62 @@ describe("le contre-la-montre à portes obligatoires", () => {
     expect(progress.gatesLeft).toBe(0);
     expect(progress.aim).toBe(trial.finish);
     expect(drive(progress, 700, 810)).toContain("finish");
+  });
+});
+
+describe("the drift lesson", () => {
+  it("gives its finish bonus by the gates drifted: none without a drift", () => {
+    const lesson = { ...drift, lesson: true };
+    const straight = new DriftScorer(lesson);
+    drive(straight, -50, 450);
+    expect(straight.done).toBe(true);
+    expect(straight.total(30)).toBe(0);
+    const once = new DriftScorer(lesson);
+    drive(once, -50, 50, { drifting: true });
+    drive(once, 55, 450, { now: 5000 });
+    expect(once.drifted).toBe(1);
+    expect(once.total(30)).toBe(100 + Math.round(500 / 3));
+  });
+});
+
+describe("the drift lesson, forgiving", () => {
+  it("takes a gate just beside its cones, leaves a missed one behind", () => {
+    const strict = new DriftScorer(drift);
+    drive(strict, -50, 50, { drifting: true }, 45);
+    expect(strict.next).toBe(0);
+    const lesson = new DriftScorer({ ...drift, lesson: true });
+    drive(lesson, -50, 50, { drifting: true }, 45);
+    expect(lesson.next).toBe(1);
+    // (the second one missed by far, the third taken: done, two drifted)
+    drive(lesson, 60, 250, { drifting: true }, 90);
+    expect(lesson.next).toBe(1);
+    drive(lesson, 260, 450, { drifting: true });
+    expect(lesson.done).toBe(true);
+    expect(lesson.drifted).toBe(2);
+  });
+});
+
+describe("the tips said during a challenge", () => {
+  it("tells the drift's gesture when it is time for it", () => {
+    expect(driftTip(null, 600)).toBe("wait");
+    expect(driftTip(null, 150)).toBe("drift");
+    expect(driftTip(300, 150)).toBe("hold");
+    expect(driftTip(1500, 600)).toBe("release");
+  });
+
+  it("says why a jump missed: too short, too far, wide; nothing on a target", () => {
+    const course = {
+      ramp: { a: [0, 0, 0], b: [0, 40, 12], half: 30 },
+      targets: [
+        { x: 0, y: 200, r: 30 },
+        { x: 0, y: 300, r: 30 },
+      ],
+    } as unknown as JumpCourse;
+    const at = (x: number, y: number, points = 0) =>
+      jumpTip(course, { x, y, points });
+    expect(at(0, 120)).toBe("faster");
+    expect(at(10, 380)).toBe("slower");
+    expect(at(80, 310)).toBe("aim");
+    expect(at(0, 200, 50)).toBeNull();
   });
 });

@@ -270,6 +270,7 @@ export function plank(
 /** Les lettres des enseignes : leurs traits sur une grille de 2 par 4 */
 const STROKES: Readonly<Record<string, string>> = {
   A: "00 03 14 23 20|02 22",
+  D: "00 04 14 23 21 10 00",
   E: "20 00 04 24|02 12",
   G: "24 04 00 20 22 12",
   I: "10 14",

@@ -13,6 +13,13 @@ import { ALLEY, HUT_WALLS, WAYS } from "./kermesse-ground.data";
  * au-dessus de la mer. Les modèles : kermesse-models.ts ; la vue : kermesse-view.ts.
  */
 
+/*
+ * L'échelle : un habitant fait 7 px de haut, un kart 14 de long avec un pilote à 9. Un
+ * comptoir arrive à sa taille, une toile passe au-dessus du kart. Ce qui se voit de loin
+ * (l'arche, la roue, le colisée) est grand, ce qu'on touche ne l'est pas.
+ */
+export const FOLK = 7;
+
 /** Le fond de la cuvette */
 export const FLOOR = 16;
 export const KERMESSE = { x: 11_040, y: 21_360 } as const;
@@ -61,7 +68,7 @@ export function offWays(x: number, y: number): number {
 // ---- L'arrivée ----
 
 /** L'arche : deux piles de pneus de part et d'autre de l'allée, son enseigne */
-export const GATE = { x: 9790, y: 21_360, half: 40, tall: 52, r: 8 } as const;
+export const GATE = { x: 9790, y: 21_360, half: 38, tall: 44, r: 7 } as const;
 
 // ---- Le garage de Tante Rustine ----
 
@@ -69,11 +76,13 @@ export const GATE = { x: 9790, y: 21_360, half: 40, tall: 52, r: 8 } as const;
 export const GARAGE = {
   x: 10_890,
   y: 21_272,
-  half: 104,
-  deep: 58,
-  eave: 42,
-  ridge: 64,
-  wall: 3,
+  half: 66,
+  deep: 37,
+  eave: 27,
+  ridge: 41,
+  wall: 2,
+  /** Les modèles sont dessinés à cette part de leurs cotes */
+  scale: 0.635,
 } as const;
 
 // ---- La Roue des Pneus ----
@@ -122,24 +131,34 @@ export interface Stall {
   kind: StallKind;
   tint: number;
 }
-export const STALLS: readonly Stall[] = [
-  { x: 9990, y: 21_210, r: 17, kind: "gaufres", tint: 0 },
-  { x: 10_090, y: 21_236, r: 15, kind: "limonade", tint: 1 },
-  { x: 10_110, y: 21_480, r: 17, kind: "canards", tint: 3 },
-  { x: 10_460, y: 21_244, r: 16, kind: "barbe", tint: 4 },
-  { x: 11_346, y: 21_034, r: 15, kind: "boulons", tint: 2 },
-  { x: 11_590, y: 21_330, r: 17, kind: "glaces", tint: 1 },
-  { x: 11_990, y: 21_352, r: 16, kind: "ballons", tint: 0 },
-];
+/** La part des cotes du modèle : un stand de 9 px de rayon, sa toile à 21 px */
+export const STALL_SCALE = 0.52;
+export const STALLS: readonly Stall[] = (
+  [
+    { x: 9990, y: 21_210, r: 17, kind: "gaufres", tint: 0 },
+    { x: 10_090, y: 21_236, r: 15, kind: "limonade", tint: 1 },
+    { x: 10_110, y: 21_480, r: 17, kind: "canards", tint: 3 },
+    { x: 10_460, y: 21_244, r: 16, kind: "barbe", tint: 4 },
+    { x: 11_346, y: 21_034, r: 15, kind: "boulons", tint: 2 },
+    { x: 11_590, y: 21_330, r: 17, kind: "glaces", tint: 1 },
+    { x: 11_990, y: 21_352, r: 16, kind: "ballons", tint: 0 },
+    { x: 9940, y: 21_440, r: 16, kind: "limonade", tint: 2 },
+    { x: 10_062, y: 21_188, r: 15, kind: "glaces", tint: 4 },
+    { x: 10_376, y: 21_440, r: 17, kind: "boulons", tint: 1 },
+    { x: 10_612, y: 21_300, r: 16, kind: "ballons", tint: 3 },
+    { x: 11_420, y: 21_326, r: 15, kind: "barbe", tint: 1 },
+    { x: 11_740, y: 21_346, r: 17, kind: "gaufres", tint: 2 },
+  ] as const
+).map((one) => ({ ...one, r: one.r * STALL_SCALE }));
 
 /** La Loterie des objets : son chapiteau rond, ses mâts, sa roue */
 export const LOTTERY = {
   x: 10_270,
   y: 21_084,
-  r: 52,
+  r: 44,
   masts: 8,
-  eave: 30,
-  high: 62,
+  eave: 20,
+  high: 43,
 } as const;
 /** (aucun mât devant l'entrée, au sud) */
 export const lotteryMast = (k: number) => {
@@ -154,7 +173,7 @@ export const lotteryMast = (k: number) => {
 
 export const POND = { x: 12_200, y: 21_584, r: 96, level: 13 } as const;
 /** Le ponton, sur la rive nord-est ; les canards et leur ronde */
-export const PONTOON = { x: 12_262, y: 21_514, way: 2.3, long: 46 } as const;
+export const PONTOON = { x: 12_262, y: 21_514, way: 2.3, long: 40 } as const;
 export const DUCKS = [
   { r: 30, from: 0, lap: 46 },
   { r: 36, from: 0.45, lap: 46 },
@@ -182,11 +201,14 @@ const reserved = (x: number, y: number) => {
   const [rx] = JUMP.ramp.a;
   return (
     (Math.abs(x - rx) < 78 && y > JUMP.start.y - 40 && y < 21_830) ||
-    Math.hypot(x - ARENA.x, y - ARENA.y) < ARENA.radius + 20 ||
+    Math.hypot(x - ARENA.x, y - ARENA.y) < ARENA.radius + 70 ||
     Math.hypot(x - RANGE.x, y - RANGE.y) < RANGE.radius + 16 ||
     Math.hypot(x - POND.x, y - POND.y) < POND.r + 8
   );
 };
+
+/** Un pneu de bordure : son rayon, son épaisseur */
+export const TYRE = { r: 5, tall: 3.4 } as const;
 
 /** Des piles de pneus au bord d'une piste, dehors et dedans, par petits groupes */
 function kerbs(loop: number, more: number): Tyre[] {
@@ -205,7 +227,7 @@ function kerbs(loop: number, more: number): Tyre[] {
     along += long;
     // (des groupes de cinq, un vide : on entre et on sort de la piste)
     const gap = Math.floor(along / 118) % 3 === 2;
-    if (gap || along - last < 21) {
+    if (gap || along - last < 15) {
       continue;
     }
     last = along;
@@ -216,7 +238,12 @@ function kerbs(loop: number, more: number): Tyre[] {
     const spot = { x: bx + nx * off, y: by + ny * off };
     if (offWays(spot.x, spot.y) > more - 3 && !reserved(spot.x, spot.y)) {
       const n = out.length;
-      out.push({ ...spot, r: 7.5, stack: 1 + ((n * 7) % 3 ? 1 : 0), tint: n });
+      out.push({
+        ...spot,
+        r: TYRE.r,
+        stack: 1 + ((n * 7) % 3 ? 1 : 0),
+        tint: n,
+      });
     }
   }
   return out;
@@ -225,17 +252,17 @@ function kerbs(loop: number, more: number): Tyre[] {
 export const DRIFT_LOOP = WAYS.length - 2;
 export const RACE_LOOP = WAYS.length - 1;
 export const TYRES: readonly (readonly Tyre[])[] = [
-  kerbs(DRIFT_LOOP, 13),
-  kerbs(RACE_LOOP, 13),
+  kerbs(DRIFT_LOOP, 10),
+  kerbs(RACE_LOOP, 10),
 ];
 
 /** Au milieu du Manège des Drifts : le grand kart de ferraille sur son socle */
-export const STATUE = { x: 10_560, y: 21_745, r: 34 } as const;
+export const STATUE = { x: 10_560, y: 21_745, r: 30 } as const;
 
 /** Le portique de la Course des Voisins, en travers de sa ligne droite */
-export const GANTRY = { x: 11_610, y: 21_530, half: 46, tall: 40 } as const;
+export const GANTRY = { x: 11_610, y: 21_530, half: 44, tall: 28 } as const;
 
-/** Les gradins : au bord de la course, et autour de l'arène du Gardien */
+/** Les gradins, au bord de la course */
 export interface Stand {
   x: number;
   y: number;
@@ -243,26 +270,65 @@ export interface Stand {
   way: number;
   half: number;
 }
-const byArena = (a: number): Stand => ({
-  x: ARENA.x + Math.cos(a) * (ARENA.radius + 46),
-  y: ARENA.y + Math.sin(a) * (ARENA.radius + 46),
-  way: a + Math.PI,
-  half: 44,
-});
-export const STAND_DEEP = 17;
+/** Leurs marches : la largeur d'une assise, sa hauteur, leur nombre */
+export const STEP = { deep: 6.4, tall: 3.4, count: 5 } as const;
+export const STAND_DEEP = (STEP.deep * STEP.count) / 2;
 export const STANDS: readonly Stand[] = [
   { x: 11_610, y: 21_606, way: -Math.PI / 2, half: 62 },
-  byArena(-0.72),
-  byArena(0.3),
-  byArena(1.95),
 ];
 
-/** Les totems de pneus de l'arène du Gardien */
-export const TOTEMS = [-1.45, -0.1, 0.86, 2.5, -2.72].map((a) => ({
-  x: ARENA.x + Math.cos(a) * (ARENA.radius + 28),
-  y: ARENA.y + Math.sin(a) * (ARENA.radius + 28),
-  way: a + Math.PI,
-}));
+// ---- Le colisée du Gardien ----
+
+/**
+ * Autour de l'arène : un mur bas, des gradins, une façade à deux étages d'arcades, plus
+ * basse là où elle est en ruine. Le Gardien s'y fracasse (guardian.ts CHARGE_REACH). Deux
+ * entrées : à l'ouest par le sentier, au sud par l'allée.
+ */
+export const COLISEUM = {
+  x: ARENA.x,
+  y: ARENA.y,
+  inner: ARENA.radius + 12,
+  outer: ARENA.radius + 42,
+  bays: 40,
+  podium: 8,
+  steps: 4,
+  step: { deep: 5, tall: 3.4 },
+  storey: 21,
+} as const;
+/** Les travées des entrées (leur numéro ; la travée k : l'angle k / bays de tour) */
+const DOORS = new Set([9, 10, 19, 20]);
+export interface Bay {
+  k: number;
+  /** De son début à sa fin (rad, carte) */
+  from: number;
+  to: number;
+  /** Le haut de sa façade, au-dessus du fond */
+  tall: number;
+}
+export const isDoor = (k: number) => DOORS.has(k);
+/** La façade : deux étages au nord, en ruine vers le sud-est (l'élan du saut) */
+const RUIN = [2, 2, 1.7, 1, 0.8, 0.8, 1, 1.4, 2];
+export const BAYS: readonly Bay[] = Array.from(
+  { length: COLISEUM.bays },
+  (_, k) => ({
+    k,
+    from: (k / COLISEUM.bays) * TAU,
+    to: ((k + 1) / COLISEUM.bays) * TAU,
+    tall: COLISEUM.storey * (RUIN[k] ?? 2) + (k % 3) * 0.6,
+  })
+).filter(({ k }) => !isDoor(k));
+
+/** De part et d'autre de chaque entrée : une tête de golem sur une pile de pneus */
+export const TOTEMS = [9, 11, 19, 21].map((k) => {
+  const a = (k / COLISEUM.bays) * TAU;
+  const s = k % 10 === 9 ? -1 : 1;
+  const r = COLISEUM.outer + 9;
+  return {
+    x: ARENA.x + Math.cos(a) * r - Math.sin(a) * 6 * s,
+    y: ARENA.y + Math.sin(a) * r + Math.cos(a) * 6 * s,
+    way: a,
+  };
+});
 
 // ---- Les guirlandes ----
 
@@ -270,14 +336,14 @@ export const TOTEMS = [-1.45, -0.1, 0.86, 2.5, -2.72].map((a) => ({
 export const POLES: readonly { x: number; y: number; tall: number }[] =
   Array.from({ length: 52 }, (_, k) => {
     const s = 190 + k * 44;
-    return { ...onAlley(s, (k % 2 ? 1 : -1) * 38), tall: 30 + ((k * 3) % 5) };
+    return { ...onAlley(s, (k % 2 ? 1 : -1) * 38), tall: 21 + ((k * 3) % 5) };
   }).filter(
     ({ x, y }) =>
       offWays(x, y) > 5 &&
       !reserved(x, y) &&
       Math.hypot(x - WHEEL.x, y - WHEEL.y) > 100 &&
       // (la façade du garage se voit de l'allée)
-      !(Math.abs(x - GARAGE.x) < 90 && y < GARAGE.y + 160) &&
+      !(Math.abs(x - GARAGE.x) < 84 && y < GARAGE.y + 160) &&
       STALLS.every((one) => Math.hypot(x - one.x, y - one.y) > one.r + 12)
   );
 
@@ -302,9 +368,9 @@ export const ROPES: readonly Rope[] = POLES.flatMap((p, k) => {
         {
           a: [p.x, p.y, FLOOR + p.tall] as const,
           b: [q.x, q.y, FLOOR + q.tall] as const,
-          sag: 6,
-          every: 10,
-          size: 4.2,
+          sag: 5,
+          every: 8,
+          size: 3.2,
         },
       ]
     : [];
@@ -318,8 +384,8 @@ export const GREAT_ROPES: readonly Rope[] = [
   a: [p.x - p.nx * 14, p.y - p.ny * 14, p.top - 34],
   b: [q.x - q.nx * 14, q.y - q.ny * 14, q.top - 34],
   sag: 62,
-  every: 30,
-  size: 15,
+  every: 24,
+  size: 11,
 }));
 
 // ---- Les cabanes des falaises ----
@@ -336,11 +402,13 @@ export interface Hut {
   /** Une échelle jusqu'à la terrasse voisine, le linge qui sèche */
   linen: boolean;
 }
+/** La part des cotes du modèle : une porte de 9 px */
+export const HUT_SCALE = 0.62;
 /** La paroi recule de tant par px de haut */
 const LEAN = 24 / 216;
 export const HUTS: readonly Hut[] = HUT_WALLS.flatMap((wall, k) => {
   const at = (n: number, side: number, z: number): Hut => {
-    const back = LEAN * (z - FLOOR) - 13;
+    const back = LEAN * (z - FLOOR) - 7;
     return {
       x: wall.x - wall.nx * back - wall.ny * side,
       y: wall.y - wall.ny * back + wall.nx * side,
@@ -351,9 +419,10 @@ export const HUTS: readonly Hut[] = HUT_WALLS.flatMap((wall, k) => {
       linen: (k + n) % 3 === 0,
     };
   };
-  // (deux étages tous les trois : les voisins du dessous et du dessus)
-  const low = 74 + ((k * 37) % 48);
-  return k % 3 === 1 ? [at(0, 0, low), at(1, 34, low + 58)] : [at(0, 0, low)];
+  // (deux ou trois étages, en quinconce : les voisins du dessous et du dessus)
+  const low = 62 + ((k * 37) % 40);
+  const row = [at(0, -14, low), at(1, 20, low + 38)];
+  return k % 3 === 1 ? [...row, at(2, -20, low + 74)] : row;
 });
 
 // ---- Ce qui arrête le kart ----
@@ -388,19 +457,42 @@ export function kermesseCrags(): Crag[] {
     block(x, y - deep, half, wall, 0, top),
     block(x - half, y, wall, deep, 0, top),
     block(x + half, y, wall, deep, 0, top),
-    block(x - 58, y - deep + 13, 34, 8, 0, FLOOR + 12),
+    block(x - 37, y - deep + 8, 22, 5, 0, FLOOR + 5),
     ...STALLS.map((one): Crag => ({
       kind: "round",
       x: one.x,
       y: one.y,
       r: one.r * 0.72,
-      top: FLOOR + 26,
+      top: FLOOR + 14,
     })),
     ...STANDS.map((one) =>
-      block(one.x, one.y, STAND_DEEP, one.half, one.way, FLOOR + 20)
+      block(
+        one.x,
+        one.y,
+        STAND_DEEP,
+        one.half,
+        one.way,
+        FLOOR + STEP.tall * STEP.count
+      )
     ),
-    block(YARD.x, YARD.y, 30, 12, 0.12, FLOOR + 10),
-    { kind: "round", x: STATUE.x, y: STATUE.y, r: STATUE.r, top: FLOOR + 12 },
+    block(YARD.x, YARD.y, 17, 7, 0.12, FLOOR + 6),
+    { kind: "round", x: STATUE.x, y: STATUE.y, r: STATUE.r, top: FLOOR + 8 },
+    // Le colisée, travée par travée
+    ...BAYS.map(({ from, to, tall }): Crag => ({
+      kind: "mass",
+      points: (
+        [
+          [from, COLISEUM.inner],
+          [to, COLISEUM.inner],
+          [to, COLISEUM.outer],
+          [from, COLISEUM.outer],
+        ] as const
+      ).map(([a, r]) => [
+        COLISEUM.x + Math.cos(a) * r,
+        COLISEUM.y + Math.sin(a) * r,
+      ]),
+      top: FLOOR + tall,
+    })),
   ];
 }
 
@@ -429,7 +521,7 @@ const posts: readonly Post[] = [
     r: 2,
     top: LOTTERY.eave,
   })),
-  { x: LOTTERY.x, y: LOTTERY.y - 12, r: 15, top: 34 },
+  { x: LOTTERY.x, y: LOTTERY.y - 12, r: 12, top: 24 },
   ...[-0.47, 0.47].map((s) => ({
     x: GARAGE.x + s * 2 * GARAGE.half,
     y: GARAGE.y + GARAGE.deep,
@@ -437,8 +529,13 @@ const posts: readonly Post[] = [
     top: GARAGE.eave,
   })),
   ...POLES.map(({ x, y, tall }) => ({ x, y, r: 1.2, top: tall })),
-  ...TYRES.flat().map(({ x, y, r, stack }) => ({ x, y, r, top: 5 * stack })),
-  ...TOTEMS.map(({ x, y }) => ({ x, y, r: 9, top: 44 })),
+  ...TYRES.flat().map(({ x, y, r, stack }) => ({
+    x,
+    y,
+    r,
+    top: TYRE.tall * stack,
+  })),
+  ...TOTEMS.map(({ x, y }) => ({ x, y, r: 6, top: 28 })),
 ];
 
 /** Les poteaux et les pneus, rangés par cases : peu à regarder à chaque pas */
@@ -494,7 +591,7 @@ export const KERMESSE_GRASSLESS: [number, number, number, number][] = [
   patch(GARAGE.x, GARAGE.y + 6, GARAGE.half + 4, GARAGE.deep + 8),
   patch(LOTTERY.x, LOTTERY.y, LOTTERY.r - 8),
   patch(STATUE.x, STATUE.y, STATUE.r),
-  patch(YARD.x, YARD.y, 60, 24),
+  patch(YARD.x, YARD.y, 34, 14),
   ...STALLS.map(({ x, y, r }) => patch(x, y, r)),
   ...STANDS.map(({ x, y, half }) => patch(x, y, half * 0.7)),
 ];
@@ -508,12 +605,13 @@ export const inKermesse = (x: number, y: number, h: number) =>
 /** Où poser le kart d'essai (hubDebug.lieu("kermesse", …)) */
 export const KERMESSE_SPOTS = {
   arrivee: { ...PRELUDE_PLACES.spawn, h: FLOOR, way: 90 },
-  garage: { x: GARAGE.x, y: GARAGE.y + 118, h: FLOOR, way: 180 },
+  garage: { x: GARAGE.x, y: GARAGE.y + 88, h: FLOOR, way: 180 },
   roue: { x: 11_130, y: 21_436, h: FLOOR, way: 140 },
   loterie: { x: LOTTERY.x, y: LOTTERY.y + 130, h: FLOOR, way: 180 },
   etang: { x: JUMP.start.x, y: JUMP.start.y, h: FLOOR, way: 0 },
   drifts: { x: 10_560, y: 21_480, h: FLOOR, way: 90 },
   voisins: { x: 11_480, y: 21_530, h: FLOOR, way: 90 },
-  gardien: { x: ARENA.x - 330, y: ARENA.y + 10, h: FLOOR, way: 90 },
+  gardien: { x: ARENA.x - 370, y: ARENA.y, h: FLOOR, way: 90 },
+  arene: { x: ARENA.x - 40, y: ARENA.y + 190, h: FLOOR, way: 180 },
   tunnel: { x: 11_560, y: 20_800, h: FLOOR, way: 180 },
 } as const;

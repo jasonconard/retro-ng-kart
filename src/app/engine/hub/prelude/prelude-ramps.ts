@@ -11,9 +11,9 @@ import { PRELUDE_COURSES, PRELUDE_PLACES } from "./prelude-courses.data";
  *   une fois fracassé au mur ; un saut depuis l'un lui retombe dessus (ses cristaux).
  *   Dessinés et posés comme ceux des défis de saut (challenges/hub-challenge-courses.ts,
  *   challengeRamps) : des parcours de saut sans cibles ;
- * - les PETITS (GUARDIAN_HOPS), tout autour : un anneau de huit, en travers (pris en
- *   tournant autour de lui, un sur deux dans chaque sens), deux de plus près du
- *   milieu ; un petit saut (HOP_LAUNCH) qui passe son onde de choc. Si bas
+ * - les PETITS (GUARDIAN_HOPS) : un au nord, un au sud, en travers (pris en tournant
+ *   autour de lui) ; quatre tremplins en tout, le sol reste lisible (2026-12-28 : dix
+ *   petits faisaient fouillis) ; un petit saut (HOP_LAUNCH) qui passe son onde de choc. Si bas
  *   (HOP_RISE, PLATFORM_STEP) qu'on monte dessus par derrière sans buter. Un seul
  *   maillage pour tous (hub-challenge-courses.ts).
  */
@@ -67,11 +67,8 @@ const HOP_HALF = 17;
 export const HOP_LAUNCH = 0.42;
 /** Les petits : (distance au milieu en px, angle en degrés, sens : 1 ou -1) */
 const HOPS: readonly (readonly [number, number, number])[] = [
-  ...[0, 1, 2, 3, 4, 5, 6, 7].map(
-    (k) => [160, 22.5 + 45 * k, k % 2 ? -1 : 1] as const
-  ),
-  [78, 270, 1],
-  [78, 90, -1],
+  [150, 270, 1],
+  [150, 90, 1],
 ];
 
 function guardianHops(): JumpCourse["ramp"][] {

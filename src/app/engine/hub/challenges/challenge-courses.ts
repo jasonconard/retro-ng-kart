@@ -40,6 +40,11 @@ export interface CourseStart {
 export interface DriftCourse {
   start: CourseStart;
   gates: CourseGate[];
+  /**
+   * Une leçon : le bonus de fin à la mesure des portes passées en dérapage, des portes
+   * plus larges que leurs cônes, une porte manquée laissée derrière
+   */
+  lesson?: boolean;
 }
 
 /** Une cible au sol : son milieu, sa hauteur, son rayon extérieur, son multiplicateur */

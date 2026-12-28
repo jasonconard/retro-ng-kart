@@ -85,11 +85,13 @@ UNIT = 1.5
 
 #: La leçon 1, conduite et drift : une boucle de portes autour de DRIFT_LOOP (px :
 #: milieu, rayons), à prendre dans le sens des aiguilles d'une montre vue de haut
-#: (y vers le bas : l'angle croît), DRIFT_GATES portes, leur demi-largeur. Assez large
+#: (y vers le bas : l'angle croît), une porte à chaque DRIFT_ANGLES, leur demi-largeur. Assez large
 #: pour l'île en 200cc (2026-12-25 : 260 x 210 ne se bouclait pas à fond)
 #: (2026-12-28, la kermesse : sous l'allée principale, kermesse.py)
 DRIFT_LOOP = (10560.0, 21745.0, 390.0, 265.0)
-DRIFT_GATES = 6
+#: (2026-12-28 : des cônes dans les virages seulement, deux à l'est, deux à l'ouest :
+#: leurs angles sur l'ellipse, passé l'entrée du virage)
+DRIFT_ANGLES = (-10, 32, 170, 212)
 DRIFT_HALF = 48.0
 #: La leçon 2, saut : le pied du tremplin, son cap (vers le sud : par-dessus le bord
 #: ouest de l'étang), l'élan (px avant)
@@ -1116,8 +1118,8 @@ def lessons(h, cell):
 
     cx, cy, rx, ry = DRIFT_LOOP
     gates = []
-    for k in range(DRIFT_GATES):
-        a = -math.pi / 2 + 2 * math.pi * (k + 0.5) / DRIFT_GATES
+    for deg in DRIFT_ANGLES:
+        a = math.radians(deg)
         x, y = cx + rx * math.cos(a), cy + ry * math.sin(a)
         # (le sens : l'angle croît, y vers le bas — dans le sens des aiguilles d'une
         # montre vu de haut)

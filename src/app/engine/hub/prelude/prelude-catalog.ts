@@ -229,11 +229,11 @@ export function mentorLines(step: PreludeStep): TextKey[] {
 const PRELUDE_REGION = "prelude" as unknown as CarnetRegionId;
 
 /** Les médailles de la leçon de drift, par porte (les défis : 60, 150, 260) */
-export const LESSON_DRIFT_MEDALS = [30, 80, 150] as const;
+export const LESSON_DRIFT_MEDALS = [25, 90, 160] as const;
 /** Celles de la leçon de saut (les défis : 200, 500, 900) */
 export const LESSON_JUMP_MEDALS = [100, 350, 700] as const;
 /** Le temps de la leçon de drift : plus large que celui des défis (s) */
-export const LESSON_DRIFT_TIME = { base: DRIFT_TIME.base + 10, gate: 5 };
+export const LESSON_DRIFT_TIME = { base: DRIFT_TIME.base + 10, gate: 8 };
 
 function lessonChallenges(): Challenge[] {
   const base = {
@@ -262,7 +262,7 @@ function lessonChallenges(): Challenge[] {
         LESSON_DRIFT_MEDALS[1] * gates,
         LESSON_DRIFT_MEDALS[2] * gates,
       ],
-      drift,
+      drift: { ...drift, lesson: true },
     });
   }
   const jump = PRELUDE_COURSES.jump;
