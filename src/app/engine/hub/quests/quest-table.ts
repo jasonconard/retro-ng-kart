@@ -39,7 +39,8 @@ export type QuestThing =
   | "teapot"
   | "soup"
   | "pot"
-  | "flask";
+  | "flask"
+  | "cloud";
 
 /** Un texte : en français, en anglais */
 export type Said = readonly [fr: string, en: string];
@@ -48,7 +49,8 @@ export interface Quest {
   /** Gardé dans la sauvegarde : ne change plus */
   id: string;
   kind: QuestKind;
-  zone: CarnetRegionId;
+  /** (« ciel » : les Jardins suspendus, hors du carnet des zones) */
+  zone: CarnetRegionId | "ciel";
   /** L'habitant qui la propose (son id de personnage : hub-talk.ts) */
   giver: string;
   name: Said;
@@ -896,9 +898,39 @@ export const QUESTS: readonly Quest[] = [
     place: "neon-harbour",
     toward: "sud",
   },
+  // ---- Les Jardins suspendus (sky-garden/) : Tante Nimbe ----
+  {
+    id: "nuage-boudeur",
+    kind: "carry",
+    zone: "ciel",
+    giver: "jardins-nimbe",
+    name: ["Le nuage qui boude", "The sulking cloud"],
+    ask: [
+      "Mon petit nuage boude depuis mardi. Emmène-le chez Plumette, au Seuil : elle sait lui parler.",
+      "My little cloud has been sulking since Tuesday. Take him to Featherly, on the Threshold?",
+    ],
+    wait: [
+      "Plumette est sur l'île du Seuil. Il pleut sur ton kart ? Il t'a adopté.",
+      "Featherly is on the Threshold isle. Raining on your kart? He likes you.",
+    ],
+    thanks: [
+      "Oh, le beau nuage ! Viens, on part en vacances. Il sourit ! Toi, par contre, tu es trempé.",
+      "Oh, what a lovely cloud! Come on, we're off on holiday. He's smiling! You, though, are soaked.",
+    ],
+    aside: [
+      "Il pleut, mais seulement sur toi. Il le fait exprès.",
+      "It's raining, but only on you. He's doing it on purpose.",
+    ],
+    reward: COINS.carry,
+    thing: "cloud",
+    to: "jardins-plumette",
+  },
 ];
 
-/** Toutes les quêtes faites : une peinture (menu/style-rewards.service.ts) */
+/** Celles du sol : la peinture ne demande pas de monter au ciel */
+export const GROUND_QUESTS = QUESTS.filter((quest) => quest.zone !== "ciel");
+
+/** Toutes les quêtes du sol faites : une peinture (menu/style-rewards.service.ts) */
 export const ALL_QUESTS_PAINT = "quetes-ile";
 
 /** Les habitants qui en proposent, chacun les siennes dans l'ordre */

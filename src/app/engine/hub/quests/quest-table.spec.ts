@@ -16,9 +16,10 @@ import { drivenPoints } from "../challenges/testing/driven-points";
 import { forgeNpcs } from "../forges/forge-folk";
 import { Island } from "../island";
 import { villageNpcs } from "../village/hub-village";
+import { skyGardenNpcs } from "../sky-garden/sky-folk";
 import { Compass, ZONE_FOLK } from "../village/zone-folk";
 import { QUEST_FLIGHTS, QUEST_SPOTS } from "./quest-spots.data";
-import { QUESTS, QUEST_GIVERS, Quest } from "./quest-table";
+import { GROUND_QUESTS, QUESTS, QUEST_GIVERS, Quest } from "./quest-table";
 import { QUEST_FLEE } from "./quest.service";
 
 const DIR = "src/assets/hub/island1/";
@@ -40,7 +41,7 @@ const SIDES: Record<Compass, number> = {
 };
 
 const npcOf = (id: string) =>
-  [...villageNpcs(), ...themeNpcs(), ...forgeNpcs()].find(
+  [...villageNpcs(), ...themeNpcs(), ...forgeNpcs(), ...skyGardenNpcs()].find(
     (npc) => npc.id === id
   );
 const placeOf = (id: string) => CARNET_PLACES.find((place) => place.id === id);
@@ -76,7 +77,12 @@ describe("les petites quêtes : la table", () => {
       givers.delete(FORGES);
       expect(givers.size, id).toBe(1);
     }
-    for (const giver of QUEST_GIVERS.filter((id) => id !== FORGES)) {
+    // (et une au ciel, aux Jardins suspendus)
+    expect(QUESTS.length - GROUND_QUESTS.length).toBe(1);
+    const sky = new Set(skyGardenNpcs().map(({ id }) => id));
+    for (const giver of QUEST_GIVERS.filter(
+      (id) => id !== FORGES && !sky.has(id)
+    )) {
       const zones = QUESTS.filter((q) => q.giver === giver).map((q) => q.zone);
       const folk = ZONE_FOLK.find((f) => f.id === giver);
       expect(folk, giver).toBeDefined();
