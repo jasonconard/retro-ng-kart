@@ -49,6 +49,16 @@ describe("les plaisirs des courses", () => {
     }
   });
 
+  it("chaque circuit de l'île a ses pièces", async () => {
+    const fs = await nodeFs();
+    const { circuits } = JSON.parse(
+      fs.readFileSync("src/assets/hub/island1/races.json", "utf8") as string
+    ) as { circuits: { id: string }[] };
+    for (const { id } of circuits) {
+      expect(RACE_TREATS[id]?.coins.length, id).toBeGreaterThanOrEqual(10);
+    }
+  });
+
   it("une pièce se prend une fois, revient au tour d'après, plafonnée", () => {
     const coins = new RaceCoins(new Scene(), [
       [100, 100, 14],

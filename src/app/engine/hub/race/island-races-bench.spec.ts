@@ -139,8 +139,11 @@ const BENCHED: readonly [string, number, number][] = [
   // (Retro City : ses avenues autour du parc, sa déviation, son tour ~3 400 px ;
   // tools/hub/retro_city.py)
   ["city", 9000, 6500],
-  // (la Forêt Potage : ses mini-tremplins, sa planche ; race-treats.ts)
+  // (la Forêt Potage, Engrenages, Valhalla : leurs mini-tremplins, leur planche ;
+  // race-treats.ts)
   ["soup-forest", 9000, 6500],
+  ["gear-city", 14_000, 10_000],
+  ["valhalla", 9000, 6500],
   // (la Visite Urbaine : ses boulevards, sa galerie, son restaurant, son tour
   // ~3 300 px ; tools/hub/visite_urbaine.py)
   ["urban-tour", 9000, 6500],
@@ -263,6 +266,34 @@ describe("The races on the island: seven opponents round two laps", () => {
     }, 240_000);
   }
 
+  /** Les plaisirs d'une course, sur l'île d'aujourd'hui : ni enterrés, ni en l'air */
+  function onTheGround(id: string, terrain: TunnelTerrain) {
+    const treats = RACE_TREATS[id];
+    for (const { a, b } of treats?.hops ?? []) {
+      // (juste avant son pied : la route qui y mène)
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      terrain.attend(a[2] + 1);
+      const road = terrain.heightAt(
+        a[0] - ((b[0] - a[0]) / long) * 3,
+        a[1] - ((b[1] - a[1]) / long) * 3
+      );
+      expect(Math.abs(road - a[2]), `${id}: tremplin`).toBeLessThan(2.5);
+    }
+    for (const [x, y, , back, front] of treats?.pads ?? []) {
+      terrain.attend((back + front) / 2 + 1);
+      expect(
+        Math.abs(terrain.heightAt(x, y) - (back + front) / 2),
+        `${id}: planche`
+      ).toBeLessThan(2.5);
+    }
+    for (const [x, y, h] of treats?.coins ?? []) {
+      terrain.attend(h);
+      const over = h - terrain.heightAt(x, y);
+      expect(over, `${id}: pièce ${x} ${y}`).toBeGreaterThan(1);
+      expect(over, `${id}: pièce ${x} ${y}`).toBeLessThan(24);
+    }
+  }
+
   /** The race run: its ticks, the opponents home, the karts carried back */
   async function bench(
     course: HubRaceCourse,
@@ -315,6 +346,7 @@ describe("The races on the island: seven opponents round two laps", () => {
     }
     const terrain = new TunnelTerrain(island);
     racerService.terrain = terrain;
+    onTheGround(course.id, terrain);
     const scene = new Scene();
     // (the traps left out, but the TRAPPED circuits': their spins and trapdoors as
     // in the game, HubService.featuresHost)
