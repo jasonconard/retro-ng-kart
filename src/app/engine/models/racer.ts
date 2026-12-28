@@ -423,6 +423,8 @@ export class Racer {
   trick: boolean;
   /** When the trick began (ms, performance.now), for its spin */
   trickStart: number;
+  /** Les figures réussies (un rond au stick, fini avant le sol : race/figure.ts) */
+  figures: number;
   /** The object held (item boxes), its uses left, until when it is still drawn (ms) */
   power: PowerId | null;
   powerUses: number;
@@ -545,6 +547,7 @@ export class Racer {
     this.airTicks = 0;
     this.trick = false;
     this.trickStart = -1;
+    this.figures = 0;
     this.power = null;
     this.powerUses = 0;
     this.powerRollUntil = -1;

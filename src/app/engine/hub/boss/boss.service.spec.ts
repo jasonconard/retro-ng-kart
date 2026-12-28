@@ -10,8 +10,11 @@ import {
 } from "../carnet/carnet-catalog";
 import { ChallengeService } from "../challenges/challenge.service";
 import { NoticeService } from "../notices/notice.service";
-import { BOSSES_STORAGE_KEY, bossBeaten } from "./boss-catalog";
-import { AbilityService } from "../progression/ability.service";
+import { BOSSES, BOSSES_STORAGE_KEY, bossBeaten } from "./boss-catalog";
+import {
+  ABILITIES_STORAGE_KEY,
+  AbilityService,
+} from "../progression/ability.service";
 import { BOSS_RULE, BossService } from "./boss.service";
 
 /** The carnet of a zone all found, as the former rule counted it */
@@ -312,5 +315,43 @@ describe("BossService", () => {
     TestBed.tick();
     expect(bosses.unlocked()).toEqual(["wukong"]);
     TestBed.inject(NoticeService).clear();
+  });
+});
+
+describe("les capacités données après coup", () => {
+  const create = (beaten: string[], owned: string[] = []) => {
+    localStorage.clear();
+    localStorage.setItem(BOSSES_STORAGE_KEY, JSON.stringify({ beaten }));
+    localStorage.setItem(ABILITIES_STORAGE_KEY, JSON.stringify(owned));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: CarnetService,
+          useValue: { places: signal({}), species: signal({}) },
+        },
+        {
+          provide: ChallengeService,
+          useValue: { award: vi.fn(), medals: signal({}) },
+        },
+        { provide: AudioService, useValue: { setVolumes: vi.fn() } },
+      ],
+    });
+    TestBed.inject(BossService);
+    TestBed.tick();
+    TestBed.tick();
+    return TestBed.inject(AbilityService).owned();
+  };
+  const all = BOSSES.map(({ id }) => id);
+
+  it("Wukong déjà battu donne le super saut", () => {
+    expect(create(["wukong"])).toEqual(["super-saut"]);
+    expect(create(["sand-serpent"])).toEqual([]);
+  });
+
+  it("tous les boss battus : tous les pouvoirs, donc le vol", () => {
+    expect(create(all)).toContain("vol");
+    expect(create(all.slice(1))).not.toContain("vol");
+    localStorage.clear();
   });
 });

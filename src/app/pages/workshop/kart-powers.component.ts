@@ -18,6 +18,8 @@ const ICONS: Record<AbilityId, string> = {
   crampons: "snow",
   obsidienne: "gem",
   lanterne: "lightbulb",
+  "super-saut": "rocket",
+  vol: "fan",
 };
 
 /**
