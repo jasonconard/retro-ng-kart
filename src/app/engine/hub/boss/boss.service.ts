@@ -12,7 +12,7 @@ import { islandState, zoneState } from "../progression/zone-progress";
 import { ChallengeService } from "../challenges/challenge.service";
 import { NoticeService } from "../notices/notice.service";
 import { I18nService } from "../../../shared/i18n/i18n.service";
-import { ABILITIES, AbilityId } from "../progression/abilities";
+import { ABILITIES, AbilityId, flightEarned } from "../progression/abilities";
 import { pilotOf } from "../../race/pilot-locks";
 import { AbilityService } from "../progression/ability.service";
 import { fightTexts } from "./boss-catalog-en";
@@ -128,6 +128,27 @@ export class BossService {
 
   constructor() {
     this.keepFormerBosses();
+    // Un boss battu avant que sa capacité n'existe la donne aussi (Wukong : le super
+    // saut), puis le vol, quand plus rien ne manque. Une fois l'île là : pas dans la page
+    // d'accueil
+    effect(() => {
+      const beaten = this.beaten();
+      const owned = new Set(this.abilities.owned());
+      const due = BOSSES.flatMap(({ id, ability }) =>
+        ability && beaten.includes(id) && !owned.has(ability) ? [ability] : []
+      );
+      if (
+        flightEarned(
+          owned,
+          BOSSES.map(({ id }) => id),
+          beaten
+        ) &&
+        !owned.has("vol")
+      ) {
+        due.push("vol");
+      }
+      untracked(() => due.forEach((id) => this.winAbility(id)));
+    });
     // A boss's challenge won in bronze, the boss still asleep: how many are left
     let before: Record<string, number> | null = null;
     effect(() => {

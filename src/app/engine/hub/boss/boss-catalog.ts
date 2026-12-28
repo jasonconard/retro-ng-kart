@@ -129,6 +129,7 @@ export const BOSSES: readonly BossInfo[] = [
     coins: 400,
     success: "Dompteur du roi singe",
     accessory: null,
+    ability: "super-saut",
     place: "Clairière des bambous",
     phases: 4,
     playerHp: 5,

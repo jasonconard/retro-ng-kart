@@ -28,6 +28,8 @@ export const FR_ISLAND = {
   "island.wing.honour": "La place d'honneur",
   "island.wing.honourText":
     "Gagne les cinq coupes pour découvrir ce qui se pose ici.",
+  "island.wing.rocket":
+    "La fusée du champion ! La même t'attend au garage, réservoir plein.",
   "island.wing.count": "Coupes gagnées : {n} sur {total}",
   "island.treasure.clue": "Trésor légendaire · Indice",
   "island.treasure.plinth": "Musée · Socle vide",

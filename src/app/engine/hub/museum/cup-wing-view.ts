@@ -4,6 +4,7 @@ import { CUP_PLINTH, CUP_PLINTHS, HONOUR, WING } from "./cup-wing";
 import {
   MEDALS,
   TROPHIES,
+  championModel,
   cupTrophyModel,
   honourLampModel,
   wingFarModel,
@@ -14,7 +15,7 @@ import {
 /**
  * L'aile des coupes, dessinée : sa cour de près et de loin, ses socles de tout près. Le
  * trophée d'une coupe est dans le métal de sa meilleure place ; une lampe de la place
- * d'honneur s'allume par coupe gagnée.
+ * d'honneur s'allume par coupe gagnée ; toutes allumées, la fusée du champion s'y pose.
  */
 
 /** Les socles se voient d'aussi près de la caméra (px) */
@@ -40,6 +41,7 @@ const lifted = <T extends ReturnType<typeof wingShellModel>>(model: T): T => {
 export class CupWingView extends ShoreView {
   private readonly trophies: { cup: string; medals: Mesh[] }[] = [];
   private readonly lamps: { off: Mesh; on: Mesh }[] = [];
+  private readonly champion: Mesh;
 
   constructor(
     scene: Scene,
@@ -66,6 +68,7 @@ export class CupWingView extends ShoreView {
       this.small.add(mesh);
       return mesh;
     };
+    this.champion = put(this.mesh(championModel()), 0, 0, HONOUR.tall + 0.1);
     const [dull, bright] = [honourLampModel(false), honourLampModel(true)];
     for (const [k, { cup, a, u, v }] of CUP_PLINTHS.entries()) {
       if (TROPHIES.includes(cup)) {
@@ -101,10 +104,13 @@ export class CupWingView extends ShoreView {
         mesh.visible = place === k + 1;
       }
     }
+    let golds = 0;
     for (const [k, { cup }] of CUP_PLINTHS.entries()) {
       const won = this.best(cup) === 1;
       this.lamps[k].on.visible = won;
       this.lamps[k].off.visible = !won;
+      golds += won ? 1 : 0;
     }
+    this.champion.visible = golds === CUP_PLINTHS.length;
   }
 }

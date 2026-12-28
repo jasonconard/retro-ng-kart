@@ -21,7 +21,9 @@ export type AbilityId =
   | "rapetisser"
   | "crampons"
   | "obsidienne"
-  | "lanterne";
+  | "lanterne"
+  | "super-saut"
+  | "vol";
 
 export interface KartAbility {
   id: AbilityId;
@@ -31,7 +33,10 @@ export interface KartAbility {
   text: string;
   textEn: string;
   /** D'où elle vient : le boss d'une région (son id une fois créé) */
-  from: { kind: "boss"; region: string; boss: string | null };
+  from:
+    | { kind: "boss"; region: string; boss: string | null }
+    /** Toutes les autres, et tous les boss de l'île */
+    | { kind: "all" };
 }
 
 export const ABILITIES: readonly KartAbility[] = [
@@ -111,7 +116,37 @@ export const ABILITIES: readonly KartAbility[] = [
       "At night it reveals invisible bridges, paths and chests around the kart. By day, look for the faintly glowing markers.",
     from: { kind: "boss", region: "le littoral", boss: "capitaine" },
   },
+  {
+    id: "super-saut",
+    name: "Super saut",
+    nameEn: "Super jump",
+    text: "Garde la touche de saut : le kart se charge, puis bondit à la hauteur d'un toit quand tu la relâches. Pendant la charge, gauche et droite servent à viser.",
+    textEn:
+      "Hold the jump button: the kart charges up, then leaps as high as a rooftop when you let go. While it charges, left and right let you aim.",
+    from: { kind: "boss", region: "la bambouseraie", boss: "wukong" },
+  },
+  {
+    id: "vol",
+    name: "Vol",
+    nameEn: "Flight",
+    text: "Deux appuis rapides sur saut : les roues deviennent des hélices. Saut gardé pour monter, frein pour descendre, deux appuis pour les ranger.",
+    textEn:
+      "Tap jump twice: the wheels turn into propellers. Hold jump to climb, brake to descend, tap twice to stow them.",
+    from: { kind: "all" },
+  },
 ];
+
+/** Le pouvoir ultime est à qui a toutes les autres capacités et battu tous les boss */
+export function flightEarned(
+  owned: ReadonlySet<AbilityId>,
+  bosses: readonly string[],
+  beaten: readonly string[]
+): boolean {
+  return (
+    ABILITIES.every(({ id }) => id === "vol" || owned.has(id)) &&
+    bosses.every((id) => beaten.includes(id))
+  );
+}
 
 /**
  * Un verrou de passage : un endroit qu'on ne franchit qu'avec une capacité (un

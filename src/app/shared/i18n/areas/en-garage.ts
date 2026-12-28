@@ -83,4 +83,5 @@ export const EN_GARAGE: Record<keyof typeof FR_GARAGE, string> = {
   "garage3.zone.desert": "Great Desert",
   "garage3.zone.sud": "Southern Marshes",
   "garage3.zone.cote": "Coast",
+  "garage3.zone.ciel": "Hanging Gardens",
 };

@@ -211,7 +211,7 @@ describe("ChallengeService", () => {
     error: signal<string | null>(null),
     racing: () => false,
     inDeep: signal(false),
-    canClimb: vi.fn(() => false),
+    hasPower: vi.fn<(id: string) => boolean>(() => false),
     islandInfo: () => ({ sites }),
     setPaused: vi.fn(),
     teleport: vi.fn(async (x: number, y: number) => ({ x, y })),
@@ -731,15 +731,15 @@ describe("ChallengeService", () => {
   it("l'ascension ne part qu'avec les pneus à griffes", () => {
     const climb = CHALLENGES.find((c) => c.kind === "climb")!;
     expect(climb.medals[0]).toBeGreaterThan(climb.medals[2]);
-    hub.canClimb.mockReturnValue(false);
+    hub.hasPower.mockReturnValue(false);
     expect(service.closedWhy(climb)).toBe("ch.locked.climb");
     service.begin(climb);
     expect(service.run()).toBeNull();
-    hub.canClimb.mockReturnValue(true);
+    hub.hasPower.mockReturnValue(true);
     expect(service.closedWhy(climb)).toBeNull();
     service.begin(climb);
     expect(service.run()).not.toBeNull();
-    hub.canClimb.mockReturnValue(false);
+    hub.hasPower.mockReturnValue(false);
   });
 
   it("l'école des armes : le plot propose le prochain permis, le bronze le donne", () => {

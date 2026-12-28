@@ -17,6 +17,7 @@ import { QuestService } from "../../engine/hub/quests/quest.service";
 import { ArchipelService } from "../../engine/hub/archipel/archipel.service";
 import { DeepService } from "../../engine/hub/deep/deep.service";
 import { AloftService } from "../../engine/hub/aloft/aloft.service";
+import { SkyGardenService } from "../../engine/hub/sky-garden/sky-garden.service";
 import { TinyService } from "../../engine/hub/tiny/tiny.service";
 import { SanctuaryService } from "../../engine/hub/sanctuary/sanctuary.service";
 import { ClimbService } from "../../engine/hub/progression/climb.service";
@@ -64,6 +65,7 @@ export class SaveService {
   private readonly ghosts = inject(GhostFindService);
   private readonly treasures = inject(TreasureService);
   private readonly aloft = inject(AloftService);
+  private readonly skyGarden = inject(SkyGardenService);
   private readonly tiny = inject(TinyService);
   private readonly sanctuary = inject(SanctuaryService);
   private readonly school = inject(WeaponSchoolService);
@@ -119,6 +121,7 @@ export class SaveService {
       treasures: this.treasures.found(),
       // (les îles du ciel : leurs trésors, la Descente du Dragon)
       aloft: this.aloft.found(),
+      jardins: this.skyGarden.found(),
       // (le village miniature : son trésor, la Tournée des loupiotes)
       tiny: this.tiny.found(),
       // (le sanctuaire des Quatre Sceaux : son étape, ses roues, son temps)
@@ -196,6 +199,7 @@ export class SaveService {
         this.ghosts.import(save["lantern"]);
         this.treasures.import(save["treasures"]);
         this.aloft.import(save["aloft"]);
+        this.skyGarden.import(save["jardins"]);
         this.tiny.import(save["tiny"]);
         this.sanctuary.import(save["sanctuary"]);
       }
@@ -244,6 +248,7 @@ export class SaveService {
       this.ghosts.reset();
       this.treasures.reset();
       this.aloft.reset();
+      this.skyGarden.reset();
       this.tiny.reset();
       this.sanctuary.reset();
       this.deep.restart();

@@ -170,6 +170,10 @@ export const KART_FLAGS = {
   lava: 256,
   /** Its spectral lantern hung out, lit (hub/progression/spectral.ts) */
   lantern: 512,
+  /** Its wheels turned into rotors (hub/progression/flight.ts) */
+  fly: 1024,
+  /** A barrel roll (race/figure.ts): its turn (deg) is the roll's, not a spin's */
+  barrel: 2048,
 } as const;
 
 /**

@@ -384,6 +384,14 @@ export class RacerService {
   public move(racer: Racer, moveAction: MoveAction) {
     // In the air: the pedals do nothing, the kart flies on with its speed
     if (racer.airborne) {
+      // (but its rotors pull it on, hub/progression/flight.ts; never backwards)
+      if (racer.rotors) {
+        racer.ground = 1;
+        racer.accelerationLevel = Math.max(
+          0,
+          this.driverService.getCarCurrentAccelerationLevel(moveAction, racer)
+        );
+      }
       this.moveComputing(racer);
       return;
     }
@@ -724,6 +732,7 @@ export class RacerService {
     racer.vz = 0;
     racer.airborne = false;
     racer.trick = false;
+    racer.figure = racer.figureRow = 0;
   }
 
   /**

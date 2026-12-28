@@ -970,6 +970,8 @@ export interface VehicleFeat {
   race?: { id: string; place: number };
   /** The challenge's id (challenge-catalog.ts), the medal needed (1 bronze … 3 gold) */
   challenge?: { id: string; medal: number };
+  /** Gold in every cup of the island (CUPS), whatever the engine class */
+  cups?: true;
   /** The shop's line, short, then where to go (its foot) */
   goal: string;
   goalEn: string;
@@ -1073,6 +1075,17 @@ export const VEHICLES: GaragePart[] = [
     boss: { name: "La Carpe céleste", nameEn: "The Celestial Carp" },
   },
   {
+    id: "nuage",
+    name: "Nuage de Wukong",
+    icon: "cloud",
+    description: "Un nuage doré qui flotte sans une seule roue",
+    deltas: { handling: 1, traction: -1 },
+    model: "nuage",
+    unlock: "Bats Wukong",
+    unlockKey: "boss:wukong",
+    boss: { name: "Wukong", nameEn: "Wukong" },
+  },
+  {
     id: "rover",
     name: "Rover martien",
     icon: "satellite",
@@ -1105,6 +1118,23 @@ export const VEHICLES: GaragePart[] = [
       way: "Gagne la médaille d'argent (ou l'or) au défi «\u00a0L'avalanche\u00a0». Sigrid la guetteuse t'attend dans la toundra, près du Cercle des Aurores.",
       wayEn:
         "Win the silver medal (or gold) in “The avalanche”. Sigrid the lookout is waiting in the tundra, near the Aurora circle.",
+    },
+  },
+  {
+    id: "fusee",
+    name: "Fusée de champion",
+    icon: "rocket",
+    description: "Trois roues, trois ailerons et un très gros réacteur",
+    deltas: { speed: 1, handling: -1 },
+    model: "fusee",
+    unlock: "L'or aux cinq coupes",
+    feat: {
+      cups: true,
+      goal: "L'or aux cinq coupes",
+      goalEn: "Gold in all five cups",
+      way: "Gagne les cinq coupes de l'île, chacune dans la cylindrée que tu veux. Leurs trophées sont au Musée des Trésors, dans l'aile des coupes.",
+      wayEn:
+        "Win the island's five cups, each in any engine class. Their trophies stand in the Treasure Museum, in the cup wing.",
     },
   },
 ];

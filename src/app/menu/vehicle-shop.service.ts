@@ -7,7 +7,7 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import type { CarnetRegionId } from "../engine/hub/carnet/carnet-catalog";
+import type { ShopZone } from "../engine/hub/village/zone-merchants";
 import {
   COSMETICS,
   Cosmetic,
@@ -17,10 +17,17 @@ import { addHubDebug } from "../engine/hub/hub-debug-views";
 import { HubService } from "../engine/hub/hub.service";
 import { NoticeService } from "../engine/hub/notices/notice.service";
 import { I18nService } from "../shared/i18n/i18n.service";
-import { GaragePart, VEHICLES } from "./catalog";
+import { CUPS, GaragePart, VEHICLES } from "./catalog";
 import { PARTS_EN } from "./catalog-en";
+import { CupProgressService } from "./cup-progress.service";
 import { MenuStateService } from "./menu-state.service";
-import { offerOf, shopParts, wonByMedals, wonByRace } from "./vehicle-shop";
+import {
+  offerOf,
+  shopParts,
+  wonByCups,
+  wonByMedals,
+  wonByRace,
+} from "./vehicle-shop";
 import { PAINTS, isPrize } from "./paints";
 import { StyleRewardsService } from "./style-rewards.service";
 import { VehicleStoreService, WINNABLE } from "./vehicle-store.service";
@@ -42,6 +49,7 @@ export interface ColorOffer {
 export class VehicleShopService {
   private readonly rewards = inject(StyleRewardsService);
   private readonly challenges = inject(ChallengeService);
+  private readonly cups = inject(CupProgressService);
   private readonly state = inject(MenuStateService);
   private readonly store = inject(VehicleStoreService);
   private readonly hub = inject(HubService);
@@ -55,7 +63,7 @@ export class VehicleShopService {
   /** La boutique est ouverte dans le garage (la page de l'île peut l'ouvrir avec lui) */
   readonly open = signal(false);
   /** Le marchand de cette zone l'a ouverte (null : le garage) ; fermée, oublié */
-  readonly zone = linkedSignal<boolean, CarnetRegionId | null>({
+  readonly zone = linkedSignal<boolean, ShopZone | null>({
     source: this.open,
     computation: () => null,
   });
@@ -87,6 +95,15 @@ export class VehicleShopService {
     // (une médaille d'avant cette version compte aussi : donné à l'ouverture de l'île)
     effect(() => {
       const won = wonByMedals(WINNABLE, this.challenges.medals());
+      untracked(() => this.win(won));
+    });
+    // (les coupes de même, celles d'avant comprises)
+    effect(() => {
+      const won = wonByCups(
+        VEHICLES,
+        CUPS.map(({ id }) => id),
+        (cup) => this.cups.bestPlace(cup)
+      );
       untracked(() => this.win(won));
     });
     effect(() => {
@@ -131,7 +148,7 @@ export class VehicleShopService {
   }
 
   /** Ouverte par un marchand, sur les spécialités de sa zone */
-  openAt(zone: CarnetRegionId | null) {
+  openAt(zone: ShopZone | null) {
     this.open.set(true);
     this.zone.set(zone);
   }

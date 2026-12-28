@@ -1,15 +1,15 @@
 import { Injectable, computed, inject, signal } from "@angular/core";
-import {
-  CARNET_RARE_SPECIES,
-  CarnetRegionId,
-} from "../engine/hub/carnet/carnet-catalog";
+import { CARNET_RARE_SPECIES } from "../engine/hub/carnet/carnet-catalog";
 import { CarnetService } from "../engine/hub/carnet/carnet.service";
 import {
   COSMETICS,
   Cosmetic,
 } from "../engine/hub/challenges/challenge-catalog";
 import { ChallengeService } from "../engine/hub/challenges/challenge.service";
-import { merchantName } from "../engine/hub/village/zone-merchants";
+import {
+  type ShopZone,
+  merchantName,
+} from "../engine/hub/village/zone-merchants";
 import { portraitUrl } from "../engine/kart3d/kart3d-looks";
 import { STICKERS, isSticker, stickerUrl } from "../engine/kart3d/stickers";
 import { pilotOpen } from "../engine/race/pilot-locks";
@@ -43,7 +43,7 @@ import { VehicleShopService } from "./vehicle-shop.service";
 import { ZONE_COLORS, zoneGoods } from "./zone-goods";
 
 /** Le village de départ : sa garagiste vend aussi tout ce qui n'est d'aucune zone */
-const VILLAGE: CarnetRegionId = "campagne";
+const VILLAGE: ShopZone = "campagne";
 /** Les vignettes : design/garage/render_thumbs.py */
 const THUMBS = "assets/img/garage/";
 /** Les accessoires montés à l'avant du kart */
@@ -112,7 +112,7 @@ export class GarageStockService {
   });
 
   /** Tout ce que vend le marchand d'une zone, le moins cher d'abord dans chaque genre */
-  goodsOf(zone: CarnetRegionId): GarageItem[] {
+  goodsOf(zone: ShopZone): GarageItem[] {
     const { paints, colors, gadgets } = zoneGoods(zone);
     const cheap = (list: GarageItem[]) =>
       list.sort((a, b) => a.price - b.price);
@@ -239,7 +239,7 @@ export class GarageStockService {
     return n.toLocaleString(this.english() ? "en-GB" : "fr-FR");
   }
 
-  private onSale(price: number, zone?: CarnetRegionId): string {
+  private onSale(price: number, zone?: ShopZone): string {
     const n = this.number(price);
     return zone && zone !== VILLAGE
       ? this.i18n.t("garage3.at.zone", {
@@ -515,7 +515,7 @@ export class GarageStockService {
     ];
   }
 
-  private color(color: Cosmetic & { zone?: CarnetRegionId }): GarageItem {
+  private color(color: Cosmetic & { zone?: ShopZone }): GarageItem {
     const owned =
       this.store.has(color.id) || this.wallet.owned().includes(color.id);
     // (essayée sur tous les effets, allumés pour la montrer)

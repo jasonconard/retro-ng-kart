@@ -26,7 +26,9 @@ export type RideWay =
   /** Il court de travers (c'est un crabe) */
   | "crab"
   /** Il flotte, quand il veut bien être là */
-  | "mirage";
+  | "mirage"
+  /** Au-dessus du kart, et il pleut dessus */
+  | "cloud";
 
 interface Ride {
   way: RideWay;
@@ -56,6 +58,7 @@ export const RIDES: Record<QuestThing, Ride> = {
   soup: { way: "hop", puff: "soup" },
   pot: { way: "crab" },
   flask: { way: "mirage" },
+  cloud: { way: "cloud", puff: "water" },
 };
 
 /** Où est le kart (px de la carte, z le sol), et son cap (degrés, 0 au sud) */
@@ -94,6 +97,9 @@ const ASIDE = 3.4;
 const SPRING = 30;
 const DAMP = 5;
 const WIND = 0.008;
+/** Un nuage : d'autant au-dessus du kart ; il traîne un peu ; sa pluie tombe d'autant */
+const OVERHEAD = 8.6;
+const RAIN_FALLS = 6.4;
 /** Il gonfle en tant de s ; rendu, il se dégonfle en tant de s */
 const INFLATES = 0.8;
 export const DEFLATES = 2.4;
@@ -240,6 +246,11 @@ export class QuestRides {
 
         break;
       }
+      case "cloud": {
+        this.overcast(now, dt, mesh, kart);
+
+        break;
+      }
       case "roll": {
         this.towed(dt, mesh, kart, ride);
 
@@ -249,7 +260,7 @@ export class QuestRides {
         this.beside(now, dt, mesh, kart, ride);
       }
     }
-    this.breathe(now, mesh, ride.puff);
+    this.breathe(now, mesh, ride.puff, ride.way === "cloud");
   }
 
   /** Où est le kart dessiné ; sans modèle : posé à plat, là où il est */
@@ -380,6 +391,38 @@ export class QuestRides {
     position.needsUpdate = true;
   }
 
+  /** Pile au-dessus du kart (en retard d'un rien : il le rattrape toujours) */
+  private overcast(now: number, dt: number, mesh: Mesh, kart: RideKart) {
+    this.rope.visible = false;
+    const { at, size } = this;
+    const dx = kart.x - at.x;
+    const dy = kart.y - at.y;
+    const d = Math.hypot(dx, dy);
+    if (!at.on || d > LOST) {
+      at.x = kart.x;
+      at.y = kart.y;
+      at.on = true;
+    } else {
+      const lag = LAG * size;
+      const k = Math.max(1 - Math.exp(-dt * 6), d > lag ? 1 - lag / d : 0);
+      at.x += dx * k;
+      at.y += dy * k;
+    }
+    mesh.position.set(
+      at.x,
+      -at.y,
+      this.floor + (OVERHEAD + Math.sin(now / 640) * 0.35) * size
+    );
+    mesh.rotation.set(
+      Math.sin(now / 900) * 0.08,
+      Math.sin(now / 520) * 0.1,
+      (kart.turn * Math.PI) / 180 + Math.sin(now / 1500) * 0.25
+    );
+    mesh.scale.setScalar(
+      SIZE * size * Math.min(1, 0.2 + (now - this.since) / 700)
+    );
+  }
+
   /** À côté du kart, un peu en retard */
   private beside(
     now: number,
@@ -460,7 +503,7 @@ export class QuestRides {
   }
 
   /** Les bouffées qui s'échappent : chacune naît sur lui, monte (ou tombe) et s'efface */
-  private breathe(now: number, mesh: Mesh, kind?: PuffKind) {
+  private breathe(now: number, mesh: Mesh, kind?: PuffKind, rain = false) {
     for (const [one, list] of this.puffs) {
       if (one !== kind) {
         for (const puff of list) {
@@ -475,7 +518,7 @@ export class QuestRides {
     const falls = kind === "soup" || kind === "water";
     this.puffs.get(kind)!.forEach((puff, n) => {
       const born = this.born[n];
-      const phase = now / 1000 / PUFF_TIME + n / PUFFS;
+      const phase = ((rain ? 2.6 : 1) * now) / 1000 / PUFF_TIME + n / PUFFS;
       const turn = Math.floor(phase);
       if (born.at !== turn) {
         born.at = turn;
@@ -485,6 +528,17 @@ export class QuestRides {
       }
       const t = phase - turn;
       puff.visible = mesh.visible;
+      if (rain) {
+        // (la pluie suit son nuage : elle tombe tout droit sur le kart)
+        const wide = 1.7 * size;
+        puff.position.set(
+          mesh.position.x + Math.sin(turn * 2.3 + n * 1.9) * wide,
+          mesh.position.y + Math.cos(turn * 1.7 + n * 2.6) * wide,
+          mesh.position.z - t * RAIN_FALLS * size
+        );
+        puff.scale.setScalar(SIZE * size * 0.9);
+        return;
+      }
       puff.position.set(
         born.x + Math.sin(t * 5 + n) * 0.45 * size,
         born.y,

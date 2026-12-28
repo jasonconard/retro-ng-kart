@@ -12,6 +12,7 @@ import { DEFAULT_EFFECTS } from "../../menu/menu-state.service";
 import { TYRES, VEHICLES } from "../../menu/catalog";
 import { OUTFITS } from "../../menu/outfits";
 import { node } from "../ai/testing/circuit-files";
+import type { DriftFx } from "./drift-fx";
 import { Grip } from "./kart-grip";
 import { LIGHT_PARTS, LIGHT_PILOTS, PILOT_LOOKS } from "./kart3d-looks";
 import { Kart3d } from "./kart3d";
@@ -71,20 +72,21 @@ describe("Kart3d monté", () => {
       }
     ).vehicle;
 
-  it.each(VEHICLES.map((v) => v.id).filter((id) => id !== "traineau"))(
-    "%s : ses roues touchent le sol",
-    async (id) => {
-      for (const wheel of TYRES.flatMap(({ model }) => model ?? [])) {
-        const kart = await build(id, wheel);
-        for (const { pivot, r } of inner(kart).wheels) {
-          const box = new Box3().setFromObject(pivot, true);
-          // (les crampons du tout-terrain dépassent un peu du rayon)
-          expect(Math.abs(box.min.y), `${id} ${wheel}`).toBeLessThan(r * 0.13);
-          expect(box.max.y / 2, `${id} ${wheel}`).toBeCloseTo(r, 0.5);
-        }
+  it.each(
+    VEHICLES.map((v) => v.id).filter(
+      (id) => !["traineau", "nuage"].includes(id)
+    )
+  )("%s : ses roues touchent le sol", async (id) => {
+    for (const wheel of TYRES.flatMap(({ model }) => model ?? [])) {
+      const kart = await build(id, wheel);
+      for (const { pivot, r } of inner(kart).wheels) {
+        const box = new Box3().setFromObject(pivot, true);
+        // (les crampons du tout-terrain dépassent un peu du rayon)
+        expect(Math.abs(box.min.y), `${id} ${wheel}`).toBeLessThan(r * 0.13);
+        expect(box.max.y / 2, `${id} ${wheel}`).toBeCloseTo(r, 0.5);
       }
     }
-  );
+  });
 
   it("le rover : six roues, les deux du milieu droites dans le virage", async () => {
     const kart = await build("rover");
@@ -117,6 +119,64 @@ describe("Kart3d monté", () => {
         expect(low, wheel).toBeLessThan(0.05);
       }
     }
+  });
+
+  it("le nuage : aucune roue, il flotte à la même hauteur quels que soient les pneus", async () => {
+    for (const wheel of ["slick", "classique", "tout-terrain"]) {
+      const kart = await build("nuage", wheel);
+      const { body, wheels } = inner(kart);
+      for (const { pivot } of wheels) {
+        expect(new Box3().setFromObject(pivot, true).isEmpty()).toBe(true);
+      }
+      for (const state of [
+        { speed: 0, steer: 0, boost: 0 },
+        { speed: 10, steer: 1, boost: 1 },
+        { speed: 10, steer: 1, boost: 0, drift: 1 },
+        { speed: 10, steer: 0, boost: 0, claws: 1, studs: 1, obsidian: 1 },
+      ]) {
+        for (let k = 0; k < 9; k++) {
+          kart.update(1 / 3, state);
+          kart.group.updateMatrixWorld(true);
+          const low = new Box3().setFromObject(body, true).min.y;
+          expect(low, wheel).toBeGreaterThan(0.01);
+          expect(low, wheel).toBeLessThan(0.2);
+        }
+      }
+    }
+  });
+
+  it("le nuage laisse un peu de vapeur en roulant, rien à l'arrêt ni de loin", async () => {
+    const kart = await build("nuage");
+    const fx = { up: new Vector3(0, 1, 0), puff: vi.fn(), spark: vi.fn() };
+    const run = (speed: number, far = false) => {
+      fx.puff.mockClear();
+      for (let k = 0; k < 60; k++) {
+        const state = { speed, steer: 0, boost: 0 };
+        kart.update(1 / 60, state, fx as unknown as DriftFx, far);
+      }
+      return fx.puff.mock.calls.length;
+    };
+    expect(run(0)).toBe(0);
+    expect(run(10, true)).toBe(0);
+    expect(run(10)).toBeGreaterThan(3);
+    expect(run(10)).toBeLessThan(8);
+  });
+
+  it("la fusée : trois roues, celle de l'avant seule au milieu, une grosse flamme qui grossit au turbo", async () => {
+    const kart = await build("fusee");
+    const { wheels } = inner(kart);
+    expect(wheels.map(({ pivot }) => Math.sign(pivot.position.x))).toEqual([
+      0, -1, 1,
+    ]);
+    const { flames } = kart as unknown as { flames: Object3D[] };
+    const size = (boost: number) => {
+      kart.update(1 / 60, { speed: 10, steer: 0, boost });
+      return flames[0].scale.clone();
+    };
+    const [plain, boosted] = [size(0), size(1)];
+    expect(plain.x).toBeGreaterThan(2);
+    expect(boosted.x).toBeGreaterThan(plain.x);
+    expect(boosted.z).toBeGreaterThan(plain.z);
   });
 
   it("le tracteur : de grandes roues arrière", async () => {

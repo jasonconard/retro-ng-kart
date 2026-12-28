@@ -10,6 +10,11 @@ import {
   SKY_ISLETS,
   UPDRAFTS,
 } from "../../../engine/hub/progression/glide-places";
+import {
+  LIFT_FOOT_AT,
+  SKY_ISLES,
+  type SkyIsleId,
+} from "../../../engine/hub/sky-garden/sky-isles";
 import type { MapPoi } from "./map-poi";
 
 /**
@@ -107,6 +112,30 @@ export function secretPois(
   return pois;
 }
 
+/** Les Jardins suspendus : leurs îles déjà foulées ; on y monte par leur grand courant */
+export function gardenPois(
+  found: readonly SkyIsleId[],
+  english: boolean
+): MapPoi[] {
+  return SKY_ISLES.filter(({ id }) => found.includes(id)).map(
+    ({ id, name, nameEn, x, y }) => ({
+      id: `garden-${id}`,
+      kind: "sky",
+      name: english ? nameEn : name,
+      x,
+      y,
+      rank: id === "jardins" ? 1 : 2,
+      land: { x: LIFT_FOOT_AT.x, y: LIFT_FOOT_AT.y - 170 },
+    })
+  );
+}
+
+/** Les îles du ciel : l'archipel et les Jardins suspendus, la plus haute dessus */
+const ISLETS: readonly { x: number; y: number; radius: number }[] = [
+  ...SKY_ISLETS,
+  ...[...SKY_ISLES].sort((a, b) => a.top - b.top),
+];
+
 /** De la carte (px) au canevas ; `scale` : px du canevas par px de carte */
 export interface MapPen {
   ctx: CanvasRenderingContext2D;
@@ -165,7 +194,7 @@ export function drawPassages({ ctx, at, scale, ratio }: MapPen) {
 /** Les îles du ciel (leur liste monte : la plus haute dessus), de près leurs ventilateurs */
 export function drawSky(pen: MapPen, awake: (treasure: string) => boolean) {
   const { ctx, at, scale, ratio } = pen;
-  const spots = SKY_ISLETS.map((islet) => {
+  const spots = ISLETS.map((islet) => {
     const [x, y] = at(islet.x, islet.y);
     return { x, y, r: ISLET_LEAST * ratio + islet.radius * scale, islet };
   });

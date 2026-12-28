@@ -86,6 +86,37 @@ describe("les véhicules des adversaires", () => {
     }
   });
 
+  it("le nuage et la fusée : un pilote sur vingt, une fois gagnés", () => {
+    const all = () =>
+      Array.from({ length: 400 }, (_, k) => aiVehicle("loki", k));
+    expect(all()).not.toContain("nuage");
+    expect(all()).not.toContain("fusee");
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({ beaten: ["wukong"] })
+    );
+    localStorage.setItem(VEHICLES_STORAGE_KEY, JSON.stringify(["fusee"]));
+    for (const id of ["nuage", "fusee"]) {
+      expect(all().filter((one) => one === id)).toHaveLength(20);
+    }
+  });
+
+  it("tout gagné : encore de simples karts, un pilote sur quatre, et les autres", () => {
+    localStorage.setItem(
+      BOSSES_STORAGE_KEY,
+      JSON.stringify({
+        beaten: ["moissonneuse", "dj-neon", "carpe-celeste", "wukong"],
+      })
+    );
+    localStorage.setItem(
+      VEHICLES_STORAGE_KEY,
+      JSON.stringify(["rover", "traineau", "tsubame", "fusee"])
+    );
+    const all = Array.from({ length: 400 }, (_, k) => aiVehicle("loki", k));
+    expect(all.filter((one) => one === "kart")).toHaveLength(100);
+    expect(new Set(all).size).toBeGreaterThan(9);
+  });
+
   it("DJ Néon a toujours sa moto", () => {
     for (let hash = 0; hash < 20; hash++) {
       expect(aiVehicle("dj-neon", hash)).toBe("moto-neon");

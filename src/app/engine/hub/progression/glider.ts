@@ -350,8 +350,8 @@ export class Glider {
   }
 
   /** La voile à cette image : dépliée ou repliée d'un cran */
-  show(racer: Racer, delta: number): number {
-    const way = racer.glideVz === null ? -1 : 1;
+  show(racer: Racer, delta: number, open = racer.glideVz !== null): number {
+    const way = open ? 1 : -1;
     this.shown = Math.min(
       1,
       Math.max(0, this.shown + (way * delta) / GLIDE_UNFOLD)

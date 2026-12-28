@@ -1,4 +1,5 @@
 import type { CarnetRegionId } from "../engine/hub/carnet/carnet-catalog";
+import type { ShopZone } from "../engine/hub/village/zone-merchants";
 import type { Cosmetic } from "../engine/hub/challenges/challenge-catalog";
 import { GaragePart, KART_GADGETS } from "./catalog";
 import { PAINTS, Paint } from "./paints";
@@ -49,8 +50,8 @@ export interface ZoneGoods {
 }
 
 /** Ce que vend le marchand d'une zone, et lui seul */
-export function zoneGoods(zone: CarnetRegionId): ZoneGoods {
-  const here = (one: { zone?: CarnetRegionId }) => one.zone === zone;
+export function zoneGoods(zone: ShopZone): ZoneGoods {
+  const here = (one: { zone?: ShopZone }) => one.zone === zone;
   return {
     paints: PAINTS.filter(here),
     colors: ZONE_COLORS.filter(here),

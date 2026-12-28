@@ -1,3 +1,5 @@
+import type { AbilityId } from "../progression/abilities";
+import { missingPower } from "../progression/allowed";
 import {
   Injectable,
   computed,
@@ -288,6 +290,14 @@ function withRecord(
  * of one: its countdown (the kart waiting), its clock, its finish. The hub's page
  * attaches it while the island shows and freezes it under the pause and the map.
  */
+/** Ce que dit un défi fermé faute d'un pouvoir */
+const LOCKED_BY: Partial<Record<AbilityId, TextKey>> = {
+  grimpeur: "ch.locked.climb",
+  planeur: "ch.locked.glide",
+  "super-saut": "ch.locked.superJump",
+  vol: "ch.locked.fly",
+};
+
 @Injectable({ providedIn: "root" })
 export class ChallengeService {
   private readonly hub = inject(HubService);
@@ -802,9 +812,10 @@ export class ChallengeService {
     if (exam) {
       return examLocked(exam.weapon, exam.level, this.permits());
     }
-    // (une ascension : les pneus à griffes gagnés ; pas prêtés, rien en haut n'est donné)
-    if (challenge.kind === "climb" && !this.hub.canClimb()) {
-      return "ch.locked.climb";
+    // (un pouvoir qu'on n'a pas : une ascension, les pneus à griffes ; jamais prêté)
+    const missing = missingPower(challenge, this.hub.hasPower);
+    if (missing) {
+      return LOCKED_BY[missing] ?? "ch.locked.power";
     }
     return closedReason(challenge, this.clock.hour());
   }

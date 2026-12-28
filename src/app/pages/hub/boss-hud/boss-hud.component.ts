@@ -288,12 +288,13 @@ export class BossHudComponent {
   readonly quit = output<void>();
   /** The icon of the ability a boss gives (the others: the buoy) */
   protected readonly ABILITY_ICONS: Partial<
-    Record<string, "wind" | "mountain" | "shrink" | "snowflake">
+    Record<string, "wind" | "mountain" | "shrink" | "snowflake" | "rocket">
   > = {
     "dragon-azur": "wind",
     aigle: "mountain",
     "roi-champignon": "shrink",
     colosse: "snowflake",
+    wukong: "rocket",
   };
 
   private readonly targets = viewChildren<ElementRef<HTMLElement>>("target");

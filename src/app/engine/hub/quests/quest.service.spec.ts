@@ -3,6 +3,7 @@ import { TestBed } from "@angular/core/testing";
 import { StyleRewardsService } from "../../../menu/style-rewards.service";
 import { SettingsService } from "../../../shared/services/settings.service";
 import { CARNET_PLACES } from "../carnet/carnet-catalog";
+import { skyGardenNpcs } from "../sky-garden/sky-folk";
 import { forgeNpcs } from "../forges/forge-folk";
 import type { FaunaSighting } from "../carnet/carnet-detect";
 import { ChallengeService } from "../challenges/challenge.service";
@@ -19,7 +20,7 @@ import { QUESTS_STORAGE_KEY, QuestService, REMARK_TIME } from "./quest.service";
 
 const questOf = (id: string) => QUESTS.find((q) => q.id === id)!;
 const npcOf = (id: string): IslandNpc =>
-  [...villageNpcs(), ...themeNpcs(), ...forgeNpcs()].find(
+  [...villageNpcs(), ...themeNpcs(), ...forgeNpcs(), ...skyGardenNpcs()].find(
     (npc) => npc.id === id
   )!;
 
@@ -338,7 +339,7 @@ describe("les petites quêtes : leur déroulé", () => {
     expect(quests.offer()).toBeNull();
   });
 
-  it("les vingt-neuf se jouent jusqu'au bout, et donnent la peinture une fois", () => {
+  it("toutes se jouent jusqu'au bout, et donnent la peinture une fois", () => {
     for (const quest of QUESTS) {
       play(quest);
     }

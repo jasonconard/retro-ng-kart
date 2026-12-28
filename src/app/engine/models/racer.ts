@@ -351,6 +351,8 @@ export class Racer {
    * (px), in place of the fall's; null: no sail open
    */
   glideVz: number | null;
+  /** En vol, ses roues en hélices (hub/progression/flight.ts) : les gaz l'emmènent */
+  rotors: boolean;
   /** The grip its ground leaves it (1: all of it; a boss's slime: hardly any) */
   slick: number;
   /** Last position on the ground (not in the water), map pixels */
@@ -423,6 +425,15 @@ export class Racer {
   trick: boolean;
   /** When the trick began (ms, performance.now), for its spin */
   trickStart: number;
+  /** Les figures réussies (un rond au stick, fini avant le sol : race/figure.ts) */
+  figures: number;
+  /** Sa figure en cours (0 : aucune … 1 finie), son côté, un tonneau ou une vrille */
+  figure: number;
+  figureSide: number;
+  figureRoll: boolean;
+  /** Réussies dans ce saut ; les pas avant qu'une autre redonne un turbo en vol */
+  figureRow: number;
+  figureRest: number;
   /** The object held (item boxes), its uses left, until when it is still drawn (ms) */
   power: PowerId | null;
   powerUses: number;
@@ -545,6 +556,13 @@ export class Racer {
     this.airTicks = 0;
     this.trick = false;
     this.trickStart = -1;
+    this.figures = 0;
+    this.rotors = false;
+    this.figure = 0;
+    this.figureSide = 1;
+    this.figureRoll = false;
+    this.figureRow = 0;
+    this.figureRest = 0;
     this.power = null;
     this.powerUses = 0;
     this.powerRollUntil = -1;

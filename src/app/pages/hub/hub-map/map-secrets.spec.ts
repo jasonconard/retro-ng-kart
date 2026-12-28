@@ -1,11 +1,13 @@
 import { CARNET_PLACES } from "../../../engine/hub/carnet/carnet-catalog";
 import { DEEP_GATES } from "../../../engine/hub/deep/deep-layout";
 import { SKY_ISLETS } from "../../../engine/hub/progression/glide-places";
+import { SKY_ISLES } from "../../../engine/hub/sky-garden/sky-isles";
 import {
   FAN_ZOOM,
   type MapPen,
   drawPassages,
   drawSky,
+  gardenPois,
   secretPois,
 } from "./map-secrets";
 
@@ -64,6 +66,14 @@ describe("ce que la carte laisse deviner", () => {
     expect(pois(all)).toHaveLength(SKY_ISLETS.length);
   });
 
+  it("les Jardins suspendus : les îles déjà foulées, et où l'on y monte", () => {
+    expect(gardenPois([], false)).toEqual([]);
+    const [isle, ...others] = gardenPois(["jardins"], true);
+    expect(others).toEqual([]);
+    expect(isle).toMatchObject({ kind: "sky", name: "The Great Gardens" });
+    expect(isle.land!.y).toBeLessThan(11_440 - 105);
+  });
+
   it("un passage, une fois sa zone vue ; Coquilleville n'en montre aucun", () => {
     expect(pois({}, ["village"])).toEqual([]);
     const [reef] = pois({}, ["coraux"]);
@@ -82,7 +92,7 @@ describe("ce que la carte laisse deviner", () => {
     }
     const sky = pen();
     drawSky(sky.pen, () => false);
-    for (const islet of SKY_ISLETS) {
+    for (const islet of [...SKY_ISLETS, ...SKY_ISLES]) {
       expect(
         sky.discs.some(
           ({ x, y, r }) =>

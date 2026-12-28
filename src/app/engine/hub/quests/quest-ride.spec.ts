@@ -164,6 +164,27 @@ describe("ce qu'on transporte", () => {
     });
   });
 
+  it("le nuage reste au-dessus du kart, et n'arrose que lui", () => {
+    const { kart, ride } = make();
+    ride("cloud", 2, 0);
+    for (const speed of [0, 380, -100]) {
+      ride("cloud", 1, speed, (list) => {
+        const cloud = main(list);
+        const over = cloud.position.z - kart.h;
+        expect(over).toBeGreaterThan(7);
+        expect(over).toBeLessThan(11);
+        expect(Math.abs(cloud.position.x - kart.x)).toBeLessThan(3);
+        const drops = list.filter((mesh) => mesh !== cloud);
+        expect(drops).toHaveLength(4);
+        for (const { position } of drops) {
+          expect(position.z).toBeGreaterThan(kart.h + 1);
+          expect(position.z).toBeLessThanOrEqual(cloud.position.z);
+          expect(Math.abs(position.x - kart.x)).toBeLessThan(5);
+        }
+      });
+    }
+  });
+
   it("la gourde est un mirage : elle s'en va, et revient de l'autre côté", () => {
     const { ride } = make();
     const seen: number[] = [];

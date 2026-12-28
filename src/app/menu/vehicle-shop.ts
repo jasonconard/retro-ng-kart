@@ -2,7 +2,7 @@ import { GaragePart } from "./catalog";
 
 /**
  * Les véhicules à gagner : à la boutique du garage (`price`, en pièces), sur un boss
- * (`boss`) ou par un exploit sur l'île (`feat` : un podium, une médaille). Les règles seulement, pures ; la sauvegarde : vehicle-store.service.ts ;
+ * (`boss`) ou par un exploit sur l'île (`feat` : un podium, une médaille, les coupes). Les règles seulement, pures ; la sauvegarde : vehicle-store.service.ts ;
  * l'achat : vehicle-shop.service.ts.
  *
  * LES PRIX. Ce que rapporte une heure de jeu ordinaire, d'après les récompenses :
@@ -24,9 +24,9 @@ import { GaragePart } from "./catalog";
  * - les peintures vendues partout, 150 à 800 (dix, 4 100 ensemble) ;
  * - les pièces, 300 à 600 (six, 2 600) ; les couleurs d'effets, 300 à 1 500 (quatre, 3 100) ;
  * - les tenues, 800 à 1 500 (quatorze, 16 100) : une heure ou deux, pour un pilote aimé ;
- * - les spécialités des zones, 200 à 700 (trente-deux, 12 650), dont une à 400 au plus
+ * - les spécialités des zones, 200 à 700 (trente-trois, 13 350), dont une à 400 au plus
  *   chez chaque marchand : le détour vaut le coup dès la première visite.
- * Au total 46 050 pièces, une cinquantaine d'heures : personne n'a à tout acheter. Ce qui
+ * Au total 46 750 pièces, une cinquantaine d'heures : personne n'a à tout acheter. Ce qui
  * ne se gagne qu'une fois (défis en or, boss, quêtes : 15 840) en paie un bon tiers. Trois
  * peintures coûtent moins de 300 pièces, et de prix en prix il n'y a jamais plus de 200
  * pièces à trouver : il y a toujours quelque chose à portée. Vérifié par
@@ -91,4 +91,15 @@ export function wonByMedals(
     const challenge = feat?.challenge;
     return !!challenge && (medals[challenge.id] ?? 0) >= challenge.medal;
   });
+}
+
+/** Les véhicules que gagne l'or à toutes ces coupes (`bestPlace` : 1, gagnée) */
+export function wonByCups(
+  parts: readonly GaragePart[],
+  cups: readonly string[],
+  bestPlace: (cup: string) => number
+): GaragePart[] {
+  return cups.every((cup) => bestPlace(cup) === 1)
+    ? parts.filter(({ feat }) => feat?.cups)
+    : [];
 }

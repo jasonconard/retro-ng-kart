@@ -352,6 +352,19 @@ import {
   pickOpponents,
 } from "../race/starting-grid";
 import { aiVehicle } from "../race/ai-vehicles";
+import {
+  FIGURE_BOOST,
+  FIGURE_FROM,
+  FIGURE_MISSED,
+  FIGURE_REST,
+  StickRing,
+  figureTime,
+  figureTurn,
+  landFigure,
+  roomForFigure,
+  startFigure,
+  stepFigure,
+} from "../race/figure";
 import { openPilots } from "../race/pilot-locks";
 import {
   HubRaceCourse,
@@ -493,7 +506,10 @@ import {
   seaCurrent,
   waveTilt,
 } from "./progression/amphibious";
-import { COURSE_NEEDS } from "./progression/abilities";
+import { AbilityId, COURSE_NEEDS } from "./progression/abilities";
+import { challengePowers } from "./progression/allowed";
+import { roofUnder } from "./progression/flight-roofs";
+import { KartSky, SkyHud } from "./progression/kart-sky";
 import {
   BOUNCY_CAPS,
   CAP_REACH,
@@ -544,6 +560,9 @@ import {
 import { tinyGrassless } from "./tiny/tiny-ground";
 import { TinyService } from "./tiny/tiny.service";
 import { aloftWall } from "./aloft/aloft-places";
+import { HubSkyGarden } from "./sky-garden/hub-sky-garden";
+import { SkyGardenService } from "./sky-garden/sky-garden.service";
+import { skyGardenWall } from "./sky-garden/sky-places";
 import { KartClimb } from "./progression/kart-climb";
 import { NookView } from "./progression/nook-view";
 import { NookService } from "./progression/nook.service";
@@ -822,6 +841,10 @@ const AIR_RACE = 300;
 const LANTERN_GLOW_PAST = 220;
 
 /** The glider's sounds: its sail opened, folded, taken up by a wind */
+/** Sous un toit de halle : jusqu'à cette hauteur du sol (au-dessus : flight-roofs.ts) */
+const HALL_DOOR = 90;
+/** La part des sauts où un adversaire tente une figure, s'il en a le temps */
+const AI_FIGURES = 0.4;
 const GLIDE_SOUNDS = {
   opened: "kart-voile",
   closed: "kart-voile-replie",
@@ -1888,6 +1911,7 @@ export class HubService implements HubDebugHost {
         ...(island.info.id === "island1"
           ? [
               ...HubAloft.surfaces(),
+              ...HubSkyGarden.surfaces(),
               ...canyonSurfaces(),
               ...fairStrips(),
               leapStrip(),
@@ -1937,7 +1961,11 @@ export class HubService implements HubDebugHost {
             }
           : null;
       // (the trunks and towers on the sky's islands)
-      this.terrain.perches = island.info.id === "island1" ? aloftWall : null;
+      this.terrain.perches =
+        island.info.id === "island1"
+          ? (x, y, level) =>
+              aloftWall(x, y, level) || skyGardenWall(x, y, level)
+          : null;
       // (the prelude's door shut until its guardian is beaten)
       this.syncPreludeGate();
       // (back from a race in a tunnel: on its floor, not on the mountain over it)
@@ -3248,6 +3276,7 @@ export class HubService implements HubDebugHost {
     this.isletsView?.dispose();
     this.isletsView = null;
     this.aloft.hide();
+    this.skyGarden.hide();
     this.kartClimb.dispose();
     this.nookView?.dispose();
     this.nookView = null;
@@ -3714,6 +3743,11 @@ export class HubService implements HubDebugHost {
       this.aloft.show(scene, farScene, far * LANDMARK_NEAR_REACH, (x, y) =>
         island.groundHeight(x, y)
       );
+      this.skyGarden.show(scene, farScene, {
+        reach: far * LANDMARK_NEAR_REACH,
+        light: this.profile.lighterFar,
+        groundAt: (x, y) => island.groundHeight(x, y),
+      });
       this.kartClimb.show(scene, farScene, far * LANDMARK_NEAR_REACH, (id) =>
         this.climbFinds.has(id)
       );
@@ -3979,6 +4013,7 @@ export class HubService implements HubDebugHost {
     }
     if (this.race) {
       this.aloft.leave();
+      this.skyGarden.leave();
       this.tiny.leave();
       this.oldTree.leave();
       this.sanctuary.leave();
@@ -4003,6 +4038,7 @@ export class HubService implements HubDebugHost {
     this.talentTick(player);
     if (this.deep?.active) {
       this.aloft.leave();
+      this.skyGarden.leave();
       this.tiny.leave();
       this.oldTree.leave();
       this.sanctuary.leave();
@@ -4117,6 +4153,7 @@ export class HubService implements HubDebugHost {
     this.relayTick(player);
     this.treasures.tick(player, !this.race && this.challengeMarks === null);
     this.aloftTick(player, now);
+    this.skyGarden.tick(player, this.challengeMarks === null);
     // Across a climbing lane's seam: moved on the map, drawn where it was
     // (into a lane only going its way: not driving past its foot)
     let jump = walls?.seam(
@@ -4758,8 +4795,18 @@ export class HubService implements HubDebugHost {
     if (racer === this.player && this.climbs(racer, actions)) {
       return;
     }
+    const flying = racer === this.player && this.kartSky.flying;
+    if (racer === this.player) {
+      this.figures(racer);
+    }
     if (actions[MoveAction.go_backward]) {
-      rs.move(racer, MoveAction.go_backward);
+      // (en vol, le frein fait descendre : il s'arrête, sans reculer)
+      rs.move(
+        racer,
+        flying && racer.accelerationLevel <= 0
+          ? MoveAction.no_move
+          : MoveAction.go_backward
+      );
     }
     if (actions[MoveAction.go_forward]) {
       rs.move(racer, MoveAction.go_forward);
@@ -4777,7 +4824,7 @@ export class HubService implements HubDebugHost {
     racer.jumpHeld = !!actions[MoveAction.jump];
     if (actions[MoveAction.jump]) {
       if (jumpPressed && racer.airborne) {
-        if (racer.airTicks * PHYSICS_STEP < TRICK_WINDOW) {
+        if (!flying && racer.airTicks * PHYSICS_STEP < TRICK_WINDOW) {
           this.startTrick(racer);
         }
       } else if (jumpPressed) {
@@ -4785,6 +4832,209 @@ export class HubService implements HubDebugHost {
       }
     } else {
       rs.driftTurbo(racer);
+    }
+  }
+
+  /** Le super saut et le vol (progression/kart-sky.ts) */
+  readonly kartSky = new KartSky();
+  /** La charge du super saut, l'aide du vol (null : rien à montrer) */
+  readonly skyHud = signal<SkyHud | null>(null);
+  private debugSuperJump = false;
+  private debugFlight = false;
+  private readonly ring = new StickRing();
+  private readonly ringAt = { x: 0, y: 0 };
+  private figureKey = false;
+
+  /** `hubDebug.supersaut()`, `hubDebug.vol()` : à l'essai ; `false` : selon la partie */
+  private readonly installSky = [
+    addHubDebug("supersaut", (on = true) => {
+      this.debugSuperJump = on !== false;
+      return this.debugSuperJump
+        ? "super saut : à l'essai (saut gardé une seconde, puis lâché ; gauche et droite visent)"
+        : "super saut : selon la partie";
+    }),
+    addHubDebug("vol", (on = true) => {
+      this.debugFlight = on !== false;
+      return this.debugFlight
+        ? "vol : à l'essai (deux appuis sur saut ; saut : monter, frein : descendre)"
+        : "vol : selon la partie";
+    }),
+  ];
+
+  /** Un pouvoir du ciel ici : prêté par la course, demandé par le défi, ou en balade */
+  private maySky(id: "super-saut" | "vol", tried: boolean): boolean {
+    if (this.abilities.set.lent.has(id)) {
+      return true;
+    }
+    if (
+      this.race ||
+      this.aloft.race.running ||
+      !this.skyGarden.allows(id) ||
+      !(tried || this.abilities.has(id))
+    ) {
+      return false;
+    }
+    return (
+      this.challengeMarks === null ||
+      challengePowers(this.challengeMarks.challenge).includes(id)
+    );
+  }
+
+  /** Sous un toit : un tunnel, une halle, la grotte, le vaisseau, la station */
+  private shutIn(racer: Racer, floor: number): boolean {
+    const { x, y, h } = racer;
+    if (
+      this.mothership?.inside(x, y, h) ||
+      this.station?.inside(x, y, h) ||
+      underVault(x, y, h) ||
+      inMuseum(x, y, h) ||
+      this.terrain?.tunnel !== undefined ||
+      this.terrain?.sheltered(x, y)
+    ) {
+      return true;
+    }
+    if (!this.overHall(x, y)) {
+      return false;
+    }
+    // (déjà en vol : une arête de la montagne passée de près ne le fait pas tomber)
+    return this.kartSky.flying
+      ? h - floor < HALL_DOOR
+      : h < roofUnder(x, y, floor) - HALL_DOOR / 2;
+  }
+
+  private overHall(x: number, y: number): boolean {
+    for (const [x0, y0, x1, y1] of this.island?.info.halls ?? []) {
+      if (x >= x0 && x <= x1 && y >= y0 && y <= y1) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Le super saut, le vol, avant la hauteur du kart ; vrai : il vole */
+  private soar(player: Racer): boolean {
+    const mayJump = this.maySky("super-saut", this.debugSuperJump);
+    const mayFly = this.maySky("vol", this.debugFlight);
+    if (!mayJump && !mayFly && !this.kartSky.flying) {
+      return false;
+    }
+    const actions = this.race ? this.raceInput : this.roamActions;
+    const ground = this.terrain?.heightAt(player.x, player.y) ?? 0;
+    const free =
+      player.fallStart < 0 &&
+      player.spinUntil <= this.tickedAt &&
+      (player.size ?? 1) === 1 &&
+      !this.kartClimb.on &&
+      !this.shutIn(player, ground);
+    const { jump, flight } = this.kartSky.tick(player, {
+      held: !!actions?.[MoveAction.jump],
+      sink:
+        !!actions?.[MoveAction.go_backward] ||
+        !!actions?.[MoveAction.brake_turn],
+      steer:
+        player.status === RacerStatus.drifting
+          ? 1
+          : Math.abs(
+              actions?.steer ??
+                (actions?.[MoveAction.turn_left] ||
+                actions?.[MoveAction.turn_right]
+                  ? 1
+                  : 0)
+            ),
+      mayJump: mayJump && free && !this.racerService.afloat(player),
+      mayFly: mayFly && free,
+      ground,
+      low: this.overHall(player.x, player.y)
+        ? roofUnder(player.x, player.y, ground)
+        : -Infinity,
+    });
+    if (typeof jump === "number") {
+      this.racerService.cancelDrift(player);
+      this.playGame("kart-saut", 1, 0.72);
+      this.playGame("kart-mini-turbo", 0.7, 1.15);
+      this.speedFx.trigger("drift1");
+    } else if (jump === "ready") {
+      this.playGame("kart-crampons", 0.5, 1.3);
+    }
+    if (flight === "off") {
+      // (la voile se replie, l'élan du décollage gardé)
+      const { glideVz } = player;
+      this.glider.reset(player);
+      player.glideVz = glideVz;
+      this.racerService.cancelDrift(player);
+      this.playGame("kart-voile", 1, 1.2);
+    } else if (flight) {
+      this.playGame("kart-voile-replie", 1, 1.1);
+    }
+    return this.kartSky.flying;
+  }
+
+  /** Le rond du stick, ou la touche : une figure, s'il est en l'air (race/figure.ts) */
+  private figures(player: Racer) {
+    this.controls.wholeStick(this.ringAt);
+    let side: number = this.ring.tick(this.ringAt.x, this.ringAt.y);
+    const key = this.controls.isDown(ControlsKey.figure);
+    if (key && !this.figureKey) {
+      side = this.lean > 0 ? -1 : 1;
+    }
+    this.figureKey = key;
+    if (side && player.spinUntil <= this.tickedAt) {
+      startFigure(player, side);
+    }
+  }
+
+  /** Une figure à ce pas, en l'air ou à la réception : son turbo, ou l'élan perdu */
+  private figureTick(racer: Racer, landed: boolean, now: number) {
+    if (landed) {
+      const { won, missed } = landFigure(racer);
+      if (won > 0 && !this.figuresIdle(racer)) {
+        this.figureBoost(racer, won);
+      } else if (missed) {
+        racer.accelerationLevel *= FIGURE_MISSED;
+        if (racer === this.player) {
+          this.playGame("kart-cale", 0.5, 1.2);
+        }
+      }
+      return;
+    }
+    if (!racer.airborne) {
+      return;
+    }
+    if (
+      racer.ai &&
+      racer.airTicks === FIGURE_FROM + 1 &&
+      racer.spinUntil <= now &&
+      roomForFigure(racer, this.terrain?.heightAt(racer.x, racer.y) ?? 0) &&
+      Math.random() < AI_FIGURES
+    ) {
+      startFigure(racer, Math.random() < 0.5 ? -1 : 1);
+    }
+    // (sous la voile ou en vol : le turbo tout de suite, jamais en rafale)
+    if (stepFigure(racer) && racer.glideVz !== null) {
+      racer.figureRow = 0;
+      if (racer.figureRest <= 0 && !this.figuresIdle(racer)) {
+        racer.figureRest = FIGURE_REST;
+        this.figureBoost(racer, 1);
+      }
+    }
+  }
+
+  /** Un défi ou la Descente du Dragon sous la voile : la figure, sans son turbo */
+  private figuresIdle(racer: Racer): boolean {
+    return (
+      racer === this.player &&
+      racer.glideVz !== null &&
+      (this.challengeMarks !== null || this.aloft.race.running)
+    );
+  }
+
+  private figureBoost(racer: Racer, won: number) {
+    // (un turbo plus fort court déjà : gardé)
+    if (racer.bonus < FIGURE_BOOST.boost) {
+      this.racerService.setBonus(racer, FIGURE_BOOST.boost, figureTime(won));
+    }
+    if (racer === this.player) {
+      this.speedFx.trigger("drift1");
     }
   }
 
@@ -4821,6 +5071,7 @@ export class HubService implements HubDebugHost {
       !this.kartClimb.on &&
       !this.shoreCarry &&
       player.glideVz === null &&
+      this.kartSky.jump.charge === 0 &&
       player.fallStart < 0 &&
       !this.features?.flying(player)
     );
@@ -5657,15 +5908,18 @@ export class HubService implements HubDebugHost {
     return (
       !this.race &&
       (this.challengeMarks === null ||
-        this.challengeMarks.challenge.kind === "climb") &&
-      this.canClimb()
+        challengePowers(this.challengeMarks.challenge).includes("grimpeur")) &&
+      this.hasPower("grimpeur")
     );
   }
 
-  /** The claw tyres won, or tried from the console (a climb's challenge opens) */
-  canClimb(): boolean {
-    return this.debugClimb || this.abilities.has("grimpeur");
-  }
+  /** Une capacité gagnée, ou à l'essai depuis la console (un défi qui la demande s'ouvre) */
+  readonly hasPower = (id: AbilityId): boolean =>
+    this.abilities.has(id) ||
+    (id === "grimpeur" && this.debugClimb) ||
+    (id === "planeur" && this.debugGlider) ||
+    (id === "super-saut" && this.debugSuperJump) ||
+    (id === "vol" && this.debugFlight);
 
   /** The player's kart on a marked wall this tick: driven by its claws only */
   private climbs(
@@ -6799,6 +7053,44 @@ export class HubService implements HubDebugHost {
       : "ciel : téléportation refusée";
   });
 
+  /** Les Jardins suspendus, la région céleste (sky-garden/hub-sky-garden.ts) */
+  readonly skyGarden = new HubSkyGarden(
+    {
+      save: inject(SkyGardenService),
+      award: (name, coins) => this.onClimbTreasure?.(name, coins),
+      say: (key, values) =>
+        this.notices.push({
+          kind: "hint",
+          eyebrow: this.i18n.t("hud.garden.eyebrow"),
+          name: this.i18n.t(key, values),
+          waiting: this.i18n.t("hud.garden.eyebrow"),
+        }),
+      sound: (id) => {
+        if (id === "chest" && !this.silent) {
+          this.audio.synth((ctx, out) => playIsletSound(ctx, out, "chest"));
+        } else if (id !== "chest") {
+          this.playGame(id === "ring" ? "kart-anneau" : "course-victoire");
+        }
+      },
+      has: (id) => this.hasPower(id),
+      english: () => this.i18n.language() === "en",
+    },
+    (npc) => this.questLines?.(npc) ?? null
+  );
+
+  /** `hubDebug.jardins("seuil")` : sur une des îles de la région céleste, planeur prêté */
+  private readonly installJardins = addHubDebug("jardins", async (id = "") => {
+    const spot = HubSkyGarden.spots()[id];
+    if (!spot) {
+      return `jardins : ${Object.keys(HubSkyGarden.spots()).join(", ")}`;
+    }
+    this.debugGlider = true;
+    const placed = await this.placeApart(...spot);
+    return placed
+      ? `jardins : ${id} (${Math.round(placed.x)}, ${Math.round(placed.y)}, ${Math.round(this.player?.h ?? 0)}), planeur prêté`
+      : "jardins : téléportation refusée";
+  });
+
   /** `hubDebug.navette()` : au pied du ponton de la navette, tourné vers la mer */
   private readonly installNavette = addHubDebug("navette", async () => {
     const { x, y } = landing("home");
@@ -6849,8 +7141,12 @@ export class HubService implements HubDebugHost {
     if (this.race) {
       return this.abilities.set.lent.has("planeur");
     }
+    if (!this.skyGarden.allows("planeur")) {
+      return false;
+    }
     return (
-      (this.challengeMarks === null &&
+      ((this.challengeMarks === null ||
+        challengePowers(this.challengeMarks.challenge).includes("planeur")) &&
         (this.debugGlider || this.abilities.has("planeur"))) ||
       this.abilities.set.lent.has("planeur")
     );
@@ -6901,6 +7197,7 @@ export class HubService implements HubDebugHost {
 
   /** Its sail folded at once, without a sound */
   private foldSail(player: Racer | null) {
+    this.kartSky.reset(player);
     if (player) {
       this.glider.reset(player);
     }
@@ -6918,6 +7215,7 @@ export class HubService implements HubDebugHost {
     this.obsidian.leave(this.terrain);
     // (the Dragon's Descent on: over, nothing to tell; the village's round too)
     this.aloft.stop();
+    this.skyGarden.stop();
     this.tiny.stop();
     this.sanctuary.stop();
   }
@@ -7128,8 +7426,10 @@ export class HubService implements HubDebugHost {
     if (racer === this.player && this.kartClimb.on) {
       return;
     }
-    if (racer === this.player) {
+    if (racer === this.player && !this.soar(racer)) {
       this.glide(racer);
+    } else if (racer === this.player && this.terrain) {
+      this.terrain.gliding = true;
     }
     const fell = racer.airborne ? racer.vz : 0;
     const event = this.racerService.updateHeight(racer);
@@ -7144,6 +7444,7 @@ export class HubService implements HubDebugHost {
       }
       racer.trick = false;
     }
+    this.figureTick(racer, event === "landing", now);
     this.isletBounce(racer);
     this.capBounce(racer, fell);
     this.throughRings(racer, now);
@@ -7368,6 +7669,9 @@ export class HubService implements HubDebugHost {
     } else if (player.spinUntil > now && !flipping(player, now)) {
       // Hit: spins round and round (as in the races; a heavy hit: a somersault)
       this.viewTurn = (now / 2.2) % 360;
+      pic = viewPic(this.viewTurn, player.driver.turntable);
+    } else if (player.figure > 0 && !player.figureRoll) {
+      this.viewTurn = figureTurn(player);
       pic = viewPic(this.viewTurn, player.driver.turntable);
     } else if (player.trick && player.airborne) {
       const spin = (now - player.trickStart) / TRICK_SPIN_MS;
@@ -7654,6 +7958,7 @@ export class HubService implements HubDebugHost {
           : island.siteNear(x, y, SITE_RANGE, this.player?.h),
         biome:
           this.aloft.zoneName(this.i18n.language() === "en") ??
+          this.skyGarden.zoneName() ??
           this.tiny.zoneName() ??
           (inCanyon(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.canyon")
@@ -8076,11 +8381,12 @@ export class HubService implements HubDebugHost {
     }
     const deep = this.deep?.active ? this.deep : null;
     const aloft = deep ? null : this.aloft.talker;
+    const garden = deep ? null : this.skyGarden.talker;
     const tiny = deep ? null : this.tiny.talker;
     const tree = deep ? null : this.oldTree.talker;
     const keeper = deep ? null : this.sanctuary.talker;
     const talker =
-      deep?.talker ?? aloft ?? tiny ?? tree ?? keeper ?? this.talker;
+      deep?.talker ?? aloft ?? garden ?? tiny ?? tree ?? keeper ?? this.talker;
     if (!talker || talker.npcs.length === 0) {
       return;
     }
@@ -8092,6 +8398,7 @@ export class HubService implements HubDebugHost {
     const groundAt =
       deep?.heightAt ??
       (aloft ? this.aloft.groundAt : null) ??
+      (garden ? this.skyGarden.groundAt : null) ??
       (tiny ? this.tiny.groundAt : null) ??
       (tree ? this.oldTree.groundAt : null) ??
       (keeper ? this.sanctuary.groundAt : null) ??
@@ -8124,6 +8431,7 @@ export class HubService implements HubDebugHost {
   /** The one speaking has something else to say now (a quest taken, given back) */
   refreshTalk() {
     this.talker?.refresh();
+    this.skyGarden.talker?.refresh();
   }
 
   /** Old Brumaire's line now: the weather he announces (alone on the island) */
@@ -8453,6 +8761,12 @@ export class HubService implements HubDebugHost {
         -this.camera.position.y,
         this.mayGlide()
       );
+      this.skyGarden.render(
+        Math.min(0.1, delta / 1000),
+        now,
+        this.camera.position.x,
+        -this.camera.position.y
+      );
       this.isletsView?.render(
         Math.min(0.1, delta / 1000),
         this.terrain.islets?.time ?? 0,
@@ -8533,6 +8847,11 @@ export class HubService implements HubDebugHost {
       ((this.challengeCourses?.burden.rear ?? 0) - this.rear) *
       Math.min(1, dt * 14);
     const rear = this.rear;
+    this.kartSky.show(this.paused ? 0 : delta);
+    const sky = this.kartSky.hud();
+    if (sky !== undefined) {
+      this.skyHud.set(sky);
+    }
     this.kart3d.update(
       player,
       dt,
@@ -8550,14 +8869,23 @@ export class HubService implements HubDebugHost {
         lift: (party?.lift ?? 0) + rear * REAR_LIFT,
         arm: party?.arm ?? 0,
         float: this.floatShown,
-        sail: this.glider.show(player, this.paused ? 0 : delta),
+        sail: this.glider.show(
+          player,
+          this.paused ? 0 : delta,
+          player.glideVz !== null && !this.kartSky.flying
+        ),
+        rotors: this.kartSky.shown,
+        squash: this.kartSky.squash,
+        barrel: player.figureRoll ? degToRad(figureTurn(player)) : 0,
         claws: this.kartClimb.animate(player, this.mayClimb(), delta),
         studs: this.studs.animate(player, this.mayStud(), this.icy, delta),
         obsidian: this.obsidian.animate(this.mayBurn(), delta),
         lantern: this.lantern.animate(this.paused ? 0 : delta),
         pitch: this.tilt.pitch + rear,
-        // (banked in its turns under the sail)
-        roll: this.tilt.roll + glideRoll(this.lean, this.glider.shown),
+        // (banked in its turns under the sail, or its rotors)
+        roll:
+          this.tilt.roll +
+          glideRoll(this.lean, Math.max(this.glider.shown, this.kartSky.shown)),
       }
     );
 
@@ -9627,8 +9955,14 @@ export class HubService implements HubDebugHost {
     if (player.bonus > 1) {
       flags |= KART_FLAGS.boost;
     }
-    if (player.glideVz !== null) {
+    if (this.kartSky.flying) {
+      flags |= KART_FLAGS.fly;
+    } else if (player.glideVz !== null) {
       flags |= KART_FLAGS.glide;
+    }
+    const barrel = player.figure > 0 && player.figureRoll;
+    if (barrel) {
+      flags |= KART_FLAGS.barrel;
     }
     if (this.shrinking.shrink.active) {
       flags |= KART_FLAGS.small;
@@ -9651,7 +9985,7 @@ export class HubService implements HubDebugHost {
       climbing ? player.h : obj.position.z - player.zBeforeJump,
       player.rotation,
       player.speed,
-      this.viewTurn,
+      barrel ? figureTurn(player) : this.viewTurn,
       flags,
       race && this.online
         ? [race.progressOf(player), player.finishTime ?? -1]
@@ -14021,7 +14355,7 @@ export class HubService implements HubDebugHost {
     const terrain = this.terrain;
     if (
       !terrain ||
-      (flags & (KART_FLAGS.glide | KART_FLAGS.climb)) !== 0 ||
+      (flags & (KART_FLAGS.glide | KART_FLAGS.fly | KART_FLAGS.climb)) !== 0 ||
       deepSeenFromIsland(x, y) ||
       terrain.isSea(x, y) ||
       this.features?.antiGravity()?.onWall(x, y, z) ||
@@ -14129,7 +14463,7 @@ export class HubService implements HubDebugHost {
         ground: this.shoreCarry ? null : this.groundOf(player),
         airborne: player.airborne,
         airTicks: player.airTicks,
-        trick: player.trick,
+        trick: player.trick || player.figure > 0,
         jumpStart: player.jumpStart,
         wallHits: player.wallHits,
         scrapes: player.scrapes,
