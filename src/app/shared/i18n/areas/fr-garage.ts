@@ -81,4 +81,5 @@ export const FR_GARAGE = {
   "garage3.zone.desert": "Grand désert",
   "garage3.zone.sud": "Marais du sud",
   "garage3.zone.cote": "Littoral",
+  "garage3.zone.ciel": "Jardins suspendus",
 } as const;

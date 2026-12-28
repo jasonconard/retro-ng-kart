@@ -1200,6 +1200,43 @@ def coupe_mystere(base, band, pin):
     return sheet
 
 
+
+def zone_ciel_aube(base, band, pin):
+    sheet = Sheet(base, whole=True)
+    # (le ciel qui s'éclaire vers le nez, par grandes bandes)
+    sun = (820, 512)
+    for r, color in (
+        (1000, mix(band, "#a58ae0", 0.75)),
+        (800, mix(band, "#a58ae0", 0.35)),
+        (610, band),
+        (440, mix(band, base, 0.6)),
+        (290, base),
+    ):
+        sheet.disc(*sun, r, color)
+    # (ses rayons, puis lui)
+    for i in range(12):
+        a = i * 30 + 15
+        sheet.shape([(150, -14), (262, -34), (262, 34), (150, 14)], *sun, 1, a, pin)
+    sheet.disc(*sun, 128, "#fff6d8")
+    sheet.disc(*sun, 104, pin)
+
+    def cloud(s, t, r, turn):
+        c, d = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        puffs = ((-1.25, 0, 0.62), (-0.45, 0.42, 0.82), (0.5, 0.3, 0.72), (1.25, 0, 0.55), (0, -0.1, 0.8))
+        for down, color in ((-0.2, mix(band, "#a58ae0", 0.3)), (0, "#fffaf4")):
+            for x, y, k in puffs:
+                y += down
+                sheet.disc(s + (x * c - y * d) * r, t + (x * d + y * c) * r, k * r, color)
+
+    # (droits sur les flancs, en travers sur le dessus)
+    for s, r in ((110, 74), (400, 88), (700, 70), (960, 62)):
+        cloud(s, 170, r, 0)
+        cloud(s, 854, r, 180)
+    cloud(330, 512, 96, -90)
+    cloud(80, 430, 66, -90)
+    return sheet
+
+
 def main():
     (OUT / "thumbs").mkdir(parents=True, exist_ok=True)
     wanted = sys.argv[1:]

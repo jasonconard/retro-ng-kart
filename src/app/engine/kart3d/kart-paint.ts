@@ -79,6 +79,7 @@ export const PAINT_HUES: Readonly<Record<string, [string, string, string]>> = {
   "zone-desert-tapis": ["#a32a34", "#f0dfb8", "#e8a02e"],
   "zone-sud-chantier": ["#f8bf1e", "#26262a", "#8d969e"],
   "zone-cote-mariniere": ["#fbf8f0", "#1f3566", "#d8342f"],
+  "zone-ciel-aube": ["#ffc2a8", "#ff8fa6", "#ffe08a"],
 };
 
 export function isPaint(id: string | undefined): id is string {

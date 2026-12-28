@@ -5,7 +5,7 @@ import {
   MEDAL_COINS,
 } from "../engine/hub/challenges/challenge-catalog";
 import { CARNET_REGIONS } from "../engine/hub/carnet/carnet-catalog";
-import { QUESTS } from "../engine/hub/quests/quest-table";
+import { GROUND_QUESTS } from "../engine/hub/quests/quest-table";
 import { KART_GADGETS, TYRES, VEHICLES } from "./catalog";
 import { OUTFITS } from "./outfits";
 import { PAINTS, isPrize } from "./paints";
@@ -42,10 +42,10 @@ describe("les prix de la boutique", () => {
       paints: 4100,
       parts: 2600,
       effects: 3100,
-      zones: 12_650,
+      zones: 13_350,
     });
-    expect(sum(Object.values(totals))).toBe(46_050);
-    expect(extras.length + vehicles.length).toBe(69);
+    expect(sum(Object.values(totals))).toBe(46_750);
+    expect(extras.length + vehicles.length).toBe(70);
   });
 
   it("de 150 à 1 500 pièces, par cinquantaines (les véhicules à part)", () => {
@@ -77,7 +77,7 @@ describe("les prix de la boutique", () => {
     const once =
       CHALLENGES.length * MEDAL_COINS[3] +
       sum(BOSSES.map(({ coins }) => coins)) +
-      sum(QUESTS.map(({ reward }) => reward));
+      sum(GROUND_QUESTS.map(({ reward }) => reward));
     const everything = sum(extras) + sum(vehicles);
     expect(once).toBe(15_840);
     expect(once / everything).toBeGreaterThan(0.3);

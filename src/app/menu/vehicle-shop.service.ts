@@ -7,7 +7,7 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import type { CarnetRegionId } from "../engine/hub/carnet/carnet-catalog";
+import type { ShopZone } from "../engine/hub/village/zone-merchants";
 import {
   COSMETICS,
   Cosmetic,
@@ -55,7 +55,7 @@ export class VehicleShopService {
   /** La boutique est ouverte dans le garage (la page de l'île peut l'ouvrir avec lui) */
   readonly open = signal(false);
   /** Le marchand de cette zone l'a ouverte (null : le garage) ; fermée, oublié */
-  readonly zone = linkedSignal<boolean, CarnetRegionId | null>({
+  readonly zone = linkedSignal<boolean, ShopZone | null>({
     source: this.open,
     computation: () => null,
   });
@@ -131,7 +131,7 @@ export class VehicleShopService {
   }
 
   /** Ouverte par un marchand, sur les spécialités de sa zone */
-  openAt(zone: CarnetRegionId | null) {
+  openAt(zone: ShopZone | null) {
     this.open.set(true);
     this.zone.set(zone);
   }
