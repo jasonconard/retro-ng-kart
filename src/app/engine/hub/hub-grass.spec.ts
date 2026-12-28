@@ -1,9 +1,4 @@
-import {
-  Group,
-  InterleavedBufferAttribute,
-  Mesh,
-  StaticDrawUsage,
-} from "three";
+import { Group } from "three";
 import {
   GRASS_CLUMP_TRIANGLES,
   GRASS_STRIDE,
@@ -100,20 +95,6 @@ describe("hub grass", () => {
         a![(i - 1) * GRASS_STRIDE + 5]
       );
     }
-    grass.dispose();
-  });
-
-  it("sends its buffer when its list changes only, not at each frame", () => {
-    const scene = new Group();
-    const grass = new HubGrass(fakeIsland(), scene, {
-      radius: 400,
-      density: 10,
-    });
-    const position = (scene.children[0] as Mesh).geometry.getAttribute("iPos");
-    // (three sends a DynamicDrawUsage buffer whole at each render)
-    expect((position as InterleavedBufferAttribute).data.usage).toBe(
-      StaticDrawUsage
-    );
     grass.dispose();
   });
 

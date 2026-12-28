@@ -570,10 +570,7 @@ export class Nooks {
 
   /** Le passage dont le bloc est par là (jamais deux proches) */
   near(x: number, y: number): Nook | null {
-    // (par indice : demandé des dizaines de fois par image, sans itérateur)
-
-    for (let k = 0; k < this.all.length; k++) {
-      const nook = this.all[k];
+    for (const nook of this.all) {
       if (Math.abs(x - nook.x) < NEAR && Math.abs(y - nook.y) < NEAR) {
         return nook;
       }

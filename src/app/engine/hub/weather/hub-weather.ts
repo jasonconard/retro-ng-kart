@@ -154,9 +154,6 @@ export class HubWeatherSchedule {
    */
   announced: { weather: string; from: number; to: number } | null = null;
 
-  /** Les tirages déjà faits (biome et créneau) : le même temps tout le créneau */
-  private readonly drawn = new Map<number, HubWeather>();
-
   constructor(
     /** The biomes' ids, by index (island.json) */
     private readonly biomes: readonly string[],
@@ -172,22 +169,6 @@ export class HubWeatherSchedule {
     if (told && slot >= told.from && slot < told.to) {
       return HUB_WEATHERS[told.weather] ?? HUB_WEATHERS["neutral"];
     }
-    // (un biome : 0 à 15, ou -1)
-    const key = slot * 256 + biome;
-    let weather = this.drawn.get(key);
-    if (!weather) {
-      weather = this.draw(biome, slot);
-      // (les créneaux passés s'oublient)
-      if (this.drawn.size > 1000) {
-        this.drawn.clear();
-      }
-      this.drawn.set(key, weather);
-    }
-    return weather;
-  }
-
-  /** Le tirage d'un biome pour un créneau : toujours le même */
-  private draw(biome: number, slot: number): HubWeather {
     const hour = slot * WEATHER_SLOT + WEATHER_SLOT / 2;
     const list = (BIOME_WEATHERS[this.biomes[biome]] ?? []).filter(
       ([id]) => HUB_WEATHERS[id] && fitsHour(HUB_WEATHERS[id], hour)

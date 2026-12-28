@@ -96,10 +96,7 @@ export function gatheredArray(
   node.setGroup(renderGroup);
   const fill = () => {
     const values = read();
-    // (par indice : chaque image, pour chaque tableau, sans itérateur)
-    // eslint-disable-next-line unicorn/no-for-loop
-    for (let k = 0; k < vectors.length; k++) {
-      const vector = vectors[k];
+    for (const [k, vector] of vectors.entries()) {
       const v = values[k] as {
         r?: number;
         g?: number;
@@ -138,10 +135,7 @@ export function packedArray(
   node.setGroup(renderGroup);
   const fill = () => {
     const values = source.value;
-    // (par indice : chaque image, pour chaque tableau, sans itérateur)
-    // eslint-disable-next-line unicorn/no-for-loop
-    for (let k = 0; k < vectors.length; k++) {
-      const vector = vectors[k];
+    for (const [k, vector] of vectors.entries()) {
       vector.set(
         values[k * 4] ?? 0,
         values[k * 4 + 1] ?? 0,

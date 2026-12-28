@@ -628,9 +628,7 @@ export class HubThemeCourses {
     const check = this.frame++ % 20 === 0;
     const running = marks?.theme ? courseIdOf(marks.challenge) : null;
     const show = (placed: Placed, on: boolean) => {
-      const dx = placed.x - kartX;
-      const dy = placed.y - kartY;
-      const near = on && dx * dx + dy * dy < SEEN * SEEN;
+      const near = on && Math.hypot(placed.x - kartX, placed.y - kartY) < SEEN;
       if (near && !placed.placed && check && this.loaded(placed.x, placed.y)) {
         placed.mesh.position.z =
           this.heightAt(placed.x, placed.y) + placed.lift;

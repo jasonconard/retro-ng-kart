@@ -131,24 +131,20 @@ export interface TunnelPoint {
 export function tunnelPoint(
   tunnel: IslandTunnel,
   x: number,
-  y: number,
-  out: TunnelPoint = { t: 0, s: 0, length: 0 }
+  y: number
 ): TunnelPoint {
-  const ax = tunnel.a[0];
-  const ay = tunnel.a[1];
+  const [ax, ay] = tunnel.a;
   const dx = tunnel.b[0] - ax;
   const dy = tunnel.b[1] - ay;
   const length = Math.hypot(dx, dy) || 1;
   const ox = x - ax;
   const oy = y - ay;
-  out.t = (ox * dx + oy * dy) / length;
-  out.s = (oy * dx - ox * dy) / length;
-  out.length = length;
-  return out;
+  return {
+    t: (ox * dx + oy * dy) / length,
+    s: (oy * dx - ox * dy) / length,
+    length,
+  };
 }
-
-/** Le point essayé contre chaque tunnel (`within`, des centaines de fois par image) */
-const tried: TunnelPoint = { t: 0, s: 0, length: 0 };
 
 /**
  * The floor's height at a point of the axis (px), on along its grade out of its
@@ -583,11 +579,8 @@ export class TunnelTerrain implements TerrainProvider {
     // the height asked at)
     let found: [IslandTunnel, TunnelPoint] | null = null;
     let apart = Infinity;
-    // (rien d'alloué pour ceux qui ne sont pas là : par indice, un seul point)
-
-    for (let k = 0; k < this.open.length; k++) {
-      const open = this.open[k];
-      const p = tunnelPoint(open, x, y, tried);
+    for (const open of this.open) {
+      const p = tunnelPoint(open, x, y);
       if (!TunnelTerrain.inBand(open, p)) {
         continue;
       }
@@ -600,7 +593,7 @@ export class TunnelTerrain implements TerrainProvider {
         (Number.isNaN(this.level) ? 0 : Math.abs(floor - this.level)) +
         (TunnelTerrain.pastShutEnd(open, p) ? PAST_SHUT : 0);
       if (!found || off < apart) {
-        found = [open, { t: p.t, s: p.s, length: p.length }];
+        found = [open, p];
         apart = off;
       }
     }
