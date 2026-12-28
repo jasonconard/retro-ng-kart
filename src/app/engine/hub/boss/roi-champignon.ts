@@ -8,6 +8,7 @@ import {
   BossRadarMarks,
   BossTarget,
   phaseOfShare,
+  middleOf,
 } from "./boss-foe";
 import { CAP_RADIUS, CapRing, launchTo } from "./cap-ring";
 import { FOREST_RADIUS, GrassForest } from "./grass-forest";
@@ -435,6 +436,11 @@ export class RoiChampignon implements BossFoe {
 
   bubble(now: number): string | null {
     return this.help && now < this.help.until ? this.help.text : null;
+  }
+
+  /** Ciblé : le milieu des rois, sans dire lequel est le vrai */
+  gaze(): Point | undefined {
+    return middleOf(this.kings.filter((one) => one.pose !== "gone"));
   }
 
   radarMarks(): BossRadarMarks {

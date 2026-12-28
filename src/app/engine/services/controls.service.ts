@@ -172,9 +172,12 @@ export class ControlsService {
     }
   }
 
+  /** Un combat de boss : la touche « Regarder derrière » le cible (boss/boss-lock.ts) */
+  public lookLocks = false;
+
   /** Looking behind (R, the touch button, or the pad's Y) */
   public get lookingBack(): boolean {
-    return this.isDown(ControlsKey.look_back);
+    return !this.lookLocks && this.isDown(ControlsKey.look_back);
   }
 
   /** A key held: on the keyboard, a touch button, or the pad */

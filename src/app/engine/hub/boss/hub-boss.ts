@@ -763,6 +763,18 @@ export class HubBossFight extends HubRace {
     }
   }
 
+  /**
+   * Où est le boss pour la caméra qui le cible ; undefined : hors de vue (plongé, enfoui),
+   * elle reste où elle est ; null : la vue normale
+   */
+  gaze(now: number): Point | null | undefined {
+    if (this.foe.gaze) {
+      return this.foe.gaze(now);
+    }
+    const { body, warning } = this.foe.radarMarks(now);
+    return body ?? warning ?? undefined;
+  }
+
   /** The arena's radar now (rounded to RADAR_STEP: the HUD's key) */
   radar(now: number): BossRadar {
     const { x, y } = this.arena;

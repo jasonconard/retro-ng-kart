@@ -166,6 +166,12 @@ export interface BossFoe {
   anchor(): (Point & { z: number; floor?: number }) | null;
   /** Its help bubble's text now (« Bâton levé : il va frapper en arc ! »), null: none */
   bubble(now: number): string | null;
+  /**
+   * Où regarder quand le joueur le cible (boss-lock.ts) : plusieurs corps, leur milieu
+   * (jamais lequel est le vrai) ; undefined : hors de vue, la caméra ne bouge pas ;
+   * null : la vue normale (il poursuit le kart). Sans elle : son corps sur le radar
+   */
+  gaze?(now: number): Point | null | undefined;
   /** Its marks on the radar now */
   radarMarks(now: number): BossRadarMarks;
   /**
@@ -178,6 +184,19 @@ export interface BossFoe {
    * counts it). True: counted
    */
   parried?(now: number): boolean;
+}
+
+/** Le milieu de plusieurs corps ; undefined : aucun */
+export function middleOf(bodies: readonly Point[]): Point | undefined {
+  if (bodies.length === 0) {
+    return undefined;
+  }
+  let [x, y] = [0, 0];
+  for (const body of bodies) {
+    x += body.x / bodies.length;
+    y += body.y / bodies.length;
+  }
+  return { x, y };
 }
 
 /** The phase (0..) of a boss's health share, its notches (the second phase's first) */

@@ -568,6 +568,13 @@ export class TitanLave implements BossFoe {
     return this.help && now < this.help.until ? this.help.text : null;
   }
 
+  /** Ciblé : lui ; pas quand il poursuit le kart, qui doit voir sa route */
+  gaze(): Point | null {
+    return this.state === "chase" || this.state === "leap"
+      ? null
+      : this.world(this.at);
+  }
+
   radarMarks(): BossRadarMarks {
     const fist = this.fists.find(
       (one) =>

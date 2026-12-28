@@ -1,3 +1,10 @@
+import {
+  BossLock,
+  LOCK_BACK,
+  LOCK_UP,
+  lockRise,
+  lockTilt,
+} from "./boss/boss-lock";
 import { SITE_RANGE } from "./challenges/challenge-starts";
 import { PilotTags, PilotTagsHost } from "../../shared/pilot-tags/pilot-tags";
 import { version } from "../../../../package.json";
@@ -1612,6 +1619,11 @@ export class HubService implements HubDebugHost {
    * view's own shots (the other karts' sprites turned to it); NaN: the player's
    */
   private cameraYaw = Number.NaN;
+  /** Le boss ciblé par la caméra, sa dernière place (boss/boss-lock.ts) */
+  private readonly bossLock = new BossLock();
+  private readonly bossSeen = { bearing: 0, distance: 0 };
+  /** Le bouton « Cibler » : ciblé ou non ; null : pas de combat, ou rien à cibler */
+  readonly lockHud = signal<boolean | null>(null);
   /** Where the kart is put back after a fall (in a tunnel: on its floor) */
   private safe: HubReturn = { x: 0, y: 0, rotation: 0 };
   private fps = 0;
@@ -3239,6 +3251,9 @@ export class HubService implements HubDebugHost {
     this.audio.stopSound(SoundKey.engine);
     this.audio.stopSound(SoundKey.drift);
     this.controls.setRacing(false);
+    this.controls.lookLocks = false;
+    this.bossLock.reset();
+    this.lockHud.set(null);
     this.racerService.terrain = null;
     this.racerService.ride = null;
     this.racerService.obstacle = null;
@@ -9170,11 +9185,14 @@ export class HubService implements HubDebugHost {
     const camera = this.camera;
     const target = this.lookTarget;
     const walls = this.features?.antiGravity() ?? null;
+    const locked =
+      this.lockBoss(x, y, angle, this.paused ? 0 : delta, now) &&
+      !this.debugView;
     // (an image comparison's view point: the chase camera, whatever the setting; in a
     // burrow too, no cinema shot fits in there)
     const chosen = this.view();
     const burrowed = chosen === "cinema" && this.burrowed(x, y, ground);
-    const mode = this.debugView || burrowed ? "chase" : chosen;
+    const mode = this.debugView || burrowed || locked ? "chase" : chosen;
     // The boost's speed effects (none in the cinema view, nor paused)
     const speedFx = this.speedFx;
     speedFx.update(player, this.paused ? 0 : delta);
@@ -9236,19 +9254,28 @@ export class HubService implements HubDebugHost {
       // The chase camera behind the kart (the close view: nearer, lower)
       const close = mode === "close";
       // (une vue de debug « haute » : la caméra levée et reculée de `lift` px)
-      const lift = this.debugView?.lift ?? 0;
+      const lock = locked ? this.bossLock.share : 0;
+      const lift = (this.debugView?.lift ?? 0) + lock * LOCK_UP * size;
       const behind =
-        (close ? CLOSE_BACK : CHASE_BACK) -
+        (close ? CLOSE_BACK : CHASE_BACK) * (1 + lock * (LOCK_BACK - 1)) -
         (feel ? speedFx.recoil : 0) -
-        lift * 0.8;
+        (this.debugView?.lift ?? 0) * 0.8;
+      // (le boss ciblé : autour du pied du kart, vers le boss ; sinon, le cap du kart)
+      const yaw = locked ? this.bossLock.yaw : angle;
+      const [cx, cy] = [Math.cos(yaw) * view, Math.sin(yaw) * view];
+      const baseX = obj.position.x + spriteBack * (cos - Math.cos(yaw));
+      const baseY = obj.position.y + spriteBack * (sin - Math.sin(yaw));
+      if (locked) {
+        this.cameraYaw = (yaw * 180) / Math.PI + 90;
+      }
       const lower = close ? CAMERA_HEIGHT - CLOSE_HEIGHT : 0;
       const clearance = shrunkHeight(
         CAMERA_GROUND_CLEARANCE,
         size,
         this.shrinking.top
       );
-      camera.position.x = obj.position.x + behind * size * cos * view;
-      camera.position.y = obj.position.y + behind * size * sin * view;
+      camera.position.x = baseX + behind * size * cx;
+      camera.position.y = baseY + behind * size * cy;
       // (never inside a marked wall's rock, the kart with its back to it)
       this.kartClimb.keepCamera({ x, y, h: ground }, camera.position);
       this.dam.keepCamera({ x, y, h: ground }, camera.position);
@@ -9277,15 +9304,20 @@ export class HubService implements HubDebugHost {
             : -Infinity
         ) + lift;
       target.set(
-        obj.position.x + CAMERA_FOCUS * cos * view,
-        obj.position.y + CAMERA_FOCUS * sin * view,
+        baseX + CAMERA_FOCUS * cx,
+        baseY + CAMERA_FOCUS * cy,
         this.cameraGround +
           shrunkHeight(player.z - lower, size, this.shrinking.top) -
           CAMERA_HEIGHT +
-          this.cameraPitch
+          this.cameraPitch * (1 - lock)
       );
       this.pullAtMouth(x, y, ground, delta);
-      if (this.nookView && !lift) {
+      if (lock > 0) {
+        const rise = lockRise(this.cameraPull * lock) * size;
+        camera.position.z += rise;
+        target.z += rise;
+      }
+      if (this.nookView && !this.debugView?.lift) {
         this.nooks.keepCamera({ x, y, h: ground }, camera.position);
         this.tiny.keepCamera({ x, y, h: ground }, camera.position);
         this.oldTree.keepCamera({ x, y, h: ground }, camera.position);
@@ -9294,6 +9326,18 @@ export class HubService implements HubDebugHost {
       this.treasures.keepCamera({ x, y, h: ground }, camera.position);
       if (this.grottoView) {
         keepGrottoCamera({ x, y, h: ground }, camera.position);
+      }
+      if (lock > 0) {
+        // (dos à un mur : penchée pour garder le kart dans l'image)
+        const { position } = camera;
+        const sight = Math.hypot(target.x - position.x, target.y - position.y);
+        const tilt = Math.atan2(position.z - target.z, sight);
+        const kept = lockTilt(
+          (position.x - x) * -cx - (position.y + y) * cy,
+          position.z - obj.position.z,
+          tilt
+        );
+        target.z = position.z - sight * Math.tan(tilt + (kept - tilt) * lock);
       }
       const eye = this.debugView?.eye;
       const aim = this.debugView?.aim;
@@ -9355,6 +9399,43 @@ export class HubService implements HubDebugHost {
     if (player.status === RacerStatus.drifting && this.ticks % 10 > 5) {
       obj.position.x += 0.1;
     }
+  }
+
+  /**
+   * La caméra sur le boss ciblé, cette image (boss/boss-lock.ts), le cap du kart en rad ;
+   * vrai : c'est elle qui tourne la caméra. Jamais sur rails, ni sur une paroi grimpée
+   */
+  private lockBoss(
+    x: number,
+    y: number,
+    heading: number,
+    delta: number,
+    now: number
+  ): boolean {
+    const { race, bossLock, bossSeen } = this;
+    const fight =
+      race instanceof HubBossFight && !race.foe.ride && !race.outcome
+        ? race
+        : null;
+    this.controls.lookLocks = fight !== null;
+    if (fight) {
+      bossLock.key(this.controls.isDown(ControlsKey.look_back));
+    } else {
+      bossLock.wanted = false;
+    }
+    const climbing = this.kartClimb.on || this.kartClimb.rig.active;
+    const at = fight && !climbing ? fight.gaze(this.raceClock(now)) : null;
+    if (at) {
+      bossSeen.bearing = Math.atan2(y - at.y, at.x - x);
+      bossSeen.distance = Math.hypot(at.x - x, at.y - y);
+    }
+    // (hors de vue un moment : la caméra garde sa direction)
+    bossLock.step(heading, at === null ? null : bossSeen, delta);
+    const hud = fight ? bossLock.wanted : null;
+    if (hud !== this.lockHud()) {
+      this.lockHud.set(hud);
+    }
+    return bossLock.share > 0;
   }
 
   /**

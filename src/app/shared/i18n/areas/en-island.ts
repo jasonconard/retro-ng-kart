@@ -199,6 +199,8 @@ export const EN_ISLAND: Record<keyof typeof FR_ISLAND, string> = {
   "island.touch.brakeLabel": "Brake",
   "island.touch.brake": "BRAKE",
   "island.touch.focus": "Look at: {name}",
+  "island.touch.lock": "Lock onto the boss",
+  "island.touch.unlock": "Normal view",
   "island.touch.shrink": "Shrink",
   "island.touch.grow": "Grow back",
   "island.touch.jumpLabel": "Jump and drift",

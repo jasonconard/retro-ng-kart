@@ -477,22 +477,30 @@ export function kermesseCrags(): Crag[] {
     ),
     block(YARD.x, YARD.y, 17, 7, 0.12, FLOOR + 6),
     { kind: "round", x: STATUE.x, y: STATUE.y, r: STATUE.r, top: FLOOR + 8 },
-    // Le colisée, travée par travée
-    ...BAYS.map(({ from, to, tall }): Crag => ({
-      kind: "mass",
-      points: (
+    // Le colisée, travée par travée : ses premiers gradins, bas (la caméra passe
+    // au-dessus), puis le reste
+    ...BAYS.flatMap(({ from, to, tall }): Crag[] =>
+      (
         [
-          [from, COLISEUM.inner],
-          [to, COLISEUM.inner],
-          [to, COLISEUM.outer],
-          [from, COLISEUM.outer],
+          [COLISEUM.inner, COLISEUM.inner + 14, 15],
+          [COLISEUM.inner + 14, COLISEUM.outer, tall],
         ] as const
-      ).map(([a, r]) => [
-        COLISEUM.x + Math.cos(a) * r,
-        COLISEUM.y + Math.sin(a) * r,
-      ]),
-      top: FLOOR + tall,
-    })),
+      ).map(([near, far, top]) => ({
+        kind: "mass",
+        points: (
+          [
+            [from, near],
+            [to, near],
+            [to, far],
+            [from, far],
+          ] as const
+        ).map(([a, r]) => [
+          COLISEUM.x + Math.cos(a) * r,
+          COLISEUM.y + Math.sin(a) * r,
+        ]),
+        top: FLOOR + top,
+      }))
+    ),
   ];
 }
 
@@ -591,6 +599,12 @@ export const KERMESSE_GRASSLESS: [number, number, number, number][] = [
   patch(GARAGE.x, GARAGE.y + 6, GARAGE.half + 4, GARAGE.deep + 8),
   patch(LOTTERY.x, LOTTERY.y, LOTTERY.r - 8),
   patch(STATUE.x, STATUE.y, STATUE.r),
+  // (le sable du colisée : des bandes d'un bord à l'autre)
+  ...Array.from({ length: 17 }, (_, k): [number, number, number, number] => {
+    const off = (k - 8) * 32;
+    const half = Math.sqrt(Math.max(0, 280 ** 2 - off * off));
+    return patch(COLISEUM.x, COLISEUM.y + off, half, 17);
+  }),
   patch(YARD.x, YARD.y, 34, 14),
   ...STALLS.map(({ x, y, r }) => patch(x, y, r)),
   ...STANDS.map(({ x, y, half }) => patch(x, y, half * 0.7)),

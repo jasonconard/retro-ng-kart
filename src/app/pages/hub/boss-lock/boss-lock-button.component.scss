@@ -1,0 +1,61 @@
+@use "../../../../styles/rr" as *;
+
+:host {
+  display: flex;
+  align-items: center;
+}
+
+.ring {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 2px solid rgba(156, 185, 209, 0.6);
+  border-radius: 50%;
+  background: rgba(8, 18, 29, 0.78);
+  color: $rr-text;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &.on {
+    border-color: #35d6ff;
+    background: rgba(20, 82, 108, 0.9);
+    color: #8fe9ff;
+  }
+
+  svg {
+    width: 28px;
+    height: 28px;
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+  }
+}
+
+.key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: $rr-text;
+  font-family: $rr-font;
+  font-size: 13px;
+  font-weight: 800;
+  text-shadow: 0 1px 3px rgba(8, 18, 29, 0.9);
+
+  &.on {
+    color: #8fe9ff;
+  }
+}
+
+kbd {
+  min-width: 22px;
+  padding: 2px 6px;
+  border: 1px solid rgba(156, 185, 209, 0.6);
+  border-radius: 6px;
+  background: rgba(8, 18, 29, 0.7);
+  font: inherit;
+  text-align: center;
+}

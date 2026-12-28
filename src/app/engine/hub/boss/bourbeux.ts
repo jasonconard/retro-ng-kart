@@ -9,6 +9,7 @@ import {
   BossTag,
   BossTarget,
   phaseOfShare,
+  middleOf,
 } from "./boss-foe";
 import { GroundWave, LATE } from "./ground-wave";
 import { keepInside } from "./sand-serpent";
@@ -639,6 +640,13 @@ export class Bourbeux implements BossFoe {
       return mergeBubble(Math.max(1, Math.ceil((mergeAt - now) / 1000)));
     }
     return this.help && now < this.help.until ? this.help.text : null;
+  }
+
+  /** Ciblé : ses morceaux, leur milieu ; en flaques, rien ne dit où il est */
+  gaze(): Point | undefined {
+    return this.state === "pieces"
+      ? middleOf(this.swarm.pieces)
+      : (this.radarMarks().body ?? this.arena);
   }
 
   radarMarks(): BossRadarMarks {

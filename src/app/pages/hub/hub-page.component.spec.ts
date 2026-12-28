@@ -107,6 +107,7 @@ class FakeHub {
   deepRound = signal(null);
   raceComing = signal(false);
   shrinkHud = signal<ShrinkHud | null>(null);
+  lockHud = signal<boolean | null>(null);
   focusHud = signal<string | null>(null);
   diveHud = signal<DiveHud | null>(null);
   obsidianHud = signal<ObsidianHud | null>(null);
@@ -1237,6 +1238,29 @@ describe("HubPageComponent: a game pad", () => {
     hub.shrinkHud.set(null);
     await fixture.whenStable();
     expect(element.querySelector("app-shrink-button")).toBeNull();
+  });
+
+  it("cibler le boss : son bouton pendant le combat seulement, la touche de « Regarder derrière »", async () => {
+    const button = () => element.querySelector("app-boss-lock-button");
+    expect(button()).toBeNull();
+    hub.lockHud.set(false);
+    await fixture.whenStable();
+    if (fixture.componentInstance.showTouch()) {
+      const controls = TestBed.inject(ControlsService);
+      const ring = button()!.querySelector("button")!;
+      ring.dispatchEvent(new Event("touchstart", { cancelable: true }));
+      expect(controls.isDown(ControlsKey.look_back)).toBe(true);
+      ring.dispatchEvent(new Event("touchend", { cancelable: true }));
+      expect(controls.isDown(ControlsKey.look_back)).toBe(false);
+    } else {
+      expect(button()!.textContent).toContain("Cibler le boss");
+      hub.lockHud.set(true);
+      await fixture.whenStable();
+      expect(button()!.textContent).toContain("Vue normale");
+    }
+    hub.lockHud.set(null);
+    await fixture.whenStable();
+    expect(button()).toBeNull();
   });
 
   it("sous l'eau : le bouton qui pique à côté du saut, ou ses touches montrées", async () => {

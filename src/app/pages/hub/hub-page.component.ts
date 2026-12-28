@@ -44,6 +44,7 @@ import { SanctuaryHudComponent } from "./sanctuary/sanctuary-hud.component";
 import { TinyHudComponent } from "./tiny/tiny-hud.component";
 import { LavaGaugeComponent } from "./lava-gauge/lava-gauge.component";
 import { SkyGaugeComponent } from "./sky-gauge/sky-gauge.component";
+import { BossLockButtonComponent } from "./boss-lock/boss-lock-button.component";
 import { ShrinkButtonComponent } from "./shrink/shrink-button.component";
 import { DeepNewsService } from "../../engine/hub/deep/deep-news.service";
 import { HubMapService } from "./hub-map/hub-map.service";
@@ -166,6 +167,7 @@ export const TOUCH_ROW = {
   item: 64 + 12,
   emote: 48 + 12,
   shrink: 48 + 12,
+  lock: 56 + 12,
   dive: 72 + 12,
 };
 
@@ -223,6 +225,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     TinyHudComponent,
     SanctuaryHudComponent,
     ShrinkButtonComponent,
+    BossLockButtonComponent,
     SkyGaugeComponent,
     LavaGaugeComponent,
     HubPauseComponent,
@@ -341,6 +344,7 @@ export class HubPageComponent implements OnDestroy {
       (this.hub.raceHud()?.items ? TOUCH_ROW.item : 0) +
       (this.canEmote() ? TOUCH_ROW.emote : 0) +
       (this.hub.shrinkHud() ? TOUCH_ROW.shrink : 0) +
+      (this.hub.lockHud() === null ? 0 : TOUCH_ROW.lock) +
       (this.hub.diveHud() ? TOUCH_ROW.dive : 0)
   );
   /** The site near the kart, shown under the HUD's row (none in a race) */

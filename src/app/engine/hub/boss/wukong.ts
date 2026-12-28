@@ -9,6 +9,7 @@ import {
   BossTag,
   BossTarget,
   phaseOfShare,
+  middleOf,
 } from "./boss-foe";
 import { exitAim, keepInside } from "./sand-serpent";
 
@@ -1045,6 +1046,11 @@ export class Wukong implements BossFoe {
     return this.tagAt && now < this.tagUntil
       ? { ...this.tagAt, text: BUBBLES.clone }
       : null;
+  }
+
+  /** Ciblé : le milieu de lui et de ses clones, sans dire lequel est le vrai */
+  gaze(): Point | undefined {
+    return middleOf(this.present().filter((body) => body.state !== "dead"));
   }
 
   radarMarks(now: number): BossRadarMarks {

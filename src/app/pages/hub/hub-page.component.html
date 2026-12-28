@@ -243,6 +243,9 @@
   @if (hub.shrinkHud() && !showTouch() && !hub.raceHud()) {
     <app-shrink-button class="shrink-key" [class.diving]="hub.diveHud()" />
   }
+  @if (hub.lockHud() !== null && !showTouch() && !hub.raceResult()) {
+    <app-boss-lock-button class="lock-key" />
+  }
   @if (hub.obsidianHud(); as gauge) {
     @if (!pauseOpen() && !hub.raceHud()) {
       <app-lava-gauge [hud]="gauge" />
@@ -741,6 +744,9 @@
       }
       @if (hub.shrinkHud()) {
         <app-shrink-button [touch]="true" />
+      }
+      @if (hub.lockHud() !== null) {
+        <app-boss-lock-button [touch]="true" />
       }
       <button
         class="touch-btn brake"

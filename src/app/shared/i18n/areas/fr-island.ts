@@ -201,6 +201,8 @@ export const FR_ISLAND = {
   "island.touch.brakeLabel": "Frein",
   "island.touch.brake": "FREIN",
   "island.touch.focus": "Regarder : {name}",
+  "island.touch.lock": "Cibler le boss",
+  "island.touch.unlock": "Vue normale",
   "island.touch.shrink": "Rapetisser",
   "island.touch.grow": "Regrandir",
   "island.touch.jumpLabel": "Saut et dérapage",
