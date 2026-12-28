@@ -158,6 +158,21 @@
             }
           </div>
         }
+        @if (current === "display") {
+          <button
+            type="button"
+            class="row bench"
+            [class.focus]="focus() === rows().length"
+            (click)="bench()"
+          >
+            <span class="badge"><app-icon name="rocket" /></span>
+            <span class="row-text">
+              <b>{{ "bench.again" | t }}</b>
+              <small>{{ "bench.againSub" | t }}</small>
+            </span>
+            <app-icon name="chevron-right" />
+          </button>
+        }
         @if (current === "general") {
           <button
             type="button"

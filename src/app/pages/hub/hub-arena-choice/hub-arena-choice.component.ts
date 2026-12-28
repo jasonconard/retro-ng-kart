@@ -94,6 +94,7 @@ const SETTING_ICONS: Record<string, string> = {
   templateUrl: "./hub-arena-choice.component.html",
   styleUrls: ["./hub-arena-choice.component.scss"],
   imports: [IconComponent, KeyCapComponent, TranslatePipe],
+  host: { "(window:resize)": "measure()" },
 })
 export class HubArenaChoiceComponent implements OnDestroy {
   private state = inject(MenuStateService);
@@ -196,6 +197,9 @@ export class HubArenaChoiceComponent implements OnDestroy {
     () => `assets/players/${this.driver().id}/head.png`
   );
 
+  /** Des jeux sous le bas de la liste : elle s'y fond, pour qu'on les devine */
+  readonly more = signal(false);
+
   constructor() {
     this.sfx.setOverlay(true);
     effect(() => {
@@ -217,6 +221,7 @@ export class HubArenaChoiceComponent implements OnDestroy {
       read: () => {
         const game = this.game().id;
         this.reveal(".game.selected");
+        this.measure();
         if (shown !== null && shown !== game) {
           this.toTop();
         }
@@ -237,6 +242,16 @@ export class HubArenaChoiceComponent implements OnDestroy {
 
   ngOnDestroy() {
     this.sfx.setOverlay(false);
+  }
+
+  /** La liste des jeux continue-t-elle plus bas ? */
+  measure() {
+    const list = this.host.nativeElement.querySelector<HTMLElement>(".games");
+    if (list) {
+      this.more.set(
+        list.scrollHeight - list.clientHeight - list.scrollTop > 12
+      );
+    }
   }
 
   /** The card (or its body, upright) back to its top */

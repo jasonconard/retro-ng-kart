@@ -156,6 +156,10 @@ button {
   overscroll-behavior: contain;
   touch-action: pan-y;
   scrollbar-width: none;
+
+  &.more {
+    mask-image: linear-gradient(180deg, #000 calc(100% - 56px), transparent);
+  }
 }
 
 .game {
@@ -903,8 +907,17 @@ button {
     justify-content: space-between;
   }
 
+  // (un nom de jeu long : le pilote laisse la place au bouton)
   .driver {
     display: inline-flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .cta {
+    flex: none;
   }
 
   .cta {
@@ -925,6 +938,71 @@ button {
 
   .cta-short {
     display: none;
+  }
+}
+
+// ---- Une fenêtre d'ordinateur ou une tablette peu haute : les huit jeux tiennent ----
+
+@media #{$desktop} and (max-height: 1000px) {
+  .column {
+    gap: 16px;
+  }
+
+  .title {
+    font-size: 56px;
+  }
+
+  .sub {
+    display: none;
+  }
+
+  .games {
+    gap: 6px;
+  }
+
+  .game {
+    min-height: 44px;
+
+    &.selected {
+      flex-basis: 84px;
+    }
+  }
+
+  .game-badge,
+  .selected .game-badge {
+    width: 38px;
+    height: 38px;
+    font-size: 22px;
+  }
+
+  .game-texts {
+    gap: 0;
+  }
+
+  .game-name,
+  .selected .game-name {
+    font-size: 20px;
+    line-height: 1.15;
+  }
+
+  .game-short,
+  .selected .game-short {
+    font-size: 13px;
+    line-height: 1.2;
+  }
+
+  .foot {
+    gap: 10px;
+  }
+
+  .driver {
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .cta {
+    padding: 0 22px 0 14px;
+    font-size: 22px;
   }
 }
 

@@ -51,6 +51,12 @@ describe("BenchComponent", () => {
     expect(navigate).toHaveBeenCalledWith(["/parametres"]);
   });
 
+  it("depuis l'île, y revient une fois validé", async () => {
+    const { componentInstance: page } = await open("ile");
+    page.validate();
+    expect(navigate).toHaveBeenCalledWith(["/hub"]);
+  });
+
   it("montre les cinq profils, le conseillé choisi", async () => {
     const fixture = await open();
     const root = fixture.nativeElement as HTMLElement;

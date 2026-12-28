@@ -37,6 +37,8 @@
 
       <div
         class="games"
+        [class.more]="more()"
+        (scroll)="measure()"
         role="radiogroup"
         [attr.aria-label]="'hud.choice.games' | t"
       >

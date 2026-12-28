@@ -30,10 +30,16 @@ const PROFILES: readonly Advised[] = [
   "ultra",
 ];
 
+const ORIGINS: Record<string, string | undefined> = {
+  parametres: "/parametres",
+  ile: "/hub",
+};
+
 /**
  * Le test de performances : l'appareil mesuré en moins de deux secondes, le profil
  * conseillé montré ; rien ne change tant que le joueur n'a pas validé. Au premier
- * lancement, avant le garage ; puis depuis les paramètres (`?de=parametres`).
+ * lancement, avant le garage ; puis depuis les paramètres (`?de=parametres`) ou les
+ * options de l'île (`?de=ile`).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,8 +54,9 @@ export class BenchComponent {
   private readonly settings = inject(SettingsService);
   private readonly state = inject(MenuStateService);
   private readonly i18n = inject(I18nService);
-  private readonly fromSettings =
-    inject(ActivatedRoute).snapshot.queryParamMap.get("de") === "parametres";
+  /** L'écran d'où vient le joueur, où il revient (aucun au premier lancement) */
+  private readonly origin =
+    ORIGINS[inject(ActivatedRoute).snapshot.queryParamMap.get("de") ?? ""];
 
   readonly profiles = PROFILES.map((id) => ({
     id,
@@ -107,7 +114,7 @@ export class BenchComponent {
 
   /** Sans valider : les réglages restent comme ils étaient */
   back() {
-    void this.router.navigate(this.fromSettings ? ["/parametres"] : ["/"]);
+    void this.router.navigate([this.origin ?? "/"]);
   }
 
   onKeydown(event: KeyboardEvent) {
@@ -130,6 +137,6 @@ export class BenchComponent {
 
   private leave() {
     const next = this.state.known() ? "/hub" : "/atelier";
-    void this.router.navigate([this.fromSettings ? "/parametres" : next]);
+    void this.router.navigate([this.origin ?? next]);
   }
 }

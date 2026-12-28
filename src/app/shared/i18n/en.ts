@@ -465,6 +465,7 @@ export const EN: Record<TextKey, string> = {
   "set.eyebrow": "Menu",
   "set.title": "Settings",
   "bench.again": "Test this device",
+  "bench.againSub": "Two seconds, then a suggested profile.",
   "bench.eyebrow": "Performance",
   "bench.title": "Device test",
   "bench.running": "Checking what your device can do…",

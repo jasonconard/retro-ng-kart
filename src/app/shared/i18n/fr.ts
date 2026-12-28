@@ -471,6 +471,7 @@ export const FR = {
   "set.eyebrow": "Menu",
   "set.title": "Paramètres",
   "bench.again": "Tester l'appareil",
+  "bench.againSub": "Deux secondes, puis un profil conseillé.",
   "bench.eyebrow": "Performances",
   "bench.title": "Test de l'appareil",
   "bench.running": "On regarde ce que ton appareil sait faire…",
