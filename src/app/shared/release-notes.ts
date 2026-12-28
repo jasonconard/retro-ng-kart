@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.76",
+    date: "2026-12-28",
+    notes: [
+      "Courses : ramasse les pièces sur les circuits. Chacune te donne de l'argent et un petit coup de vitesse.",
+      "Presque tous les circuits ont maintenant de petits tremplins et des planches de vitesse. Les caisses à objet changent aussi de look selon le décor.",
+      "Nouveau mode d'arène, Destruction : fonce dans les autres karts pendant trois manches courtes, à 200cc. Il se joue en solo, dans les quatre arènes.",
+      "L'île : seize bosses t'attendent entre les lieux, avec des pièces à attraper en plein saut.",
+      "Archipel : la nuit, les lampes que tu poses éclairent autour d'elles.",
+      "Au premier lancement, un test rapide te conseille les réglages adaptés à ton appareil. Sur iPad, le premier chargement est bien plus court et l'image est plus stable.",
+    ],
+  },
+  {
     version: "0.1.75",
     date: "2026-12-28",
     notes: [
