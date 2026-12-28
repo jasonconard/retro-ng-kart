@@ -815,6 +815,13 @@ import {
 } from "../../menu/menu-state.service";
 import { CIRCUITS } from "../../menu/catalog";
 import { crateFor } from "../world/item-crates";
+import {
+  SERIES_BONUS,
+  SERIES_BOOST,
+  TRAIL_HOPS,
+  TrailHops,
+  trailStrips,
+} from "./trail-hops";
 import { RACE_TREATS, treatPads, treatStrips } from "./race/race-treats";
 import { COIN_BOOST, RaceCoins, TreatHops } from "./race/race-treats-view";
 import { PowerHost, Powers, PowersOptions } from "../world/powers";
@@ -1477,6 +1484,11 @@ export class HubService implements HubDebugHost {
   private treatHops: TreatHops | null = null;
   /** Les pièces de la course en cours, s'il y en a */
   private coins: RaceCoins | null = null;
+  /** Les bosses de la route et leurs pièces, en balade (trail-hops.ts) */
+  private trail: TrailHops | null = null;
+  /** Une série prise en l'air : son turbo à la réception */
+  private trailTurbo = false;
+  onTrailCoin: ((coins: number) => void) | null = null;
   /** Celles de la piste construite (archipel/) */
   private builtPads: HubBoostPads | null = null;
   /** A jump's glowing rings (Lava Works' over its ravine): a boost through each */
@@ -1925,6 +1937,7 @@ export class HubService implements HubDebugHost {
               leapStrip(),
               ...hopStrips(),
               ...treatStrips(),
+              ...trailStrips(),
               ...forgeStrips(),
               ...shopStrips(),
               ...railStrips(),
@@ -2179,7 +2192,11 @@ export class HubService implements HubDebugHost {
       );
       if (island.info.id === "island1") {
         this.treatPads = new HubBoostPads(this.scene, treatPads());
-        this.treatHops = new TreatHops(this.scene, treatStrips());
+        this.treatHops = new TreatHops(this.scene, [
+          ...treatStrips(),
+          ...trailStrips(),
+        ]);
+        this.trail = new TrailHops(this.scene);
       }
       const rings = (island.info.decks ?? []).flatMap(
         (deck) => deck.rings ?? []
@@ -3217,6 +3234,8 @@ export class HubService implements HubDebugHost {
     this.treatPads = null;
     this.treatHops?.dispose();
     this.treatHops = null;
+    this.trail?.dispose();
+    this.trail = null;
     this.platforms?.dispose();
     this.platforms = null;
     this.mothership?.dispose();
@@ -7462,6 +7481,9 @@ export class HubService implements HubDebugHost {
       }
       racer.trick = false;
     }
+    if (event === "landing" && racer === this.player) {
+      this.landSeries(racer);
+    }
     this.figureTick(racer, event === "landing", now);
     this.isletBounce(racer);
     this.capBounce(racer, fell);
@@ -7475,7 +7497,58 @@ export class HubService implements HubDebugHost {
       this.padBoost(racer);
     }
     this.pickCoins(racer, now);
+    this.pickTrail(racer, now);
   }
+
+  /** Les pièces des bosses : en balade, ni course ni défi */
+  private trailOpen(): boolean {
+    return this.race === null && this.challengeMarks === null;
+  }
+
+  private pickTrail(racer: Racer, now: number) {
+    const { trail } = this;
+    if (!trail || racer !== this.player || !this.trailOpen()) {
+      return;
+    }
+    const event = trail.tick(racer, now);
+    if (!event) {
+      return;
+    }
+    this.playGame("course-piece", 0.8, 1 + trail.streak * 0.07);
+    this.onTrailCoin?.(event === "series" ? 1 + SERIES_BONUS : 1);
+    if (event === "series") {
+      this.trailTurbo = true;
+      if (!racer.airborne) {
+        this.landSeries(racer);
+      }
+    }
+  }
+
+  /** Retombé après une série complète : son turbo */
+  private landSeries(racer: Racer) {
+    if (!this.trailTurbo) {
+      return;
+    }
+    this.trailTurbo = false;
+    if (racer.bonus < SERIES_BOOST.boost) {
+      this.racerService.setBonus(racer, SERIES_BOOST.boost, SERIES_BOOST.time);
+    }
+    this.speedFx.trigger("drift1");
+    this.playGame("kart-mini-turbo", 0.8);
+  }
+
+  private readonly installBosse = addHubDebug("bosse", async (n = 1) => {
+    const hop = TRAIL_HOPS[Number(n) - 1];
+    if (!hop) {
+      return `bosses de la route : de 1 à ${TRAIL_HOPS.length}`;
+    }
+    const a = (hop[2] * Math.PI) / 180;
+    await this.teleport(hop[0] - Math.cos(a) * 260, hop[1] - Math.sin(a) * 260);
+    if (this.player) {
+      this.player.rotation = (90 - hop[2] + 360) % 360;
+    }
+    return `bosse ${n} : tout droit, sur le côté marqué de chevrons`;
+  });
 
   /** Une pièce de la course : de l'argent, et un mini boost qui ne se cumule jamais */
   private pickCoins(racer: Racer, now: number) {
@@ -7903,6 +7976,7 @@ export class HubService implements HubDebugHost {
     this.stationPads?.render(now);
     this.treatPads?.render(now, beltLight);
     this.treatHops?.render(beltLight);
+    this.trail?.render(player, now, this.trailOpen());
     this.builtPads?.render(now, beltLight);
     this.lanes?.render(
       this.lanesClock(now),

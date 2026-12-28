@@ -125,6 +125,7 @@ export class ProgressionService {
         this.challenges.award(this.i18n.t("hud.rare.all"), ALL_RARES_COINS);
       }
     };
+    this.hub.onTrailCoin = (coins) => this.challenges.pick(coins);
     this.hub.onRareCoin = (coins) =>
       this.challenges.award(this.i18n.t("hud.rare.coin"), coins);
     effect(() => {

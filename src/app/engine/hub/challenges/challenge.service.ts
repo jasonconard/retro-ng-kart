@@ -1526,6 +1526,14 @@ export class ChallengeService {
     }
   }
 
+  /** Des pièces ramassées en roulant : le compteur du HUD monte, sans carte */
+  pick(coins: number) {
+    this.earn(coins);
+    this.coinGain.set(
+      addGain(this.coinGain(), this.save().coins, coins, performance.now())
+    );
+  }
+
   /** A notebook's medal won: its success in the pile, its coins counted up */
   private toast(name: string, coins: number, eyebrow?: string) {
     this.notices.push({
