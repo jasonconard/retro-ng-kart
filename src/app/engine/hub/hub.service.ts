@@ -128,6 +128,7 @@ import { GameSoundId, gameSound, readySounds } from "./sounds/game-sounds";
 import { Ground, RoadLooks, groundUnder } from "./sounds/ground-sounds";
 import { KartSounds } from "./sounds/kart-sounds";
 import { PlaceSounds, indoors } from "./sounds/place-sounds";
+import { barRate, noteRate } from "./sounds/site-sounds";
 import { inHours } from "./rare/rare-table";
 import { CloudWeather } from "./hub-clouds";
 import { HubSky } from "./hub-sky";
@@ -5571,10 +5572,15 @@ export class HubService implements HubDebugHost {
     }
   }
 
-  /** L'Allée des Mille Toriis (torii/) : ses sept cloches, un gong déjà dans le jeu */
+  /** L'Allée des Mille Toriis (torii/) : ses sept cloches et leur air, le gong de l'îlot */
   readonly toriis = new HubToriis({
-    rung: ({ count, all }) => {
-      this.playGame("dragon-gong", 0.55, 0.9 + 0.08 * count);
+    rung: ({ bell, count, all }) => {
+      const gong = this.toriis.bells.bells[bell].hung === "gong";
+      if (gong) {
+        this.playGame("toriis-gong");
+      }
+      const note = noteRate("toriis-cloche", count - 1);
+      this.playGame("toriis-cloche", 1, note, gong ? 0.35 : 0);
       this.notices.push({
         kind: "hint",
         eyebrow: this.i18n.t("hud.place.toriis"),
@@ -5757,6 +5763,8 @@ export class HubService implements HubDebugHost {
   /** La Foire aux Mille Ampoules (fair/) : sa roue, son manège, ses quilles */
   readonly fair = new HubFair({
     tell: (news) => this.fairNews(news),
+    heard: (what) =>
+      this.playGame(what === "quilles" ? "foire-quilles" : "foire-monte"),
     prize: (id) => {
       const prize = FAIR_PRIZES[id];
       if (this.climbFinds.claim(prize.id)) {
@@ -5777,11 +5785,12 @@ export class HubService implements HubDebugHost {
 
   private fairNews(news: FairNews) {
     const strike = news.kind === "pins" && news.count === 10;
-    this.playGame(
-      strike || (news.kind === "ring" && news.ring === 0)
-        ? "course-victoire"
-        : "kart-anneau"
-    );
+    if (strike || (news.kind === "ring" && news.ring === 0)) {
+      this.playGame("course-victoire");
+    } else if (news.kind !== "pins") {
+      // (les quilles se sont déjà entendues au choc)
+      this.playGame(news.kind === "ring" ? "foire-anneau" : "foire-monte");
+    }
     this.notices.push({
       kind: "hint",
       eyebrow: this.i18n.t("hud.place.fair"),
@@ -6245,6 +6254,9 @@ export class HubService implements HubDebugHost {
       return;
     }
     const event = this.canopy.tick(player, this.drivers.getCarMaxSpeed(player));
+    if (this.canopy.launched) {
+      this.playGame("perche-toboggan");
+    }
     if (!event) {
       return;
     }
@@ -6265,8 +6277,14 @@ export class HubService implements HubDebugHost {
             ),
       waiting: this.i18n.t("hud.canopy.eyebrow"),
     });
-    if (event !== "perdu") {
-      this.playGame(event === "gagne" ? "course-public" : "course-porte");
+    if (event === "perdu") {
+      this.playGame("perche-perdu");
+    } else {
+      const note = noteRate("perche-cloche", round.count - 1);
+      this.playGame("perche-cloche", 1, note);
+    }
+    if (event === "gagne") {
+      this.playGame("course-public", 1, 1, 0.6);
     }
     if (event === "gagne" && this.climbFinds.claim(CHIME_PRIZE.id)) {
       this.onClimbTreasure?.(
@@ -6326,15 +6344,21 @@ export class HubService implements HubDebugHost {
       this.drivers.getCarMaxSpeed(player) * 0.6
     );
     this.nudge(player, step);
+    if (this.frogs.struck >= 0) {
+      this.playGame("grenouilles-lame", 1, barRate(this.frogs.struck));
+    }
     const { event } = step;
     if (!event) {
       return;
     }
-    if (event !== "rate") {
-      this.foldSail(player);
-      this.playGame("lieu-champignon");
-    }
     const { count } = this.frogs.round;
+    if (event === "rate") {
+      this.playGame("grenouilles-rate");
+    } else {
+      this.foldSail(player);
+      const note = noteRate("grenouilles-tambour", count - 1);
+      this.playGame("grenouilles-tambour", 1, note);
+    }
     if (event === "touche" && (count < 2 || this.frogs.round.shine > 0)) {
       return;
     }
@@ -6420,10 +6444,12 @@ export class HubService implements HubDebugHost {
     if (!this.eastCoast.on || this.race || this.challengeMarks !== null) {
       return;
     }
-    if (this.eastCoast.geysersThrow(player)) {
-      this.playGame("lieu-champignon");
+    this.eastCoast.geysersThrow(player);
+    const { round, geysers } = this.eastCoast;
+    const begins = geysers.begins(player.x, player.y);
+    if (begins) {
+      this.playGame(`noire-${begins}`, geysers.share);
     }
-    const { round } = this.eastCoast;
     if (round.tick(player) < 0) {
       return;
     }
@@ -9678,6 +9704,12 @@ export class HubService implements HubDebugHost {
       },
       dt
     );
+    // (les sons d'un lieu, chargés avant d'y arriver)
+    for (let k = this.placeSounds.arriving.length; k > 0; k--) {
+      for (const url of readySounds(this.placeSounds.arriving.pop())) {
+        void this.audio.buffer(url);
+      }
+    }
     for (const { id, volume, rate } of this.silent ? [] : shots) {
       const sound = gameSound(id);
       if (sound) {

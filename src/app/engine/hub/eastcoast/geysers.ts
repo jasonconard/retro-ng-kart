@@ -1,4 +1,5 @@
 import type { Racer } from "../../models/racer";
+import { heardAt } from "../animal-sounds";
 import { GEYSERS } from "./black-layout";
 
 /**
@@ -18,8 +19,12 @@ export const GEYSER_REACH = 15;
 export const GEYSER_RISE = 1.62;
 export const GEYSER_PACE = 1.17;
 const OVER = 4;
+/** On l'entend d'aussi loin (px) */
+export const GEYSER_HEARD = 300;
 
 export class Geysers {
+  /** La part de volume de ce que `begins` vient de rendre */
+  share = 0;
   private ticks = 0;
 
   tick() {
@@ -40,6 +45,25 @@ export class Geysers {
   burst(k: number): number {
     const t = this.at(k) - (GEYSER_EVERY - GEYSER_BURST);
     return t < 0 ? 0 : Math.min(1, t / 10, (GEYSER_BURST - t) / 26);
+  }
+
+  /**
+   * Ce qu'un geyser proche de (x, y) commence à faire à ce pas (null : rien) : il
+   * bouillonne, il jaillit ; sa part de volume : `share`
+   */
+  begins(x: number, y: number): "bout" | "jet" | null {
+    for (const [k, one] of GEYSERS.entries()) {
+      const at = this.at(k);
+      const jet = at === GEYSER_EVERY - GEYSER_BURST;
+      if (!jet && at !== GEYSER_EVERY - GEYSER_BURST - GEYSER_WARN) {
+        continue;
+      }
+      this.share = heardAt(Math.hypot(x - one.x, y - one.y), GEYSER_HEARD);
+      if (this.share > 0.02) {
+        return jet ? "jet" : "bout";
+      }
+    }
+    return null;
   }
 
   /** Celui qui emporte le kart à ce pas (-1 : aucun) */

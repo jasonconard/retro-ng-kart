@@ -82,6 +82,8 @@ export class Quilles {
     dy: 0,
     spent: false,
   }));
+  /** Le kart en a renversé une à ce pas */
+  struck = false;
   private time = 0;
   private last = -1;
   private told = false;
@@ -100,6 +102,7 @@ export class Quilles {
     kart: { x: number; y: number; vx: number; vy: number; over: number }
   ): number | null {
     this.time += dt;
+    this.struck = false;
     const { time, pins } = this;
     const speed = Math.hypot(kart.vx, kart.vy);
     if (kart.over < TOP && speed > 0.1) {
@@ -107,6 +110,7 @@ export class Quilles {
         const [ox, oy] = [pin.x - kart.x, pin.y - kart.y];
         const away = Math.hypot(ox, oy);
         if (pin.since < 0 && away < TOUCH) {
+          this.struck = true;
           this.fell(
             pin,
             kart.vx / speed + (0.75 * ox) / (away || 1),

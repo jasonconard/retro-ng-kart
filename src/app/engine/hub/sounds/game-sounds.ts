@@ -254,6 +254,25 @@ export const GAME_SOUNDS = {
   "carpe-descend": 0.34,
   "carpe-sommet": 0.4,
   "carpe-meurt": 0.44,
+  // Les lieux de l'île (site-sounds.ts), chargés quand le kart en approche
+  "grenouilles-lame": 0.3,
+  "grenouilles-tambour": 0.4,
+  "grenouilles-rate": 0.4,
+  "grenouilles-chant": 0.3,
+  "foire-quilles": 0.45,
+  "foire-anneau": 0.4,
+  "foire-monte": 0.45,
+  "foire-roue": 0.22,
+  "toriis-cloche": 0.55,
+  "toriis-gong": 0.45,
+  "toriis-vent": 0.2,
+  "perche-cloche": 0.55,
+  "perche-perdu": 0.35,
+  "perche-toboggan": 0.28,
+  "perche-hibou": 0.5,
+  "noire-bout": 0.2,
+  "noire-jet": 0.38,
+  "noire-corne": 0.3,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;

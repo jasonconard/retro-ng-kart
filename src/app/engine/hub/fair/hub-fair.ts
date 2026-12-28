@@ -31,6 +31,9 @@ import { Quilles } from "./quilles";
 const TICK = 1000 / 60;
 /** Un vol du tremplin à la cible dure au moins ça (pas) */
 const FLIGHT = 45;
+/** Le choc des quilles ne se rejoue pas avant (pas) ; descendu du manège depuis tant de pas */
+const CRASH_REST = 75;
+const OFF_REST = 60;
 /** Tout en haut, à ça près (px) : le tour compte */
 const SUMMIT = 2 * WHEEL.r - 3;
 
@@ -41,6 +44,8 @@ export type FairNews =
 
 export interface FairHost {
   tell(news: FairNews): void;
+  /** Le choc des quilles, le manège où le kart monte : un son, rien à dire */
+  heard?(what: "quilles" | "manege"): void;
   /** Un lot de la foire (une seule fois chacun) */
   prize(prize: FairPrize): void;
 }
@@ -52,6 +57,8 @@ export class HubFair {
   private readonly carried: Carried = { dx: 0, dy: 0, turn: 0, cabin: -1 };
   private cabin = -1;
   private flying = 0;
+  private crashed = CRASH_REST;
+  private off = OFF_REST;
   private x = 0;
   private y = 0;
 
@@ -101,6 +108,18 @@ export class HubFair {
       vy: kart.y - kart.prevY,
       over: kart.h - FLOOR,
     });
+    this.crashed++;
+    if (quilles.struck && this.crashed > CRASH_REST) {
+      this.crashed = 0;
+      host.heard?.("quilles");
+    }
+    this.off++;
+    if (carried.turn) {
+      if (this.off > OFF_REST) {
+        host.heard?.("manege");
+      }
+      this.off = 0;
+    }
     if (count) {
       host.tell({ kind: "pins", count });
       if (count === quilles.pins.length) {

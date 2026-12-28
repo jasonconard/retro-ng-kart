@@ -4,6 +4,7 @@ import { HALL, toMap } from "../forges/foundry-layout";
 import { GORGE_STEAM, LAVA_WORKS, USINE } from "../hub-props";
 import type { Island } from "../island";
 import { GameShot, GameSoundId, gameSound } from "./game-sounds";
+import { SITE_CALLS, siteAhead, siteAway } from "./site-sounds";
 
 /** Un décor qui s'entend : son type, ses variantes (bits de sa teinte), sa portée (px) */
 interface PlaceProp {
@@ -59,6 +60,11 @@ export const PLACE_PROPS: readonly PlaceProp[] = [
   },
 ];
 
+/** Ce qui s'entend de temps en temps : des décors, la signature des lieux (site-sounds.ts) */
+const CALLS: readonly { id: GameSoundId; every?: [number, number] }[] = [
+  ...PLACE_PROPS,
+  ...SITE_CALLS,
+];
 const TYPES = [...new Set(PLACE_PROPS.map((one) => one.type))];
 
 /** Les ateliers de la Vallée des forges, dessinés par le jeu (forges/) : on y frappe aussi */
@@ -200,6 +206,10 @@ export class PlaceSounds {
   private carAt = -Infinity;
   private warned = false;
   private readonly held = new Map<string, { url: string; volume: number }>();
+  private readonly known = new Set<string>();
+
+  /** Les lieux dont le kart vient d'approcher : leurs sons à charger, une fois chacun */
+  readonly arriving: string[] = [];
 
   constructor(private readonly random: () => number = Math.random) {}
 
@@ -252,6 +262,14 @@ export class PlaceSounds {
     for (const [fx, fy] of FORGE_SPOTS) {
       loud(this.near, "lieu-forge", heardAt(Math.hypot(fx - x, fy - y), NEAR));
     }
+    for (const call of SITE_CALLS) {
+      loud(this.near, call.id, heardAt(siteAway(call, x, y), call.reach));
+      const family = siteAhead(call, x, y);
+      if (family && !this.known.has(family)) {
+        this.known.add(family);
+        this.arriving.push(family);
+      }
+    }
     for (const place of PLACE_BOXES) {
       loud(this.targets, place.id, boxShare(place, x, y));
     }
@@ -297,7 +315,7 @@ export class PlaceSounds {
   /** Les coups des décors proches, chacun à son heure */
   private calls(): GameShot[] {
     const shots: GameShot[] = [];
-    for (const { id, every } of PLACE_PROPS) {
+    for (const { id, every } of CALLS) {
       const share = every ? this.near.get(id) : undefined;
       if (!every || share === undefined) {
         continue;

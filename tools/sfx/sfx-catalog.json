@@ -8735,5 +8735,437 @@
       }
     ],
     "integration": "en jeu : assets/sfx/jeu/moissonneuse-meurt.mp3 (choisi par le joueur le 2026-12-25)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-grenouilles-lame",
+    "name": "Une lame du xylophone",
+    "text": "(tools/sfx/game-sounds.py 11, version a)",
+    "duration": 1.15,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 373577,
+        "title": "Marimba - B3 (Marimba_hit_Outrigger_B2_loud_01.wav)",
+        "author": "sgossner",
+        "url": "https://freesound.org/s/373577/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/grenouilles-lame.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-grenouilles-tambour",
+    "name": "Un tambour-nénuphar",
+    "text": "(tools/sfx/game-sounds.py 11, version a)",
+    "duration": 1.73,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 369394,
+        "title": "Timpani C2",
+        "author": "Terry93D",
+        "url": "https://freesound.org/s/369394/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/grenouilles-tambour.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-grenouilles-rate",
+    "name": "La série de tambours ratée",
+    "text": "(tools/sfx/game-sounds.py 11, version a)",
+    "duration": 1.08,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 683102,
+        "title": "water drop",
+        "author": "florianreichelt",
+        "url": "https://freesound.org/s/683102/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      },
+      {
+        "from": "Freesound",
+        "id": 361117,
+        "title": "frog_quak.mp3",
+        "author": "katzlbt",
+        "url": "https://freesound.org/s/361117/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/grenouilles-rate.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-grenouilles-chant",
+    "name": "Le coassement du chef",
+    "text": "(tools/sfx/game-sounds.py 11, version a)",
+    "duration": 0.58,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 53259,
+        "title": "frog.wav",
+        "author": "stomachache",
+        "url": "https://freesound.org/s/53259/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/grenouilles-chant.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-foire-quilles",
+    "name": "Les quilles renversées",
+    "text": "(tools/sfx/game-sounds.py 11, version b)",
+    "duration": 1.29,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 766871,
+        "title": "SPRTInd-Int_BowlingStrike_Zus_OwSfx_Hard",
+        "author": "ZusIsKing",
+        "url": "https://freesound.org/s/766871/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/foire-quilles.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-foire-anneau",
+    "name": "Un anneau du tremplin",
+    "text": "(tools/sfx/game-sounds.py 11, version a)",
+    "duration": 1.08,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 348924,
+        "title": "Glockenspiel_46_f4_04",
+        "author": "cabled_mess",
+        "url": "https://freesound.org/s/348924/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/foire-anneau.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-foire-monte",
+    "name": "On embarque",
+    "text": "(tools/sfx/game-sounds.py 11, version b)",
+    "duration": 0.98,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 106116,
+        "title": "metalgate.wav",
+        "author": "j1987",
+        "url": "https://freesound.org/s/106116/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/foire-monte.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-foire-roue",
+    "name": "La grande roue craque",
+    "text": "(tools/sfx/game-sounds.py 11, version a)",
+    "duration": 2.33,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 338286,
+        "title": "Slow Creaky Piano Pedal Press",
+        "author": "Werra",
+        "url": "https://freesound.org/s/338286/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/foire-roue.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-toriis-cloche",
+    "name": "Une cloche de l'allée",
+    "text": "(tools/sfx/game-sounds.py 11, version a)",
+    "duration": 2.96,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 668647,
+        "title": "temple_bell_002.wav",
+        "author": "tec_studio",
+        "url": "https://freesound.org/s/668647/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/toriis-cloche.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-toriis-gong",
+    "name": "Le gong de l'îlot",
+    "text": "(tools/sfx/game-sounds.py 11, version c)",
+    "duration": 4.74,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 266392,
+        "title": "Gong2.wav",
+        "author": "ceich93",
+        "url": "https://freesound.org/s/266392/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/toriis-gong.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-toriis-vent",
+    "name": "Une clochette de vent",
+    "text": "(tools/sfx/game-sounds.py 11, version b)",
+    "duration": 2.92,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 398496,
+        "title": "wind chimes - single 04.wav",
+        "author": "Anthousai",
+        "url": "https://freesound.org/s/398496/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/toriis-vent.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-perche-cloche",
+    "name": "Une cloche des passerelles",
+    "text": "(tools/sfx/game-sounds.py 11, version a)",
+    "duration": 0.98,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 452379,
+        "title": "Small Bell #2",
+        "author": "steffcaffrey",
+        "url": "https://freesound.org/s/452379/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/perche-cloche.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-perche-perdu",
+    "name": "Le carillon perdu",
+    "text": "(tools/sfx/game-sounds.py 11, version b)",
+    "duration": 1.79,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 441137,
+        "title": "Kalimba E5.wav",
+        "author": "nemaavla",
+        "url": "https://freesound.org/s/441137/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/perche-perdu.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-perche-toboggan",
+    "name": "Le toboggan",
+    "text": "(tools/sfx/game-sounds.py 11, version a)",
+    "duration": 2.16,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 811888,
+        "title": "Sound of a slide",
+        "author": "gis_sweden",
+        "url": "https://freesound.org/s/811888/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/perche-toboggan.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-perche-hibou",
+    "name": "Le Grand Hibou",
+    "text": "(tools/sfx/game-sounds.py 11, version b)",
+    "duration": 2.82,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 558396,
+        "title": "owl_hooting_000102_0145S3 002-070 000-002 068-074.wav",
+        "author": "Gerent",
+        "url": "https://freesound.org/s/558396/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/perche-hibou.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-noire-bout",
+    "name": "Un geyser bouillonne",
+    "text": "(tools/sfx/game-sounds.py 11, version a)",
+    "duration": 2.38,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 456806,
+        "title": "Hot Bubbling Mud",
+        "author": "Breviceps",
+        "url": "https://freesound.org/s/456806/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/noire-bout.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-noire-jet",
+    "name": "Un geyser jaillit",
+    "text": "(tools/sfx/game-sounds.py 11, version b)",
+    "duration": 2.36,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 542585,
+        "title": "steam sfx.wav",
+        "author": "adr1911",
+        "url": "https://freesound.org/s/542585/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      },
+      {
+        "from": "Freesound",
+        "id": 316744,
+        "title": "Big Splash.wav",
+        "author": "Bird_man",
+        "url": "https://freesound.org/s/316744/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/noire-jet.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-noire-corne",
+    "name": "La corne du Phare de Suie",
+    "text": "(tools/sfx/game-sounds.py 11, version b)",
+    "duration": 4.06,
+    "loop": false,
+    "round": 11,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 316977,
+        "title": "Fog Horn 1.wav",
+        "author": "1UpArcade",
+        "url": "https://freesound.org/s/316977/",
+        "licence": "CC0",
+        "taken": "2026-12-28"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/noire-corne.mp3 (choisi par le joueur le 2026-12-28)"
   }
 ]

@@ -175,13 +175,15 @@ export class FrogsView extends ShoreView {
     this.live(0, true);
   }
 
-  /** Le kart, à chaque pas : la lame du xylophone qu'il touche */
-  under(racer: Pick<Racer, "x" | "y" | "h">) {
+  /** Le kart, à chaque pas : la lame du xylophone qu'il vient de toucher (-1 : aucune) */
+  under(racer: Pick<Racer, "x" | "y" | "h">): number {
     const bar = barUnder(racer);
-    if (bar >= 0 && bar !== this.bar) {
-      this.ring = 1;
+    if (bar < 0 || bar === this.bar) {
+      return -1;
     }
-    this.bar = bar >= 0 ? bar : this.bar;
+    this.ring = 1;
+    this.bar = bar;
+    return bar;
   }
 
   protected override dark(k: number): boolean {

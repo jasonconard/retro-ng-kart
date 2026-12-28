@@ -4,9 +4,15 @@ import { frogsBlocks, frogsClear, inFrogs } from "./frogs-layout";
 import { type DrumEvent, DrumRound } from "./frogs-round";
 import { FrogsView } from "./frogs-view";
 
+/** Entre deux lames qui sonnent (pas) */
+const BAR_REST = 8;
+
 /** Le Grand Orchestre des Grenouilles, branché d'un bloc (HubService : des appels courts) */
 export class Frogs {
   readonly round = new DrumRound();
+  /** La lame du xylophone à faire sonner à ce pas (-1 : aucune) */
+  struck = -1;
+  private rested = 0;
   private view: FrogsView | null = null;
 
   build(scene: Scene, farScene: Scene, reach: number) {
@@ -45,7 +51,12 @@ export class Frogs {
     if (step.turn) {
       racer.rotation = (racer.rotation + step.turn + 360) % 360;
     }
-    this.view?.under(racer);
+    const bar = this.view?.under(racer) ?? -1;
+    // (à pleine vitesse, une lame sur deux ou trois : un air, pas un roulement)
+    this.struck = ++this.rested >= BAR_REST ? bar : -1;
+    if (this.struck >= 0) {
+      this.rested = 0;
+    }
     return step;
   }
 

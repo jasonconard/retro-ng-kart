@@ -47,5 +47,10 @@
   "moissonneuse-roule": "9b", "moissonneuse-flamme": "9c", "moissonneuse-roc": "9c", "moissonneuse-meurt": "9a",
   "titan-rugit": "6b", "titan-leve": "6b", "titan-poing": "6a", "titan-fissure": "6a", "titan-vapeur": "6a",
   "titan-brise": "6a", "titan-maree": "6b", "titan-braise": "6a", "titan-dalle": "6c", "titan-brule": "6a",
-  "titan-corniche": "6a", "titan-meurt": "6a", "kart-lave": "6c", "kart-lave-fin": "6b"
+  "titan-corniche": "6a", "titan-meurt": "6a", "kart-lave": "6c", "kart-lave-fin": "6b",
+  "grenouilles-lame": "11a", "grenouilles-tambour": "11a", "grenouilles-rate": "11a", "grenouilles-chant": "11a",
+  "foire-quilles": "11b", "foire-anneau": "11a", "foire-monte": "11b", "foire-roue": "11a",
+  "toriis-cloche": "11a", "toriis-gong": "11c", "toriis-vent": "11b", "perche-cloche": "11a",
+  "perche-perdu": "11b", "perche-toboggan": "11a", "perche-hibou": "11b", "noire-bout": "11a",
+  "noire-jet": "11b", "noire-corne": "11b"
 }

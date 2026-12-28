@@ -10,9 +10,15 @@ import {
 } from "./canopy-round";
 import { CanopyView } from "./canopy-view";
 
+/** Sorti du toboggan depuis tant de pas : on peut s'y lancer de nouveau */
+const SLIDE_AGAIN = 90;
+
 /** Hautebranche, le village perché, branché d'un bloc (HubService : des appels courts) */
 export class Canopy {
   readonly round = new CanopyRound();
+  /** Le kart se lance dans le toboggan, à ce pas */
+  launched = false;
+  private off = SLIDE_AGAIN;
   private view: CanopyView | null = null;
 
   build(scene: Scene, farScene: Scene, reach: number) {
@@ -38,7 +44,10 @@ export class Canopy {
 
   /** Un pas : le toboggan entraîne le kart (`top` : sa vitesse de pointe), une cloche sonne */
   tick(racer: Racer, top: number): ChimeEvent {
-    if (slides(racer) && racer.accelerationLevel < top * SLIDE_PACE) {
+    const sliding = slides(racer);
+    this.launched = sliding && this.off >= SLIDE_AGAIN;
+    this.off = sliding ? 0 : this.off + 1;
+    if (sliding && racer.accelerationLevel < top * SLIDE_PACE) {
       racer.accelerationLevel += top * SLIDE_PULL;
     }
     return this.round.tick(racer);
