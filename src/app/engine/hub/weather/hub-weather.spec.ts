@@ -50,6 +50,23 @@ describe("hub weather", () => {
     expect(schedule.at(0, WEATHER_SLOT - 0.001).fade).toBeGreaterThan(0.99);
   });
 
+  it("keeps its draws, an announced weather over them while it lasts", () => {
+    const schedule = new HubWeatherSchedule(BIOMES);
+    const drawn = schedule.pick(3, 5);
+    expect(schedule.pick(3, 5)).toBe(drawn);
+    schedule.announced = { weather: "snow", from: 5, to: 6 };
+    expect(schedule.pick(3, 5).id).toBe("snow");
+    schedule.announced = null;
+    expect(schedule.pick(3, 5)).toBe(drawn);
+    // (sans biome, -1 : pas le tirage d'un autre)
+    const last = BIOMES.length - 1;
+    const none = new HubWeatherSchedule(BIOMES);
+    expect(none.pick(-1, 6).id).toBe("neutral");
+    expect(none.pick(last, 5)).toBe(
+      new HubWeatherSchedule(BIOMES).pick(last, 5)
+    );
+  });
+
   it("forces a weather everywhere", () => {
     const state = new HubWeatherState(BIOMES);
     state.schedule.forced = "snow";

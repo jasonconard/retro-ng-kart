@@ -101,13 +101,24 @@ export class Train {
 
   /** Le wagon plat sous (x, y), pour un kart à cette hauteur (-1 : aucun) */
   private under(x: number, y: number, h: number): number {
-    for (const [k, { kind, long }] of CARS.entries()) {
+    // (demandé des dizaines de fois par image : rien d'alloué, et loin du train, rien)
+    // eslint-disable-next-line unicorn/no-for-loop
+    for (let k = 0; k < CARS.length; k++) {
+      const { kind, long } = CARS[k];
       const p = this.poses[k];
-      if (kind !== "flat" || h < p.z + FLOOR - CATCH - 1) {
+      const dx = x - p.x;
+      const dy = y - p.y;
+      const reach = long + JOIN + FLAT.half + 1;
+      if (
+        kind !== "flat" ||
+        Math.abs(dx) > reach ||
+        Math.abs(dy) > reach ||
+        h < p.z + FLOOR - CATCH - 1
+      ) {
         continue;
       }
-      const [dx, dy] = [x - p.x, y - p.y];
-      const [c, s] = [Math.cos(p.way), Math.sin(p.way)];
+      const c = Math.cos(p.way);
+      const s = Math.sin(p.way);
       if (
         Math.abs(dx * c + dy * s) <= long + JOIN &&
         Math.abs(dy * c - dx * s) <= FLAT.half + 0.6

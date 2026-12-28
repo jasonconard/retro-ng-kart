@@ -485,14 +485,19 @@ export class Chunks {
     return ring <= fine + 3 ? 4 : 8;
   }
 
-  /**
-   * Builds, rebuilds or drops the chunks around the kart (map px), working at most
-   * `budget` ms (the profile's by default; more right after a teleport)
-   */
-  update(x: number, y: number, budget = this.buildBudget) {
-    const size = CHUNK * this.island.info.cell;
-    const pcx = Math.floor(x / size);
-    const pcy = Math.floor(y / size);
+  private wanted: { cx: number; cy: number; ring: number }[] = [];
+  private wantedFrom = { pcx: Number.NaN, pcy: 0, radius: 0 };
+
+  /** Les morceaux à portée, la même liste tant que le kart reste dans le sien */
+  private wantedAround(
+    pcx: number,
+    pcy: number
+  ): { cx: number; cy: number; ring: number }[] {
+    const from = this.wantedFrom;
+    if (from.pcx === pcx && from.pcy === pcy && from.radius === this.radius) {
+      return this.wanted;
+    }
+    this.wantedFrom = { pcx, pcy, radius: this.radius };
     const wanted: { cx: number; cy: number; ring: number }[] = [];
     for (let cy = pcy - this.radius; cy <= pcy + this.radius; cy++) {
       for (let cx = pcx - this.radius; cx <= pcx + this.radius; cx++) {
@@ -506,6 +511,19 @@ export class Chunks {
         });
       }
     }
+    this.wanted = wanted;
+    return wanted;
+  }
+
+  /**
+   * Builds, rebuilds or drops the chunks around the kart (map px), working at most
+   * `budget` ms (the profile's by default; more right after a teleport)
+   */
+  update(x: number, y: number, budget = this.buildBudget) {
+    const size = CHUNK * this.island.info.cell;
+    const pcx = Math.floor(x / size);
+    const pcy = Math.floor(y / size);
+    const wanted = this.wantedAround(pcx, pcy);
     // Drop the chunks out of reach (one ring kept: no rebuilding on the edge)
     for (const [key, chunk] of this.chunks) {
       const ring = Math.max(Math.abs(chunk.cx - pcx), Math.abs(chunk.cy - pcy));

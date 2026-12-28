@@ -698,11 +698,18 @@ export function decalsLit(): HubLitExtra {
       const D = HUB_DECALS;
       // (their rectangles, cells and pages' sizes in one array: a uniform buffer)
       const count = layout.count;
-      const gathered = gatheredArray("uDecals", () => [
-        ...D.uDecalRects.value.slice(0, count),
-        ...D.uDecalCells.value.slice(0, count),
-        ...D.uDecalPageSizes.value.slice(0, layout.pageCount),
-      ]);
+      // (la même liste remplie à chaque fois : rien d'alloué par image)
+      const listed: object[] = [];
+      const gathered = gatheredArray("uDecals", () => {
+        for (let k = 0; k < count; k++) {
+          listed[k] = D.uDecalRects.value[k];
+          listed[count + k] = D.uDecalCells.value[k];
+        }
+        for (let p = 0; p < layout.pageCount; p++) {
+          listed[2 * count + p] = D.uDecalPageSizes.value[p];
+        }
+        return listed;
+      });
       const vector = <T extends Node>(index: number) =>
         at<T>(gathered, int(index) as unknown as I);
       const pages = Array.from({ length: layout.pageCount }, (_, p) =>

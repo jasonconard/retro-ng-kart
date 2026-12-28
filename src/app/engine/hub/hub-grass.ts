@@ -2,7 +2,6 @@ import {
   BufferAttribute,
   Color,
   DoubleSide,
-  DynamicDrawUsage,
   InstancedBufferGeometry,
   InstancedInterleavedBuffer,
   InterleavedBufferAttribute,
@@ -1013,7 +1012,8 @@ export class HubGrass {
     this.geometry.dispose();
     this.data = new Float32Array(capacity * GRASS_STRIDE);
     const buffer = new InstancedInterleavedBuffer(this.data, GRASS_STRIDE, 1);
-    buffer.setUsage(DynamicDrawUsage);
+    // (pas DynamicDrawUsage : three renverrait tout le tampon à chaque image ; ici,
+    // needsUpdate quand la liste change)
     this.geometry.setAttribute(
       "iPos",
       new InterleavedBufferAttribute(buffer, 4, 0)
