@@ -1,3 +1,4 @@
+import { signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { HubService } from "../../../engine/hub/hub.service";
 import {
@@ -14,6 +15,7 @@ type Spot = { x: number; y: number } | null;
 
 /** The hub without three.js: the island's description, the kart, its teleport */
 class FakeHub {
+  readonly coasterDone = signal<{ rings: number } | null>(null);
   talk = () => null;
   /** The prelude (prelude.service.ts) */
   setPrelude = vi.fn();
