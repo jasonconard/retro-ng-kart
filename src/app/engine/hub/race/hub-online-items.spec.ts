@@ -1,4 +1,4 @@
-import { Mesh, Scene } from "three";
+import { Mesh, PlaneGeometry, Scene } from "three";
 import { Driver } from "../../models/driver";
 import { Racer } from "../../models/racer";
 import { ItemMessage, decode, encode } from "../../multi/multi-protocol";
@@ -230,7 +230,11 @@ describe("the objects of a race together (host and guest)", () => {
     flush(host, guest, 1000);
     // (the slick lies on the guest's road too)
     const slicks = (scene: Scene) =>
-      scene.children.filter((child) => child instanceof Mesh);
+      // (flat on the road: not the boxes' crates)
+      scene.children.filter(
+        (child) =>
+          child instanceof Mesh && child.geometry instanceof PlaneGeometry
+      );
     expect(slicks(guest.scene)).toHaveLength(1);
     expect(guest.karts.get("h")?.power).toBeNull();
     // (the guest drives over it: its own side does not spin it)

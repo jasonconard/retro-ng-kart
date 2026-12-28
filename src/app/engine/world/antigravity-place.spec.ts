@@ -237,14 +237,12 @@ describe("item boxes and objects on the anti-gravity sections", () => {
       ],
       surface: new SurfacePlacer(roofTrack),
     });
-    // (the wall's box: a cube standing on the wall, turned to its normal; a sprite
-    // there would face the camera, flat on the wall seen from the roof or the city)
-    const wall = scene.children.find((c) => c instanceof Mesh) as Mesh;
-    const roof = scene.children.find((c) => c instanceof Sprite) as Sprite;
+    // (the wall's crate stands on the wall, turned to its normal)
+    const [wall, roof] = scene.children.filter((c) => c instanceof Mesh);
     expect(wall).toBeDefined();
     expect(roof.position.toArray()).toEqual([640, -686, 4]);
     const expected = new Object3D();
-    new SurfacePlacer(roofTrack).place(expected, x, y, 0, 3.7, true);
+    new SurfacePlacer(roofTrack).place(expected, x, y, 0, 4, true);
     expect(wall.position.distanceTo(expected.position)).toBeLessThan(1e-6);
     // (down the façade: its up the wall's normal, the world's -y)
     expect(upOf(wall).y).toBeLessThan(-0.99);

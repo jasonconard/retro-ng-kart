@@ -814,6 +814,7 @@ import {
   lookStats,
 } from "../../menu/menu-state.service";
 import { CIRCUITS } from "../../menu/catalog";
+import { crateFor } from "../world/item-crates";
 import { PowerHost, Powers, PowersOptions } from "../world/powers";
 import { Volcano } from "../world/volcano";
 import { SurfacePlacer } from "../world/antigravity-place";
@@ -12307,6 +12308,7 @@ export class HubService implements HubDebugHost {
         const walls = this.features?.antiGravity() ?? null;
         const options: PowersOptions = {
           spots,
+          crate: crateFor(arena?.id ?? course?.id),
           surface: walls ? new SurfacePlacer(walls.rig.track) : null,
           // (la Cité engloutie : les objets flottent dans l'eau, rien sur une route)
           relief: !(race instanceof CityRace),
