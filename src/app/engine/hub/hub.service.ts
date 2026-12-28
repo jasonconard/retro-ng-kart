@@ -4869,6 +4869,7 @@ export class HubService implements HubDebugHost {
     if (
       this.race ||
       this.aloft.race.running ||
+      !this.skyGarden.allows(id) ||
       !(tried || this.abilities.has(id))
     ) {
       return false;
@@ -7074,7 +7075,7 @@ export class HubService implements HubDebugHost {
           this.playGame(id === "ring" ? "kart-anneau" : "course-victoire");
         }
       },
-      has: (id) => this.abilities.has(id),
+      has: (id) => this.hasPower(id),
       english: () => this.i18n.language() === "en",
     },
     (npc) => this.questLines?.(npc) ?? null
@@ -7142,6 +7143,9 @@ export class HubService implements HubDebugHost {
   private mayGlide(): boolean {
     if (this.race) {
       return this.abilities.set.lent.has("planeur");
+    }
+    if (!this.skyGarden.allows("planeur")) {
+      return false;
     }
     return (
       ((this.challengeMarks === null ||
