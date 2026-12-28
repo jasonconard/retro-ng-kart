@@ -262,6 +262,9 @@
   @if (hub.skyGarden.round() && !pauseOpen()) {
     <app-sky-garden-hud />
   }
+  @if (hub.coasterHud() && !pauseOpen()) {
+    <app-coaster-hud />
+  }
   @if (hub.tiny.round() && !pauseOpen()) {
     <app-tiny-hud />
   }
@@ -534,6 +537,44 @@
         {{ "garage2.shop.open" | t }}
       </button>
     }
+  } @else if (atCoaster()) {
+    <div class="site">
+      <span class="label">
+        <span class="eyebrow">{{ "fair.tour.eyebrow" | t }}</span>
+        @if (showTouch()) {
+          <b>{{ "fair.tour.name" | t }}</b>
+        }
+      </span>
+      @if (!showTouch()) {
+        <button
+          class="go"
+          type="button"
+          data-sfx="confirm"
+          (click)="boardCoaster()"
+        >
+          @if (padActive()) {
+            <app-pad-button glyph="A" />
+            {{ "fair.tour.boardPad" | t }}
+          } @else {
+            {{ "fair.tour.board" | t }}
+          }
+        </button>
+      }
+    </div>
+    @if (showTouch()) {
+      <button
+        class="play"
+        type="button"
+        data-sfx="confirm"
+        [attr.aria-label]="'fair.tour.boardPad' | t"
+        (click)="boardCoaster()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 4l13 8-13 8z" />
+        </svg>
+        {{ "fair.tour.boardPad" | t }}
+      </button>
+    }
   } @else if (atRustine()) {
     <div class="site">
       <span class="label">
@@ -671,12 +712,24 @@
     <app-challenge-hud
       [touch]="showTouch()"
       [pad]="padActive()"
-      [quiet]="!!entrance() || pauseOpen() || !!arenaChoice() || !!raceChoice()"
+      [quiet]="
+        !!entrance() ||
+        pauseOpen() ||
+        !!arenaChoice() ||
+        !!raceChoice() ||
+        !!hub.coasterHud()
+      "
     />
     <app-quest-hud
       [touch]="showTouch()"
       [pad]="padActive()"
-      [quiet]="!!entrance() || pauseOpen() || !!arenaChoice() || !!raceChoice()"
+      [quiet]="
+        !!entrance() ||
+        pauseOpen() ||
+        !!arenaChoice() ||
+        !!raceChoice() ||
+        !!hub.coasterHud()
+      "
     />
   }
   @if (challenges.result(); as result) {

@@ -112,9 +112,9 @@ export const wheelLegs = () =>
     })
   );
 
-// ---- La gare des montagnes russes, encore en travaux ----
+// ---- La gare des montagnes russes (coaster-track.ts) ----
 
-export const YARD = { x: 11_208, y: 21_128 } as const;
+export const YARD = { x: 11_180, y: 21_145 } as const;
 
 // ---- Les stands ----
 
@@ -587,7 +587,6 @@ export function kermesseCrags(): Crag[] {
         FLOOR + STEP.tall * STEP.count
       )
     ),
-    block(YARD.x, YARD.y, 17, 7, 0.12, FLOOR + 6),
     { kind: "round", x: STATUE.x, y: STATUE.y, r: STATUE.r, top: FLOOR + 8 },
     // Le colisée, travée par travée : ses premiers gradins, bas (la caméra passe
     // au-dessus), puis le reste
@@ -737,7 +736,7 @@ export const KERMESSE_GRASSLESS: [number, number, number, number][] = [
       return patch(x, y + off, half, 17);
     })
   ),
-  patch(YARD.x, YARD.y, 34, 14),
+  patch(YARD.x, YARD.y, 38, 22),
   // (le damier des Feux de Rustine)
   patch(START_LANE.x + 59.5, START_LANE.y, 6, 23),
   ...STALLS.map(({ x, y, r }) => patch(x, y, r)),

@@ -266,6 +266,12 @@ export const EN: Record<TextKey, string> = {
   "prelude.done.1":
     "Come back any time! The stalls never close, I lost the key.",
   // ---- Le carnet de fête de la kermesse (engine/hub/prelude/fair-*.ts) ----
+  "fair.tour.eyebrow": "Roller coaster",
+  "fair.tour.name": "The Grand Tour",
+  "fair.tour.board": "Enter: climb aboard",
+  "fair.tour.boardPad": "Climb aboard",
+  "fair.tour.lean": "Left, right: lean to catch the rings",
+  "fair.tour.done": "Grand Tour: {n}/{total} rings",
   "fair.stamp": "Stamp {n}/{total}",
   "fair.book.eyebrow": "Fair card",
   "fair.book.given": "Ten rides, ten stamps",

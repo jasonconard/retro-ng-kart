@@ -19,6 +19,7 @@ import {
 
 describe("FairService : le carnet de fête", () => {
   const result = signal<Partial<ChallengeResult> | null>(null);
+  const coasterDone = signal<{ rings: number } | null>(null);
   const talk = signal<{ on: boolean; npc: { id: string } } | null>(null);
   const told: string[] = [];
   const fairFireworks = vi.fn();
@@ -29,12 +30,13 @@ describe("FairService : le carnet de fête", () => {
     localStorage.clear();
     result.set(null);
     talk.set(null);
+    coasterDone.set(null);
     told.length = 0;
     vi.clearAllMocks();
     TestBed.configureTestingModule({
       providers: [
         { provide: AudioService, useValue: { setVolumes: () => undefined } },
-        { provide: HubService, useValue: { talk, fairFireworks } },
+        { provide: HubService, useValue: { talk, coasterDone, fairFireworks } },
         { provide: ChallengeService, useValue: { result, award, record } },
         {
           provide: NoticeService,
@@ -64,6 +66,22 @@ describe("FairService : le carnet de fête", () => {
     expect(fair.fresh()).toBeNull();
     expect(award).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(FAIR_STORAGE_KEY)).toContain("fair-start");
+  });
+
+  it("paie les anneaux du Grand Tour au-delà du record, une pièce chacun", () => {
+    TestBed.inject(FairService);
+    for (const [rings, paid] of [
+      [12, 12],
+      [9, null],
+      [20, 8],
+    ] as const) {
+      award.mockClear();
+      coasterDone.set({ rings });
+      TestBed.tick();
+      expect((award.mock.calls[0] as unknown[] | undefined)?.[1] ?? null).toBe(
+        paid
+      );
+    }
   });
 
   it("compte les combats dans leur unité, la course à sa place", () => {

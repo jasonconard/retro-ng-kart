@@ -1,5 +1,14 @@
 import type { Mesh, Scene } from "three";
 import { type Glow, ShoreView } from "../eastcoast/shore-view";
+import type { Coaster } from "./coaster";
+import {
+  ledgeModel,
+  railModel,
+  stationModel,
+  trestleModel,
+} from "./coaster-models";
+import { RAIL, STATION } from "./coaster-track";
+import { CoasterView } from "./coaster-view";
 import {
   BAYS,
   COLISEUM,
@@ -40,7 +49,6 @@ import {
   wheelCabin,
   wheelRotor,
   wheelStand,
-  yardModel,
 } from "./kermesse-models";
 
 /**
@@ -92,6 +100,10 @@ export function kermesseGlows(): Glow[] {
     ),
     ...STALLS.map((one) => glow(one.x, one.y, 12, 28)),
     ...SIGNS.map((one) => glow(one.x, one.y, 15, 18)),
+    glow(STATION.x, STATION.y, 40, 60, "#ff9a7a", 0.007),
+    ...RAIL.filter((_, k) => k % 48 === 24).map((one, k) =>
+      glow(one.x, one.y, one.h - FLOOR, 22, k % 2 ? WARM : "#ff9a7a")
+    ),
     glow(LIGHTS.x, LIGHTS.y, LIGHTS.tall + 3, 30, "#ff8a6a"),
     ...TOTEMS.map((one) => glow(one.x, one.y, 23, 26, "#ff9a4a")),
     ...POLES.filter((_, k) => k % 2 === 0).map((one) =>
@@ -125,8 +137,14 @@ export class KermesseView extends ShoreView {
   private readonly cabins: Mesh[] = [];
   private readonly ducks: Mesh[] = [];
   private readonly drum: Mesh;
+  private readonly tour: CoasterView;
 
-  constructor(scene: Scene, farScene: Scene, reach: number) {
+  constructor(
+    scene: Scene,
+    farScene: Scene,
+    reach: number,
+    coaster: Coaster | null = null
+  ) {
     super(scene, farScene, reach, {
       name: "kermesse",
       ...KERMESSE,
@@ -142,6 +160,10 @@ export class KermesseView extends ShoreView {
         tracksModel(),
         coliseumModel(),
         greatRopesModel(),
+        railModel(),
+        trestleModel(),
+        stationModel(),
+        ledgeModel(),
       ],
       small: [
         tyresModel(),
@@ -149,7 +171,6 @@ export class KermesseView extends ShoreView {
         signsModel(),
         crowdModel(),
         coliseumCrowdModel(),
-        yardModel(),
         pontoonModel(),
       ],
       far: [
@@ -162,6 +183,9 @@ export class KermesseView extends ShoreView {
         tracksModel(true),
         coliseumModel(true),
         greatRopesModel(true),
+        railModel(true),
+        trestleModel(true),
+        stationModel(true),
       ],
       glows: kermesseGlows(),
       plumes: [
@@ -208,7 +232,19 @@ export class KermesseView extends ShoreView {
       this.small.add(mesh);
       this.ducks.push(mesh);
     }
+    this.tour = new CoasterView(
+      this.near,
+      this.small,
+      (geometry) => this.mesh(geometry),
+      coaster
+    );
     this.turn(true);
+    this.tour.render(0, true);
+  }
+
+  override dispose() {
+    this.tour.dispose();
+    super.dispose();
   }
 
   private turn(close: boolean) {
@@ -249,5 +285,6 @@ export class KermesseView extends ShoreView {
 
   protected override live(_dt: number, close: boolean) {
     this.turn(close);
+    this.tour.render(this.time, close);
   }
 }

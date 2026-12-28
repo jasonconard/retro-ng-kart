@@ -118,6 +118,9 @@ class FakeHub {
   sanctuary = { round: signal(null) };
   deepSpot = () => null;
   /** A talking character's bubble (HubService.talk): none by default */
+  coasterNear = signal(false);
+  coasterHud = signal(null);
+  coasterDone = signal<{ rings: number } | null>(null);
   talk = signal<HubTalkShown | null>(null);
   cupHost = signal<string | null>(null);
   talkSlot: HTMLElement | null = null;

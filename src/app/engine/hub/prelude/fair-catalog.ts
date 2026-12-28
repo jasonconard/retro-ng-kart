@@ -199,6 +199,8 @@ export interface FairSave {
   met: boolean;
   /** Les cadeaux donnés (HALF_GIFT, FULL_GIFT) */
   gifts: string[];
+  /** Le plus d'anneaux pris en un Grand Tour (kermesse/coaster.ts) */
+  rings: number;
 }
 
 export const freshFair = (): FairSave => ({
@@ -206,6 +208,7 @@ export const freshFair = (): FairSave => ({
   stamps: [],
   met: false,
   gifts: [],
+  rings: 0,
 });
 
 export function decodeFair(raw: unknown): FairSave | null {
@@ -223,6 +226,9 @@ export function decodeFair(raw: unknown): FairSave | null {
     gifts: [HALF_GIFT, FULL_GIFT].filter(
       (id) => Array.isArray(gifts) && gifts.includes(id)
     ),
+    rings: Number.isFinite(save.rings)
+      ? Math.max(0, Math.floor(save.rings!))
+      : 0,
   };
 }
 

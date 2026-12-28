@@ -118,7 +118,9 @@ describe("fair-catalog : le carnet de fête", () => {
       stamps: ["drift-prelude", "fair-race"],
       met: true,
       gifts: ["cle-kermesse"],
+      rings: 0,
     });
+    expect(decodeFair({ version: 1, rings: 12.6 })?.rings).toBe(12);
     expect(decodeFair({ version: 1, stamps: "x" })?.stamps).toEqual([]);
   });
 

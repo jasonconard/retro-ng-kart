@@ -16,6 +16,7 @@ import {
 } from "../challenges/challenge.service";
 import { addHubDebug } from "../hub-debug-views";
 import { HubService } from "../hub.service";
+import { RAIL_RINGS } from "../kermesse/coaster-track";
 import { NoticeService } from "../notices/notice.service";
 import {
   FAIR_CHALLENGES,
@@ -83,6 +84,13 @@ export class FairService {
         }
       });
     });
+    // Un Grand Tour fini : ses anneaux, une pièce pour chacun de plus que le record
+    effect(() => {
+      const done = this.hub.coasterDone();
+      if (done) {
+        untracked(() => this.toured(done.rings));
+      }
+    });
     // Tante Rustine a fini son accueil : le carnet est à toi
     let greeting = false;
     effect(() => {
@@ -139,6 +147,25 @@ export class FairService {
       this.challenges.record(challenge, place);
       this.stamp(challenge.id);
     }
+  }
+
+  private toured(rings: number) {
+    const name = this.i18n.t("fair.tour.done", {
+      n: rings,
+      total: RAIL_RINGS.length,
+    });
+    const more = rings - this.save().rings;
+    if (more > 0) {
+      this.save.update((save) => ({ ...save, rings }));
+      this.challenges.award(name, more, this.i18n.t("fair.tour.eyebrow"));
+      return;
+    }
+    this.notices.push({
+      kind: "success",
+      eyebrow: this.i18n.t("fair.tour.eyebrow"),
+      name,
+      waiting: name,
+    });
   }
 
   /** Un tampon : ses pièces, puis le cadeau s'il en ouvre un. Faux : il y était */

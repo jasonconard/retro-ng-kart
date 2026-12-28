@@ -714,7 +714,9 @@ import { beachNpcs } from "./beach/beach-folk";
 import { beachGrassless } from "./beach/beach-layout";
 import { LEAP_TOLD, TOWEL_PRIZE } from "./beach/beach-run";
 import { Frogs } from "./frogs/frogs";
+import { type CoasterHud, EXIT } from "./kermesse/coaster";
 import { Kermesse } from "./kermesse/kermesse";
+import { FLOOR } from "./kermesse/kermesse-layout";
 import { kermesseNpcs } from "./kermesse/kermesse-folk";
 import { KERMESSE_GRASSLESS } from "./kermesse/kermesse-layout";
 import { frogsNpcs } from "./frogs/frogs-folk";
@@ -4207,6 +4209,7 @@ export class HubService implements HubDebugHost {
       this.tiny.leave();
       this.oldTree.leave();
       this.sanctuary.leave();
+      this.leaveCoaster();
       this.deepTick(now);
       return;
     }
@@ -4259,6 +4262,10 @@ export class HubService implements HubDebugHost {
     }
     // (il nage dans la nef du sanctuaire)
     if (this.sanctuarySwim(player, now)) {
+      return;
+    }
+    // (sur les montagnes russes de la kermesse : porté par la voie)
+    if (this.coasterTick(player, now)) {
       return;
     }
     // (hit by a trap: spinning, no control)
@@ -5918,6 +5925,77 @@ export class HubService implements HubDebugHost {
     return true;
   }
 
+  // ---- Le Grand Tour, les montagnes russes (kermesse/coaster.ts) ----
+
+  /** Sur le quai : on peut monter */
+  readonly coasterNear = signal(false);
+  /** Le tour en cours : ses anneaux, où il en est ; null : à terre */
+  readonly coasterHud = signal<CoasterHud | null>(null);
+  /** Le tour qui vient de finir : combien d'anneaux (la page le raconte) */
+  readonly coasterDone = signal<{ rings: number } | null>(null);
+
+  boardCoaster(): boolean {
+    const { player } = this;
+    const { coaster } = this.kermesse;
+    if (!player || this.race || !coaster.near(player.x, player.y, player.h)) {
+      return false;
+    }
+    this.letGo(player);
+    this.racerService.cancelDrift(player);
+    player.airborne = false;
+    player.vz = 0;
+    player.accelerationLevel = 0;
+    coaster.board(player);
+    this.safe = { x: EXIT.x, y: EXIT.y, rotation: EXIT.rotation, h: FLOOR };
+    this.coasterNear.set(false);
+    this.coasterHud.set(coaster.hud());
+    this.playGame("foire-monte");
+    return true;
+  }
+
+  private leaveCoaster() {
+    this.kermesse.coaster.leave();
+    if (this.coasterHud()) {
+      this.coasterHud.set(null);
+    }
+    this.coasterNear.set(false);
+  }
+
+  private coasterTick(player: Racer, now: number): boolean {
+    const { coaster } = this.kermesse;
+    if (!coaster.on) {
+      const near =
+        this.kermesse.on && coaster.near(player.x, player.y, player.h);
+      if (near !== this.coasterNear()) {
+        this.coasterNear.set(near);
+      }
+      return false;
+    }
+    const actions = this.controls.getAction();
+    const steer =
+      actions.steer ??
+      (actions[MoveAction.turn_right] ? 1 : 0) -
+        (actions[MoveAction.turn_left] ? 1 : 0);
+    const { ring, done } = coaster.tick(player, steer, PHYSICS_STEP / 1000);
+    this.roamActions = actions;
+    this.terrain?.attend(player.h);
+    this.defineDriverPic(actions, now);
+    if (ring >= 0) {
+      this.playGame("kart-anneau", 0.7);
+    }
+    if (done >= 0) {
+      this.coasterDone.set({ rings: done });
+    }
+    if (!coaster.on) {
+      this.terrain?.place(player.x, player.y, undefined);
+      this.racerService.resetHeight(player);
+      this.coasterHud.set(null);
+    } else if (ring >= 0 || this.ticks % 12 === 0) {
+      this.coasterHud.set(coaster.hud());
+    }
+    return true;
+  }
+
   /** Le kart posé d'un coup non loin de là (une rune) : tout y est déjà chargé */
   private carryTo({ x, y, h, way }: WildSpot) {
     const { player } = this;
@@ -7407,6 +7485,7 @@ export class HubService implements HubDebugHost {
 
   /** Taken elsewhere (a travel, a race, a fall): off its wall, its sail folded */
   private letGo(player: Racer | null) {
+    this.leaveCoaster();
     this.foldSail(player);
     this.shrinking.reset(player);
     this.kartClimb.reset();
@@ -7465,6 +7544,12 @@ export class HubService implements HubDebugHost {
       // (under the sea: its nose its way, leaning in the bends)
       pitch = divePitch(fight.motion);
       roll = diveRoll(fight.motion);
+    } else if (this.kermesse.coaster.on) {
+      // (la voie le tient : pas de retard)
+      const { tilt } = this.kermesse.coaster;
+      this.tilt.pitch = tilt.pitch;
+      this.tilt.roll = tilt.roll;
+      return;
     } else if (this.sanctuary.swimming) {
       pitch = divePitch(this.sanctuary.place.motion);
       roll = diveRoll(this.sanctuary.place.motion);
@@ -9182,26 +9267,30 @@ export class HubService implements HubDebugHost {
     // (on a guided bounce's arc, la Forêt des Champignons : the arc is smooth, the
     // camera rides it with no lag — lagging under the kart thrown up off a big cap, it
     // went through the cap's underside)
-    this.cameraGround = this.features?.flying(player)
-      ? ground
-      : this.cameraGround +
-        (ground - this.cameraGround) *
-          (1 -
-            Math.exp(
-              -delta /
-                (onWaves ? WAVE_CAMERA_SMOOTHING : CAMERA_GROUND_SMOOTHING)
-            ));
+    const onRails = this.kermesse.coaster.on;
+    this.cameraGround =
+      onRails || this.features?.flying(player)
+        ? ground
+        : this.cameraGround +
+          (ground - this.cameraGround) *
+            (1 -
+              Math.exp(
+                -delta /
+                  (onWaves ? WAVE_CAMERA_SMOOTHING : CAMERA_GROUND_SMOOTHING)
+              ));
     // (the ground ahead as the kart will come to it: up a deck's slope too, not the
     // island under it, hub-tunnels.ts heightToward; up to a brink only, a jump's
     // lip over the void read as the road's end, not as a dive to the lava)
-    const ahead = terrain.heightToward(
-      x,
-      y,
-      ground,
-      x + CAMERA_SLOPE_PROBE * cos * view,
-      y - CAMERA_SLOPE_PROBE * sin * view,
-      CAMERA_EDGE_DROP
-    );
+    const ahead = onRails
+      ? ground + CAMERA_SLOPE_PROBE * Math.tan(this.tilt.pitch)
+      : terrain.heightToward(
+          x,
+          y,
+          ground,
+          x + CAMERA_SLOPE_PROBE * cos * view,
+          y - CAMERA_SLOPE_PROBE * sin * view,
+          CAMERA_EDGE_DROP
+        );
     // (the slope of the road: a kerb climbed does not nod the camera)
     // (nor does the swell)
     const pitch = cameraSlopePitch(

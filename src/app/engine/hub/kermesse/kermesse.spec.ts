@@ -241,10 +241,10 @@ describe("la kermesse du prélude", () => {
         count(one),
       ])
     );
-    expect(count("kermesse"), said).toBeLessThan(42_000);
+    expect(count("kermesse"), said).toBeLessThan(54_000);
     expect(count("kermesse-detail"), said).toBeLessThan(48_000);
-    // (le colisée compris)
-    expect(count("kermesse-loin"), said).toBeLessThan(7500);
+    // (le colisée et les montagnes russes compris)
+    expect(count("kermesse-loin"), said).toBeLessThan(8500);
     const shown = (name: string) =>
       (scene.getObjectByName(name) ?? farScene.getObjectByName(name))!.visible;
     const face = new Object3D().quaternion;

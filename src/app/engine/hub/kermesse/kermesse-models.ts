@@ -35,7 +35,6 @@ import {
   TYRE,
   TYRES,
   WHEEL,
-  YARD,
   lotteryMast,
   onRope,
   isDoor,
@@ -732,51 +731,6 @@ export function lotteryWheel(): BufferGeometry {
       bulb(b, at(k + 0.5, 12.8, 0), 0.9, BULBS[0]);
     }
     b.prism([0, -2, 0], [0, 2, 0], 2, 2, 8, YELLOW, YELLOW, true);
-  });
-}
-
-/** La gare des montagnes russes : un quai neuf, des poutres, un panneau « bientôt » */
-export function yardModel(): BufferGeometry {
-  return lowPoly((b) => {
-    const at = frame(YARD.x, YARD.y, 0.12);
-    for (let k = 0; k < 5; k++) {
-      slab(
-        b,
-        at,
-        [-28, 28],
-        [-11 + k * 4.6, -7 + k * 4.6],
-        [0, 4],
-        WOOD[k % 3]
-      );
-    }
-    for (let k = 0; k < 3; k++) {
-      slab(
-        b,
-        at,
-        [-26 + k, 20 - k],
-        [-8 + k * 1.6, -5 + k * 1.6],
-        [4 + k * 2.6, 6.4 + k * 2.6],
-        WOOD[2 - k]
-      );
-    }
-    for (const u of [-52, 46]) {
-      bar(b, at(u, 0, -2), at(u, 0, 24), 1.4, WOOD_DARK);
-    }
-    slab(b, at, [-54, 48], [-1.2, 1.2], [16, 25], YELLOW);
-    for (let k = 0; k < 8; k++) {
-      plank(
-        b,
-        at,
-        [-51 + k * 12.6, 17],
-        [-45 + k * 12.6, 24],
-        1.6,
-        3.4,
-        RUBBER,
-        0.6
-      );
-    }
-    tyre(b, at, [40, 4, 6], 6, 5, "z", RED, 10);
-    shrink(b, 0, here(YARD.x, YARD.y, FLOOR), 0.55);
   });
 }
 

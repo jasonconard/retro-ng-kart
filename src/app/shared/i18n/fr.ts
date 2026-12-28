@@ -270,6 +270,12 @@ export const FR = {
   "prelude.done.1":
     "Reviens quand tu veux ! Les stands ne ferment jamais, j'ai perdu la clé.",
   // ---- Le carnet de fête de la kermesse (engine/hub/prelude/fair-*.ts) ----
+  "fair.tour.eyebrow": "Montagnes russes",
+  "fair.tour.name": "Le Grand Tour",
+  "fair.tour.board": "Entrée : monter à bord",
+  "fair.tour.boardPad": "Monter à bord",
+  "fair.tour.lean": "Gauche, droite : penche-toi pour attraper les anneaux",
+  "fair.tour.done": "Grand Tour : {n}/{total} anneaux",
   "fair.stamp": "Tampon {n}/{total}",
   "fair.book.eyebrow": "Carnet de fête",
   "fair.book.given": "Dix attractions, dix tampons",

@@ -41,6 +41,7 @@ import { DiveHudComponent } from "./deep/dive-hud.component";
 import { AloftHudComponent } from "./aloft/aloft-hud.component";
 import { SkyGardenHudComponent } from "./sky-garden/sky-garden-hud.component";
 import { SanctuaryHudComponent } from "./sanctuary/sanctuary-hud.component";
+import { CoasterHudComponent } from "./coaster/coaster-hud.component";
 import { TinyHudComponent } from "./tiny/tiny-hud.component";
 import { LavaGaugeComponent } from "./lava-gauge/lava-gauge.component";
 import { SkyGaugeComponent } from "./sky-gauge/sky-gauge.component";
@@ -231,6 +232,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     AloftHudComponent,
     SkyGardenHudComponent,
     TinyHudComponent,
+    CoasterHudComponent,
     SanctuaryHudComponent,
     ShrinkButtonComponent,
     BossLockButtonComponent,
@@ -397,6 +399,18 @@ export class HubPageComponent implements OnDestroy {
       !this.challenges.run() &&
       !this.pauseOpen()
   );
+  /** Sur le quai du Grand Tour : Entrée (A, un toucher) fait monter */
+  readonly atCoaster = computed(
+    () =>
+      this.hub.coasterNear() &&
+      !this.hub.raceHud() &&
+      !this.entrance() &&
+      !this.challenges.run() &&
+      !this.pauseOpen()
+  );
+  boardCoaster() {
+    this.hub.boardCoaster();
+  }
   // ---- Les coupes (engine/hub/cup) ----
 
   readonly cups = inject(CupService);
@@ -1354,6 +1368,7 @@ export class HubPageComponent implements OnDestroy {
         this.challenges.nearby() ||
         this.atGarage() ||
         this.atRustine() ||
+        this.atCoaster() ||
         this.atCup() ||
         this.quests.offer())
     ) {
@@ -1609,12 +1624,19 @@ export class HubPageComponent implements OnDestroy {
 
   /** Enter, the pad's A: a race's entrance, else the challenge whose start it is */
   startHere() {
+    if (this.hub.coasterHud()) {
+      return;
+    }
     if (this.entrance()) {
       this.enter();
       return;
     }
     if (this.atGarage()) {
       this.openShop();
+      return;
+    }
+    if (this.atCoaster()) {
+      this.boardCoaster();
       return;
     }
     if (this.atRustine()) {
@@ -1638,6 +1660,9 @@ export class HubPageComponent implements OnDestroy {
 
   /** Retour arrière, le Y de la manette : le second bouton de ce qui est proposé ici */
   otherHere() {
+    if (this.hub.coasterHud()) {
+      return;
+    }
     if (this.atCup()?.resume) {
       this.openCup(true);
       return;
