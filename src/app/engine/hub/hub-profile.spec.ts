@@ -62,16 +62,23 @@ function run(
 }
 
 describe("La résolution adaptative", () => {
-  it("lowers the resolution while the frames are late, raises it back", () => {
+  /** The pause menu opened, over and over: the steps up earned taken */
+  const pauses = (resolution: AdaptiveResolution, ms: number, delta = 16) => {
+    for (let t = 0; t < ms; t += 70_000) {
+      run(resolution, delta, 70_000);
+      resolution.rise();
+    }
+  };
+
+  it("lowers the resolution while the frames are late, never raises it in play", () => {
     const resolution = new AdaptiveResolution(1.5, 0.6);
     // 30 fps for a while: down, never below the floor
     run(resolution, 33, 60_000);
     expect(resolution.ratio).toBeCloseTo(0.6);
     expect(resolution.lowered).toBe(true);
-    // 60 fps for a while: back up to the start exactly, never above it
-    run(resolution, 16, 150_000);
-    expect(resolution.ratio).toBe(1.5);
-    expect(resolution.lowered).toBe(false);
+    // 60 fps for ten minutes: not a single change (each flashes on an iPad)
+    expect(run(resolution, 16, 600_000)).toBe(0);
+    expect(resolution.ratio).toBeCloseTo(0.6);
   });
 
   it("ignores the first seconds after the loading", () => {
@@ -82,15 +89,24 @@ describe("La résolution adaptative", () => {
     expect(resolution.ratio).toBe(1.5);
   });
 
-  it("goes back up to the profile's once the frames keep up (the iPad at ×1.08)", () => {
+  it("goes back up under the pause, a step a minute of fast frames, to the profile's", () => {
     const resolution = new AdaptiveResolution(1.5, 0.75);
-    // (a slow start beyond the grace: lowered twice, ×1.08)
-    run(resolution, 30, 15_000);
-    expect(resolution.ratio).toBeLessThan(1.2);
-    // (17 ms, the iPad's rhythm at ×1.5): back up, and kept
-    run(resolution, 17, 120_000);
-    expect(resolution.ratio).toBe(1.5);
-    expect(run(resolution, 17, 120_000)).toBe(0);
+    run(resolution, 30, 12_000);
+    const lowered = resolution.ratio;
+    expect(lowered).toBeLessThan(1.3);
+    // (not earned yet)
+    run(resolution, 16, 30_000);
+    expect(resolution.rise()).toBeNull();
+    run(resolution, 16, 40_000);
+    expect(resolution.rise()).toBeCloseTo(lowered * 1.1);
+    // (one step an earned minute)
+    expect(resolution.rise()).toBeNull();
+    // (near the one found too much: five minutes; then at most the profile's)
+    pauses(resolution, 3_000_000);
+    expect(resolution.ratio).toBeLessThanOrEqual(1.5);
+    run(resolution, 16, 320_000);
+    resolution.rise();
+    expect(resolution.ratio).toBeGreaterThan(lowered * 1.1);
   });
 
   it("does not count the hitches as a slow rhythm", () => {
@@ -134,70 +150,67 @@ describe("La résolution adaptative", () => {
     expect(resolution.ratio).toBe(1.5);
   });
 
-  it("goes up to the screen's resolution while the frames keep up", () => {
+  it("starts at the screen's resolution when asked, down to what holds", () => {
     const resolution = new AdaptiveResolution(1.5, 0.6, 2);
-    run(resolution, 16, 200_000);
-    expect(resolution.ratio).toBeCloseTo(2);
+    expect(resolution.ratio).toBe(2);
+    run(resolution, (ratio) => (ratio > 1.6 ? 24 : 16), 60_000);
+    expect(resolution.ratio).toBeLessThanOrEqual(1.6);
+    expect(resolution.ratio).toBeGreaterThan(1.2);
   });
 
-  it("undoes a step up that was too much, and tries again later and later", () => {
-    // (beyond 1.6 the frames are slow)
-    const cost = (ratio: number) => (ratio > 1.6 ? 40 : 16);
-    const resolution = new AdaptiveResolution(1.5, 0.6, 2);
-    let k = 0;
-    while (resolution.ratio <= 1.5 && k++ < 2000) {
-      resolution.frame(16);
-    }
-    expect(resolution.ratio).toBeCloseTo(1.65);
-    // (undone at once: back to 1.5, not lower)
-    run(resolution, cost, 6000);
-    expect(resolution.ratio).toBe(1.5);
-    // (ten minutes: a few tries only, each further apart, and never lower than 1.5)
-    let lowest = resolution.ratio;
-    let changes = 0;
-    for (let t = 0; t < 600; t++) {
-      changes += run(resolution, cost, 1000);
-      lowest = Math.min(lowest, resolution.ratio);
-    }
-    expect(changes).toBeLessThanOrEqual(14);
-    expect(lowest).toBe(1.5);
-  });
-
-  it("settles where the frames keep up, without going up and down", () => {
-    // (the frame's time growing with its pixels: 60 a second up to ×1.29)
-    const cost = (ratio: number) => 10 * ratio * ratio;
+  it("does not try again at once what was found too much", () => {
     const resolution = new AdaptiveResolution(1.5, 0.6);
-    run(resolution, cost, 30_000);
-    expect(resolution.ratio).toBeLessThanOrEqual(1.3);
-    const changes = run(resolution, cost, 600_000);
-    expect(changes).toBeLessThanOrEqual(14);
-    expect(resolution.ratio).toBeLessThanOrEqual(1.3);
-    expect(resolution.ratio).toBeGreaterThan(1.05);
+    const cost = (ratio: number) => (ratio > 1.4 ? 22 : 16);
+    run(resolution, cost, 20_000);
+    const held = resolution.ratio;
+    expect(held).toBeCloseTo(1.5 * 0.85);
+    expect(resolution.ceiling).toBe(1.5);
+    run(resolution, cost, 70_000);
+    expect(resolution.rise()).toBeCloseTo(held * 1.1);
   });
 
-  it("starts where the last game left it, and goes down at once by what is asked", () => {
-    const again = new AdaptiveResolution(1.5, 0.75, 1.5, 60, 0, 0.92);
-    expect(again.ratio).toBe(0.92);
-    expect(again.lowered).toBe(true);
-    expect(new AdaptiveResolution(1.5, 0.75, 1.5, 60, 0, 9).ratio).toBe(1.5);
-    // (28 a second at ×1.5: near the right one in a single step)
-    const slow = new AdaptiveResolution(1.5, 0.75);
-    run(slow, 35, 7500);
-    expect(slow.ratio).toBeLessThan(1.15);
-  });
-
-  it("light views then heavy ones: the tries further and further apart", () => {
+  it("settles where the heaviest views hold: a few changes, then none", () => {
     const resolution = new AdaptiveResolution(1.5, 0.6);
     let heavy = false;
     // (a light view for 24 s, a heavy one for 12 s: ×1.1 at most in it)
     const cost = (ratio: number) => (heavy ? 13.5 : 8) * ratio * ratio;
-    let changes = 0;
+    let early = 0;
+    let late = 0;
     for (let t = 0; t < 900; t++) {
       heavy = t % 36 >= 24;
       const seen = run(resolution, cost, 1000);
-      changes += t >= 300 ? seen : 0;
+      if (t < 120) {
+        early += seen;
+      } else {
+        late += seen;
+      }
     }
-    expect(changes).toBeLessThanOrEqual(20);
+    expect(early).toBeLessThanOrEqual(3);
+    expect(late).toBe(0);
+    expect(resolution.ratio).toBeGreaterThan(0.85);
+  });
+
+  it("starts where the last game left it, and goes down at once by what is asked", () => {
+    const again = new AdaptiveResolution(1.5, 0.75, 1.5, 60, 0, {
+      ratio: 0.92,
+      ceiling: 1.08,
+    });
+    expect(again.ratio).toBe(0.92);
+    expect(again.lowered).toBe(true);
+    // (the next step is within what was too much: not before five good minutes)
+    run(again, 16, 70_000);
+    expect(again.rise()).toBeCloseTo(1.012);
+    run(again, 16, 70_000);
+    expect(again.rise()).toBeNull();
+    run(again, 16, 300_000);
+    expect(again.rise()).toBeCloseTo(1.113);
+    expect(
+      new AdaptiveResolution(1.5, 0.75, 1.5, 60, 0, { ratio: 9 }).ratio
+    ).toBe(1.5);
+    // (28 a second at ×1.5: near the right one in a single step)
+    const slow = new AdaptiveResolution(1.5, 0.75);
+    run(slow, 35, 7500);
+    expect(slow.ratio).toBeLessThan(1.15);
   });
 
   it("aims at the frames per second capped", () => {

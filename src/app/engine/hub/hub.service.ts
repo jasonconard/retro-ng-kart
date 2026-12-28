@@ -151,6 +151,7 @@ import {
 import { HubMarkers, PAD_TRIGGER } from "./hub-markers";
 import {
   AdaptiveResolution,
+  FoundResolution,
   HUB_PROFILES,
   HubProfile,
   hubProfile,
@@ -1191,22 +1192,24 @@ function readPipelineCounts(): Record<string, number> {
 }
 
 /** The resolution found on this device, by profile and display settings */
-const RESOLUTIONS_KEY = "retro-ng-kart.resolution.v1";
+const RESOLUTIONS_KEY = "retro-ng-kart.resolution.v2";
 
-function readResolutions(): Record<string, number> {
+function readResolutions(): Record<string, FoundResolution> {
   try {
     const raw = globalThis.localStorage?.getItem(RESOLUTIONS_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    return raw ? (JSON.parse(raw) as Record<string, FoundResolution>) : {};
   } catch {
     return {};
   }
 }
 
-function writeResolution(key: string, ratio: number) {
+function writeResolution(key: string, { ratio, ceiling }: AdaptiveResolution) {
+  // (an infinite ceiling: none written)
+  const found = Number.isFinite(ceiling) ? { ratio, ceiling } : { ratio };
   try {
     globalThis.localStorage?.setItem(
       RESOLUTIONS_KEY,
-      JSON.stringify({ ...readResolutions(), [key]: ratio })
+      JSON.stringify({ ...readResolutions(), [key]: found })
     );
   } catch {
     // (no room: found again at the next game)
@@ -2490,6 +2493,9 @@ export class HubService implements HubDebugHost {
     }
     if (paused && !this.paused) {
       this.race?.pauseKeys(performance.now());
+      if (!this.online) {
+        this.raiseResolution();
+      }
     }
     // (a race together goes on for the others: the kart rolls on without its keys,
     // nothing waits)
@@ -3572,6 +3578,28 @@ export class HubService implements HubDebugHost {
     );
   }
 
+  private applyRatio(ratio: number, before: string) {
+    this.compileWatch.note(`résolution ×${ratio.toFixed(2)}`);
+    this.compileWatch.qualityChanged(before, this.qualityNow());
+    this.resize();
+    writeResolution(this.resolutionKey(this.profile), this.resolution);
+  }
+
+  /**
+   * The step up earned by the resolution, taken under the pause: on an iPad each
+   * change flashes and hitches, never while driving
+   */
+  private raiseResolution() {
+    if (this.settings.value.retroPixels || this.sweep || this.race) {
+      return;
+    }
+    const before = this.qualityNow();
+    const ratio = this.resolution.rise();
+    if (ratio !== null) {
+      this.applyRatio(ratio, before);
+    }
+  }
+
   /** The device's found resolution depends on these */
   private resolutionKey(profile: HubProfile): string {
     const { antialias, maxFps, adaptiveResolution, viewDistance } =
@@ -4017,10 +4045,7 @@ export class HubService implements HubDebugHost {
       const before = this.qualityNow();
       const ratio = this.resolution.frame(raw);
       if (ratio !== null) {
-        this.compileWatch.note(`résolution ×${ratio.toFixed(2)}`);
-        this.compileWatch.qualityChanged(before, this.qualityNow());
-        this.resize();
-        writeResolution(this.resolutionKey(this.profile), ratio);
+        this.applyRatio(ratio, before);
       }
     }
     if (delta > 0) {
