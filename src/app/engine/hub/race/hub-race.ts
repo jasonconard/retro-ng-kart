@@ -911,6 +911,11 @@ export class HubRace {
     return this.host.aiActions?.(racer, actions) ?? actions;
   }
 
+  /** Its keys given to the kart (an arena's game may hold some back) */
+  protected apply(racer: Racer, actions: Actions) {
+    this.host.applyActions(racer, actions);
+  }
+
   /** A kart's step: its keys (hit: spinning, no control), its object */
   protected drive(racer: Racer, now: number) {
     const spinning = racer.spinUntil > now;
@@ -928,7 +933,7 @@ export class HubRace {
         this.items?.updateAi(racer, now);
         return;
       }
-      this.host.applyActions(
+      this.apply(
         racer,
         spinning
           ? SPIN_ACTIONS
@@ -940,7 +945,7 @@ export class HubRace {
     // (its race over: the kart drives on by itself along the AIs' line, calmer,
     // under the results' cinema camera; or all along, the debug's autopilot)
     if (this.result || this.selfDriven) {
-      this.host.applyActions(
+      this.apply(
         racer,
         spinning ? SPIN_ACTIONS : this.autopilotActions(racer, now)
       );
@@ -948,7 +953,7 @@ export class HubRace {
     }
     const input = this.host.playerActions();
     if (!railed) {
-      this.host.applyActions(racer, spinning ? SPIN_ACTIONS : input);
+      this.apply(racer, spinning ? SPIN_ACTIONS : input);
     }
     this.powerKey.press(
       this.items,
@@ -1140,7 +1145,7 @@ export class HubRace {
   }
 
   /** A kart put elsewhere at once (a swap): it finds its line, its ground again */
-  private replaced(racer: Racer) {
+  protected replaced(racer: Racer) {
     this.offroad.set(racer, 0);
     this.stalls.delete(racer);
     this.wedged.delete(racer);

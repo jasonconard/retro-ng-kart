@@ -58,7 +58,7 @@ export interface Rules {
  * turf war: two teams paint the floor)
  */
 export type ArenaGame =
-  "battle" | "survival" | "bomb" | "virus" | "zone" | "flag" | "paint";
+  "battle" | "survival" | "bomb" | "virus" | "zone" | "flag" | "paint" | "destruction";
 
 /** A game in the arena (the name: the first one, the battle) */
 export interface BattleRules {

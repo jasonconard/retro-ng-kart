@@ -101,6 +101,18 @@ const GAMES_EN: Readonly<Record<ArenaGame, GameTexts>> = {
       { icon: "trophy", value: "Most painted", label: "wins at the bell" },
     ],
   },
+  destruction: {
+    name: "Destruction",
+    short: "Ram them all, stay the last one running.",
+    description:
+      "Three rounds, no items. Every hit scores, spinning a rival scores a lot more. A smashed front overheats the engine: reverse into them to spare it.",
+    kind: "Crashes",
+    rules: [
+      { icon: "zap", value: "Every hit", label: "scores, spins most of all" },
+      { icon: "flame", value: "The front", label: "smashed, the engine quits" },
+      { icon: "trophy", value: "3 rounds", label: "won on points" },
+    ],
+  },
 };
 
 /** The arena settings' labels and options in English, by id */

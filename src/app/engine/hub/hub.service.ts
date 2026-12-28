@@ -1067,6 +1067,9 @@ const WAVE_CAMERA_SMOOTHING = 380;
 const BOSS_LEAVE = 60;
 /** A boss's arena made for the debug where the kart is (px: its radius) */
 const DEBUG_ARENA_RADIUS = 200;
+/** Destruction : la caméra derrière un survivant (px) */
+const SPECTATE_BACK = 38;
+const SPECTATE_UP = 20;
 /**
  * The belvedere's shot (the prelude done, HubService.playPanorama): its time (ms); the
  * camera over the ledge (px behind its middle, over its floor), the points it looks
@@ -9058,6 +9061,10 @@ export class HubService implements HubDebugHost {
     if (this.panoramaCamera(now)) {
       return;
     }
+    // (Destruction : le joueur hors course, la caméra derrière un survivant)
+    if (this.spectate(alpha, delta, now)) {
+      return;
+    }
     // (l'archipel : la construction, vue du ciel)
     if (this.archipel?.film(this.camera, this.lookTarget)) {
       obj.quaternion.identity();
@@ -10728,6 +10735,7 @@ export class HubService implements HubDebugHost {
       "zone",
       "flag",
       "paint",
+      "destruction",
     ];
     const chosen = (known.includes(game) ? game : "battle") as ArenaGame;
     // (the arena menu's defaults: 3 hearts, 3 minutes (the Peinture: 2), 7 rivals,
@@ -10745,7 +10753,11 @@ export class HubService implements HubDebugHost {
         game: chosen,
         hearts: 3,
         duration:
-          chosen === "bomb" ? 0 : chosen === "paint" ? 120_000 : 180_000,
+          chosen === "bomb" || chosen === "destruction"
+            ? 0
+            : chosen === "paint"
+              ? 120_000
+              : 180_000,
         crazy: false,
       },
     });
@@ -10990,6 +11002,58 @@ export class HubService implements HubDebugHost {
         },
       };
     });
+  }
+
+  /** Destruction : le kart suivi, la caméra qui passe de l'un à l'autre (NaN : posée) */
+  private readonly spectated = { yaw: Number.NaN, x: 0, y: 0, z: 0 };
+
+  /** Le joueur hors course termine la manche (le bouton) */
+  endArenaRound() {
+    const race = this.race;
+    if (race instanceof HubBattle && !this.paused) {
+      race.game?.skip?.(this.raceClock(performance.now()));
+    }
+  }
+
+  /** La caméra derrière le kart que le jeu d'arène suit (faux : celle du joueur) */
+  private spectate(alpha: number, delta: number, frame: number): boolean {
+    const race = this.race;
+    const seen =
+      race instanceof HubBattle && !this.raceResult()
+        ? race.game?.watched?.(this.raceClock(frame))
+        : null;
+    const eye = this.spectated;
+    if (!seen || !this.camera) {
+      eye.yaw = Number.NaN;
+      return false;
+    }
+    const x = seen.prevX + (seen.x - seen.prevX) * alpha;
+    const y = seen.prevY + (seen.y - seen.prevY) * alpha;
+    const z = seen.prevH + (seen.h - seen.prevH) * alpha;
+    if (Number.isNaN(eye.yaw)) {
+      Object.assign(eye, { yaw: seen.rotation, x, y, z });
+    }
+    // (d'un kart à l'autre, et dans ses tête-à-queue : elle glisse)
+    const ease = 1 - Math.exp(-delta / 260);
+    const near = 1 - Math.exp(-delta / 90);
+    eye.yaw += normalizeAngle(seen.rotation - eye.yaw) * ease;
+    eye.x += (x - eye.x) * near;
+    eye.y += (y - eye.y) * near;
+    eye.z += (z - eye.z) * near;
+    const a = degToRad(eye.yaw);
+    this.camera.position.set(
+      eye.x - Math.sin(a) * SPECTATE_BACK,
+      -(eye.y - Math.cos(a) * SPECTATE_BACK),
+      eye.z + SPECTATE_UP
+    );
+    this.lookTarget.set(eye.x, -eye.y, eye.z + 6);
+    this.camera.lookAt(this.lookTarget);
+    this.kart3d.hidden = false;
+    this.blurAmount = 0;
+    this.speedLines?.draw(0, this.speedFx.tint, 0);
+    this.cameraYaw = eye.yaw;
+    this.cameraPull = 0;
+    return true;
   }
 
   /** The belvedere's shot this frame on the camera; false: none (or just over) */
@@ -12373,6 +12437,12 @@ export class HubService implements HubDebugHost {
               );
             }
           },
+          // (sa fin entendue comme un K.O., même loin ; le kart reste là, en épave)
+          wrecked: (racer) =>
+            this.playGame(
+              "course-ko",
+              Math.max(0.3, itemVolume(racer.x - player.x, racer.y - player.y))
+            ),
           boost: (racer, amount, duration) =>
             this.racerService.setBonus(racer, amount, duration),
           spin: (racer, at) =>

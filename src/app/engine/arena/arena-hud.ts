@@ -102,15 +102,59 @@ export interface PaintHud {
   mine: number;
 }
 
+/** Ce que le joueur vient de gagner : un choc, un tête-à-queue, une épave, la manche */
+export interface DestructionGain {
+  /** Un nouveau gain, un nouveau numéro */
+  id: number;
+  kind: "hit" | 90 | 180 | 360 | "wreck" | "round";
+  points: number;
+}
+
+export interface DestructionHud {
+  game: "destruction";
+  round: number;
+  rounds: number;
+  /** Les karts en place (`countdown`), la manche, son résultat (`winner`) */
+  phase: "ready" | "fight" | "end";
+  countdown: number | null;
+  /** s avant que la zone se resserre (0 : elle se resserre) */
+  timeLeft: number | null;
+  /** Le joueur hors de la zone : son moteur chauffe */
+  outside: boolean;
+  /** Les karts qui roulent encore */
+  left: number;
+  points: number;
+  /** Les zones de son kart, de 0 (neuve) à 1 (finie) ; sa surchauffe, à 1 l'abandon */
+  wear: Record<"front" | "back" | "left" | "right", number>;
+  heat: number;
+  wrecked: boolean;
+  /** La dernière épave de la manche */
+  lastWreck: string | null;
+  gain: DestructionGain | null;
+  winner: ArenaHudKart | null;
+  /** Hors course : le kart que la caméra suit, la manche peut être terminée */
+  watched: string | null;
+  skip: boolean;
+  /** Tous aux points, le premier d'abord */
+  scores: (ArenaHudKart & { points: number; out: boolean })[];
+}
+
 export type ArenaHudState =
-  BattleHud | SurvivalHud | BombHud | VirusHud | ZoneHud | FlagHud | PaintHud;
+  | BattleHud
+  | SurvivalHud
+  | BombHud
+  | VirusHud
+  | ZoneHud
+  | FlagHud
+  | PaintHud
+  | DestructionHud;
 
 /**
  * A mark in the arena, over a kart or on the ground (map px; `z` over the ground):
  * the bomb and its fuse, the infected, a meteor's impact, the zone, the bases
  */
 export interface ArenaMarker {
-  kind: "bomb" | "virus" | "meteor" | "zone" | "base" | "flag";
+  kind: "bomb" | "virus" | "meteor" | "zone" | "base" | "flag" | "heat";
   x: number;
   y: number;
   z: number;

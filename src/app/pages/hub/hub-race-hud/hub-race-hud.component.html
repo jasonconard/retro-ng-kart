@@ -6,6 +6,7 @@
     [timeLeft]="hud().battle?.timeLeft ?? null"
     [items]="hud().items"
     [markers]="markers()"
+    (roundEnded)="roundEnded.emit()"
   />
 } @else {
   <!-- Top centre: the lap and the time -->

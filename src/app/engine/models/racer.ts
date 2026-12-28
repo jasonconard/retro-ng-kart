@@ -372,6 +372,8 @@ export class Racer {
    * colour carrying it faster, under 1 the rivals' holding its top speed down; none: 1
    */
   paint?: number;
+  /** Sa marche arrière, part de sa vitesse de pointe (Destruction) ; absente : 0,3 */
+  reverse?: number;
   /**
    * Sa taille (hub/progression/shrink.ts) : 1, ou moins quand il a rapetissé ; sa
    * vitesse de pointe et ses bonds la suivent ; absente : 1

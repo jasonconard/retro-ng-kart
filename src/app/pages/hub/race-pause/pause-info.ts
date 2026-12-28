@@ -77,6 +77,7 @@ export const ARENA_RECAPS: Record<ArenaGame, PauseChip[]> = {
   zone: recap("zone", ["target", "trophy", "timer"]),
   flag: recap("flag", ["flag", "zap", "trophy"]),
   paint: recap("paint", ["paint-roller", "zap", "trophy"]),
+  destruction: recap("destruction", ["zap", "flame", "trophy"]),
 };
 
 /** The game's name, as the catalog has it (« Bataille ») */
@@ -168,6 +169,14 @@ function arenaChips(state: ArenaHudState | null): PauseChip[] {
           reds: state.shares[1],
         }),
         chip("brush", "hud.pause.paintMine", { n: state.mine }),
+      ];
+    case "destruction":
+      return [
+        chip("flag", "hud.pause.wreckRound", {
+          n: state.round,
+          total: state.rounds,
+        }),
+        chip("trophy", "hud.pause.wreckPoints", { n: state.points }),
       ];
     default:
       return [];

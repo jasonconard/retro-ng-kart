@@ -74,7 +74,7 @@ export class DriverService {
   }
 
   public getCarMaxBackSpeed(racer: Racer): number {
-    return this.getCarMaxSpeed(racer) * BACK_SPEED_RATIO;
+    return this.getCarMaxSpeed(racer) * (racer.reverse ?? BACK_SPEED_RATIO);
   }
 
   /**

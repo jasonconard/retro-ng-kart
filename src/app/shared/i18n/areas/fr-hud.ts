@@ -98,6 +98,8 @@ export const FR_HUD = {
   "hud.pause.flagCarry": "Tu portes le drapeau",
   "hud.pause.paintScore": "Bleus {blues} % – {reds} % Rouges",
   "hud.pause.paintMine": "Tu as peint {n} % de l'arène",
+  "hud.pause.wreckRound": "Manche {n} sur {total}",
+  "hud.pause.wreckPoints": "{n} points",
   "hud.pause.giveUp.island":
     "Abandonner : le dôme se retire, tu reprends l'île sur place. La partie ne compte pas.",
   "hud.pause.giveUp.apart":
@@ -131,6 +133,12 @@ export const FR_HUD = {
   "hud.recap.paint.1": "Ton kart et tes objets peignent le sol",
   "hud.recap.paint.2": "Plus vite sur ta couleur, ralenti sur celle des rouges",
   "hud.recap.paint.3": "Au chrono, la plus grande surface gagne",
+  "hud.recap.destruction.1":
+    "Chaque choc rapporte ; un tête-à-queue, bien plus",
+  "hud.recap.destruction.2":
+    "L'avant crevé, ton moteur chauffe jusqu'à l'abandon : fonce du coffre",
+  "hud.recap.destruction.3":
+    "Trois manches : le dernier qui roule gagne 100 points",
 
   // ---- Le HUD des arènes ----
   "hud.arena.blues": "Bleus",
@@ -150,6 +158,18 @@ export const FR_HUD = {
   "hud.arena.stayHealthy": "Tiens sain jusqu'au bout",
   "hud.arena.firstTo": "Premier à {n}",
   "hud.arena.painted": "Tu as peint {n} % de l'arène",
+  "hud.arena.round": "Manche {n}/{total}",
+  "hud.arena.points": "{n} pts",
+  "hud.arena.heat": "Moteur {n} %",
+  "hud.arena.wear": "État de ton kart",
+  "hud.arena.watching": "Tu suis {name}",
+  "hud.arena.endRound": "Terminer la manche",
+  "hud.arena.gain.hit": "Choc",
+  "hud.arena.gain.90": "Quart de tour",
+  "hud.arena.gain.180": "Demi-tour",
+  "hud.arena.gain.360": "Tour complet",
+  "hud.arena.gain.wreck": "Épave",
+  "hud.arena.gain.round": "Dernier qui roule",
   "hud.arena.getFlagBack": "Récupère ton drapeau d'abord",
   "hud.arena.chasers.one": "{n} rouge derrière toi",
   "hud.arena.chasers.many": "{n} rouges derrière toi",
@@ -194,6 +214,16 @@ export const FR_HUD = {
   "hud.news.ownPaintShort": "Ta peinture · vitesse +",
   "hud.news.rivalPaint": "Sur la peinture rouge · vitesse −",
   "hud.news.rivalPaintShort": "Peinture rouge · vitesse −",
+  "hud.news.wrecked": "Moteur mort ! Regarde la suite",
+  "hud.news.wreckOut": "{name} est hors course",
+  "hud.news.roundMine": "Manche gagnée !",
+  "hud.news.roundBy": "{name} gagne la manche",
+  "hud.news.roundNone": "Personne ne roule plus",
+  "hud.news.closing": "La zone se resserre !",
+  "hud.news.leaving": "Hors de la zone : ton moteur chauffe !",
+  "hud.news.leavingShort": "Hors zone !",
+  "hud.news.heating": "Radiateur crevé : ton moteur chauffe",
+  "hud.news.heatingShort": "Radiateur crevé",
   "hud.news.flagBlocked": "Ton drapeau est volé · récupère-le d'abord",
   "hud.news.flagBlockedShort": "Récupère ton drapeau",
   "hud.news.flagCarrying": "Tu as le drapeau · ramène-le à ta base",
@@ -323,6 +353,7 @@ export const FR_HUD = {
   "hud.tag.zone": "Premier dedans",
   "hud.tag.flag": "2 équipes",
   "hud.tag.paint": "Peins le sol",
+  "hud.tag.destruction": "Tout casser",
   "hud.chip.battle.1": "3 ou 5 cœurs",
   "hud.chip.battle.2": "1 objet = 1 cœur",
   "hud.chip.battle.3": "2 à 5 min",
@@ -344,6 +375,9 @@ export const FR_HUD = {
   "hud.chip.paint.1": "2 équipes",
   "hud.chip.paint.2": "Ta couleur = vitesse",
   "hud.chip.paint.3": "Le plus peint",
+  "hud.chip.destruction.1": "3 manches",
+  "hud.chip.destruction.2": "Tête-à-queue = jackpot",
+  "hud.chip.destruction.3": "Dernier qui roule : +100",
 
   // ---- Les boss ----
   "hud.boss.hp": "Points de vie du boss",

@@ -75,7 +75,7 @@ describe("HubArenaChoiceComponent", () => {
 
   afterEach(() => fixture.destroy());
 
-  it("shows the arena, the 7 games, the last one played chosen", async () => {
+  it("shows the arena, the 8 games, the last one played chosen", async () => {
     expect(element.querySelector(".foot .driver")?.textContent).toContain(
       "Loki · kart de l'île"
     );
@@ -85,7 +85,7 @@ describe("HubArenaChoiceComponent", () => {
     expect(element.querySelector(".where")?.textContent).toContain(
       "Ville · 8 pilotes"
     );
-    expect(element.querySelectorAll(".game").length).toBe(7);
+    expect(element.querySelectorAll(".game").length).toBe(8);
     expect(element.querySelector(".game.selected")?.textContent).toContain(
       "Zone"
     );
@@ -135,11 +135,21 @@ describe("HubArenaChoiceComponent", () => {
     );
   });
 
+  it("en groupe, sans la Destruction (elle se joue seul)", async () => {
+    state.arenaGame.set("destruction");
+    fixture.componentRef.setInput("together", true);
+    await fixture.whenStable();
+    expect(element.querySelectorAll(".game").length).toBe(7);
+    expect(state.arenaGame()).toBe("battle");
+  });
+
   it("chooses the game with ↑ ↓ (around the list)", async () => {
     state.arenaGame.set("battle");
     expect(key(component, "ArrowDown").defaultPrevented).toBe(true);
     expect(state.arenaGame()).toBe("survival");
     key(component, "ArrowUp");
+    key(component, "ArrowUp");
+    expect(state.arenaGame()).toBe("destruction");
     key(component, "ArrowUp");
     expect(state.arenaGame()).toBe("paint");
     await fixture.whenStable();

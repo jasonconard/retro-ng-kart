@@ -938,3 +938,131 @@ $white: #f2f6fa;
     animation: none !important;
   }
 }
+
+// ---- Destruction : le schéma du kart, ce qu'on vient de gagner, l'attente ----
+
+.board-row.wrecked .board-name {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.wear {
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 10px;
+
+  svg {
+    width: 44px;
+    height: 66px;
+  }
+
+  path,
+  rect {
+    transition: fill 0.25s;
+  }
+
+  .seat {
+    fill: rgba(255, 255, 255, 0.16);
+  }
+
+  .wheels {
+    fill: #55606e;
+  }
+
+  .heat {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: #ff6a2b;
+  }
+
+  .fuse {
+    width: 44px;
+    height: 6px;
+  }
+
+  &.dead {
+    opacity: 0.5;
+    filter: grayscale(1);
+  }
+}
+
+.gain {
+  position: absolute;
+  top: 34%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-shadow: 0 2px 6px rgba(8, 18, 29, 0.8);
+  animation: news-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+
+  span {
+    font-size: 15px;
+    font-weight: 900;
+    font-style: italic;
+    text-transform: uppercase;
+  }
+
+  b {
+    font-size: 38px;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1.05;
+    color: $rr-gold;
+  }
+
+  // (un simple choc : discret, le regard reste sur la piste)
+  &.small {
+    span {
+      display: none;
+    }
+    b {
+      font-size: 20px;
+      color: #fff;
+    }
+  }
+}
+
+.spectate {
+  position: absolute;
+  bottom: calc(var(--safe-bottom, 0px) + 22px);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+
+  .watching {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 12px;
+    background: $panel;
+    font-size: 13px;
+    font-weight: 800;
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 20px;
+    border: 0;
+    border-radius: 6px 16px 6px 16px;
+    background: $gold-news;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 900;
+    font-style: italic;
+    text-transform: uppercase;
+    color: $rr-ink;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+}

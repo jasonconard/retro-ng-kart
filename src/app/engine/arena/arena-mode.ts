@@ -13,6 +13,7 @@ import { Racer } from "../models/racer";
 import { SurfacePlacer } from "../world/antigravity-place";
 import { ArenaHudState, ArenaMarker } from "./arena-hud";
 import { ArenaFacts } from "../models/raceResult";
+import type { Actions } from "../ai/ai-driver";
 import type { PowerThingVisit } from "../world/powers";
 import type { PowerAim, PowerId } from "../models/power";
 
@@ -61,6 +62,14 @@ export interface ArenaHost {
    * arena's ring, as a kart wedged
    */
   rescue?(racer: Racer, now: number): void;
+  /** Le mode Destruction : un kart devient une épave (son bruit ; il reste en piste) */
+  wrecked?(racer: Racer, now: number): void;
+  /** ... un kart remis à neuf à sa place, arrêté (la manche suivante) */
+  replace?(
+    racer: Racer,
+    place: { x: number; y: number; h: number; rotation: number },
+    now: number
+  ): void;
   /** The floor's grip (0..1, the rink's ice: slippery; none: 1) */
   grip?: number;
   /** The item boxes there now (none: no objects) */
@@ -141,6 +150,16 @@ export interface ArenaMode {
   render(now: number, camera: Camera): void;
   /** Two karts touched */
   contact?(a: Racer, b: Racer, now: number): void;
+  /** Its karts bumping are heard (Destruction: the races' own sound) */
+  readonly bumps?: boolean;
+  /** A kart's keys as the game lets them through (Destruction: a wreck, a spin) */
+  steer?(racer: Racer, actions: Actions, now: number): Actions;
+  /** A kart held where it is: not wedged, never carried back (a wreck) */
+  holds?(racer: Racer): boolean;
+  /** The kart the camera follows, the player's out of it (null: its own) */
+  watched?(now: number): Racer | null;
+  /** The player out does not wait: what is left of the round ended */
+  skip?(now: number): void;
   /** Hit by an object */
   hit?(racer: Racer, by: Racer | null, now: number): void;
   /** Where an AI drives; null: the battle's way (boxes, karts) */

@@ -100,6 +100,21 @@
           }
         </div>
       }
+    } @else if (wreck(); as wreck) {
+      <!-- Destruction : la manche, le temps avant que la zone se resserre, qui roule -->
+      <div class="pill">
+        <app-icon class="pill-icon" [name]="icon()" />
+        <b class="pill-fuse">{{
+          "hud.arena.round" | t: { n: wreck.round, total: wreck.rounds }
+        }}</b>
+        @if (wreckTime(); as left) {
+          <i class="sep"></i><b class="pill-time">{{ left }}</b>
+        }
+        <i class="sep"></i>
+        <span class="pill-more">{{
+          "hud.arena.inPlay" | t: { n: wreck.left }
+        }}</span>
+      </div>
     } @else {
       <div class="pill">
         <app-icon class="pill-icon" [name]="icon()" />
@@ -187,6 +202,55 @@
           </span>
         }
       </div>
+    } @else if (wreck(); as wreck) {
+      <div class="box board">
+        @for (row of wreckBoard(); track row.name) {
+          <span
+            class="board-row"
+            [class.player]="row.isPlayer"
+            [class.wrecked]="row.out"
+          >
+            <i>{{ row.rank }}</i><span class="board-name">{{ short(row) }}</span
+            ><b>{{ row.points }}</b>
+          </span>
+        }
+      </div>
+      @if (panels(); as panels) {
+        <!-- Le kart vu du dessus : ses quatre zones, son moteur -->
+        <div
+          class="box wear"
+          [class.dead]="wreck.wrecked"
+          [attr.aria-label]="'hud.arena.wear' | t"
+        >
+          <svg viewBox="0 0 56 84" aria-hidden="true">
+            <path [attr.fill]="panels.front" d="M18 3h20l8 15H10z" />
+            <path [attr.fill]="panels.left" d="M10 21h8v38h-8z" />
+            <path [attr.fill]="panels.right" d="M38 21h8v38h-8z" />
+            <path [attr.fill]="panels.back" d="M10 62h36l-4 19H14z" />
+            <rect
+              [attr.fill]="panels.engine"
+              x="21"
+              y="21"
+              width="14"
+              height="12"
+              rx="2"
+            />
+            <circle class="seat" cx="28" cy="47" r="7" />
+            <g class="wheels">
+              <rect x="1" y="12" width="7" height="15" rx="2.5" />
+              <rect x="48" y="12" width="7" height="15" rx="2.5" />
+              <rect x="1" y="54" width="7" height="17" rx="2.5" />
+              <rect x="48" y="54" width="7" height="17" rx="2.5" />
+            </g>
+          </svg>
+          @if (panels.heat > 0 && !wreck.wrecked) {
+            <span class="heat">
+              <app-icon name="flame" /><span class="fuse"
+                ><i [style.width.%]="panels.heat"></i></span
+            ></span>
+          }
+        </div>
+      }
     } @else if (virus(); as virus) {
       @if (virus.infected) {
         <div class="box tip-box goal">
@@ -251,6 +315,36 @@
         <span class="news gold"
           ><app-icon name="zap" />{{ "hud.arena.ram" | t }}</span
         >
+      </div>
+    }
+  }
+  @if (wreck(); as wreck) {
+    @if (wreck.countdown; as count) {
+      <div class="countdown">
+        <b>{{ count }}</b>
+      </div>
+    }
+    @if (wreck.gain; as gain) {
+      <!-- Ce que le joueur vient de gagner -->
+      @for (one of [gain]; track one.id) {
+        <div class="gain" [class.small]="one.kind === 'hit'">
+          <span>{{ gainKey(one.kind) | t }}</span
+          ><b>+{{ one.points }}</b>
+        </div>
+      }
+    }
+    @if (wreck.skip) {
+      <div class="spectate">
+        @if (wreck.watched; as name) {
+          <span class="watching"
+            ><app-icon name="eye" />{{
+              "hud.arena.watching" | t: { name: name }
+            }}</span
+          >
+        }
+        <button type="button" (click)="roundEnded.emit()">
+          <app-icon name="skip-forward" />{{ "hud.arena.endRound" | t }}
+        </button>
       </div>
     }
   }

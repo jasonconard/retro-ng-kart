@@ -77,6 +77,48 @@ export function announce(
       }
       return null;
     }
+    case "destruction": {
+      if (prev.game !== "destruction") {
+        return null;
+      }
+      if (next.phase === "end" && prev.phase !== "end") {
+        return {
+          id: `wreck-round-${next.round}`,
+          icon: "crown",
+          text: next.winner
+            ? next.winner.isPlayer
+              ? t("hud.news.roundMine")
+              : t("hud.news.roundBy", { name: next.winner.name })
+            : t("hud.news.roundNone"),
+          tone: next.winner?.isPlayer ? "gold" : "white",
+        };
+      }
+      if (next.wrecked && !prev.wrecked) {
+        return {
+          id: `wreck-mine-${next.round}`,
+          icon: "flame",
+          text: t("hud.news.wrecked"),
+          tone: "red",
+        };
+      }
+      if (next.lastWreck && next.lastWreck !== prev.lastWreck) {
+        return {
+          id: `wreck-out-${next.round}-${next.lastWreck}`,
+          icon: "skull",
+          text: t("hud.news.wreckOut", { name: next.lastWreck }),
+          tone: "white",
+        };
+      }
+      if (next.timeLeft === 0 && (prev.timeLeft ?? 0) > 0) {
+        return {
+          id: `wreck-closing-${next.round}`,
+          icon: "shrink",
+          text: t("hud.news.closing"),
+          tone: "red",
+        };
+      }
+      return null;
+    }
     case "survival": {
       if (prev.game !== "survival") {
         return null;
@@ -286,6 +328,28 @@ export function standing(
   t: HudTr = hudFr
 ): Announcement | null {
   switch (state.game) {
+    case "destruction":
+      if (state.wrecked || state.phase !== "fight") {
+        return null;
+      }
+      if (state.outside) {
+        return {
+          id: "wreck-outside",
+          icon: "shrink",
+          text: t("hud.news.leaving"),
+          short: t("hud.news.leavingShort"),
+          tone: "red",
+        };
+      }
+      return state.heat > 0
+        ? {
+            id: "wreck-heat",
+            icon: "flame",
+            text: t("hud.news.heating"),
+            short: t("hud.news.heatingShort"),
+            tone: "red",
+          }
+        : null;
     case "survival":
       return state.outside && !state.out
         ? {
