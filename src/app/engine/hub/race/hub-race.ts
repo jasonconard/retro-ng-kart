@@ -261,6 +261,8 @@ export interface HubRaceHud {
   finished: boolean;
   /** Item boxes in this race: the player's object, its uses, still drawn; poisoned */
   items: boolean;
+  /** Les pièces ramassées ; absent : ce circuit n'en a pas */
+  coins?: number;
   power: PowerId | null;
   powerUses: number;
   powerRolling: boolean;
@@ -386,6 +388,8 @@ export class HubRace {
   private hudKey = "";
   /** The item boxes and their objects (null: a race without) */
   items: RaceItems | null = null;
+  /** Les pièces ramassées par le joueur (null : aucune sur ce circuit) */
+  coins: number | null = null;
   /** La course des vagues : la règle de ses bouées (null : une autre course) */
   waves: WaveBuoys | null = null;
   protected readonly powerKey = new PowerKey();
@@ -852,6 +856,7 @@ export class HubRace {
       rolling,
       poisoned,
       waiting,
+      this.coins,
       names,
     ].join(";");
     if (!this.hudCache || key !== this.hudKey) {
@@ -880,6 +885,7 @@ export class HubRace {
         waiting,
         start: start ? { level, result: start.result } : null,
         ...(waves && !finished ? { waves } : {}),
+        ...(this.coins === null ? {} : { coins: this.coins }),
       };
     }
     return this.hudCache;

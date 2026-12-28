@@ -22,6 +22,7 @@ import { hopStrips } from "../gala/gala-hops";
 import { TunnelTerrain } from "../hub-tunnels";
 import { Island } from "../island";
 import { HubRace, HubRaceHost, HubRaceNotice } from "./hub-race";
+import { RACE_TREATS, treatPads, treatStrips } from "./race-treats";
 import { HubRaceCourse, lineLevel, loadRaces } from "./hub-race-data";
 
 /**
@@ -138,6 +139,8 @@ const BENCHED: readonly [string, number, number][] = [
   // (Retro City : ses avenues autour du parc, sa déviation, son tour ~3 400 px ;
   // tools/hub/retro_city.py)
   ["city", 9000, 6500],
+  // (la Forêt Potage : ses mini-tremplins, sa planche ; race-treats.ts)
+  ["soup-forest", 9000, 6500],
   // (la Visite Urbaine : ses boulevards, sa galerie, son restaurant, son tour
   // ~3 300 px ; tools/hub/visite_urbaine.py)
   ["urban-tour", 9000, 6500],
@@ -303,6 +306,13 @@ describe("The races on the island: seven opponents round two laps", () => {
         ...hopStrips(),
       ];
     }
+    // (les mini-tremplins des courses, ajoutés par le jeu aussi)
+    if (course.id in RACE_TREATS) {
+      island.info.platforms = [
+        ...(island.info.platforms ?? []),
+        ...treatStrips(),
+      ];
+    }
     const terrain = new TunnelTerrain(island);
     racerService.terrain = terrain;
     const scene = new Scene();
@@ -316,7 +326,7 @@ describe("The races on the island: seven opponents round two laps", () => {
       scene,
       (course.id === "alien-ship" && island.info.mothership?.boosts) ||
         (course.id === "orbital-station" && island.info.station?.boosts) ||
-        [],
+        treatPads(),
       true
     );
     const hubFeatures = new HubFeatures(

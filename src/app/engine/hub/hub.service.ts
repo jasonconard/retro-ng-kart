@@ -815,6 +815,8 @@ import {
 } from "../../menu/menu-state.service";
 import { CIRCUITS } from "../../menu/catalog";
 import { crateFor } from "../world/item-crates";
+import { RACE_TREATS, treatPads, treatStrips } from "./race/race-treats";
+import { COIN_BOOST, RaceCoins, TreatHops } from "./race/race-treats-view";
 import { PowerHost, Powers, PowersOptions } from "../world/powers";
 import { Volcano } from "../world/volcano";
 import { SurfacePlacer } from "../world/antigravity-place";
@@ -1470,6 +1472,11 @@ export class HubService implements HubDebugHost {
   private shipPads: HubBoostPads | null = null;
   /** Celles de la Station orbitale (dessinées avec elle) */
   private stationPads: HubBoostPads | null = null;
+  /** Les planches et les mini-tremplins des courses (race/race-treats.ts) */
+  private treatPads: HubBoostPads | null = null;
+  private treatHops: TreatHops | null = null;
+  /** Les pièces de la course en cours, s'il y en a */
+  private coins: RaceCoins | null = null;
   /** Celles de la piste construite (archipel/) */
   private builtPads: HubBoostPads | null = null;
   /** A jump's glowing rings (Lava Works' over its ravine): a boost through each */
@@ -1917,6 +1924,7 @@ export class HubService implements HubDebugHost {
               ...fairStrips(),
               leapStrip(),
               ...hopStrips(),
+              ...treatStrips(),
               ...forgeStrips(),
               ...shopStrips(),
               ...railStrips(),
@@ -2169,6 +2177,10 @@ export class HubService implements HubDebugHost {
         island.info.station?.boosts ?? [],
         true
       );
+      if (island.info.id === "island1") {
+        this.treatPads = new HubBoostPads(this.scene, treatPads());
+        this.treatHops = new TreatHops(this.scene, treatStrips());
+      }
       const rings = (island.info.decks ?? []).flatMap(
         (deck) => deck.rings ?? []
       );
@@ -2442,6 +2454,7 @@ export class HubService implements HubDebugHost {
         this.race.shift(this.pausedAt, waited);
         this.dome?.shift(waited);
         this.powers?.shift(waited);
+        this.coins?.shift(waited);
         this.volcano?.shift(waited);
       } else {
         if (player.spinUntil > this.pausedAt) {
@@ -3200,6 +3213,10 @@ export class HubService implements HubDebugHost {
     this.shipPads = null;
     this.stationPads?.dispose();
     this.stationPads = null;
+    this.treatPads?.dispose();
+    this.treatPads = null;
+    this.treatHops?.dispose();
+    this.treatHops = null;
     this.platforms?.dispose();
     this.platforms = null;
     this.mothership?.dispose();
@@ -7452,10 +7469,34 @@ export class HubService implements HubDebugHost {
     if (
       this.shipPads?.tick(racer) ||
       this.stationPads?.tick(racer) ||
+      this.treatPads?.tick(racer) ||
       this.builtPads?.tick(racer)
     ) {
       this.padBoost(racer);
     }
+    this.pickCoins(racer, now);
+  }
+
+  /** Une pièce de la course : de l'argent, et un mini boost qui ne se cumule jamais */
+  private pickCoins(racer: Racer, now: number) {
+    const { coins, race } = this;
+    if (!coins || !race || racer !== this.player || this.raceResult()) {
+      return;
+    }
+    if (racer.fallStart >= 0 || !coins.tick(racer, now)) {
+      return;
+    }
+    race.coins = coins.taken;
+    // (un turbo plus fort court déjà : gardé)
+    if (racer.bonus <= COIN_BOOST.boost) {
+      this.racerService.setBonus(
+        racer,
+        COIN_BOOST.boost,
+        COIN_BOOST.time,
+        true
+      );
+    }
+    this.playGame("course-piece", 0.8, 1 + Math.min(5, coins.streak) * 0.07);
   }
 
   /** On one of the atoll's mushrooms: thrown up, never left at a stand on it */
@@ -7860,6 +7901,8 @@ export class HubService implements HubDebugHost {
     this.boostPads?.render(now, beltLight);
     this.shipPads?.render(now);
     this.stationPads?.render(now);
+    this.treatPads?.render(now, beltLight);
+    this.treatHops?.render(beltLight);
     this.builtPads?.render(now, beltLight);
     this.lanes?.render(
       this.lanesClock(now),
@@ -12301,6 +12344,11 @@ export class HubService implements HubDebugHost {
         }
         race.waitStart();
       }
+      const treats = arena || boss ? null : RACE_TREATS[course.id];
+      if (treats) {
+        this.coins = new RaceCoins(scene, treats.coins);
+        race.coins = 0;
+      }
       const spots = arena ? arena.itemSpots : course.boxes;
       if (rules.items && spots.length > 0) {
         // The circuit's item boxes where its race has them, on the island's relief
@@ -12921,6 +12969,8 @@ export class HubService implements HubDebugHost {
     // (the boxes, the objects and what they left on the road: gone with the race)
     this.powers?.dispose();
     this.powers = null;
+    this.coins?.dispose();
+    this.coins = null;
     this.volcano?.dispose();
     this.volcano = null;
     this.hearts?.dispose();
@@ -14085,6 +14135,7 @@ export class HubService implements HubDebugHost {
     this.dome?.render(now);
     this.magnets?.render(now);
     this.powers?.render(now);
+    this.coins?.render(now);
     this.volcano?.render(now);
     this.serpentView?.render(now);
     this.guardianView?.render(now);

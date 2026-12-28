@@ -943,7 +943,10 @@ export class HubPageComponent implements OnDestroy {
           : undefined;
         const share = settings ? cupShare(settings) : 1;
         const usual = !settings || settings.length === "normal";
-        const coins = own ? 0 : Math.round(raceCoins(result.position) * share);
+        // (sa place, et ce qu'il a ramassé en route)
+        const coins = own
+          ? 0
+          : Math.round(raceCoins(result.position) * share) + (hud?.coins ?? 0);
         this.challenges.earn(this.cups.score(result.standings));
         if (!own) {
           this.challenges.earn(coins);

@@ -29,6 +29,7 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.waves.right": "Red: pass on the right",
   "hud.waves.left": "Yellow: pass on the left",
   "hud.race.of": "of {count}",
+  "hud.race.coins": "{n} coins picked up",
   "hud.race.standings": "Standings",
   "hud.race.lapTimes": "Lap times",
   "hud.race.lapShort": "L{n}",

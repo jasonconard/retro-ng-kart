@@ -7,6 +7,7 @@ import {
   viewChild,
 } from "@angular/core";
 import { HubRaceHud } from "../../../engine/hub/race/hub-race";
+import { IconComponent } from "../../../menu/ui/icon.component";
 import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
 import { LapTimePipe } from "../../../shared/pipes/lap-time.pipe";
 import { TimePipe } from "../../../shared/pipes/time.pipe";
@@ -45,6 +46,7 @@ const BATTLE_NOTICES: Record<Notice, HudKey> = {
   templateUrl: "./hub-race-hud.component.html",
   styleUrls: ["./hub-race-hud.component.scss"],
   imports: [
+    IconComponent,
     StartGaugeComponent,
     LapTimePipe,
     TimePipe,

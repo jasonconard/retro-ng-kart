@@ -27,6 +27,7 @@ export const FR_HUD = {
   "hud.waves.right": "Rouge : passe à droite",
   "hud.waves.left": "Jaune : passe à gauche",
   "hud.race.of": "sur {count}",
+  "hud.race.coins": "{n} pièces ramassées",
   "hud.race.standings": "Classement",
   "hud.race.lapTimes": "Temps au tour",
   "hud.race.lapShort": "T{n}",
