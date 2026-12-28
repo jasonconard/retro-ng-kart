@@ -9,12 +9,14 @@ import { addHubDebug } from "../hub-debug-views";
 import { TALK_FAR } from "../hub-talk";
 import { HubService } from "../hub.service";
 import type { IslandNpc } from "../island";
+import { skyGardenNpcs } from "../sky-garden/sky-folk";
 import { NoticeService } from "../notices/notice.service";
 import { villageNpcs } from "../village/hub-village";
 import type { QuestMarks } from "./hub-quests";
 import { QUEST_FLIGHTS, QUEST_SPOTS } from "./quest-spots.data";
 import {
   ALL_QUESTS_PAINT,
+  GROUND_QUESTS,
   QUESTS,
   QUEST_GIVERS,
   Quest,
@@ -229,6 +231,7 @@ export class QuestService {
       villageNpcs().find((npc) => npc.id === id) ??
       themeNpcs().find((npc) => npc.id === id) ??
       forgeNpcs().find((npc) => npc.id === id) ??
+      skyGardenNpcs().find((npc) => npc.id === id) ??
       null
     );
   }
@@ -334,7 +337,10 @@ export class QuestService {
       quest.reward,
       this.i18n.t("quest.done")
     );
-    if (done.length === QUESTS.length && this.style.award(ALL_QUESTS_PAINT)) {
+    if (
+      GROUND_QUESTS.every(({ id }) => done.includes(id)) &&
+      this.style.award(ALL_QUESTS_PAINT)
+    ) {
       this.notices.push({
         kind: "success",
         eyebrow: this.i18n.t("quest.all.eyebrow"),
@@ -562,7 +568,9 @@ export class QuestService {
     let best = Infinity;
     for (const id of QUEST_GIVERS) {
       const npc = this.nextOf(id) && this.npc(id);
-      const d = npc ? Math.hypot(npc.x - x, npc.y - y) : Infinity;
+      // (celui des Jardins suspendus : loin, vu du sol)
+      const high = npc?.h === undefined ? 0 : npc.h - this.marks.h;
+      const d = npc ? Math.hypot(npc.x - x, npc.y - y, high) : Infinity;
       if (d < best) {
         best = d;
         near = npc;

@@ -1,4 +1,4 @@
-import type { CarnetRegionId } from "../engine/hub/carnet/carnet-catalog";
+import type { ShopZone } from "../engine/hub/village/zone-merchants";
 
 /**
  * Les peintures des karts : leurs noms, d'où elles viennent. Leurs teintes et leur pose
@@ -19,7 +19,7 @@ export interface Paint {
   /** En pièces ; 0 : elle ne se vend pas */
   price: number;
   /** Vendue par le marchand de cette zone seulement */
-  zone?: CarnetRegionId;
+  zone?: ShopZone;
   /** Gagnée à la revanche du champion d'une zone : son nom */
   champion?: string;
   /** Gagnée avec l'or de cette coupe (menu/catalog.ts, CUPS), dans une cylindrée */
@@ -424,6 +424,17 @@ export const PAINTS: readonly Paint[] = [
     descriptionEn: "Stripes and an anchor. Seasickness fades after a lap.",
     price: 300,
     zone: "cote",
+  },
+  {
+    id: "zone-ciel-aube",
+    name: "Lever de soleil",
+    nameEn: "Sunrise",
+    description:
+      "Des nuages roses et un soleil sur le capot. Se peint très tôt, en bâillant.",
+    descriptionEn:
+      "Pink clouds and a sun on the bonnet. Best painted early, while yawning.",
+    price: 700,
+    zone: "ciel",
   },
 ];
 

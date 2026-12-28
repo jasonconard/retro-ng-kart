@@ -44,6 +44,44 @@ export const QUEST_MODELS: Record<QuestThing, Draw> = {
       );
     }
   },
+  // (un petit nuage, les sourcils froncés, la bouche à l'envers)
+  cloud: (b) => {
+    for (const [x, y, z, r, tall] of [
+      [0, 0, 4, 4.6, 3.4],
+      [-4.6, 0, 3.4, 3.2, 2.5],
+      [4.6, 0, 3.6, 3.3, 2.7],
+      [-1.8, 0, 6.4, 3, 2.4],
+      [2.2, 0, 6, 2.7, 2.2],
+    ]) {
+      b.blob([x, y, z], r, tall, z > 5 ? "#c9d3e6" : "#aab6d0", 0.1);
+    }
+    for (const face of [-1, 1]) {
+      for (const side of [-1, 1]) {
+        b.blob([side * 1.7, face * 4.3, 4.6], 0.7, 0.9, "#1c1a22", 0.02);
+        // (le sourcil penche vers le milieu)
+        b.prism(
+          [side * 0.7, face * 4.7, 5.6],
+          [side * 2.8, face * 4.4, 6.5],
+          0.34,
+          0.34,
+          4,
+          "#4d5876",
+          undefined,
+          true
+        );
+        b.prism(
+          [0, face * 4.7, 3.1],
+          [side * 1.3, face * 4.5, 2.3],
+          0.3,
+          0.3,
+          4,
+          "#4d5876",
+          undefined,
+          true
+        );
+      }
+    }
+  },
   hat: (b) => {
     b.prism([0, 0, 0], [0, 0, 2], 3.6, 3.6, 9, "#f4efe6", undefined, true);
     b.prism([0, 0, 2], [0, 0, 6.4], 3.3, 1.2, 9, "#c8322d");

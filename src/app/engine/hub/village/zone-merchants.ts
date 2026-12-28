@@ -1,4 +1,5 @@
 import type { CarnetRegionId } from "../carnet/carnet-catalog";
+import { SKY_FOLK } from "../sky-garden/sky-folk";
 import type { VillagerLook } from "../hub-props";
 import {
   ADULT,
@@ -19,6 +20,9 @@ import { ZONE_FOLK } from "./zone-folk";
  * Leurs places : cherchées par tools/challenges/plan-merchants.ts, contrôlées par
  * zone-merchants.spec.ts (biome, sol, routes, circuits, parcours, voisins).
  */
+
+/** Où l'on vend : une zone du carnet, ou les Jardins suspendus (sky-garden/) */
+export type ShopZone = CarnetRegionId | "ciel";
 
 export interface ZoneMerchant extends VillageFolk {
   zone: CarnetRegionId;
@@ -193,29 +197,33 @@ export const ZONE_MERCHANTS: readonly ZoneMerchant[] = [
 ];
 
 /** Qui ouvre la boutique, et sur les spécialités de quelle zone (son id d'habitant) */
-export const SHOP_KEEPERS: ReadonlyMap<string, CarnetRegionId> = new Map<
+export const SHOP_KEEPERS: ReadonlyMap<string, ShopZone> = new Map<
   string,
-  CarnetRegionId
+  ShopZone
 >([
   [GARAGE_KEEPER, "campagne"],
   ["garage-neon-harbour", "ville"],
   ["garage-mirage", "desert"],
+  ["jardins-oscar", "ciel"],
   ...ZONE_MERCHANTS.map(({ id, zone }) => [id, zone] as const),
 ]);
 
 /** La zone dont cet habitant vend les spécialités (pas un marchand : null) */
-export function shopZone(npc: string | undefined): CarnetRegionId | null {
+export function shopZone(npc: string | undefined): ShopZone | null {
   return SHOP_KEEPERS.get(npc ?? "") ?? null;
 }
 
 /** Le nom du marchand d'une zone (le garage dit chez qui trouver ses spécialités) */
 export function merchantName(
-  zone: CarnetRegionId,
+  zone: ShopZone,
   language: "fr" | "en" = "fr"
 ): string {
   const id = [...SHOP_KEEPERS].find(([, at]) => at === zone)?.[0];
-  const folk = [...ZONE_MERCHANTS, ...VILLAGE_FOLK, ...ZONE_FOLK].find(
-    (one) => one.id === id
-  );
+  const folk = [
+    ...ZONE_MERCHANTS,
+    ...VILLAGE_FOLK,
+    ...ZONE_FOLK,
+    ...SKY_FOLK,
+  ].find((one) => one.id === id);
   return (language === "en" ? folk?.nameEn : undefined) ?? folk?.name ?? "";
 }

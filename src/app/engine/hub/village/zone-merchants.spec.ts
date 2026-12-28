@@ -16,7 +16,12 @@ import { QUEST_SPOTS } from "../quests/quest-spots.data";
 import { CUP_HOSTS, CUP_HOST_REACH } from "../cup/cup-hosts";
 import { CITY_RACE, CITY_SHORE } from "../deep/city/city-course";
 import { ISLAND_FOLK } from "./hub-village";
-import { SHOP_KEEPERS, ZONE_MERCHANTS, shopZone } from "./zone-merchants";
+import {
+  SHOP_KEEPERS,
+  ZONE_MERCHANTS,
+  merchantName,
+  shopZone,
+} from "./zone-merchants";
 
 const DIR = "src/assets/hub/island1/";
 /**
@@ -35,11 +40,16 @@ type Point = readonly [number, number];
 
 describe("les marchands de zone", () => {
   it("un par zone, tous sur l'île : ceux d'avant et les dix nouveaux", () => {
-    const zones = [...SHOP_KEEPERS.values()];
+    // (et un aux Jardins suspendus, parmi les Légers : sky-garden/)
+    const isGround = (id: string) => shopZone(id) !== "ciel";
+    const keepers = [...SHOP_KEEPERS.keys()].filter(isGround);
+    const zones = keepers.map((id) => shopZone(id)!);
     expect(zones.sort()).toEqual(CARNET_REGIONS.map((r) => r.id).sort());
-    for (const id of SHOP_KEEPERS.keys()) {
+    for (const id of keepers) {
       expect(ISLAND_FOLK.filter((folk) => folk.id === id).length, id).toBe(1);
     }
+    expect(SHOP_KEEPERS.size).toBe(keepers.length + 1);
+    expect(merchantName("ciel")).toBe("Oscar Contrepoids");
     expect(ZONE_MERCHANTS).toHaveLength(10);
     expect(shopZone("village-mechanic")).toBe("campagne");
     expect(shopZone("marchand-cote")).toBe("cote");

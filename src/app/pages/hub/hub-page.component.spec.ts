@@ -112,6 +112,7 @@ class FakeHub {
   obsidianHud = signal<ObsidianHud | null>(null);
   skyHud = signal<SkyHud | null>(null);
   aloft = { round: signal(null) };
+  skyGarden = { round: signal(null) };
   tiny = { round: signal(null) };
   sanctuary = { round: signal(null) };
   deepSpot = () => null;

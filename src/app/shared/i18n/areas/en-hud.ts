@@ -786,6 +786,28 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.sky.time": "Dragon's Descent: {time} s",
   "hud.sky.record": "Dragon's Descent: record, {time} s",
   "hud.sky.descent": "The Dragon's Descent",
+  "hud.garden.eyebrow": "The Hanging Gardens",
+  "hud.garden.locked.vol": "{name}: you need to fly. Come back with flight",
+  "hud.garden.locked.super-saut":
+    "{name}: you need the super jump. Wukong teaches it, in his own way",
+  "hud.garden.ready.vol":
+    "{name}: follow the gates. The clock starts when you do",
+  "hud.garden.ready.figures":
+    "{name}: 45 seconds, as many tricks as you can. Go when you like",
+  "hud.garden.ready.sauts":
+    "{name}: all six steps, no falling. Go when you like",
+  "hud.garden.lost": "Missed! The rosette is waiting for another try",
+  "hud.garden.time.or": "{name}: {score} s, gold medal!",
+  "hud.garden.time.argent": "{name}: {score} s, silver medal",
+  "hud.garden.time.bronze": "{name}: {score} s, bronze medal",
+  "hud.garden.time.none": "{name}: {score} s. No medal yet",
+  "hud.garden.figures.or": "{name}: {score} tricks, gold medal!",
+  "hud.garden.figures.argent": "{name}: {score} tricks, silver medal",
+  "hud.garden.figures.bronze": "{name}: {score} tricks, bronze medal",
+  "hud.garden.figures.none": "{name}: {score}. No medal yet",
+  "hud.garden.trial.vol": "The Grand Cloud Tour",
+  "hud.garden.trial.figures": "The Trick Ballet",
+  "hud.garden.trial.sauts": "The Giants' Stairway",
   "hud.seals.eyebrow": "The Four Seals",
   "hud.seals.locked": "The door stays shut: {n} of 4 seals are lit",
   "hud.seals.shut": "Three flames must burn to open this door",

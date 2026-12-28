@@ -166,7 +166,10 @@ export class HubQuests {
       this.sign.position.set(
         npc.x,
         -npc.y,
-        this.heightAt(npc.x, npc.y) + npc.head + 5 + Math.sin(now / 300) * 1.2
+        (npc.h ?? this.heightAt(npc.x, npc.y)) +
+          npc.head +
+          5 +
+          Math.sin(now / 300) * 1.2
       );
       this.sign.rotation.z = now / 900;
       this.sign.visible = true;
