@@ -893,9 +893,7 @@ export class ChallengeService {
     this.driftSince = null;
     this.drift = challenge.drift ? new DriftScorer(challenge.drift) : null;
     this.jump = challenge.jump ? new JumpScorer(challenge.jump) : null;
-    this.trial = challenge.trial
-      ? new TrialProgress(challenge.trial, challenge.finishRadius)
-      : null;
+    this.trial = challenge.trial ? new TrialProgress(challenge.trial) : null;
     this.recorder = challenge.trial ? new GhostRecorder() : null;
     this.ghost =
       challenge.trial && this.save().ghost
@@ -934,6 +932,7 @@ export class ChallengeService {
     }
     if (!lights) {
       this.hub.setPaused(true, true);
+      this.hub.countIn?.();
     }
     this.mark();
   }
@@ -988,6 +987,15 @@ export class ChallengeService {
     this.hub.setPaused(false);
     if (await this.travel(challenge)) {
       this.begin(challenge);
+    }
+  }
+
+  /** Le résultat fermé, le kart ramené au départ : « Revenir au départ » */
+  async back() {
+    const challenge = this.result()?.challenge;
+    this.cancel();
+    if (challenge) {
+      await this.travel(challenge);
     }
   }
 

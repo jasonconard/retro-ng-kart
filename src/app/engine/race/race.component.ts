@@ -197,11 +197,18 @@ export class RaceComponent implements OnInit, OnDestroy {
         this.togglePause();
       }
     });
+    // La manette perdue en pleine course : la pause
+    const losses = this.pad.lost$.subscribe(() => {
+      if (this.race() && !this.paused()) {
+        this.gameService.setPaused(true);
+      }
+    });
     // (the capture: the pause gets its keys before the page, Escape resumes)
     const onKey = (event: KeyboardEvent) => this.pauseKey(event);
     document.addEventListener("keydown", onKey, true);
     inject(DestroyRef).onDestroy(() => {
       presses.unsubscribe();
+      losses.unsubscribe();
       document.removeEventListener("keydown", onKey, true);
       this.pad.setOverlay("race-pause", false);
       this.pad.setOverlay("race-result", false);

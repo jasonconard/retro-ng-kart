@@ -2640,7 +2640,8 @@ export class HubService implements HubDebugHost {
     player.y = player.prevY = spot.y;
     // (turned as asked: a challenge's start, facing its course)
     if (rotation !== undefined) {
-      player.rotation = player.heading = rotation;
+      // (l'image d'avant aussi : arrêté par la pause, il resterait tourné comme avant)
+      player.rotation = player.prevRotation = player.heading = rotation;
       player.angle = MathUtils.degToRad(rotation);
     }
     player.speed = 0;
@@ -3043,6 +3044,14 @@ export class HubService implements HubDebugHost {
       );
     }
   }
+
+  /** Le « 3, 2, 1 » d'un défi : le même son qu'au départ d'une course */
+  countIn() {
+    this.playGame("course-depart");
+  }
+
+  /** Le résultat d'un défi à l'écran : le kart roule sur sa lancée, sans personne */
+  handsOff = false;
 
   /** The weapons' permits won (challenge.service.ts): the races' objects upgraded */
   setPermits(levels: PermitLevels) {
@@ -4139,6 +4148,9 @@ export class HubService implements HubDebugHost {
       this.feltFall = player.fallStart;
       this.controls.gamepad.rumble("hit");
     }
+    if (!this.paused) {
+      this.racerService.feel(player, now);
+    }
   }
 
   /** Les talents en balade (race/talents.ts) : l'allure de Luna, l'ombre d'un ami */
@@ -4287,7 +4299,7 @@ export class HubService implements HubDebugHost {
     const actions =
       player.spinUntil > now
         ? SPIN_ACTIONS
-        : this.panoramaShot || this.heldRev !== null
+        : this.panoramaShot || this.heldRev !== null || this.handsOff
           ? NO_ACTIONS
           : this.controls.getAction();
     this.roamActions = actions;

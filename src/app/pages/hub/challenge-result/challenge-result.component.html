@@ -32,12 +32,20 @@
   <p class="next">
     <i [class]="'m' + (result().next?.medal ?? 3)"></i>{{ next() }}
   </p>
-  <div class="actions">
+  <div class="actions" [class.three]="canGoBack()">
     <button type="button" class="btn gold" (click)="retry()">
       <app-icon name="rotate-ccw" />{{ "ch.retry" | t }}
+      <app-key-cap key="Entrée" />
     </button>
+    @if (canGoBack()) {
+      <button type="button" class="btn" (click)="back()">
+        <app-icon name="flag" />{{ "ch.back" | t }}
+        <app-key-cap key="R" />
+      </button>
+    }
     <button type="button" class="btn" data-sfx="back" (click)="close()">
       <app-icon name="map" />{{ "ch.continue" | t }}
+      <app-key-cap key="Échap" />
     </button>
   </div>
 </section>

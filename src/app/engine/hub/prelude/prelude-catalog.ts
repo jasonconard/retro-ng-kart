@@ -229,7 +229,6 @@ function lessonChallenges(): Challenge[] {
   const base = {
     region: PRELUDE_REGION,
     finish: null,
-    finishRadius: 0,
     lower: false,
     legacy: null,
   };

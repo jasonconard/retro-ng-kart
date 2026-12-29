@@ -208,6 +208,55 @@ describe("GamepadService", () => {
     expect(service.padId()).toBeNull();
   });
 
+  it("dit la manette perdue seulement si l'on jouait avec", () => {
+    const lost = vi.fn();
+    service.lost$.subscribe(lost);
+    connectPad(pad);
+    const unplug = () => {
+      fakeGamepads([]);
+      window.dispatchEvent(new Event("gamepaddisconnected"));
+    };
+    service.isActive = false;
+    unplug();
+    expect(lost).not.toHaveBeenCalled();
+    fakeGamepads([pad]);
+    connectPad(pad);
+    pad.press(PAD.A);
+    service.poll(1000);
+    unplug();
+    expect(lost).toHaveBeenCalledTimes(1);
+  });
+
+  it("vibre tant que le kart dérape, plus fort à chaque couleur, un choc d'abord", () => {
+    const playEffect = vi.fn<
+      (type: string, one: Record<string, number>) => Promise<void>
+    >(() => Promise.resolve());
+    Object.assign(pad, { vibrationActuator: { playEffect } });
+    connectPad(pad);
+    pad.press(PAD.A);
+    service.poll(1000);
+    const clock = vi.spyOn(performance, "now");
+    const at = (now: number, level: number) => {
+      clock.mockReturnValue(now);
+      service.rumbleDrift(level);
+    };
+    at(5000, 0);
+    at(5016, 0);
+    expect(playEffect).toHaveBeenCalledTimes(1);
+    at(5032, 1);
+    at(5048, 2);
+    const weak = playEffect.mock.calls.map(([, one]) => one["weakMagnitude"]);
+    expect(weak).toHaveLength(3);
+    expect(weak[0]).toBeLessThan(weak[1]);
+    expect(weak[1]).toBeLessThan(weak[2]);
+    service.rumble("hit");
+    at(5250, 2);
+    expect(playEffect).toHaveBeenCalledTimes(4);
+    at(5320, 2);
+    expect(playEffect).toHaveBeenCalledTimes(5);
+    clock.mockRestore();
+  });
+
   it("sends the keyboard's keys to the menus, once per press", () => {
     connectPad(pad);
     const keys: string[] = [];

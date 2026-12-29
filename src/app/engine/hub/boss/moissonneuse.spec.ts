@@ -121,7 +121,7 @@ describe("la Moissonneuse", () => {
     expect(run([near]).rock).toBeNull();
   });
 
-  it("les lames : un tiers à chaque roc, le roc fendu puis en miettes ; rien d'autre ne l'entame", () => {
+  it("les lames : deux rocs, le roc fendu puis en miettes ; rien d'autre ne l'entame", () => {
     const { foe, step, until, hidden, now } = fight();
     step(at(foe.x + 60, foe.y));
     expect(foe.target()).toBeNull();
@@ -154,7 +154,7 @@ describe("la Moissonneuse", () => {
       step(at(nose.x, nose.y));
     }
     expect(foe.open(now())).toBe(true);
-    expect(foe.hp).toBe(14);
+    expect(foe.hp).toBe(MOISSONNEUSE_HP - BLADES);
     const hits: number[] = [];
     until(behind, (events) => {
       if (events.scored) {
@@ -165,7 +165,7 @@ describe("la Moissonneuse", () => {
     });
     expect(hits).toHaveLength(HITS_A_STALL);
     expect(hits[1] - hits[0]).toBeGreaterThanOrEqual(ENGINE_SHUT);
-    expect(foe.hp).toBe(14 - HITS_A_STALL);
+    expect(foe.hp).toBe(MOISSONNEUSE_HP - BLADES - HITS_A_STALL);
     const from = { x: foe.x, y: foe.y };
     until(hidden, () => foe.state === "wait");
     expect(apart(from, foe)).toBeGreaterThan(30);
@@ -181,7 +181,7 @@ describe("la Moissonneuse", () => {
     expect(foe.struck(aim.x, aim.y, aim.z, 8)).toBe(true);
     expect(foe.struckBy("missile", now() + STEP)).toBe(true);
     expect(step(hidden()).hurt).not.toBeNull();
-    expect(foe.hp).toBe(13);
+    expect(foe.hp).toBe(MOISSONNEUSE_HP - BLADES - 1);
     expect(foe.struckBy("missile", now())).toBe(false);
   });
 
@@ -191,7 +191,7 @@ describe("la Moissonneuse", () => {
     const from = now();
     until(far, (events) => events.restarted);
     expect(now() - from).toBeLessThan(MOISSONNEUSE_PHASES[1].stalled + 100);
-    expect(foe.hp).toBe(14);
+    expect(foe.hp).toBe(MOISSONNEUSE_HP - BLADES);
   });
 
   it("le cap figé avant de partir : lancé ou à l'arrêt, on a le temps de sortir du couloir", () => {
@@ -246,7 +246,8 @@ describe("la Moissonneuse", () => {
         (events) => events.rolled
       );
       expect(now() - start).toBeGreaterThan(ROLL_WARN - STEP);
-      expect(foe.rolls).toHaveLength(MOISSONNEUSE_PHASES[phase].rolls);
+      // (ses deux chocs reçus avant : déjà dans la phase d'après)
+      expect(foe.rolls).toHaveLength(MOISSONNEUSE_PHASES[foe.phaseShown].rolls);
       expect(foe.rolls.every((one) => one.burning === (phase === 3))).toBe(
         true
       );

@@ -8,6 +8,7 @@ import {
 import {
   ChallengeResult,
   ChallengeService,
+  START_RADIUS,
 } from "../../../engine/hub/challenges/challenge.service";
 import {
   MEDAL_COINS,
@@ -17,6 +18,7 @@ import {
 import { FULL } from "../../../engine/hub/prelude/fair-catalog";
 import { FairService } from "../../../engine/hub/prelude/fair.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
+import { KeyCapComponent } from "../../../shared/pad-key/pad-key.component";
 import {
   I18nService,
   TextKey,
@@ -28,6 +30,9 @@ import {
  * the coins, what the next medal asks; « Retenter » (Enter) or « Continuer la
  * balade » (Escape), the keys from the hub's page.
  */
+/** Les touches attendent un peu (ms) que le résultat soit vu */
+const SETTLE = 450;
+
 /** A theme's failure (its rules' detail key) → the result's title */
 const FAIL_TITLES: Record<string, TextKey> = {
   "th.duel.tooLate": "th.fail.duel",
@@ -41,7 +46,7 @@ const FAIL_TITLES: Record<string, TextKey> = {
   selector: "app-challenge-result",
   templateUrl: "./challenge-result.component.html",
   styleUrls: ["./challenge-result.component.scss"],
-  imports: [IconComponent, TranslatePipe],
+  imports: [IconComponent, KeyCapComponent, TranslatePipe],
   host: { role: "dialog", "aria-modal": "true" },
 })
 export class ChallengeResultComponent {
@@ -166,12 +171,37 @@ export class ChallengeResultComponent {
     void this.challenges.retry();
   }
 
+  /** Fini loin de son départ : on peut y être ramené */
+  readonly canGoBack = computed(() => {
+    const { start, finish } = this.result().challenge;
+    return (
+      !!start &&
+      !!finish &&
+      Math.hypot(start.x - finish.x, start.y - finish.y) > START_RADIUS
+    );
+  });
+
+  back() {
+    void this.challenges.back();
+  }
+
   close() {
     this.challenges.cancel();
   }
 
+  /** Affiché à l'instant : une touche pressée en pleine conduite ne choisit rien */
+  private readonly shownAt = performance.now();
+
   onKey(event: KeyboardEvent) {
-    if (event.key === "Enter") {
+    if (performance.now() - this.shownAt < SETTLE) {
+      event.preventDefault();
+      return;
+    }
+    // (le Y de la manette envoie C)
+    const back = /^[cr]$/i.test(event.key);
+    if (back && this.canGoBack() && !event.repeat) {
+      this.back();
+    } else if (event.key === "Enter") {
       event.preventDefault();
       this.retry();
     } else if (event.key === "Escape") {

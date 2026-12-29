@@ -217,7 +217,7 @@ describe("le contre-la-montre à portes obligatoires", () => {
   };
 
   it("ne finit qu'une fois ses portes passées dans l'ordre", () => {
-    const raw = new TrialProgress(trial, 90);
+    const raw = new TrialProgress(trial);
     const progress = {
       step: (s: KartSample) => raw.step(s.x, s.y),
       get next() {
@@ -240,7 +240,9 @@ describe("le contre-la-montre à portes obligatoires", () => {
     drive(progress, 380, 420);
     expect(progress.gatesLeft).toBe(0);
     expect(progress.aim).toBe(trial.finish);
-    expect(drive(progress, 700, 810)).toContain("finish");
+    // (tout près de la ligne : pas encore)
+    expect(drive(progress, 700, 796)).not.toContain("finish");
+    expect(drive(progress, 796, 810)).toContain("finish");
   });
 });
 

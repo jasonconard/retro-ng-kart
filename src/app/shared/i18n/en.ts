@@ -243,6 +243,7 @@ export const EN: Record<TextKey, string> = {
   "ch.next": "{medal} in {goal}: {gap} to go · +{coins} coins",
   "ch.allGold": "Gold medal: well done!",
   "ch.retry": "Retry",
+  "ch.back": "Back to the start",
   "ch.continue": "Keep riding",
   "ch.pause": "Challenge paused",
   "ch.giveUpSub": "The challenge stops, you stay where you are.",

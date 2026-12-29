@@ -30,6 +30,8 @@ const VIEW_ROOM = 8;
 /** Sa barre se relève et ses dents dépassent : plus de marge devant et de côté (px) */
 const HEADER_ROOM = 24;
 
+/** Ses rangs de lames (Lames0 à Lames2) */
+const RANKS = 3;
 /** Ce qui brille : ni ombre ni nuit dessus */
 const LIT = new Set(["Moteur", "Oeil_d", "Oeil_g"]);
 /** Ce que porte sa barre (elle bouge avec) */
@@ -220,8 +222,10 @@ export class MoissonneuseRig {
     this.joint("Capot").rotation.x = 1.95 * bounce(foe.hood(now));
     this.eyes(foe, now, lids);
     this.turn(foe, now, dt);
-    for (let blade = 0; blade < BLADES; blade++) {
-      this.joint(`Lames${blade}`).visible = blade >= foe.bladesLost;
+    // (trois rangs de lames pour deux chocs : le premier en emporte deux)
+    const lost = Math.ceil((foe.bladesLost * RANKS) / BLADES);
+    for (let rank = 0; rank < RANKS; rank++) {
+      this.joint(`Lames${rank}`).visible = rank >= lost;
     }
   }
 

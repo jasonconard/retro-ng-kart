@@ -481,7 +481,6 @@ function examChallenge(weapon: WeaponId, level: ExamLevel): Challenge {
     start: { x: spec.start.x, y: spec.start.y, name: SCHOOL_NAME },
     rotation: spec.start.rotation,
     finish: null,
-    finishRadius: 0,
     window: spec.window,
     tries: 0,
     medals: examMedals(spec),

@@ -744,7 +744,7 @@ describe("les lieux à grimper", () => {
       tidy?: boolean;
     }) => {
       put(site, 0, -88, 0);
-      const progress = new TrialProgress(run, run.finish.half);
+      const progress = new TrialProgress(run);
       let end = false;
       const ticks = climbUp(site, pilot, 60 * 150, () => {
         end ||= progress.step(racer.x, racer.y) === "finish";

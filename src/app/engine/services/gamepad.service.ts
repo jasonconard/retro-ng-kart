@@ -63,14 +63,25 @@ export interface PadSnapshot {
   rt: number;
 }
 
-export type RumbleKind = "hit" | "item" | "turbo";
+export type RumbleKind = "hit" | "item" | "turbo" | "gauge";
 
 /** The rumble of each event: [ms, strong motor, weak motor] */
 const RUMBLES: Record<RumbleKind, [number, number, number]> = {
   hit: [260, 1, 0.6],
   item: [90, 0, 0.5],
   turbo: [180, 0.35, 0.8],
+  gauge: [70, 0.15, 0.6],
 };
+
+/** Le dérapage : [moteur fort, moteur faible], sans flammes, bleues, puis rouges */
+const DRIFT_RUMBLES: readonly [number, number][] = [
+  [0, 0.1],
+  [0.05, 0.22],
+  [0.12, 0.36],
+];
+/** Sa vibration tient d'un envoi à l'autre : renvoyée toutes les… (ms), un peu plus longue */
+const DRIFT_EVERY = 180;
+const DRIFT_LASTS = 240;
 
 /** A pad's button pressed (emitted once per press) */
 export interface PadPress {
@@ -261,6 +272,9 @@ export class GamepadService {
   /** A button pressed (once per press) */
   readonly pressed$ = new Subject<PadPress>();
 
+  /** La manette avec laquelle on jouait n'est plus là (débranchée, à plat) */
+  readonly lost$ = new Subject<void>();
+
   /** The keys the pad holds, driving (see driveKeys) */
   held: Partial<Record<ControlsKey, boolean>> = {};
   /** The right stick, driving (dead zone taken out, -1..1, y down): the objects' aim */
@@ -283,9 +297,19 @@ export class GamepadService {
   private lastPoll = 0;
   private menuTimer = 0;
   private lastRumble: Partial<Record<RumbleKind, number>> = {};
+  /** Un choc, un turbo… tient encore le moteur jusque-là (ms) : le dérapage attend */
+  private rumbleUntil = 0;
+  private driftAt = -Infinity;
+  private driftLevel = 0;
 
   private readonly onConnect = (e: GamepadEvent) => this.connect(e.gamepad);
-  private readonly onDisconnect = () => this.refresh();
+  private readonly onDisconnect = () => {
+    const played = this.isActive;
+    this.refresh();
+    if (played && !this.isConnected) {
+      this.lost$.next();
+    }
+  };
   /** A touch, a click or a real key: the pad no longer the last input */
   private readonly onOtherInput = (e: Event) => {
     if (e.isTrusted) {
@@ -413,6 +437,34 @@ export class GamepadService {
       return;
     }
     this.lastRumble[kind] = now;
+    const [duration, strong, weak] = RUMBLES[kind];
+    this.rumbleUntil = now + duration;
+    this.shake(duration, strong, weak);
+  }
+
+  /** Le kart dérape (chaque image ; `level` : 0 sans flammes, 1 bleues, 2 rouges) */
+  rumbleDrift(level: number) {
+    if (
+      !this.isConnected ||
+      !this.isActive ||
+      !this.settings.value.gamepadRumble
+    ) {
+      return;
+    }
+    const now = performance.now();
+    if (
+      now < this.rumbleUntil ||
+      (level === this.driftLevel && now - this.driftAt < DRIFT_EVERY)
+    ) {
+      return;
+    }
+    this.driftAt = now;
+    this.driftLevel = level;
+    const [strong, weak] = DRIFT_RUMBLES[level];
+    this.shake(DRIFT_LASTS, strong, weak);
+  }
+
+  private shake(duration: number, strong: number, weak: number) {
     const actuator = this.currentPad()?.vibrationActuator as
       | (GamepadHapticActuator & {
           playEffect?: (
@@ -425,7 +477,6 @@ export class GamepadService {
     if (!actuator?.playEffect) {
       return;
     }
-    const [duration, strong, weak] = RUMBLES[kind];
     try {
       actuator
         .playEffect("dual-rumble", {

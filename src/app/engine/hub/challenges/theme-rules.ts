@@ -368,7 +368,7 @@ export class DuelRules implements ThemeRules {
     );
     this.rival = new PathKart(this.path, speeds);
     this.rivalTime = this.path.timeOf(speeds);
-    this.trial = new TrialProgress(route, route.finish.half + 30);
+    this.trial = new TrialProgress(route);
     // (sur la ligne dès le décompte)
     this.state.rival = this.pose();
   }
@@ -539,10 +539,7 @@ export class EscapeRules implements ThemeRules {
       this.pace *= this.arrival() / goal;
     }
     this.frontTime = tenth(this.arrival());
-    this.finish = new TrialProgress(
-      { ...route, gates: [] },
-      route.finish.half + 30
-    );
+    this.finish = new TrialProgress({ ...route, gates: [] });
   }
 
   /** L'allure du front (px/s) au bout de `t` s, sur le sol où il est */
@@ -638,10 +635,7 @@ export class DeliveryRules implements ThemeRules {
     readonly route: TrialCourse,
     readonly limit = Infinity
   ) {
-    this.finish = new TrialProgress(
-      { ...route, gates: [] },
-      route.finish.half + 30
-    );
+    this.finish = new TrialProgress({ ...route, gates: [] });
     this.state.count = [0, DELIVERY.breaks];
   }
 
@@ -707,7 +701,7 @@ export class NightRules implements ThemeRules {
     readonly route: TrialCourse,
     readonly limit: number
   ) {
-    this.trial = new TrialProgress(route, route.finish.half + 30);
+    this.trial = new TrialProgress(route);
   }
 
   step(s: ThemeSample, elapsed: number): ThemeStep {

@@ -246,6 +246,7 @@ export const FR = {
   "ch.next": "{medal} en {goal} : encore {gap} · +{coins} pièces",
   "ch.allGold": "Médaille d'or : bravo !",
   "ch.retry": "Retenter",
+  "ch.back": "Revenir au départ",
   "ch.continue": "Continuer la balade",
   "ch.pause": "Défi en pause",
   "ch.giveUpSub": "Le défi s'arrête, tu restes où tu es.",

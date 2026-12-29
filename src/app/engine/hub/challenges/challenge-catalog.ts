@@ -83,9 +83,8 @@ export interface Challenge {
   /** Where it starts (none for the notebook's), the kart's heading there (degrees) */
   start: ChallengePoint | null;
   rotation: number;
-  /** A time trial's finish (its finish gate's middle), reached within `finishRadius` */
+  /** A time trial's finish (its finish gate's middle) */
   finish: ChallengePoint | null;
-  finishRadius: number;
   /** A drift's time (s); a jump: each try's (s) */
   window: number;
   /** A jump's tries (0: none) */
@@ -389,7 +388,6 @@ function regionChallenges(
   const base = {
     region,
     finish: null,
-    finishRadius: 0,
     window: 0,
     tries: 0,
     rotation: 0,
@@ -413,7 +411,6 @@ function regionChallenges(
       start: { x: trial.start.x, y: trial.start.y, name: trial.from },
       rotation: trial.start.rotation,
       finish: { x: trial.finish.x, y: trial.finish.y, name: trial.to },
-      finishRadius: trial.finish.half + 30,
       medals: [
         round(ideal * TRIAL_MEDALS[0]),
         round(ideal * TRIAL_MEDALS[1]),
@@ -602,7 +599,6 @@ function themeChallenge(
     finish: route
       ? { x: route.finish.x, y: route.finish.y, name: route.to }
       : null,
-    finishRadius: route ? route.finish.half + 30 : 0,
     window,
     tries: 0,
     medals,
@@ -642,7 +638,6 @@ function routeChallenges(region: CarnetRegionId): Challenge[] {
       start: { x: route.start.x, y: route.start.y, name: route.from },
       rotation: route.start.rotation,
       finish: { x: route.finish.x, y: route.finish.y, name: route.to },
-      finishRadius: route.finish.half,
       window: 0,
       tries: 0,
       medals: [
@@ -669,7 +664,6 @@ function climbChallenges(region: CarnetRegionId): Challenge[] {
     start: { x: run.start.x, y: run.start.y, name: run.from },
     rotation: run.start.rotation,
     finish: { x: run.finish.x, y: run.finish.y, name: run.to },
-    finishRadius: run.finish.half,
     window: 0,
     tries: 0,
     medals: [

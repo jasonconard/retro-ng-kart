@@ -275,19 +275,19 @@ export function jumpTip(
   return over > 0 ? "slower" : "faster";
 }
 
+/** L'arrivée compte aussi en passant à côté de ses poteaux, d'autant (px) */
+const FINISH_MARGIN = 30;
+
 /**
  * Le contre-la-montre : ses portes passées dans l'ordre (une porte sautée par un
- * raccourci ne compte pas : il faut revenir la passer), puis l'arrivée (sa porte
- * franchie, ou son milieu atteint)
+ * raccourci ne compte pas : il faut revenir la passer), puis l'arrivée (sa ligne
+ * franchie, dans un sens ou dans l'autre, jamais avant)
  */
 export class TrialProgress {
   next = 0;
   private prev: { x: number; y: number } | null = null;
 
-  constructor(
-    readonly course: TrialCourse,
-    readonly finishRadius: number
-  ) {}
+  constructor(readonly course: TrialCourse) {}
 
   get gatesLeft(): number {
     return this.course.gates.length - this.next;
@@ -316,8 +316,8 @@ export class TrialProgress {
     }
     const finish = this.course.finish;
     if (
-      crossedGate(finish, prev.x, prev.y, x, y, 6) ||
-      Math.hypot(x - finish.x, y - finish.y) <= this.finishRadius
+      crossedGate(finish, prev.x, prev.y, x, y, FINISH_MARGIN) ||
+      crossedGate(finish, x, y, prev.x, prev.y, FINISH_MARGIN)
     ) {
       return "finish";
     }

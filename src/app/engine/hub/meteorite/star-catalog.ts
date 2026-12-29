@@ -16,7 +16,6 @@ const spot = (r: number, a: number, name: string) => {
 const base = {
   region: "montagne",
   finish: null,
-  finishRadius: 0,
   tries: 0,
   legacy: null,
 } as const;

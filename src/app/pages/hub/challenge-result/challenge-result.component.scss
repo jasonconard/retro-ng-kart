@@ -161,6 +161,11 @@ h2 {
   }
 }
 
+// (« Retenter » d'abord, sur toute la largeur)
+.actions.three .gold {
+  grid-column: 1 / -1;
+}
+
 @media (max-width: 520px) {
   .actions {
     grid-template-columns: 1fr;

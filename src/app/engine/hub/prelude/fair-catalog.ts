@@ -31,7 +31,6 @@ export type FairGame = { unit: FairUnit } & (
 const base = {
   region: PRELUDE_REGION,
   finish: null,
-  finishRadius: 0,
   legacy: null,
   window: 0,
   tries: 0,

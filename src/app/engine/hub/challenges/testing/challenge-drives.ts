@@ -69,17 +69,26 @@ const soaked = (pilot: CleanPilot) =>
     ? 1
     : 0;
 
+/** Le pilote vise un point à cette distance après la ligne (px) */
+const PAST = 60;
+
 /** Un tracé et ses portes (contre-la-montre, itinéraire, thème au temps) */
 export function driveRoute(
   pilot: CleanPilot,
   route: TrialCourse,
-  finishRadius = route.finish.half + 30,
   limit = 150
 ): Drive {
   const { start } = route;
   pilot.put(start.x, start.y, start.rotation);
-  const progress = new TrialProgress(route, finishRadius);
-  const line = smoothLine([[start.x, start.y], ...route.path.slice(1)]);
+  const progress = new TrialProgress(route);
+  // (jusqu'après la ligne : elle ne compte que franchie)
+  const { finish } = route;
+  const [fx, fy] = forwardOf(finish.rotation);
+  const line = smoothLine([
+    [start.x, start.y],
+    ...route.path.slice(1),
+    [finish.x + fx * PAST, finish.y + fy * PAST],
+  ]);
   const plan = linePlan(line, pilot.racer);
   let wet = 0;
   while (pilot.seconds < limit) {
@@ -411,7 +420,7 @@ export function drive(
   }
   const route = challenge.trial ?? theme?.course.route;
   if (route) {
-    return driveRoute(pilot, route, challenge.finishRadius);
+    return driveRoute(pilot, route);
   }
   if (challenge.drift) {
     return driveDrift(pilot, challenge.drift, challenge.window);

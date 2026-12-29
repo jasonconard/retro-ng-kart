@@ -1059,6 +1059,10 @@ export class HubPageComponent implements OnDestroy {
     this.challenges.attach();
     this.quests.attach();
     effect(() => this.challenges.frozen.set(this.pauseOpen()));
+    // (le résultat d'un défi : plus personne au volant, au clavier non plus)
+    effect(() => {
+      this.hub.handsOff = !!this.challenges.result();
+    });
     // The hint steles' cards: none during a challenge
     effect(() => this.steles.blocked.set(!!this.challenges.run()));
     // (a touch screen: one small card at a time)
@@ -1083,6 +1087,7 @@ export class HubPageComponent implements OnDestroy {
         this.choosing() ||
         this.lobbyOpen() ||
         this.archipel.building() ||
+        !!this.challenges.result() ||
         !!this.hub.raceResult();
       this.pad.setOverlay("hub", open);
       // (the menus' sounds there too: the island's route is not a menu's)
@@ -1100,6 +1105,16 @@ export class HubPageComponent implements OnDestroy {
     const presses = this.pad.pressed$.subscribe(({ button, driving }) =>
       this.padPress(button, driving)
     );
+    // La manette perdue en jouant : la pause (en ligne, les autres continuent)
+    const losses = this.pad.lost$.subscribe(() => {
+      if (
+        !this.hub.loading() &&
+        !this.hub.error() &&
+        !this.challenges.result()
+      ) {
+        this.openPause(false);
+      }
+    });
     // The app in the background: the pause menu (it stays open when back)
     const hides = this.visibility.hidden$.subscribe((hidden) => {
       if (hidden) {
@@ -1117,6 +1132,7 @@ export class HubPageComponent implements OnDestroy {
     inject(DestroyRef).onDestroy(() => {
       presses.unsubscribe();
       hides.unsubscribe();
+      losses.unsubscribe();
       this.pad.setOverlay("hub", false);
       this.sfx.setOverlay(false);
       this.menuMusic.pauseMenu(false);

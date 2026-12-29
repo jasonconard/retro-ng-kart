@@ -16,7 +16,7 @@ import { keepInside } from "./sand-serpent";
  *
  * Une moissonneuse-batteuse vivante, grande comme une grange, qui charge comme un
  * taureau. Rien ne l'entame, sauf les ROCS de son clos : on l'attire, elle fonce dedans.
- * Phase 1, « les lames » : trois chocs, un tiers de ses lames chaque fois. Phase 2, « le
+ * Phase 1, « les lames » : deux chocs, et sa barre est nue. Phase 2, « le
  * moteur » : le choc ouvre son capot, elle cale, on fonce dans son moteur, à l'arrière
  * (deux coups au plus). Phase 3, « emballée » : charges d'affilée ; un roc déjà fendu ne
  * l'arrête plus, il en faut un entier. Phase 4, « en feu » : ses bottes brûlent et
@@ -28,13 +28,13 @@ import { keepInside } from "./sand-serpent";
  */
 
 export const MOISSONNEUSE_ID = "moissonneuse";
-export const MOISSONNEUSE_HP = 17;
-/** Ses lames : trois chocs ; puis son moteur : 5, 5 et 4 coups */
-export const BLADES = 3;
+export const MOISSONNEUSE_HP = 13;
+/** Ses lames : deux chocs ; puis son moteur : 4, 4 et 3 coups */
+export const BLADES = 2;
 export const MOISSONNEUSE_NOTCHES: readonly number[] = [
-  14 / 17,
-  9 / 17,
-  4 / 17,
+  11 / 13,
+  7 / 13,
+  3 / 13,
 ];
 
 /** Son corps vu du dessus, dans son repère (devant : +) : sa caisse, puis sa barre */
@@ -255,7 +255,7 @@ export interface MoissonneuseEvents extends BossEvents {
   braked: boolean;
   grazed: Point | null;
   crashed: Point | null;
-  /** Un tiers de ses lames casse (0 à 2), -1 : non ; elle cale, son capot s'ouvre */
+  /** Des lames cassent (le premier choc : 0, le second : 1), -1 : non ; elle cale, son capot s'ouvre */
   blade: number;
   stalled: boolean;
   /** Son moteur touché, là ; elle redémarre */
@@ -416,7 +416,7 @@ export class Moissonneuse implements BossFoe {
     return this.last;
   }
 
-  /** Les tiers de ses lames déjà cassés (0 à 3) */
+  /** Les chocs que ses lames ont pris (0 à 2) */
   get bladesLost(): number {
     return Math.min(BLADES, this.maxHp - this.hp);
   }

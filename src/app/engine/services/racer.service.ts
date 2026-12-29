@@ -1,3 +1,4 @@
+import { startZone, type StartZone } from "../race/start-gauge";
 import { shrunkPedals } from "../hub/progression/shrink";
 import {
   CREST_BREAK,
@@ -1185,6 +1186,27 @@ export class RacerService {
   }
 
   /** Sparks of the drift: charged by drifting long (Ninja Drift's sooner: talents.ts) */
+  /** La couleur de la jauge du départ, déjà sentie dans la manette */
+  private feltZone: StartZone = "grey";
+
+  /**
+   * Une image : le dérapage du joueur vibre tant qu'il dure, plus fort à chaque
+   * couleur de ses flammes ; la jauge du départ, un petit coup à chaque couleur
+   */
+  public feel(player: Racer, now: number) {
+    const pad = this.controlsService.gamepad;
+    if (player.status === RacerStatus.drifting) {
+      pad.rumbleDrift(this.getDriftingFire(player, now));
+    }
+    const zone = startZone(player.rev ?? 0);
+    if (zone !== this.feltZone) {
+      this.feltZone = zone;
+      if (zone !== "grey") {
+        pad.rumble("gauge");
+      }
+    }
+  }
+
   public getDriftingFire(racer: Racer, currentTime: number): DriftFire {
     if (racer.status === RacerStatus.drifting) {
       const driftingDuration =

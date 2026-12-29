@@ -1044,6 +1044,7 @@ export class GameService {
       this.feltRoll = player.powerRollUntil;
       pad.rumble("item");
     }
+    this.racerService.feel(player, now);
   }
 
   private isGameFinished() {

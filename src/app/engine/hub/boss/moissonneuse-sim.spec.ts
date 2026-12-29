@@ -1,5 +1,5 @@
 import { SIM_HEARTS, SimPilot, simulateMoissonneuse } from "./moissonneuse-sim";
-import { MOISSONNEUSE_HP } from "./moissonneuse";
+import { BLADES, MOISSONNEUSE_HP } from "./moissonneuse";
 
 /** En 200cc : un joueur correct, sans plus */
 const FAIR: SimPilot = {
@@ -24,22 +24,22 @@ const wins = (all: ReturnType<typeof fights>) =>
  * combats tournent autrement, et le compte change de quelques victoires.
  */
 describe("un combat entier contre la Moissonneuse", () => {
-  it("un pilote correct la bat le plus souvent, en deux à quatre minutes", () => {
+  it("un pilote correct la bat le plus souvent, en une minute et demie à trois minutes", () => {
     const all = fights(FAIR, 60);
     for (const one of all) {
       expect(one.won).toBe(true);
       expect(one.times.every((time) => time > 10)).toBe(true);
-      // (trois chocs pour ses lames, le reste dans son moteur)
-      expect(one.hits).toBe(MOISSONNEUSE_HP - 3);
-      expect(one.crashes).toBeGreaterThanOrEqual(3 + 3 + 3 + 2);
+      // (deux chocs pour ses lames, le reste dans son moteur)
+      expect(one.hits).toBe(MOISSONNEUSE_HP - BLADES);
+      expect(one.crashes).toBeGreaterThanOrEqual(BLADES + 2 + 2 + 2);
       // (elle ne reste jamais bloquée, il y a toujours de quoi l'arrêter)
       expect(one.longest).toBeLessThan(9500);
       expect(one.fewest).toBeGreaterThanOrEqual(2);
     }
     const time = mean(all.map((one) => one.seconds));
-    expect(time).toBeGreaterThan(120);
-    expect(time).toBeLessThan(240);
-    // (77 % en vrai)
+    expect(time).toBeGreaterThan(90);
+    expect(time).toBeLessThan(180);
+    // (89 % en vrai)
     expect(wins(all)).toBeGreaterThan(0.55);
     expect(mean(all.map((one) => one.hearts))).toBeGreaterThan(1.5);
   });
@@ -53,7 +53,7 @@ describe("un combat entier contre la Moissonneuse", () => {
 
   it("un bon pilote, sans objet, gagne presque toujours", () => {
     const good = { ...FAIR, reaction: 300, dodge: 0.95, bait: 0.9 };
-    // (85 % en vrai)
+    // (91 % en vrai)
     expect(wins(fights({ ...good, items: Infinity }, 60))).toBeGreaterThan(
       0.65
     );
@@ -65,8 +65,8 @@ describe("un combat entier contre la Moissonneuse", () => {
       expect(one.lostAt).toBeLessThan(120);
       expect(one.hits).toBe(0);
     }
-    // (21 % en vrai)
+    // (46 % en vrai : depuis ses 13 coups, le combat est plus court)
     const careless = fights({ ...FAIR, dodge: 0, items: Infinity }, 60);
-    expect(wins(careless)).toBeLessThan(0.42);
+    expect(wins(careless)).toBeLessThan(0.68);
   });
 });
