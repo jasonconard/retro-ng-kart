@@ -365,16 +365,46 @@ describe("le Cratère de la météorite", () => {
       step({});
     }
     expect(geyser.charge).toBeGreaterThan(0.4);
+    expect(geyser.tip).toBe("wait");
     for (let n = 0; n < 90; n++) {
       step({ gas: true });
     }
     expect(geyser.flying).toBe(false);
     expect(geyser.charge).toBe(0);
+    // (parti du cœur : son numéro, jusqu'au sol ; revenu dessus : le geste)
+    expect(geyser.tip).toBe(ROCKS.length);
+    put(HEART.x, HEART.y, HEART.top, 90);
+    step({ gas: true });
+    expect(geyser.tip).toBe("release");
     geyser.phase = "rising";
     kart.airborne = kart.rotors = true;
     geyser.before(kart, false, false, false, 0, 1);
     expect(geyser.flying).toBe(false);
     expect(kart.rotors).toBe(false);
+  });
+
+  it("le geyser se voit du sol : au repos, il crache de temps en temps", () => {
+    const calm = new StarGeyser();
+    let most = 0;
+    let least = 1;
+    for (let t = 0; t < 8; t += 0.1) {
+      calm.tick(0.1);
+      most = Math.max(most, calm.jet);
+      least = Math.min(least, calm.jet);
+    }
+    expect(most).toBeGreaterThan(0.6);
+    expect(least).toBe(0);
+  });
+
+  it("en grimpant, dit le rocher atteint ; retombé au sol, plus rien", () => {
+    for (const [k, { x, y, top }] of ROCKS.slice(0, -1).entries()) {
+      put(x, y, top, 0);
+      step({ gas: true });
+      expect(geyser.tip, `${k}`).toBe(k + 1);
+    }
+    put(MID.x + 260, MID.y, LEVEL, 0);
+    step({});
+    expect(geyser.tip).toBeNull();
   });
 
   it("la soupe : hors des rochers, à portée de saut", () => {

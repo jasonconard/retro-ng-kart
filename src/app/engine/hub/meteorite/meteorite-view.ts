@@ -16,13 +16,14 @@ import {
   dishModels,
   edgeModel,
   geodesModel,
+  guideModel,
   ridgeModel,
   rocksModel,
   shardModel,
   stoneModel,
   watchersModel,
 } from "./meteorite-models";
-import { DISHES, type Soup } from "./soup";
+import { DISHES, ORBITS, type Soup } from "./soup";
 import { HEART, type StarGeyser } from "./star-geyser";
 
 /**
@@ -91,6 +92,8 @@ export class MeteoriteView extends ShoreView {
   /** x, y, h, quand (s) : un point par éclat du sillage */
   private readonly path = new Float32Array(TRAIL * 4).fill(-1e6);
   private readonly dishes: Mesh[] = [];
+  /** De quoi les voir de loin, tant qu'on les cherche */
+  private readonly guides: Mesh[] = [];
   private readonly cook: Mesh;
   private readonly kart = { x: 0, y: 0, h: 0 };
   private laid = 0;
@@ -123,12 +126,12 @@ export class MeteoriteView extends ShoreView {
           y: HEART.y,
           z: HEART.top,
           puffs: 16,
-          size: 15,
+          size: 24,
           high: 330,
           every: 0.9,
           color: "#cfa6ff",
           straight: true,
-          breath: () => geyser.breath,
+          breath: () => geyser.jet,
         },
       ],
     });
@@ -140,7 +143,7 @@ export class MeteoriteView extends ShoreView {
     }
     for (let k = 0; k < RING + TRAIL + SWIRL; k++) {
       const mesh = this.mesh(models[k % 3]);
-      mesh.visible = false;
+      mesh.visible = k < RING;
       this.near.add(mesh);
       const list = k < RING + TRAIL ? this.trail : this.swirl;
       (k < RING ? this.ring : list).push(mesh);
@@ -149,6 +152,11 @@ export class MeteoriteView extends ShoreView {
       const mesh = this.mesh(model);
       this.small.add(mesh);
       this.dishes.push(mesh);
+    }
+    for (const { up } of ORBITS) {
+      const mesh = this.mesh(guideModel(up));
+      this.near.add(mesh);
+      this.guides.push(mesh);
     }
     this.cook = this.mesh(binocleModel());
     this.small.add(this.cook);
@@ -187,23 +195,28 @@ export class MeteoriteView extends ShoreView {
         turn
       );
       // (à bord : petit, il ne cache pas la route ; en tour, il ne cache pas Barnabé)
-      const size = soup.tour >= 0 ? 0.6 : 1.25;
+      const idle = soup.open ? 2 : 1.25;
+      const size = soup.tour >= 0 ? 0.6 : idle;
+      const guide = this.guides[k];
+      guide.visible = soup.open && !soup.taken[k];
+      if (guide.visible) {
+        guide.position.set(x - MID.x, MID.y - y, h);
+        guide.rotation.z = time * 0.9 + k;
+      }
       mesh.scale.setScalar(soup.taken[k] ? 0.25 : size);
     }
     const { charge } = geyser;
     for (const [k, mesh] of this.ring.entries()) {
-      mesh.visible = charge > 0.02;
-      if (mesh.visible) {
-        const a = (k / RING) * Math.PI * 2 + time * (1 + charge * 5);
-        const r = 52 - 34 * charge;
-        mesh.position.set(
-          Math.cos(a) * r,
-          Math.sin(a) * r,
-          HEART.top + 5 + charge * 16 + Math.sin(a * 3) * 2
-        );
-        mesh.rotation.set(a, 0, a);
-        mesh.scale.setScalar(0.35 + 0.5 * charge);
-      }
+      // (au repos aussi : une ronde qui dit « c'est ici »)
+      const a = (k / RING) * Math.PI * 2 + time * (0.6 + charge * 5);
+      const r = 46 - 28 * charge;
+      mesh.position.set(
+        Math.cos(a) * r,
+        Math.sin(a) * r,
+        HEART.top + 6 + charge * 16 + Math.sin(a * 3) * 2
+      );
+      mesh.rotation.set(a, 0, a);
+      mesh.scale.setScalar(0.5 + 0.4 * charge);
     }
     if (geyser.flying && time - this.laidAt > TRAIL_STEP) {
       this.laidAt = time;

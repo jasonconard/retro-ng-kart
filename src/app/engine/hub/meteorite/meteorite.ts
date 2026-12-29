@@ -89,6 +89,7 @@ export class Meteorite {
     }
     const { soup } = this;
     soup.move(dt, kartX, kartY, kartH);
+    this.geyser.tick(dt);
     // (sa bulle le suit en l'air)
     const aloft = soup.tour >= 0;
     BINOCLE_NPC.x = aloft ? soup.cook.x : BINOCLE.x;

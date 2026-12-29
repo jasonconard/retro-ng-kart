@@ -374,6 +374,30 @@ export const dishModels = (): BufferGeometry[] => [
   }),
 ];
 
+/** Le rayon de l'anneau d'or autour de chaque chose à attraper (px) */
+const GUIDE_R = 15;
+/** L'anneau, et des perles jusqu'au sol, dessous : on la voit de loin, on sait où sauter */
+export const guideModel = (up: number): BufferGeometry =>
+  lowPoly((b) => {
+    const gem = (x: number, z: number, r: number, color: string) => {
+      const long = r * 1.5;
+      b.prism([x, 0, z - long], [x, 0, z], 0.1, r, 4, color, undefined, true);
+      b.prism([x, 0, z], [x, 0, z + long], r, 0.1, 4, color, undefined, true);
+    };
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * TAU;
+      gem(
+        Math.cos(a) * GUIDE_R,
+        Math.sin(a) * GUIDE_R,
+        k % 2 ? 1.1 : 1.7,
+        k % 2 ? "#fff0b0" : "#ffc83d"
+      );
+    }
+    for (let z = GUIDE_R + 6; z < up - 3; z += 8) {
+      gem(0, -z, 1.2, "#ffd76a");
+    }
+  });
+
 export function watchersModel(): BufferGeometry {
   return lowPoly((b) => {
     for (const { x, y, turn, size, look } of WATCHERS) {
