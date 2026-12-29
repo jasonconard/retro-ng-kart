@@ -558,7 +558,12 @@ import {
   deepSeenFromIsland,
   deepZoneName,
 } from "./deep/deep-layout";
-import { Glider, glideRoll, glideTop } from "./progression/glider";
+import {
+  GLIDE_OPEN_TICKS,
+  Glider,
+  glideRoll,
+  glideTop,
+} from "./progression/glider";
 import { HubAloft } from "./aloft/hub-aloft";
 import { AloftService } from "./aloft/aloft.service";
 import { HubOldTree } from "./oldtree/hub-oldtree";
@@ -704,7 +709,11 @@ import { canopyNpcs } from "./canopy/canopy-folk";
 import { canopyDecks, canopyGrassless } from "./canopy/canopy-layout";
 import { Airport } from "./airport/airport";
 import { airportNpcs } from "./airport/airport-folk";
-import { AIRPORT_GRASSLESS } from "./airport/airport-layout";
+import { BOARD, type TourHud } from "./airport/grand-tour";
+import {
+  AIRPORT_GRASSLESS,
+  LEVEL as AIRPORT_LEVEL,
+} from "./airport/airport-layout";
 import { Meteorite } from "./meteorite/meteorite";
 import { meteoriteNpcs } from "./meteorite/meteorite-folk";
 import { METEORITE_GRASSLESS } from "./meteorite/meteorite-layout";
@@ -4235,6 +4244,7 @@ export class HubService implements HubDebugHost {
     this.shrinkTick(player);
     this.diveTick(player);
     this.water?.tick(1 / 60);
+    this.airport.tick(PHYSICS_STEP / 1000, player);
     if (this.terrain?.islets) {
       this.terrain.islets.time += PHYSICS_STEP;
     }
@@ -4270,6 +4280,7 @@ export class HubService implements HubDebugHost {
       this.oldTree.leave();
       this.sanctuary.leave();
       this.leaveCoaster();
+      this.leaveTour();
       this.deepTick(now);
       return;
     }
@@ -4326,6 +4337,10 @@ export class HubService implements HubDebugHost {
     }
     // (sur les montagnes russes de la kermesse : porté par la voie)
     if (this.coasterTick(player, now)) {
+      return;
+    }
+    // (dans la soute du Grand Tour de l'île, ou sur sa rampe)
+    if (this.tourTick(player, now)) {
       return;
     }
     // (hit by a trap: spinning, no control)
@@ -5421,7 +5436,7 @@ export class HubService implements HubDebugHost {
   /** Le Cratère de la météorite, au pied du volcan (meteorite/) */
   private readonly meteorite = new Meteorite();
   /** L'aéroport de Retro City, sur son île (airport/) */
-  private readonly airport = new Airport();
+  readonly airport = new Airport();
   /** Le dîner de Barnabé Binocle (quests/quest.service.ts) */
   readonly soup = this.meteorite.soup;
 
@@ -6120,6 +6135,89 @@ export class HubService implements HubDebugHost {
       this.coasterHud.set(null);
     } else if (ring >= 0 || this.ticks % 12 === 0) {
       this.coasterHud.set(coaster.hud());
+    }
+    return true;
+  }
+
+  // ---- Le Grand Tour de l'île en avion (airport/grand-tour.ts) ----
+
+  /** Derrière la rampe : on peut monter */
+  readonly tourNear = signal(false);
+  /** Le vol en cours ; null : à terre */
+  readonly tourHud = signal<TourHud | null>(null);
+
+  boardTour(): boolean {
+    const { player } = this;
+    const { tour } = this.airport;
+    if (!player || this.race || !tour.near(player.x, player.y, player.h)) {
+      return false;
+    }
+    this.letGo(player);
+    this.racerService.cancelDrift(player);
+    player.airborne = false;
+    player.vz = 0;
+    player.accelerationLevel = 0;
+    tour.board(player);
+    this.safe = { ...BOARD, rotation: 0, h: AIRPORT_LEVEL };
+    this.tourNear.set(false);
+    this.tourHud.set(tour.hud());
+    return true;
+  }
+
+  private leaveTour() {
+    this.airport.leave();
+    if (this.tourHud()) {
+      this.tourHud.set(null);
+    }
+    this.tourNear.set(false);
+  }
+
+  private tourTick(player: Racer, now: number): boolean {
+    const { tour, traffic } = this.airport;
+    if (!tour.aboard) {
+      const near = this.airport.on && tour.near(player.x, player.y, player.h);
+      if (near !== this.tourNear()) {
+        this.tourNear.set(near);
+      }
+      if (tour.sailing && !player.airborne) {
+        tour.sailing = false;
+      }
+      this.nudge(player, this.airport.on ? traffic.wheels(player) : null);
+      return false;
+    }
+    const actions = this.controls.getAction();
+    const steer =
+      actions.steer ??
+      (actions[MoveAction.turn_right] ? 1 : 0) -
+        (actions[MoveAction.turn_left] ? 1 : 0);
+    const event = tour.tick(
+      player,
+      steer,
+      !!actions[MoveAction.jump],
+      PHYSICS_STEP / 1000
+    );
+    this.roamActions = actions;
+    this.terrain?.attend(player.h);
+    this.defineDriverPic(actions, now);
+    if (event) {
+      this.terrain?.place(player.x, player.y, undefined);
+      this.tourHud.set(null);
+      if (event === "jump") {
+        // (la voile prêtée s'ouvre au premier pas : glide)
+        player.airborne = true;
+        player.airTicks = GLIDE_OPEN_TICKS;
+        player.vz = -0.3;
+        player.accelerationLevel = this.drivers.getCarMaxSpeed(player);
+        this.terrain?.attend(player.h);
+      } else {
+        this.racerService.resetHeight(player);
+      }
+    } else if (this.ticks % 10 === 0) {
+      const hud = tour.hud();
+      const shown = this.tourHud();
+      if (hud.open !== shown?.open || hud.share !== shown.share) {
+        this.tourHud.set(hud);
+      }
     }
     return true;
   }
@@ -7546,6 +7644,9 @@ export class HubService implements HubDebugHost {
     if (this.race) {
       return this.abilities.set.lent.has("planeur");
     }
+    if (this.airport.tour.sailing) {
+      return true;
+    }
     if (
       !this.skyGarden.allows("planeur") ||
       this.meteorite.gravity.on ||
@@ -7564,8 +7665,12 @@ export class HubService implements HubDebugHost {
   /** The player's sail this tick, before its height (its fall's speed: the sail's) */
   private glide(player: Racer) {
     const actions = this.race ? this.raceInput : this.roamActions;
+    // (la voile du Grand Tour reste ouverte seule ; repliée contre un mur, elle se rouvre)
+    const lent =
+      this.airport.tour.sailing &&
+      (player.glideVz !== null || this.ticks % 20 > 0);
     const event = this.glider.tick(player, {
-      held: !!actions?.[MoveAction.jump],
+      held: !!actions?.[MoveAction.jump] || lent,
       // (the gas held too: both pedals; on a touch screen, always so with the jump held)
       dive:
         !!actions?.[MoveAction.go_backward] ||
@@ -7619,6 +7724,7 @@ export class HubService implements HubDebugHost {
   /** Taken elsewhere (a travel, a race, a fall): off its wall, its sail folded */
   private letGo(player: Racer | null) {
     this.leaveCoaster();
+    this.leaveTour();
     this.foldSail(player);
     this.shrinking.reset(player);
     this.kartClimb.reset();
@@ -7680,6 +7786,11 @@ export class HubService implements HubDebugHost {
     } else if (this.kermesse.coaster.on) {
       // (la voie le tient : pas de retard)
       const { tilt } = this.kermesse.coaster;
+      this.tilt.pitch = tilt.pitch;
+      this.tilt.roll = tilt.roll;
+      return;
+    } else if (this.airport.tour.aboard) {
+      const { tilt } = this.airport.tour;
       this.tilt.pitch = tilt.pitch;
       this.tilt.roll = tilt.roll;
       return;
@@ -8261,7 +8372,14 @@ export class HubService implements HubDebugHost {
     stages.lap("décors");
     // (the grass mostly ahead: rotation 0 faces +y, 90 +x)
     const facing = degToRad(player.rotation);
-    this.grass?.update(x, y, Math.sin(facing), Math.cos(facing));
+    // (de l'avion, là-haut : pas un brin ne se voit)
+    const aloft = this.airport.tour.high;
+    if (this.grass && aloft) {
+      this.grass.mesh.visible = false;
+      this.grass.invalidate();
+    } else {
+      this.grass?.update(x, y, Math.sin(facing), Math.cos(facing));
+    }
     this.crops?.update(x, y, Math.sin(facing), Math.cos(facing));
     this.tallCrops?.update(x, y, Math.sin(facing), Math.cos(facing));
     stages.lap("herbe");
@@ -8555,7 +8673,8 @@ export class HubService implements HubDebugHost {
       this.steles.observe(x, y, steleMode);
       // The notebook: the places and the animals near the kart (not while it waits,
       // nor in a race)
-      if (!this.paused && !this.race) {
+      // (nor from the plane: found by going there)
+      if (!this.paused && !this.race && !this.airport.tour.aboard) {
         const animals = faunaAround(
           island,
           x,
@@ -8605,7 +8724,10 @@ export class HubService implements HubDebugHost {
     const player = this.player;
     const reach = Math.max(REGIONS_AROUND / 2, this.chunks.reach());
     island.ensureAround(x, y, reach);
-    const lead = (Math.abs(player.speed) * PREFETCH_LEAD) / PHYSICS_STEP;
+    const speed = this.airport.tour.aboard
+      ? this.airport.traffic.tour.v / 60
+      : player.speed;
+    const lead = (Math.abs(speed) * PREFETCH_LEAD) / PHYSICS_STEP;
     if (lead > 1) {
       const sign = player.speed < 0 ? -1 : 1;
       island.ensureAround(
@@ -9185,7 +9307,8 @@ export class HubService implements HubDebugHost {
         this.player?.h ?? 0
       );
       this.airport.render(
-        Math.min(0.1, delta / 1000),
+        this.paused ? 0 : Math.min(0.1, delta / 1000),
+        alpha,
         this.camera.position.x,
         -this.camera.position.y,
         this.camera.quaternion,
@@ -9441,6 +9564,7 @@ export class HubService implements HubDebugHost {
     const onRails = this.kermesse.coaster.on;
     this.cameraGround =
       onRails ||
+      this.airport.tour.aboard ||
       // (lancé par la météorite : elle monte avec lui)
       this.meteorite.geyser.phase === "rising" ||
       this.features?.flying(player)
@@ -9491,6 +9615,22 @@ export class HubService implements HubDebugHost {
       this.speedLines?.draw(0, this.speedFx.tint, 0);
       this.cameraYaw = Number.NaN;
       this.cameraPull = 0;
+      return;
+    }
+    // (le Grand Tour de l'île : derrière l'avion, le kart au fond de la soute caché)
+    if (this.airport.tour.aboard) {
+      this.kart3d.hidden = this.airport.tour.hidden;
+      this.blurAmount = 0;
+      this.speedLines?.draw(0, this.speedFx.tint, 0);
+      this.cameraYaw = Number.NaN;
+      this.cameraPull = 0;
+      this.cameraFov("chase");
+      this.airport.film(
+        this.camera,
+        this.lookTarget,
+        alpha,
+        this.paused ? 0 : delta / 1000
+      );
       return;
     }
     // (le combat sur rails du Dragon azur : sa caméra, dans le ciel)
@@ -9717,6 +9857,8 @@ export class HubService implements HubDebugHost {
         mode === "first"
       );
     }
+    // (on vient de sauter de l'avion : la caméra le quitte en douceur)
+    this.airport.film(camera, target, alpha, this.paused ? 0 : delta / 1000);
     camera.lookAt(target);
     if (player.status === RacerStatus.drifting && this.ticks % 10 > 5) {
       obj.position.x += 0.1;
@@ -11081,6 +11223,8 @@ export class HubService implements HubDebugHost {
   private shadowCover(x: number, y: number): number {
     const terrain = this.terrain;
     if (
+      // (de l'avion : trop vite, trop haut pour les redessiner)
+      this.airport.tour.high ||
       (terrain && (terrain.inside >= 0 || terrain.sheltered(x, y))) ||
       this.underRoof(x, y) ||
       underVault(x, y, this.player?.h ?? 0) ||

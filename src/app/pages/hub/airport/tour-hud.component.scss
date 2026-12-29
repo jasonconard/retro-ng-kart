@@ -1,0 +1,22 @@
+@use "../../../../styles/rr" as *;
+
+.round {
+  position: relative;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+// Où en est le vol, au bas du panneau
+.way {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+
+  i {
+    display: block;
+    height: 100%;
+    background: $rr-gold;
+    transition: width 0.4s linear;
+  }
+}

@@ -265,6 +265,9 @@
   @if (hub.coasterHud() && !pauseOpen()) {
     <app-coaster-hud />
   }
+  @if (hub.tourHud() && !pauseOpen()) {
+    <app-tour-hud [touch]="showTouch()" [pad]="padActive()" />
+  }
   @if (hub.tiny.round() && !pauseOpen()) {
     <app-tiny-hud />
   }
@@ -286,7 +289,7 @@
     }
   }
 
-  @if (showSpeedometer() && !hub.raceHud()?.boss?.gong) {
+  @if (showSpeedometer() && !hub.raceHud()?.boss?.gong && !hub.tourHud()) {
     <app-speedometer class="speedometer" [kart]="kart" [neon]="true" />
   }
 
@@ -578,6 +581,44 @@
         {{ "fair.tour.boardPad" | t }}
       </button>
     }
+  } @else if (atTour()) {
+    <div class="site">
+      <span class="label">
+        <span class="eyebrow">{{ "air.tour.eyebrow" | t }}</span>
+        @if (showTouch()) {
+          <b>{{ "air.tour.name" | t }}</b>
+        }
+      </span>
+      @if (!showTouch()) {
+        <button
+          class="go"
+          type="button"
+          data-sfx="confirm"
+          (click)="boardTour()"
+        >
+          @if (padActive()) {
+            <app-pad-button glyph="A" />
+            {{ "air.tour.boardPad" | t }}
+          } @else {
+            {{ "air.tour.board" | t }}
+          }
+        </button>
+      }
+    </div>
+    @if (showTouch()) {
+      <button
+        class="play"
+        type="button"
+        data-sfx="confirm"
+        [attr.aria-label]="'air.tour.boardPad' | t"
+        (click)="boardTour()"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 4l13 8-13 8z" />
+        </svg>
+        {{ "air.tour.boardPad" | t }}
+      </button>
+    }
   } @else if (atRustine()) {
     <div class="site">
       <span class="label">
@@ -736,7 +777,8 @@
         pauseOpen() ||
         !!arenaChoice() ||
         !!raceChoice() ||
-        !!hub.coasterHud()
+        !!hub.coasterHud() ||
+        !!hub.tourHud()
       "
     />
     <app-quest-hud
@@ -749,7 +791,8 @@
         pauseOpen() ||
         !!arenaChoice() ||
         !!raceChoice() ||
-        !!hub.coasterHud()
+        !!hub.coasterHud() ||
+        !!hub.tourHud()
       "
     />
   }

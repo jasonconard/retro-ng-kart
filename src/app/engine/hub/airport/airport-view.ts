@@ -1,4 +1,4 @@
-import { Group, type Mesh, type Scene } from "three";
+import type { Mesh, Scene } from "three";
 import { type Glow, ShoreView } from "../eastcoast/shore-view";
 import { tinyMaterial } from "../tiny/tiny-village-view";
 import { TALKERS, TRAVELLERS } from "./airport-folk";
@@ -8,8 +8,6 @@ import {
   HANGAR,
   LEVEL,
   MID,
-  PLANES,
-  type ParkedPlane,
   TOWER,
   WINDSOCK,
   hallAt,
@@ -28,7 +26,6 @@ import {
   towerModel,
   vehiclesModel,
 } from "./airport-models";
-import { planeModel, propModel, propSpots } from "./plane-models";
 
 /** La nuit : les néons, les balises de la piste et des voies, le feu de la tour */
 export function airportGlows(): Glow[] {
@@ -109,10 +106,6 @@ export class AirportView extends ShoreView {
     this.sock = this.mesh(sockModel());
     this.sock.position.set(WINDSOCK.x - MID.x, MID.y - WINDSOCK.y, LEVEL + 29);
     this.near.add(this.sock);
-    for (const plane of PLANES) {
-      this.near.add(this.plane(plane, false));
-      this.far.add(this.plane(plane, true));
-    }
     for (const [k, one] of [...TALKERS, ...TRAVELLERS].entries()) {
       const bag = k < TALKERS.length || k % 3 === 2 ? -1 : k;
       const mesh = this.mesh(folkModel(one.look, one.size, bag));
@@ -121,24 +114,6 @@ export class AirportView extends ShoreView {
       this.folk.push({ mesh, turn: one.turn });
     }
     this.live();
-  }
-
-  private plane(plane: ParkedPlane, far: boolean): Group {
-    const group = new Group();
-    group.position.set(plane.x - MID.x, MID.y - plane.y, LEVEL);
-    group.rotation.z = plane.turn;
-    group.add(this.mesh(planeModel(plane, far)));
-    const spots = far ? [] : propSpots(plane.kind);
-    if (spots.length > 0) {
-      const model = propModel(plane.kind);
-      for (const [k, spot] of spots.entries()) {
-        const prop = this.mesh(model);
-        prop.position.set(...spot);
-        prop.rotation.y = k * 0.7;
-        group.add(prop);
-      }
-    }
-    return group;
   }
 
   override dispose() {

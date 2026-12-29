@@ -41,6 +41,7 @@ import { DiveHudComponent } from "./deep/dive-hud.component";
 import { AloftHudComponent } from "./aloft/aloft-hud.component";
 import { SkyGardenHudComponent } from "./sky-garden/sky-garden-hud.component";
 import { SanctuaryHudComponent } from "./sanctuary/sanctuary-hud.component";
+import { TourHudComponent } from "./airport/tour-hud.component";
 import { CoasterHudComponent } from "./coaster/coaster-hud.component";
 import { TinyHudComponent } from "./tiny/tiny-hud.component";
 import { LavaGaugeComponent } from "./lava-gauge/lava-gauge.component";
@@ -235,6 +236,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     SkyGardenHudComponent,
     TinyHudComponent,
     CoasterHudComponent,
+    TourHudComponent,
     SanctuaryHudComponent,
     ShrinkButtonComponent,
     BossLockButtonComponent,
@@ -454,6 +456,18 @@ export class HubPageComponent implements OnDestroy {
   );
   boardCoaster() {
     this.hub.boardCoaster();
+  }
+  /** Derrière la rampe de l'avion : Entrée (A, un toucher) fait monter */
+  readonly atTour = computed(
+    () =>
+      this.hub.tourNear() &&
+      !this.hub.raceHud() &&
+      !this.entrance() &&
+      !this.challenges.run() &&
+      !this.pauseOpen()
+  );
+  boardTour() {
+    this.hub.boardTour();
   }
   // ---- Les coupes (engine/hub/cup) ----
 
@@ -1440,6 +1454,7 @@ export class HubPageComponent implements OnDestroy {
         this.atGarage() ||
         this.atRustine() ||
         this.atCoaster() ||
+        this.atTour() ||
         this.atCup() ||
         this.quests.offer())
     ) {
@@ -1695,7 +1710,7 @@ export class HubPageComponent implements OnDestroy {
 
   /** Enter, the pad's A: a race's entrance, else the challenge whose start it is */
   startHere() {
-    if (this.hub.coasterHud()) {
+    if (this.hub.coasterHud() || this.hub.tourHud()) {
       return;
     }
     if (this.atBoss()) {
@@ -1712,6 +1727,10 @@ export class HubPageComponent implements OnDestroy {
     }
     if (this.atCoaster()) {
       this.boardCoaster();
+      return;
+    }
+    if (this.atTour()) {
+      this.boardTour();
       return;
     }
     if (this.atRustine()) {
@@ -1735,7 +1754,7 @@ export class HubPageComponent implements OnDestroy {
 
   /** Retour arrière, le Y de la manette : le second bouton de ce qui est proposé ici */
   otherHere() {
-    if (this.hub.coasterHud()) {
+    if (this.hub.coasterHud() || this.hub.tourHud()) {
       return;
     }
     if (this.atCup()?.resume) {

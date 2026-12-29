@@ -1,6 +1,7 @@
 import type { BufferGeometry } from "three";
 import type { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { TAU, bar, face } from "../kermesse/kermesse-parts";
+import { RAMP } from "./ramp";
 import { lowPoly } from "../progression/climb-models";
 import {
   DOOR,
@@ -286,6 +287,81 @@ function door(b: LowPolyBuilder, plane: ParkedPlane) {
   }
 }
 
+/** L'ouverture de la soute, sombre, sous la queue ; ses lampes de part et d'autre */
+function hatch(b: LowPolyBuilder) {
+  const { long, r, axis } = PLANE_SIZES.tour;
+  // (juste sous le ventre, qui remonte vers la queue)
+  const under = (y: number) => {
+    const u = y / long;
+    const k = HULL.findIndex(([at]) => at >= u);
+    const [p, q] = [HULL[k - 1], HULL[k]];
+    const t = (u - p[0]) / (q[0] - p[0]);
+    const mix = (i: 1 | 2) => p[i] + (q[i] - p[i]) * t;
+    return axis + (mix(2) - mix(1)) * r - 0.5;
+  };
+  const rows = [-46, -58, -70, -82, -92];
+  for (let k = 0; k + 1 < rows.length; k++) {
+    const [y, z] = [rows[k], rows[k + 1]];
+    const wide = (at: number) => 9.6 * Math.min(1, (at + 108) / 40);
+    for (const [from, to, color, low] of [
+      [-1, 1, "#23242e", 0],
+      [-1.16, -1, "#ffd98a", 0.25],
+      [1, 1.16, "#ffd98a", 0.25],
+    ] as const) {
+      const [a, c] = [wide(y), wide(z)];
+      const [h, g] = [under(y) - low, under(z) - low];
+      face(
+        b,
+        [
+          [from * a, y, h],
+          [to * a, y, h],
+          [to * c, z, g],
+          [from * c, z, g],
+        ],
+        [0, (y + z) / 2, axis + 10],
+        color
+      );
+    }
+  }
+}
+
+/** La rampe de la soute, sa charnière en 0 : elle part vers l'arrière */
+export function rampModel(): BufferGeometry {
+  const { long, wide } = RAMP;
+  return lowPoly((b) => {
+    const flat = (p: number, q: number, h: number): Vec => [p, q, h];
+    const slab = (
+      x0: number,
+      x1: number,
+      y0: number,
+      y1: number,
+      z: readonly [number, number],
+      color: string
+    ) =>
+      plate(
+        b,
+        [
+          [x0, y0],
+          [x1, y0],
+          [x1, y1],
+          [x0, y1],
+        ],
+        z,
+        flat,
+        color
+      );
+    slab(-wide, wide, -long, 0, [-1.2, 0], "#c95f25");
+    for (let k = 0; k < 6; k++) {
+      const y = -5 - k * 7.4;
+      slab(-wide + 2.4, wide - 2.4, y - 1.6, y, [0, 0.35], "#e9dcc0");
+    }
+    for (const s of [-1, 1]) {
+      const [x0, x1] = [s * wide, s * (wide - 1.3)];
+      slab(Math.min(x0, x1), Math.max(x0, x1), -long, 0, [0, 1.6], "#f0bf3a");
+    }
+  });
+}
+
 export function planeModel(plane: ParkedPlane, far = false): BufferGeometry {
   return lowPoly((b) => {
     hull(b, plane, far ? 8 : 16);
@@ -295,6 +371,9 @@ export function planeModel(plane: ParkedPlane, far = false): BufferGeometry {
       windows(b, plane.kind);
       gear(b, plane.kind);
       door(b, plane);
+      if (plane.kind === "tour") {
+        hatch(b);
+      }
     }
   });
 }

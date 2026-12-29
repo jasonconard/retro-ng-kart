@@ -36,8 +36,10 @@ WINDOW = (12416, 14704, 128, 1664)
 LAND, CORNER, LEVEL = (262, 12542, 1262, 14578), 110.0, 10.0
 #: Le béton : le tour de l'île, les parkings, l'aérogare et sa place, le hangar
 RIM = 30.0
-CONCRETE = [(616, 12688, 900, 12992), (616, 13116, 1130, 14000), (900, 13020, 1070, 13120),
-            (690, 14090, 960, 14320)]
+CONCRETE = [(616, 12660, 900, 13130), (616, 13116, 1130, 14000), (900, 13020, 1070, 13120),
+            (690, 14090, 960, 14320),
+            # (l'intérieur des virages : les roues n'y touchent pas l'herbe)
+            (505, 12700, 616, 12830), (505, 13470, 616, 13580), (505, 14310, 616, 14420)]
 RUNWAY = 430
 #: (points, demi-largeur)
 ROADS = [

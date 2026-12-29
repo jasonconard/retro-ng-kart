@@ -146,6 +146,8 @@ export const PLANES: readonly ParkedPlane[] = [
     dark: "#3e8349",
   },
 ];
+/** Ceux qui restent garés : un escalier est contre leur porte */
+export const STAYING: ReadonlySet<string> = new Set(["rouge", "bleu"]);
 /** Longueur, rayon du fuselage, hauteur de son axe, envergure */
 export const PLANE_SIZES: Readonly<
   Record<PlaneKind, { long: number; r: number; axis: number; span: number }>
@@ -175,7 +177,7 @@ export const TUGS: readonly Parked[] = [
 /** La porte d'un avion : sur son flanc gauche, à cette part de sa longueur */
 export const DOOR = 0.33;
 /** L'escalier monte vers sa porte : son haut touche le fuselage */
-export const STAIRS: readonly Parked[] = ["rouge", "bleu"].map((id) => {
+export const STAIRS: readonly Parked[] = [...STAYING].map((id) => {
   const plane = PLANES.find((one) => one.id === id)!;
   const { long, r } = PLANE_SIZES[plane.kind];
   return { x: plane.x - long * DOOR, y: plane.y + r + 8, turn: 0 };
@@ -260,13 +262,7 @@ export function airportCrags(): Crag[] {
       )
     );
   }
-  // (on roule sous les avions : seules leurs roues arrêtent)
-  for (const plane of PLANES) {
-    for (const [u, v, r] of gearOf(plane.kind)) {
-      const [x, y] = spotOf(plane, u, v);
-      crags.push({ kind: "round", x, y, r, top: LEVEL + r * 2 });
-    }
-  }
+  // (les roues des avions, garés ou non : air-traffic.ts)
   for (const taxi of TAXIS) {
     crags.push(box(taxi, [-11, 11], 5.5, 11));
   }
@@ -313,8 +309,8 @@ export function airportRoofs(): IslandSurface[] {
       8,
       (y) => LEVEL + hangarTop(y - HANGAR.y) + 3
     ),
-    // (le Grand Tour décolle : pas de toit fixe à sa place)
-    ...PLANES.filter((plane) => plane.kind !== "tour").map((plane) => {
+    // (ceux qui ne partent jamais : les autres n'ont pas de toit fixe)
+    ...PLANES.filter(({ id }) => STAYING.has(id)).map((plane) => {
       const { long, r, axis } = PLANE_SIZES[plane.kind];
       return grid(
         [plane.x - long * 0.44, plane.x + long * 0.3],

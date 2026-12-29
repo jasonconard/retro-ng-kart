@@ -274,6 +274,12 @@ export const FR = {
   "prelude.done.1":
     "Reviens quand tu veux ! Les stands ne ferment jamais, j'ai perdu la clé.",
   // ---- Le carnet de fête de la kermesse (engine/hub/prelude/fair-*.ts) ----
+  "air.tour.eyebrow": "Tour de l'île en avion",
+  "air.tour.name": "Le Grand Tour",
+  "air.tour.board": "Entrée : monter à bord",
+  "air.tour.boardPad": "Monter à bord",
+  "air.tour.look": "Gauche, droite : regarder autour",
+  "air.tour.jump": "Sauter",
   "fair.tour.eyebrow": "Montagnes russes",
   "fair.tour.name": "Le Grand Tour",
   "fair.tour.board": "Entrée : monter à bord",
