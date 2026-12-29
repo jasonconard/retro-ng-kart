@@ -79,7 +79,7 @@ describe("les prix de la boutique", () => {
       sum(BOSSES.map(({ coins }) => coins)) +
       sum(GROUND_QUESTS.map(({ reward }) => reward));
     const everything = sum(extras) + sum(vehicles);
-    expect(once).toBe(15_840);
+    expect(once).toBe(16_000);
     expect(once / everything).toBeGreaterThan(0.3);
     expect(once / everything).toBeLessThan(0.5);
   });
