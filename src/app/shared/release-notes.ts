@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.77",
+    date: "2026-12-29",
+    notes: [
+      "L'île du prélude devient la Kermesse de Tante Rustine : une fête foraine où tu apprends à jouer en t'amusant. Rien n'est obligatoire, le tunnel vers la grande île est ouvert dès le départ.",
+      "Dix attractions t'attendent : drifts, sauts, départ turbo, casse-boîtes, chasse au trésor, course des voisins… Remplis ton carnet de fête pour gagner un accessoire et une peinture.",
+      "Monte dans Le Grand Tour, les montagnes russes de la kermesse : ton kart suit la voie tout seul, penche-toi pour attraper les 42 anneaux.",
+      "Le Gardien t'attend dans un petit colisée, avec un combat plus lisible.",
+      "Combats de boss : appuie sur « Regarder derrière » pour cibler le boss. La caméra le garde à l'écran avec ton kart ; un autre appui arrête.",
+      "L'île : la foire, les toriis, Hautebranche, la Côte noire et les grenouilles ont maintenant leurs sons.",
+    ],
+  },
+  {
     version: "0.1.76",
     date: "2026-12-28",
     notes: [
