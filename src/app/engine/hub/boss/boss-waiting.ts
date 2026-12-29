@@ -70,7 +70,7 @@ const LOOKS: Readonly<Record<string, Look>> = {
     keep: /^Wukong(_far|_face_calm_far|_staff_far)?$/,
     scale: WUKONG_HEIGHT / 4.82,
     radius: 9,
-    clip: "staff_ready",
+    clip: "attente",
     named: true,
   },
 };

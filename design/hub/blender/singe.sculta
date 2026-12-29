@@ -1,0 +1,55 @@
+# Chapardeur, le voleur de lanternes : sa tête et la lanterne (pièces rigides).
+# Repère de Blender : z en haut, il regarde vers -y ; le centre du crâne à l'origine.
+# Nom d'une pièce : <pièce>__<couleur>__<os> (singe.py les colore et les attache).
+_crane = sphere(0.185, segs=20, rings=13) | scale(1.0, 0.95, 0.98)
+_joues = sphere(0.12, segs=14, rings=9) | scale(1.45, 0.9, 0.85) | move(0, -0.045, -0.085)
+_nuque = sphere(0.1, segs=12, rings=8) | move(0, 0.05, -0.12)
+crane__fur__head = _crane | smooth_add(_joues, 0.05) | smooth_add(_nuque, 0.05) | decimate(faces=420)
+
+# la face claire : une coque à peine plus grande, découpée en cœur
+_coque = sphere(0.192, segs=30, rings=20) | scale(1.0, 0.95, 0.98)
+_c1 = cyl(0.083, 0.5, segs=16, axis=y) | move(0.066, -0.25, 0.012)
+_c2 = cyl(0.083, 0.5, segs=16, axis=y) | move(-0.066, -0.25, 0.012)
+_c3 = cyl(0.095, 0.5, segs=16, axis=y) | move(0, -0.25, -0.075)
+_devant = _c1 | add(_c2) | add(_c3)
+face__face__head = _coque | intersect(_devant) | decimate(faces=190)
+
+# le museau (haut) et la mâchoire (elle s'ouvre)
+museau__face__head = sphere(0.088, segs=16, rings=10) | scale(1.22, 0.86, 0.62) | move(0, -0.172, -0.052)
+menton__face__jaw = sphere(0.074, segs=14, rings=8) | scale(1.2, 0.86, 0.5) | move(0, -0.158, -0.108)
+bouche__mouth__head = sphere(0.07, segs=12, rings=6) | scale(1.2, 0.72, 0.4) | move(0, -0.170, -0.088)
+langue__tongue__jaw = sphere(0.04, segs=10, rings=6) | scale(0.9, 1.5, 0.34) | move(0, -0.188, -0.088)
+dents__white__head = box(0.088, 0.02, 0.022) | bevel(vertical, 0.006) | move(0, -0.232, -0.083)
+nez__dark__head = sphere(0.018, segs=8, rings=5) | scale(1.5, 0.6, 0.75) | move(0, -0.250, -0.034)
+
+# les oreilles décollées
+_or = sphere(0.075, segs=12, rings=8) | scale(0.42, 0.85, 1.0)
+_oi = sphere(0.053, segs=10, rings=6) | scale(0.36, 0.7, 1.0)
+oreilleL__fur__head = _or | rot(0, 14, -22) | move(0.208, 0.012, 0.0)
+oreilleR__fur__head = _or | rot(0, -14, 22) | move(-0.208, 0.012, 0.0)
+creuxL__face__head = _oi | rot(0, 14, -22) | move(0.222, -0.014, 0.0)
+creuxR__face__head = _oi | rot(0, -14, 22) | move(-0.222, -0.014, 0.0)
+
+# les yeux ronds, les pupilles, les sourcils
+_oe = sphere(0.047, segs=12, rings=8) | scale(0.9, 0.45, 1.12)
+oeilL__white__head = _oe | rot(0, 0, 14) | move(0.062, -0.170, 0.030)
+oeilR__white__head = _oe | rot(0, 0, -14) | move(-0.062, -0.170, 0.030)
+_pu = sphere(0.021, segs=8, rings=6) | scale(0.95, 0.4, 1.15)
+pupilleL__dark__head = _pu | move(0.053, -0.193, 0.024)
+pupilleR__dark__head = _pu | move(-0.053, -0.193, 0.024)
+_so = box(0.076, 0.022, 0.018) | bevel(all, 0.006)
+sourcilL__furdark__browL = _so | rot(0, 14, 14) | move(0.064, -0.184, 0.097)
+sourcilR__furdark__browR = _so | rot(0, -14, -14) | move(-0.064, -0.184, 0.097)
+
+# la petite toque rouge, son galon, son pompon ; une mèche dessous
+toque__red__head = revolve([(0, 0.142), (0.106, 0.142), (0.092, 0.242), (0.082, 0.25), (0, 0.25)], segs=14) | rot(-14, 0, 9) | move(0.012, 0.0, 0.0)
+galon__gold__head = revolve([(0.097, 0.138), (0.114, 0.138), (0.112, 0.162), (0.097, 0.162), (0.097, 0.138)], segs=14) | rot(-14, 0, 9) | move(0.012, 0.0, 0.0)
+pompon__gold__head = sphere(0.025, segs=8, rings=6) | move(0, 0, 0.262) | rot(-14, 0, 9) | move(0.012, 0.0, 0.0)
+
+# --- la lanterne volée : pendue sous l'origine (le bout de la queue)
+anse__dark__lantern = torus(0.036, 0.007, segs=12, rings=5) | rot(90, 0, 0) | move(0, 0, -0.034)
+chapeau__red__lantern = revolve([(0, -0.062), (0.022, -0.062), (0.095, -0.108), (0.1, -0.122), (0, -0.122)], segs=6)
+verre__glow__lantern = revolve([(0, -0.122), (0.052, -0.122), (0.076, -0.17), (0.076, -0.2), (0.052, -0.248), (0, -0.248)], segs=8)
+cage__dark__lantern = box(0.008, 0.008, 0.13) | move(0.078, 0, -0.185) | radial(4, axis=z)
+socle__red__lantern = revolve([(0, -0.246), (0.066, -0.246), (0.056, -0.275), (0, -0.275)], segs=6)
+frange__gold__lantern = cone(0.02, 0.006, 0.05, segs=6) | rot(180, 0, 0) | move(0, 0, -0.298)

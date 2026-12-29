@@ -148,11 +148,14 @@ export class BossMarkers {
       const turn = Math.atan2(x - one.x, y - one.y) - holder.rotation.z;
       holder.rotation.z +=
         Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 4);
-      // (deux bonds, puis il attend ; de loin, il respire seulement)
+      // (deux bonds, puis il attend ; de loin, il respire seulement ; un squelette a ses
+      // propres gestes)
       const beat = (now % TAUNT_EVERY) / TAUNT_HOP;
       const hop =
-        far < one.near && beat < 2 ? Math.abs(Math.sin(beat * Math.PI)) : 0;
-      const breath = Math.sin(now / 520) * 0.015;
+        !one.mixer && far < one.near && beat < 2
+          ? Math.abs(Math.sin(beat * Math.PI))
+          : 0;
+      const breath = one.mixer ? 0 : Math.sin(now / 520) * 0.015;
       holder.position.z =
         one.z + hop * HOP + (one.lift ? 4 * Math.sin(now / 700) : 0);
       holder.scale.set(1 - breath, 1 - breath, 1 + breath + hop * 0.05);

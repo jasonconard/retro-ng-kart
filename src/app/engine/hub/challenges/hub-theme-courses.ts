@@ -1,11 +1,23 @@
-import { BufferAttribute, Mesh, MeshBasicMaterial, Object3D } from "three";
+import {
+  BufferGeometry,
+  BufferAttribute,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+} from "three";
 import type { FixedCaster } from "../hub-shadows";
 import { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { VILLAGER, type VillagerLook, villagerModel } from "../hub-props";
 import type { CarnetRegionId } from "../carnet/carnet-catalog";
 import type { IslandNpc } from "../island";
 import { ADULT } from "../village/village-folk";
-import { type FolkSpecies, folkPilot } from "../village/folk-models";
+import type { FolkSpecies } from "../village/folk-models";
+import {
+  type KartParts,
+  RollingKart,
+  loadKart,
+  mountOf,
+} from "../village/champion-karts";
 import { speciesOf } from "../village/folk-species";
 import { FOLK_FAR } from "../village/hub-village";
 import { CHALLENGE_HOSTS, RECEIVERS } from "./challenge-hosts";
@@ -235,29 +247,15 @@ function drawRing(b: LowPolyBuilder, ring: ThemeRing) {
   }
 }
 
-/** Un kart de pilote (le champion, le fuyard), tourné vers +y local, ~8 px de long */
-export function pilotKart(
-  b: LowPolyBuilder,
-  body: string,
-  helmet: string,
-  species?: FolkSpecies
-) {
+/**
+ * Le kart simple (~14 px) : montré le temps que les vrais arrivent (champion-karts.ts), et
+ * leur ombre au sol
+ */
+export function pilotKart(b: LowPolyBuilder, body: string, helmet: string) {
+  const from = b.vertexCount;
   b.box([0, 0, 1.2], 4.6, 7.6, 1.6, 0, body);
-  b.box([0, 3.2, 1.6], 4.2, 1.4, 1, 0, "#2a2a2a");
   b.box([0, -0.6, 2.8], 3, 3, 1.6, 0, "#3a3a44");
-  // (le pilote : son corps, son casque)
-  b.box([0, -0.4, 3.6], 2.2, 1.8, 1.8, 0, body);
-  if (species) {
-    folkPilot(b, species, {
-      tunic: body,
-      tunicDark: body,
-      hat: helmet,
-      hatDark: body,
-    });
-  } else {
-    b.blob([0, -0.2, 5.4], 1.4, 1.4, helmet, 0.05);
-    b.box([0, 0.9, 5.4], 1.6, 0.4, 0.7, 0, "#1a1a22");
-  }
+  b.blob([0, -0.2, 5.4], 1.4, 1.4, helmet, 0.05);
   for (const [x, y] of [
     [-2.6, 2.4],
     [2.6, 2.4],
@@ -266,6 +264,7 @@ export function pilotKart(
   ]) {
     b.box([x, y, 0], 1.3, 2.3, 2.3, 0, "#1e1e1e");
   }
+  b.resize(from, 1.7);
 }
 
 /** Un objet à ramasser : un œuf, une pousse, un coquillage, une bouteille, un éclat */
@@ -333,8 +332,9 @@ export class HubThemeCourses {
   /** Les objets des collectes, par id du défi */
   private readonly loot = new Map<string, Placed[]>();
   /** Le rival (champion, fuyard), refait aux couleurs du défi lancé */
-  private rival: Mesh | null = null;
-  private rivalFor = "";
+  private readonly rival: RollingKart;
+  /** Les vrais karts, une fois chargés, par id du défi */
+  private readonly karts = new Map<string, KartParts>();
   /** Le front d'une fuite (ses sommets refaits à chaque image), par danger */
   private readonly fronts = new Map<ThemeHazard, Mesh>();
   private paths = new Map<string, RoutePath>();
@@ -346,6 +346,7 @@ export class HubThemeCourses {
     private readonly heightAt: HeightAt,
     private readonly loaded: (x: number, y: number) => boolean
   ) {
+    const racers: [string, Placed, Colors, FolkSpecies][] = [];
     for (const theme of allThemes()) {
       const entry = entryOf(theme);
       if (!entry) {
@@ -355,7 +356,7 @@ export class HubThemeCourses {
       const species = speciesOf(theme.id);
       const draw = (far: boolean) => (b: LowPolyBuilder) => {
         if (giver.pilot) {
-          pilotKart(b, giver.colors[0], giver.colors[2], species);
+          pilotKart(b, giver.colors[0], giver.colors[2]);
         } else {
           villagerModel(b, lookOf(giver.colors, species), far);
         }
@@ -372,6 +373,9 @@ export class HubThemeCourses {
         this.silhouette(npc, draw(true));
       }
       this.npcs.set(theme.id, npc);
+      if (giver.pilot) {
+        racers.push([theme.id, npc, giver.colors, species ?? "human"]);
+      }
       if (theme.items && entry.loot) {
         const loot = entry.loot;
         this.loot.set(
@@ -431,9 +435,35 @@ export class HubThemeCourses {
         this.fronts.set(hazard, mesh);
       }
     }
-    // (le rival : un kart neutre, refait aux couleurs du défi à son départ)
-    this.makeRival(WHITE, NAVY);
+    // Le rival : le kart du champion, du pilleur, du lièvre du Tapis volant
+    this.rival = new RollingKart(this.material, plainKart());
+    this.root.add(this.rival.root);
+    this.rival.hide();
     parent.add(this.root);
+    void this.fetchKarts(racers);
+  }
+
+  /** Les vrais karts, l'un après l'autre : chaque champion monte dans le sien */
+  private async fetchKarts(racers: [string, Placed, Colors, FolkSpecies][]) {
+    const fetch = async (
+      id: string,
+      [body, dark, hat]: Colors,
+      species: FolkSpecies
+    ) => {
+      const parts = await loadKart(mountOf(id), { body, dark, hat }, species);
+      if (parts) {
+        this.karts.set(id, parts);
+      }
+      return parts;
+    };
+    for (const [id, { mesh }, colors, species] of racers) {
+      const parts = await fetch(id, colors, species);
+      if (parts) {
+        mesh.geometry = parts.whole;
+      }
+    }
+    await fetch(LOOTER, ["#3a3a44", "#26262e", "#c03030"], "fennec");
+    await fetch(HARE, [WHITE, "#c8ccd4", NAVY], "robot");
   }
 
   /** Les objets à préparer avec les autres */
@@ -483,26 +513,6 @@ export class HubThemeCourses {
   private silhouette(near: Placed, draw: (b: LowPolyBuilder) => void) {
     const { mesh, x, y } = near;
     near.far = this.model(draw, x, y, mesh.rotation.z, mesh.scale.x).mesh;
-  }
-
-  private makeRival(body: string, helmet: string, species?: FolkSpecies) {
-    const b = new LowPolyBuilder(() => 0, 11);
-    b.albedo = true;
-    pilotKart(b, body, helmet, species);
-    const mesh = b.mesh();
-    if (!mesh) {
-      return;
-    }
-    (mesh.material as MeshBasicMaterial).dispose();
-    mesh.material = this.material;
-    mesh.visible = false;
-    mesh.frustumCulled = false;
-    if (this.rival) {
-      this.rival.geometry.dispose();
-      this.rival.removeFromParent();
-    }
-    this.rival = mesh;
-    this.root.add(mesh);
   }
 
   /**
@@ -689,48 +699,23 @@ export class HubThemeCourses {
     }
     // Le rival
     const theme = marks?.theme ?? null;
-    const rival = this.rival;
-    if (rival) {
-      // (le voleur de lanternes court à pied : lantern-thief.ts)
-      const stolen = running === THIEF_OF;
-      this.thief.update(
-        now,
-        kartX,
-        kartY,
-        stolen ? (theme?.rival ?? null) : null
+    // (le voleur de lanternes court à pied : lantern-thief.ts)
+    const stolen = running === THIEF_OF;
+    const pose = theme?.rival ?? null;
+    this.thief.update(now, kartX, kartY, stolen ? pose : null);
+    if (pose && !stolen) {
+      this.rival.wear(
+        this.karts.get(running ?? HARE) ?? this.karts.get(HARE) ?? null
       );
-      const pose = stolen ? null : (theme?.rival ?? null);
-      if (pose && running && this.rivalFor !== running) {
-        this.rivalFor = running;
-        const course = allThemes().find((t) => t.id === running);
-        // (le lièvre du Tapis volant n'est d'aucun défi : blanc et marine)
-        const entry = course ? entryOf(course) : null;
-        const colors =
-          entry?.family === "chase"
-            ? (["#3a3a44", "#c03030"] as const)
-            : ([
-                entry?.giver.colors[0] ?? WHITE,
-                entry?.giver.colors[2] ?? NAVY,
-              ] as const);
-        this.makeRival(
-          colors[0],
-          colors[1],
-          entry?.family === "duel" ? speciesOf(running) : undefined
-        );
-      }
-      const shown = this.rival!;
-      shown.visible = !!pose;
-      if (pose) {
-        shown.position.set(
-          pose.x,
-          -pose.y,
-          this.heightAt(pose.x, pose.y) + 0.4
-        );
-        shown.rotation.z = (pose.rotation * Math.PI) / 180 + Math.PI;
-      }
-      if (!running) {
-        this.rivalFor = "";
-      }
+      this.rival.place(
+        pose.x,
+        -pose.y,
+        this.heightAt(pose.x, pose.y) + 0.2,
+        (pose.rotation * Math.PI) / 180 + Math.PI,
+        now / 1000
+      );
+    } else {
+      this.rival.hide();
     }
     // Le front d'une fuite
     for (const [hazard, mesh] of this.fronts) {
@@ -753,6 +738,17 @@ export class HubThemeCourses {
   }
 
   dispose() {
+    this.thief.dispose();
+    for (const parts of this.karts.values()) {
+      for (const geometry of [
+        parts.whole,
+        parts.body,
+        parts.head,
+        ...parts.wheels.map((wheel) => wheel.geometry),
+      ]) {
+        geometry.dispose();
+      }
+    }
     this.root.removeFromParent();
     this.root.traverse((object) => {
       if (object instanceof Mesh) {
@@ -775,7 +771,7 @@ function isRacer(id: string): boolean {
 
 /** Le haut de la tête d'un donneur (px au-dessus du sol : sa bulle) */
 export function npcHead(entry: ThemeEntry): number {
-  return entry.giver.pilot ? 6.5 : VILLAGER.top * NPC_SCALE;
+  return entry.giver.pilot ? 10.5 : VILLAGER.top * NPC_SCALE;
 }
 
 /**
@@ -856,3 +852,17 @@ const talking = ({ id, name, nameEn, spot, lines }: Standing): IslandNpc => {
     linesEn: lines.map(([, en]) => en),
   };
 };
+
+type Colors = readonly [string, string, string];
+/** Le pilleur du désert ; le lièvre du Tapis volant, qui n'est d'aucun défi à thème */
+const LOOTER = "chase-desert";
+const HARE = "lievre";
+
+function plainKart(): BufferGeometry {
+  const b = new LowPolyBuilder(() => 0, 11);
+  b.albedo = true;
+  pilotKart(b, WHITE, NAVY);
+  const mesh = b.mesh()!;
+  (mesh.material as MeshBasicMaterial).dispose();
+  return mesh.geometry;
+}

@@ -39,7 +39,8 @@ the glb (the ramp's lit step), the game makes them MeshToonMaterial.
 Bones: root (at the feet, moves everything), pelvis, spine, chest, neck, head,
 upperarm/forearm/hand.L/R, thigh/shin/foot.L/R, tail_1..4, scarf_1..3, m_staff,
 m_staff_back.
-Actions: idle_cloud, surf_cloud, perch, staff_ready, staff_swing, cast, levitate, hit, defeat.
+Actions (wukong_moves.py): idle_cloud, surf_cloud, perch, staff_ready, staff_swing, cast,
+levitate, hit, defeat, attente (waiting on the island).
   surf_cloud   riding the moving cloud as a surf / skate board: hips turned a quarter
                to his right, feet one before the other along his way (-Y), knees
                bent, face ahead, arms out (staff flat across as a balance pole),
@@ -55,8 +56,10 @@ Actions: idle_cloud, surf_cloud, perch, staff_ready, staff_swing, cast, levitate
 """
 import bpy
 import bmesh
+import importlib
 import math
 import os
+import sys
 from mathutils import Vector, Matrix, Euler
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -719,6 +722,7 @@ def bob(P, dz=0.0, **extra):
     return Q
 
 
+# ses postures : wukong_moves.py en fait des gestes (les temps du combat : ceux-ci, 24 images/s)
 ANIMS = {
     # name: [(frame, pose, ground)]
     "idle_cloud": [(1, IDLE, True), (13, bob(IDLE, 0.08, tail_2=(0, 0, 12), tail_3=(0, 0, 12), scarf_2=(0, 0, 10), chest=(-2, 0, 0)), True),
@@ -761,36 +765,13 @@ ANIMS = {
 
 
 def bake_actions(rig):
-    rig.animation_data_create()
-    ad = rig.animation_data
-    for t in list(ad.nla_tracks):
-        ad.nla_tracks.remove(t)
-    for name, keys in ANIMS.items():
-        old = bpy.data.actions.get(name)
-        if old:
-            bpy.data.actions.remove(old)
-        act = bpy.data.actions.new(name)
-        act.use_fake_user = True
-        ad.action = act
-        prev = {}
-        for f, P, ground in keys:
-            set_pose(rig, P, ground)
-            for pb in rig.pose.bones:
-                q = pb.rotation_quaternion.copy()
-                if pb.name in prev and prev[pb.name].dot(q) < 0:
-                    q.negate()
-                    pb.rotation_quaternion = q
-                prev[pb.name] = q
-                pb.keyframe_insert("rotation_quaternion", frame=f, group=pb.name)
-                pb.keyframe_insert("location", frame=f, group=pb.name)
-                if pb.name.startswith("hand."):
-                    pb.keyframe_insert("scale", frame=f, group=pb.name)
-        ad.action = None
-        tr = ad.nla_tracks.new()
-        tr.name = name
-        tr.strips.new(name, int(keys[0][0]), act)
-        tr.mute = True
+    """Les gestes : wukong_moves.py, avec le moteur du singe voleur (motion_kit.py)"""
+    sys.dont_write_bytecode = True
+    sys.path[:0] = [HERE, os.path.join(REPO, "design", "hub", "blender")]
+    kit, moves = (importlib.reload(importlib.import_module(n)) for n in ("motion_kit", "wukong_moves"))
+    names = moves.make(rig, ANIMS, kit)
     set_pose(rig, {})
+    return names
 
 
 # ================================================================== LODs --
@@ -832,7 +813,7 @@ def export_glb(objs, path, rig=None, anims=False):
         select(sel, rig or objs[0])
         bpy.ops.export_scene.gltf(
             filepath=path, export_format="GLB", use_selection=True, export_skins=bool(rig),
-            export_animations=anims, export_animation_mode="ACTIONS", export_apply=False, export_texcoords=False,
+            export_animations=anims, export_animation_mode="ACTIONS", export_force_sampling=False, export_apply=False, export_texcoords=False,
             export_morph=False,
         )
     finally:
@@ -899,7 +880,8 @@ def pose_at(rig, action, frame):
     rig.animation_data.action = bpy.data.actions[action] if action else None
     if not action:
         set_pose(rig, {})
-    bpy.context.scene.frame_set(frame)
+    # (les images des postures : 24 par seconde ; les gestes, 30)
+    bpy.context.scene.frame_set(round(frame * 1.25))
 
 
 def board(paths, cols, out):
@@ -991,7 +973,7 @@ def previews(rig, staff, back, calm, fierce, cloud_col):
 # ================================================================= main --
 def main():
     col, rig, body, staff, back, calm, fierce = build_character()
-    bake_actions(rig)
+    actions = bake_actions(rig)
     ccol, cloud = build_cloud()
     fcol = collection(NAME + "_far")
     far = [far_copy(body, FAR, fcol), far_copy(staff, 0.6, fcol), far_copy(back, 0.6, fcol),
@@ -1008,7 +990,7 @@ def main():
         "near": {o.name: tris(o) for o in (body, staff, back, calm, fierce)},
         "far": {o.name: tris(o) for o in far},
         "cloud": tris(cloud), "cloud_far": tris(cloud_far),
-        "bones": len(rig.data.bones), "actions": list(ANIMS),
+        "bones": len(rig.data.bones), "actions": actions,
     }
     # what one sees at once: body + one staff (hand or back) + one face
     report["near_shown"] = report["near"][NAME] + report["near"][NAME + "_staff"] + report["near"][NAME + "_face_fierce"]

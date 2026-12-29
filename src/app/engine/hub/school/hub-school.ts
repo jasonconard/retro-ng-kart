@@ -7,6 +7,7 @@ import { ADULT } from "../village/village-folk";
 import { forwardOf, rotationOf } from "../challenges/challenge-courses";
 import { bar, v, z } from "../challenges/hub-challenge-courses";
 import { pilotKart } from "../challenges/hub-theme-courses";
+import { loadKart, mountOf } from "../village/champion-karts";
 import type { ExamShotKind, ExamView } from "./exam-rules";
 import { INSTRUCTOR, SCHOOL_SITE, padOf, siteAt } from "./exam-specs";
 import { WEAPONS, WeaponId } from "./weapon-school";
@@ -530,6 +531,20 @@ export class HubSchool {
     this.blasts = pool(POOLS.blasts, blast);
     this.shield = this.mesh(shieldRing);
     parent.add(this.root);
+    void this.fetchKarts();
+  }
+
+  /** Les vrais karts à la place des simples (village/champion-karts.ts) */
+  private async fetchKarts() {
+    for (const [meshes, body, dark, hat] of [
+      [this.movers, WHITE, "#c8ccd4", RED],
+      [this.pursuers, "#3a3a44", "#26262e", "#c03030"],
+    ] as const) {
+      const parts = await loadKart(mountOf(""), { body, dark, hat }, "robot");
+      for (const mesh of parts ? meshes : []) {
+        mesh.geometry = parts!.whole;
+      }
+    }
   }
 
   /** Leurs ombres au sol (hub-shadows.ts : setFixed) : la guérite et l'instructrice */

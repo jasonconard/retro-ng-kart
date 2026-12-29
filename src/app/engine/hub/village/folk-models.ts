@@ -836,8 +836,41 @@ function head(
   }
 }
 
-/** Sa tête sur un kart (`pilotKart`) : le pilote dépasse, on voit de quel peuple il est */
-export function folkPilot(
+/**
+ * Assis dans un kart (champion-karts.ts) : son buste, ses cuisses, ses bras jusqu'au volant
+ * (`reach` : devant, au-dessus du siège). Le siège à l'origine ; sa tête à part
+ */
+export function folkDriver(
+  b: LowPolyBuilder,
+  species: FolkSpecies,
+  look: VillagerLook,
+  [ahead, above]: readonly [number, number]
+) {
+  const skin = SKINS[species];
+  const r = 1.4 * Math.min(1.2, skin.wide ?? 1);
+  up(b, [0, 0], 0, 1.4, r * 0.95, r, 8, look.tunic);
+  up(b, [0, 0], 1.4, 3, r, r * 0.62, 8, look.tunic);
+  up(b, [0, 0], 2.75, 3.15, r * 0.72, r * 0.6, 8, look.tunicDark);
+  for (const side of [-1, 1]) {
+    b.prism(
+      [side * 0.7, 0.2, 0.5],
+      [side * 0.75, 2.6, 0.7],
+      0.6,
+      0.45,
+      5,
+      look.tunicDark
+    );
+    const shoulder: Vec = [side * r * 0.72, 0.1, 2.45];
+    const elbow: Vec = [side * (r + 0.25), ahead * 0.45, above * 0.55 + 0.35];
+    const hand: Vec = [side * 0.95, ahead - 0.2, above + 0.1];
+    b.prism(shoulder, elbow, 0.5, 0.42, 5, look.tunic);
+    b.prism(elbow, hand, 0.42, 0.34, 5, look.tunic);
+    b.blob(hand, 0.5, 0.5, skin.limb, 0.05);
+  }
+}
+
+/** ...et sa tête, le cou à l'origine */
+export function folkDriverHead(
   b: LowPolyBuilder,
   species: FolkSpecies,
   look: VillagerLook
@@ -848,9 +881,7 @@ export function folkPilot(
   } else {
     head(b, species, SKINS[species], look, false);
   }
-  b.resize(from, species === "crab" ? 0.7 : 0.8);
-  b.shift(from, 0, -0.5);
-  b.lift(from, species === "crab" ? 2.6 : 0.6);
+  b.lift(from, species === "crab" ? 0 : -5.3);
 }
 
 /** Le crabe : pas de cou, une carapace large, deux pinces levées, six pattes */
