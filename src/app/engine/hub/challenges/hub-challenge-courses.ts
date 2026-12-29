@@ -34,6 +34,7 @@ import { ROUTE_COURSES } from "./route-courses";
 import { COURSE_TREATS } from "./course-treats";
 import { drawTreats } from "./course-treats-view";
 import { CLIMB_RUNS } from "../progression/climb-run";
+import { HubFogLights } from "./hub-fog-lights";
 import { HubRouteArrows } from "./hub-route-arrows";
 import { HubSchool, drawSchool, schoolPoints } from "../school/hub-school";
 import { CupStand } from "../cup/cup-stand";
@@ -70,6 +71,8 @@ import { GUARDIAN_HOPS, HOP_LAUNCH } from "../prelude/prelude-ramps";
 /** Caché au-delà de (px du kart) */
 const SEEN = 3200;
 const CONE = { height: 16, radius: 4.5 };
+/** Le fanion planté dans chaque cône d'un drift : on voit les portes de loin */
+const FLAG = { height: 56, long: 13, drop: 26 };
 const MAST = { height: 34, radius: 1.6 };
 const ORANGE = "#ff7a1f";
 const WHITE = "#f4f1e8";
@@ -82,6 +85,7 @@ const BLACK = "#1a1a1a";
 const RED = "#e8402a";
 const GOLD = "#ffcf3a";
 const GHOST = "#5fe6ff";
+const AFTER_SIZE = 0.6;
 
 type HeightAt = (x: number, y: number) => number;
 
@@ -143,9 +147,13 @@ export class HubChallengeCourses {
   private readonly ghostMaterial: MeshBasicMaterial;
   private readonly courses: CourseMesh[] = [];
   private readonly arrow: Mesh | null;
+  /** La même, plus petite, sur la porte d'après */
+  private readonly after: Mesh | null;
   private readonly ghost: Mesh | null;
   /** Les flèches au sol des itinéraires */
   private readonly routeArrows: HubRouteArrows;
+  /** Les lueurs qui percent la brume */
+  private readonly fogLights: HubFogLights;
   /** Les donneurs, les relais, le rival, le front, les objets (étape 2) */
   readonly themes: HubThemeCourses;
   /** L'école des armes : sa guérite, et pendant un examen ses cibles et ses tirs */
@@ -271,6 +279,7 @@ export class HubChallengeCourses {
       );
     }
     this.routeArrows = new HubRouteArrows(this.root, heightAt, loaded);
+    this.fogLights = new HubFogLights(this.root, heightAt);
     this.themes = new HubThemeCourses(
       this.root,
       this.material,
@@ -287,6 +296,8 @@ export class HubChallengeCourses {
     // Les petites quêtes : leurs objets, le « ! » des habitants
     this.quests = new HubQuests(this.root, this.material, heightAt, loaded);
     this.arrow = this.single((b) => arrow(b), this.material);
+    this.after = this.single((b) => arrow(b), this.material);
+    this.after?.scale.setScalar(AFTER_SIZE);
     this.ghost = this.single((b) => ghostKart(b), this.ghostMaterial);
     for (const course of this.courses) {
       this.refresh(course, false);
@@ -414,6 +425,7 @@ export class HubChallengeCourses {
       }
     }
     this.routeArrows.update(kartX, kartY, marks);
+    this.fogLights.update(now, kartX, kartY, marks);
     this.themes.update(now, kartX, kartY, marks, this.openRelays);
     this.school.update(now, kartX, kartY, marks?.theme?.exam ?? null);
     this.village.update(now, kartX, kartY);
@@ -438,13 +450,25 @@ export class HubChallengeCourses {
             ? MAST.height + 14
             : marks!.challenge.kind === "rings"
               ? 44
-              : 22;
+              : marks!.challenge.drift
+                ? 30
+                : 22;
         arrow.position.set(
           gate.x,
           -gate.y,
           gate.z + lift + Math.sin(now / 220) * 2
         );
         arrow.rotation.z = now / 600;
+      }
+    }
+    const after = this.after;
+    if (after) {
+      const gate = marks ? gateAfter(marks) : null;
+      after.visible = !!gate;
+      if (gate) {
+        const lift = marks!.challenge.drift ? 34 : MAST.height + 14;
+        after.position.set(gate.x, -gate.y, gate.z + lift);
+        after.rotation.z = now / 600;
       }
     }
     const ghost = this.ghost;
@@ -460,6 +484,7 @@ export class HubChallengeCourses {
 
   dispose() {
     this.routeArrows.dispose();
+    this.fogLights.dispose();
     this.themes.dispose();
     this.school.dispose();
     this.village.dispose();
@@ -471,6 +496,7 @@ export class HubChallengeCourses {
       course.mesh?.geometry.dispose();
     }
     this.arrow?.geometry.dispose();
+    this.after?.geometry.dispose();
     this.ghost?.geometry.dispose();
     this.material.dispose();
     this.ghostMaterial.dispose();
@@ -498,6 +524,14 @@ function nextGate(marks: ChallengeMarks): CourseGate | null {
     challenge.trial?.gates[marks.next] ??
     null
   );
+}
+
+/** La porte d'après la suivante (null : aucune) */
+function gateAfter({ challenge, next }: ChallengeMarks): CourseGate | null {
+  const course = challenge.drift ?? challenge.trial;
+  return next < 0 || !course || challenge.kind === "climb"
+    ? null
+    : (course.gates[next + 1] ?? challenge.trial?.finish ?? null);
 }
 
 /** Une hauteur : le relief s'il est chargé, sinon celle gardée */
@@ -528,6 +562,21 @@ function driftGates(b: LowPolyBuilder, course: DriftCourse, h: HeightAt) {
           color
         );
       });
+      // (son fanion, tourné vers qui arrive)
+      const [fx, fy] = forwardOf(gate.rotation);
+      const out = x * -fy + y * fx > gate.x * -fy + gate.y * fx ? 1 : -1;
+      const tip = ground + FLAG.height;
+      const flag = (across: number, down: number) =>
+        v(x - fy * across * out, y + fx * across * out, tip - down);
+      b.prism(v(x, y, ground + 12), v(x, y, tip + 1), 0.8, 0.6, 5, WHITE);
+      for (const [k, color] of [ORANGE, WHITE, ORANGE].entries()) {
+        const [d0, d1] = [(FLAG.drop * k) / 3, (FLAG.drop * (k + 1)) / 3];
+        const [w0, w1] = [d0, d1].map(
+          (d) => FLAG.long * (1 - (d / FLAG.drop) * 0.6)
+        );
+        b.tri(flag(0, d0), flag(w0, d0), flag(w1, d1), color, true);
+        b.tri(flag(0, d0), flag(w1, d1), flag(0, d1), color, true);
+      }
       // (son pied carré)
       b.box(
         v(x, y, ground),

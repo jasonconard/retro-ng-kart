@@ -1,5 +1,6 @@
 import { DRAWN_COURSES, gatePosts } from "./challenge-courses";
 import { COURSE_TREATS } from "./course-treats";
+import { FOGGY, fogWay, wisps } from "./fog-way";
 import { allThemes } from "./theme-courses";
 
 /**
@@ -43,6 +44,10 @@ const RAMP_ROOM = 12;
 const TARGET_ROOM = 6;
 const POST_ROOM = 9;
 const COIN_ROOM = 16;
+/** De part et d'autre d'une ligne de dérapage dessinée : on y passe en travers */
+const DRIFT_ROOM = 44;
+/** De part et d'autre du chemin droit d'une lueur à la suivante, dans la brume */
+const WISP_ROOM = 24;
 /** Un tremplin : un rond tous les… (px) */
 const RAMP_STEP = 12;
 
@@ -74,14 +79,30 @@ function circles(): Circle[] {
       }
     }
     gates.push(...(course?.drift?.gates ?? []));
+    all.push(
+      ...(course?.drift?.path ?? []).map(([x, y]): Circle => [x, y, DRIFT_ROOM])
+    );
     if (course?.trial) {
       gates.push(...course.trial.gates, course.trial.finish);
     }
   }
-  for (const { ramps, route } of allThemes()) {
+  for (const { ramps, route, id } of allThemes()) {
     all.push(...(ramps ?? []).flatMap(rampCircles));
     if (route) {
       gates.push(...route.gates, route.finish);
+      if (FOGGY.has(id)) {
+        const lights = wisps(fogWay(route.path));
+        for (let k = 1; k < lights.length; k++) {
+          const [a, b] = [lights[k - 1], lights[k]];
+          all.push(
+            ...rampCircles({
+              a: [a.x, a.y],
+              b: [b.x, b.y],
+              half: WISP_ROOM - RAMP_ROOM,
+            })
+          );
+        }
+      }
     }
   }
   for (const { hops, bumps, vaults, coins } of Object.values(COURSE_TREATS)) {
@@ -99,15 +120,43 @@ function circles(): Circle[] {
   }
   return all;
 }
-let kept: Circle[] | null = null;
+
+/** Les ronds par case de la carte : une plante ne regarde que les siens */
+const CELL = 128;
+let kept: Map<string, Circle[]> | null = null;
+
+function sorted(): Map<string, Circle[]> {
+  const cells = new Map<string, Circle[]>();
+  for (const circle of circles()) {
+    const [x, y, r] = circle;
+    const reach = r + WIDE;
+    for (let i = cellOf(x - reach); i <= cellOf(x + reach); i++) {
+      for (let j = cellOf(y - reach); j <= cellOf(y + reach); j++) {
+        const key = `${i},${j}`;
+        const list = cells.get(key);
+        if (list) {
+          list.push(circle);
+        } else {
+          cells.set(key, [circle]);
+        }
+      }
+    }
+  }
+  return cells;
+}
+
+const cellOf = (v: number) => Math.floor(v / CELL);
+/** Un bosquet de bambous est plus large que son pied (px) */
+const WIDE = 14;
 
 /** Une plante dans un obstacle : à retirer (`type` : son nom, island.json propTypes) */
 export function growsInCourse(type: string, x: number, y: number): boolean {
   if (!PLANTS.has(type)) {
     return false;
   }
-  kept ??= circles();
-  // (un bosquet de bambous est plus large que son pied)
-  const wide = type === "bamboogrove" ? 14 : 0;
-  return kept.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r + wide);
+  kept ??= sorted();
+  const wide = type === "bamboogrove" ? WIDE : 0;
+  return (kept.get(`${cellOf(x)},${cellOf(y)}`) ?? []).some(
+    ([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r + wide
+  );
 }

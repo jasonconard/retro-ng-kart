@@ -1002,7 +1002,8 @@ export function courseFaults(
   }
   if (kind === "drift") {
     const drift = course as DriftCourse;
-    if (drift.gates.length < DRIFT_PLAN.minGates) {
+    // (dessiné : moins de portes, une par longue courbe)
+    if (drift.gates.length < (drift.path ? 6 : DRIFT_PLAN.minGates)) {
       faults.push(`${drift.gates.length} portes`);
     }
     let prev: [number, number] = [start.x, start.y];
@@ -1011,6 +1012,7 @@ export function courseFaults(
         faults.push(`porte ${at(gate.x, gate.y)}`);
       }
       if (
+        !drift.path &&
         !clearBand(
           ground,
           prev[0],
@@ -1024,6 +1026,11 @@ export function courseFaults(
         faults.push(`passage vers ${at(gate.x, gate.y)}`);
       }
       prev = [gate.x, gate.y];
+    }
+    for (const [x, y] of drift.path ?? []) {
+      if (!pathFreeAt(ground, x, y, TRIAL_GRADE + 0.15)) {
+        faults.push(`tracé ${at(x, y)}`);
+      }
     }
   } else if (kind === "jump") {
     const jump = course as JumpCourse;

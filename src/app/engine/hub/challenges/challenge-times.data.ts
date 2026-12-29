@@ -11,7 +11,7 @@ export const REFERENCE_TIMES: Readonly<Record<string, number>> = {
   "delivery-ville": 31.8,
   "night-ville": 28.9,
   "trial-campagne": 21.9,
-  "drift-campagne": 20.3,
+  "drift-campagne": 20.6,
   "jump-campagne": 5.2,
   "collect-campagne": 35,
   "precision-campagne": 20.3,

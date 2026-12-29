@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import type { CarnetRegionId } from "../../src/app/engine/hub/carnet/carnet-catalog";
 import type {
+  DriftCourse,
   RegionCourses,
   TrialCourse,
 } from "../../src/app/engine/hub/challenges/challenge-courses";
@@ -11,11 +12,11 @@ import { dataBody } from "./tool-ground";
 
 const DIR = "src/app/engine/hub/challenges/";
 
-/** Le contre-la-montre d'une zone remplacé dans challenge-overrides.data.ts */
-export function writeOverrideTrial(
+/** Le contre-la-montre ou le drift d'une zone remplacé dans challenge-overrides.data.ts */
+export function writeOverride(
   overrides: Partial<Record<CarnetRegionId, RegionCourses>>,
   region: CarnetRegionId,
-  trial: TrialCourse
+  course: { trial: TrialCourse } | { drift: DriftCourse }
 ) {
   const file = `${DIR}challenge-overrides.data.ts`;
   const text = readFileSync(file, "utf8");
@@ -23,7 +24,7 @@ export function writeOverrideTrial(
   if (!text.includes(before)) {
     throw new Error(`${file} : forme inattendue, rien d'écrit`);
   }
-  overrides[region] = { ...overrides[region], trial };
+  overrides[region] = { ...overrides[region], ...course };
   writeFileSync(
     file,
     text.replace(before, () => dataBody(overrides))

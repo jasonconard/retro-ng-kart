@@ -17,15 +17,23 @@ import type { CarnetRegionId } from "../../src/app/engine/hub/carnet/carnet-cata
 import {
   RAMP,
   type CourseGate,
+  type DriftCourse,
   type TrialCourse,
 } from "../../src/app/engine/hub/challenges/challenge-courses";
+import {
+  DRAWN_DRIFT_MEDALS,
+  DRIFT_TIME,
+} from "../../src/app/engine/hub/challenges/challenge-catalog";
 import { GENERATED_OVERRIDES } from "../../src/app/engine/hub/challenges/challenge-overrides.data";
 import { courseFaults } from "../../src/app/engine/hub/challenges/course-planner";
 import type { CourseTreats } from "../../src/app/engine/hub/challenges/course-treats";
-import { driveRoute } from "../../src/app/engine/hub/challenges/testing/challenge-drives";
+import {
+  driveDrift,
+  driveRoute,
+} from "../../src/app/engine/hub/challenges/testing/challenge-drives";
 import type { IslandStrip } from "../../src/app/engine/hub/hub-platforms";
 import { bench } from "./bench-ground";
-import { writeOverrideTrial, writeTreats } from "./treats-file";
+import { writeOverride, writeTreats } from "./treats-file";
 import {
   type Way,
   bumpPair,
@@ -115,6 +123,31 @@ const DRAWN: Record<string, Drawn> = {
     // (le petit cratère)
     loose: [[[6290, 16_520], [6480, 16_443], 5]],
     vaults: [],
+  },
+};
+
+/**
+ * Les drifts dessinés : une porte par courbe, un peu après son milieu ; les deux
+ * suivantes se voient de loin
+ */
+const DRIFTS: Record<
+  string,
+  Pick<Drawn, "region" | "corners" | "radius" | "half">
+> = {
+  campagne: {
+    region: "campagne",
+    corners: [
+      [8990, 12_360],
+      [9380, 12_640],
+      [8830, 13_110],
+      [9330, 13_680],
+      [10_020, 13_440],
+      [9700, 12_840],
+      [9960, 12_400],
+      [9460, 12_130],
+    ],
+    radius: 270,
+    half: 48,
   },
 };
 
@@ -221,7 +254,7 @@ for (const [id, d] of Object.entries(DRAWN)) {
     );
   });
   if (write) {
-    writeOverrideTrial(GENERATED_OVERRIDES, d.region, trial);
+    writeOverride(GENERATED_OVERRIDES, d.region, { trial });
     writeTreats(`trial-${d.region}`, treats);
   }
   writeFileSync(
@@ -242,6 +275,59 @@ for (const [id, d] of Object.entries(DRAWN)) {
         color: [255, 240, 60],
         r: 2,
       },
+    ])
+  );
+}
+
+for (const [id, d] of Object.entries(DRIFTS)) {
+  if (only.length > 0 && !only.includes(`drift-${id}`)) continue;
+  const way = wayRounded(d.corners, d.radius);
+  // (la porte d'un coin : au plus près de lui, puis un peu plus loin dans la courbe)
+  const gates = d.corners.slice(1, -1).map(([x, y]): CourseGate => {
+    const p = way.at(way.near(x, y) + 40);
+    return {
+      x: round(p.x),
+      y: round(p.y),
+      z: round(ground.heightAt(p.x, p.y)),
+      rotation: round(p.rotation),
+      half: d.half,
+    };
+  });
+  const drift: DriftCourse = {
+    start: {
+      x: d.corners[0][0],
+      y: d.corners[0][1],
+      rotation: round(way.at(0).rotation),
+    },
+    gates,
+    path: way.points(40).map(([x, y]) => [round(x), round(y)]),
+  };
+  console.log(
+    `drift-${id} : ${Math.round(way.length)} px, ${gates.length} portes, ${way.tightest().toFixed(0)} px au plus serré`
+  );
+  console.log(
+    "  fautes :",
+    courseFaults(ground, "drift", drift).join(" ; ") || "aucune"
+  );
+  for (let s = 0; s <= way.length; s += 12) {
+    const p = way.at(s);
+    if (ground.blocked(p.x, p.y) || ground.wet(p.x, p.y)) {
+      console.log(`  gêné à ${s} : ${p.x.toFixed(0)}, ${p.y.toFixed(0)}`);
+    }
+  }
+  const window = DRIFT_TIME.base + DRIFT_TIME.gate * gates.length;
+  for (const who of ["hat-trick", "loki", "turbo-tina", "dark-bald"]) {
+    const run = driveDrift(pilot(who), drift, window);
+    console.log(
+      `  ${who} : ${run.points} points en ${run.time.toFixed(1)} s (chocs ${run.walls}, ${run.note}) ; or ${DRAWN_DRIFT_MEDALS[2] * gates.length}`
+    );
+  }
+  if (write) writeOverride(GENERATED_OVERRIDES, d.region, { drift });
+  writeFileSync(
+    process.env["LIGNE"] ?? "/dev/null",
+    JSON.stringify([
+      { points: way.points(6), color: [230, 30, 30], r: 1 },
+      { points: gates.map((g) => [g.x, g.y]), color: [20, 20, 20], r: 4 },
     ])
   );
 }

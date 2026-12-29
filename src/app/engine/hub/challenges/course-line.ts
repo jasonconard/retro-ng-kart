@@ -1,4 +1,5 @@
 import type { Challenge } from "./challenge-catalog";
+import { isFoggy } from "./fog-way";
 import type { RoutePoint } from "./route-courses";
 
 /**
@@ -29,12 +30,15 @@ function lineOf(challenge: Challenge): readonly RoutePoint[] | null {
   if (route) {
     return route.points;
   }
-  if (kind === "climb" || theme?.entry.mood === "fog") {
+  if (kind === "climb" || isFoggy(challenge)) {
     return null;
   }
   const path = (trial ?? theme?.course.route)?.path;
   if (path) {
     return onGround(path);
+  }
+  if (drift?.path) {
+    return onGround(drift.path);
   }
   return drift && !drift.lesson
     ? onGround(

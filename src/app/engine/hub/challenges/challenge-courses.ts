@@ -40,6 +40,8 @@ export interface CourseStart {
 export interface DriftCourse {
   start: CourseStart;
   gates: CourseGate[];
+  /** Sa ligne, quand elle est dessinée (tools/challenges/draw-trial.ts) */
+  path?: [number, number][];
   /**
    * Une leçon : le bonus de fin à la mesure des portes passées en dérapage, des portes
    * plus larges que leurs cônes, une porte manquée laissée derrière

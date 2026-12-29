@@ -851,6 +851,7 @@ import {
 } from "./trail-hops";
 import { RACE_TREATS, treatPads, treatStrips } from "./race/race-treats";
 import { COIN_BOOST, RaceCoins, TreatHops } from "./race/race-treats-view";
+import { LANTERN_FOG, inFog, veilSky } from "./challenges/hub-fog-lights";
 import { COURSE_TREATS, courseTreatStrips } from "./challenges/course-treats";
 import { PowerHost, Powers, PowersOptions } from "../world/powers";
 import { Volcano } from "../world/volcano";
@@ -1543,6 +1544,8 @@ export class HubService implements HubDebugHost {
   private coins: RaceCoins | null = null;
   /** Celles du défi en cours (challenges/course-treats.ts) */
   private courseCoins: RaceCoins | null = null;
+  /** 0..1 : la brume d'un parcours aux lanternes, refermée peu à peu */
+  private lanternFog = 0;
   /** Les bosses de la route et leurs pièces, en balade (trail-hops.ts) */
   private trail: TrailHops | null = null;
   /** Une série prise en l'air : son turbo à la réception */
@@ -10211,6 +10214,11 @@ export class HubService implements HubDebugHost {
     applyForgeSky(sky, this.forges.warmth(camera.x, -camera.y));
     // (la Station orbitale : le ciel noir étoilé de l'espace)
     applySpaceSky(sky, this.station?.shown ? 1 : 0);
+    // (un parcours aux lanternes : on ne voit qu'à deux ou trois longueurs de kart)
+    const thick = inFog(this.challengeMarks) ? 1 : 0;
+    this.lanternFog += (thick - this.lanternFog) * (1 - Math.exp(-2.2 * dt));
+    const veil = this.lanternFog < 0.002 ? 0 : this.lanternFog;
+    veilSky(sky, veil);
     // (un combat de boss la nuit : une lueur dans l'arène, venue en douceur)
     const fighting = this.race instanceof HubBossFight ? 1 : 0;
     this.fightGlow += (fighting - this.fightGlow) * Math.min(1, dt * 1.5);
@@ -10246,11 +10254,11 @@ export class HubService implements HubDebugHost {
     clouds.color.copy(local.cloudColor);
     clouds.front = weather.front;
     clouds.day = day;
-    clouds.shown = this.station?.shown ? 0 : 1 - smoke;
+    clouds.shown = this.station?.shown ? 0 : (1 - smoke) * (1 - veil);
     clouds.windAngle = this.wind.angle;
     clouds.windStrength = this.wind.strength;
     this.sky.update(sky, camera, dt, {
-      aurora: local.aurora * sky.night,
+      aurora: local.aurora * sky.night * (1 - veil),
       auroraRed: local.auroraRed,
       auroraHigh: this.weather.auroraOverhead,
       bloodMoon: local.bloodMoon,
@@ -10319,7 +10327,7 @@ export class HubService implements HubDebugHost {
         camera.y
       );
     }
-    this.markers.columnsShown = this.race === null;
+    this.markers.columnsShown = this.race === null && thick === 0;
     this.markers.update(dt, camera.x, camera.y, this.hole, sky.night);
     if (this.player) {
       this.challengeStarts?.update(
@@ -10411,8 +10419,9 @@ export class HubService implements HubDebugHost {
     );
     for (const fog of [this.scene.fog as Fog, this.farScene.fog as Fog]) {
       fog.color.copy(sky.skyHorizon);
-      fog.near = near;
-      fog.far = far;
+      fog.near = MathUtils.lerp(near, LANTERN_FOG[0], veil);
+      // (loin d'abord vite, puis de près doucement : une brume qui se ferme)
+      fog.far = far * Math.pow(LANTERN_FOG[1] / far, veil);
       this.colosseView?.haze(fog);
       this.archipel?.thin(fog);
     }

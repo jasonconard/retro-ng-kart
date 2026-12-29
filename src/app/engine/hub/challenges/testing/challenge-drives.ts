@@ -95,6 +95,54 @@ function bendAhead(line: [number, number][], at: number, far: number): number {
   return (Math.atan2(Math.sin(turn), Math.cos(turn)) * 180) / Math.PI;
 }
 
+/** Qui dérape dans chaque longue courbe et lâche son turbo dans le bout droit */
+class DriftHand {
+  /** Le côté du dérapage en cours, 0 : aucun */
+  private side = 0;
+
+  constructor(
+    private readonly pilot: CleanPilot,
+    private readonly line: [number, number][]
+  ) {}
+
+  /** Les pédales d'une conduite propre, reprises */
+  pedals(clean: Pedals): Pedals {
+    const { pilot, line } = this;
+    const { racer, lineIndex } = pilot;
+    const bend = bendAhead(line, lineIndex, 40);
+    // (il commence, il finit : la ligne juste devant)
+    const now = bendAhead(line, lineIndex + 2, 6);
+    const off = pilot.offLine(line);
+    if (this.side === 0) {
+      if (
+        Math.abs(bend) > DRIFT_BEND &&
+        now * bend > 0 &&
+        Math.abs(now) > 3 &&
+        racer.speed > 1.6
+      ) {
+        this.side = Math.sign(bend);
+      }
+    } else if (
+      // (le petit saut va jusqu'au bout : son côté est pris à l'atterrissage)
+      racer.status !== RacerStatus.jumping &&
+      (now * this.side < 2.5 || off * this.side < -30)
+    ) {
+      this.side = 0;
+    }
+    const { side } = this;
+    return side === 0
+      ? clean
+      : {
+          gas: !clean.brake || pilot.drifting,
+          jump: true,
+          // (le saut part du bon côté ; en dérapage le volant dose le virage)
+          steer: pilot.drifting
+            ? Math.max(-1, Math.min(1, off / 8 + side * 0.15))
+            : side,
+        };
+  }
+}
+
 /** Un tracé et ses portes (contre-la-montre, itinéraire, thème au temps) */
 export function driveRoute(
   pilot: CleanPilot,
@@ -115,44 +163,13 @@ export function driveRoute(
   ]);
   const plan = linePlan(line, pilot.racer);
   let wet = 0;
-  // (le côté du dérapage en cours, 0 : aucun ; les pièces prises)
-  let side = 0;
+  const hand = new DriftHand(pilot, line);
   const taken = new Set<number>();
   while (pilot.seconds < limit) {
     let pedals = pilot.follow(line, plan);
     if (effort) {
       const { racer } = pilot;
-      const { lineIndex } = pilot;
-      const bend = bendAhead(line, lineIndex, 40);
-      // (il commence, il finit : la ligne juste devant)
-      const now = bendAhead(line, lineIndex + 2, 6);
-      const off = pilot.offLine(line);
-      if (side === 0) {
-        if (
-          Math.abs(bend) > DRIFT_BEND &&
-          now * bend > 0 &&
-          Math.abs(now) > 3 &&
-          racer.speed > 1.6
-        ) {
-          side = Math.sign(bend);
-        }
-      } else if (
-        // (le petit saut va jusqu'au bout : son côté est pris à l'atterrissage)
-        racer.status !== RacerStatus.jumping &&
-        (now * side < 2.5 || off * side < -30)
-      ) {
-        side = 0;
-      }
-      if (side !== 0) {
-        pedals = {
-          gas: !pedals.brake || pilot.drifting,
-          jump: true,
-          // (le saut part du bon côté ; en dérapage le volant dose le virage)
-          steer: pilot.drifting
-            ? Math.max(-1, Math.min(1, off / 8 + side * 0.15))
-            : side,
-        };
-      }
+      pedals = hand.pedals(pedals);
       effort.coins.forEach(([x, y, h], k) => {
         if (
           !taken.has(k) &&
@@ -275,12 +292,13 @@ export function driveDrift(
   const line = smoothLine(
     [
       [drift.start.x, drift.start.y],
-      ...middle,
+      ...(drift.path?.slice(1) ?? middle),
       [last.x + fx * 120, last.y + fy * 120],
     ],
     10
   );
   const plan = linePlan(line, pilot.racer);
+  const hand = drift.path ? new DriftHand(pilot, line) : null;
   let side = 0;
   let wet = 0;
   while (pilot.seconds < window && !scorer.done) {
@@ -292,19 +310,21 @@ export function driveDrift(
     } else if (side !== 0 && off * side < -7) {
       side = 0;
     }
-    pilot.step({
-      ...pedals,
-      both: false,
-      brake: false,
-      gas: racer.speed < top,
-      jump: side !== 0,
-      steer:
-        side === 0
-          ? pedals.steer
-          : pilot.drifting
-            ? Math.max(-1, Math.min(1, off / 8))
-            : side,
-    });
+    pilot.step(
+      hand?.pedals(pedals) ?? {
+        ...pedals,
+        both: false,
+        brake: false,
+        gas: racer.speed < top,
+        jump: side !== 0,
+        steer:
+          side === 0
+            ? pedals.steer
+            : pilot.drifting
+              ? Math.max(-1, Math.min(1, off / 8))
+              : side,
+      }
+    );
     wet += soaked(pilot);
     scorer.step({
       x: racer.x,

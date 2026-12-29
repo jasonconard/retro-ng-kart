@@ -186,6 +186,11 @@ const TRIAL_MAX = 5200;
  */
 export const DRIFT_TIME = { base: 20, gate: 4 };
 export const DRIFT_MEDALS = [60, 140, 220] as const;
+/**
+ * Un drift dessiné (une porte par longue courbe) : l'or, presque toutes ses courbes en
+ * dérapage, chacune son mini-turbo, sans casser la chaîne
+ */
+export const DRAWN_DRIFT_MEDALS = [70, 150, 250] as const;
 /** A jump: its tries, each one's time (s), its medals (points) */
 export const JUMP_TRIES = 5;
 export const JUMP_TRY_TIME = 12;
@@ -455,6 +460,7 @@ function regionChallenges(
   const drift = courses.drift;
   if (places.drift && drift) {
     const gates = drift.gates.length;
+    const shares = drift.path ? DRAWN_DRIFT_MEDALS : DRIFT_MEDALS;
     list.push({
       ...base,
       id: `drift-${region}`,
@@ -464,11 +470,7 @@ function regionChallenges(
       start: { x: drift.start.x, y: drift.start.y, name: places.drift.name },
       rotation: drift.start.rotation,
       window: DRIFT_TIME.base + DRIFT_TIME.gate * gates,
-      medals: [
-        DRIFT_MEDALS[0] * gates,
-        DRIFT_MEDALS[1] * gates,
-        DRIFT_MEDALS[2] * gates,
-      ],
+      medals: [shares[0] * gates, shares[1] * gates, shares[2] * gates],
       legacy: LEGACY_DRIFT_MEDALS,
       drift,
     });

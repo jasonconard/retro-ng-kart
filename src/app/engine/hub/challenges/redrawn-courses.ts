@@ -11,5 +11,6 @@ export interface Redrawn {
 }
 
 export const REDRAWN: Readonly<Record<string, Redrawn>> = {
+  "drift-campagne": { version: 1, medals: [480, 1120, 1760] },
   "trial-sud": { version: 1, medals: [61.5, 48, 39.5] },
 };

@@ -74,7 +74,10 @@ describe("challenge catalog", () => {
       switch (challenge.kind) {
         case "drift": {
           expect(challenge.drift!.gates.length).toBeGreaterThanOrEqual(6);
-          expect(challenge.medals[0]).toBe(60 * challenge.drift!.gates.length);
+          // (un tracé dessiné : une porte par longue courbe, qui vaut plus)
+          expect(challenge.medals[0]).toBe(
+            (challenge.drift!.path ? 70 : 60) * challenge.drift!.gates.length
+          );
 
           break;
         }
@@ -679,6 +682,44 @@ describe("ChallengeService", () => {
     const save = service.snapshot();
     service.import(save);
     expect(service.snapshot()).toEqual(save);
+  });
+
+  it("un défi refait : le record d'avant s'en va, sa médaille reste, une seule fois", () => {
+    const save = service.snapshot();
+    // (39 s valait l'or sur l'ancien tracé, pas sur le nouveau)
+    service.import({ ...save, redrawn: {}, best: { "trial-sud": 39 } });
+    expect(service.best()["trial-sud"]).toBeUndefined();
+    expect(service.kept()["trial-sud"]).toBe(3);
+    expect(service.medals()["trial-sud"]).toBe(3);
+    // (un record du nouveau tracé : gardé)
+    service.import({ ...save, best: { "trial-sud": 39 } });
+    expect(service.best()["trial-sud"]).toBe(39);
+    expect(service.kept()["trial-sud"]).toBeUndefined();
+  });
+
+  it("les pièces ramassées en route : posées au départ, gardées à l'arrivée seulement", () => {
+    const layCoins = vi.fn();
+    Object.assign(hub, { layCoins, coinsTaken: () => 7 });
+    try {
+      kart.x = trial.start!.x;
+      kart.y = trial.start!.y;
+      go(trial);
+      expect(layCoins).toHaveBeenLastCalledWith(trial.id);
+      const before = service.coins();
+      service.cancel();
+      expect(layCoins).toHaveBeenLastCalledWith(null);
+      expect(service.coins()).toBe(before);
+      go(trial);
+      for (const gate of trial.trial!.gates) {
+        through(gate, 1);
+      }
+      through(trial.trial!.finish, 0.1);
+      const result = service.result()!;
+      expect(service.coins()).toBe(before + result.coins);
+      expect(result.coins).toBe(87);
+    } finally {
+      Object.assign(hub, { layCoins: undefined, coinsTaken: undefined });
+    }
   });
 
   it("keeps no record of a run without points, pays no kept medal twice", () => {
