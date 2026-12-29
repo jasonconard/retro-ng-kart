@@ -4,23 +4,13 @@ import {
   computed,
   inject,
 } from "@angular/core";
-import { ABILITIES, AbilityId } from "../../engine/hub/progression/abilities";
+import {
+  ABILITIES,
+  ABILITY_ICONS,
+} from "../../engine/hub/progression/abilities";
 import { AbilityService } from "../../engine/hub/progression/ability.service";
 import { IconComponent } from "../../menu/ui/icon.component";
 import { I18nService, TranslatePipe } from "../../shared/i18n/i18n.service";
-
-const ICONS: Record<AbilityId, string> = {
-  amphibie: "sailboat",
-  plongee: "waves",
-  planeur: "plane",
-  grimpeur: "mountain",
-  rapetisser: "shrink",
-  crampons: "snow",
-  obsidienne: "gem",
-  lanterne: "lightbulb",
-  "super-saut": "rocket",
-  vol: "fan",
-};
 
 /**
  * Les capacités du kart, à droite du garage : celles gagnées avec leur nom, puis une même
@@ -63,7 +53,7 @@ export class KartPowersComponent {
     return ABILITIES.filter(({ id }) => this.owned().includes(id)).map(
       (ability) => ({
         id: ability.id,
-        icon: ICONS[ability.id],
+        icon: ABILITY_ICONS[ability.id],
         name: english ? ability.nameEn : ability.name,
       })
     );

@@ -17,6 +17,7 @@ import { NgTemplateOutlet } from "@angular/common";
 import { HubRaceHud } from "../../../engine/hub/race/hub-race";
 import { HubService } from "../../../engine/hub/hub.service";
 import { bossInfo } from "../../../engine/hub/boss/boss-catalog";
+import { ABILITY_ICONS } from "../../../engine/hub/progression/abilities";
 import type { BossReward } from "../../../engine/hub/boss/boss.service";
 import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
 import { VEHICLES } from "../../../menu/catalog";
@@ -309,16 +310,11 @@ export class BossHudComponent {
   readonly skipIntro = output<void>();
   readonly retry = output<void>();
   readonly quit = output<void>();
-  /** The icon of the ability a boss gives (the others: the buoy) */
-  protected readonly ABILITY_ICONS: Partial<
-    Record<string, "wind" | "mountain" | "shrink" | "snowflake" | "rocket">
-  > = {
-    "dragon-azur": "wind",
-    aigle: "mountain",
-    "roi-champignon": "shrink",
-    colosse: "snowflake",
-    wukong: "rocket",
-  };
+  /** The icon of the ability this boss gives */
+  protected readonly abilityIcon = computed(() => {
+    const ability = bossInfo(this.boss().id)?.ability;
+    return ability ? ABILITY_ICONS[ability] : "life-buoy";
+  });
 
   private readonly targets = viewChildren<ElementRef<HTMLElement>>("target");
   private readonly tagSlot = viewChild<ElementRef<HTMLElement>>("tagSlot");

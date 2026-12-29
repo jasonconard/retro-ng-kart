@@ -13201,6 +13201,16 @@ export class HubService implements HubDebugHost {
           sample.geometry.dispose();
         }
       });
+      // (le volcan du circuit : une bombe, ses marques, ses fumées ; gardées par lui)
+      const volcanoSamples = this.volcano?.samples() ?? [];
+      for (const sample of volcanoSamples) {
+        scene.add(sample);
+      }
+      void this.warm(volcanoSamples).then(() => {
+        for (const sample of volcanoSamples) {
+          sample.removeFromParent();
+        }
+      });
       // (an arena's game's: a meteor, a ring under a kart, its puffs; their
       // geometries the game's own)
       const gameSamples =

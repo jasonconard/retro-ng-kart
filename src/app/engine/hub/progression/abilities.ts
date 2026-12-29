@@ -136,6 +136,20 @@ export const ABILITIES: readonly KartAbility[] = [
   },
 ];
 
+/** Leurs icônes (menu/ui/icon.component.ts) : le garage, la victoire sur un boss */
+export const ABILITY_ICONS: Record<AbilityId, string> = {
+  amphibie: "sailboat",
+  plongee: "waves",
+  planeur: "plane",
+  grimpeur: "mountain",
+  rapetisser: "shrink",
+  crampons: "snow",
+  obsidienne: "gem",
+  lanterne: "lightbulb",
+  "super-saut": "rocket",
+  vol: "fan",
+};
+
 /** Le pouvoir ultime est à qui a toutes les autres capacités et battu tous les boss */
 export function flightEarned(
   owned: ReadonlySet<AbilityId>,
