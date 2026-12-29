@@ -1,7 +1,7 @@
-// Généré par tools/hub/observatory.py : ne pas modifier à la main.
+// Généré par tools/hub/meteorite.py : ne pas modifier à la main.
 /* eslint-disable */
 
-/** Le sol autour de l'observatoire (px), un point tous les `step` px */
+/** Le sol autour de la météorite (px), un point tous les `step` px */
 export const GROUND = { x: 22960, y: 2272, step: 32, rows: [
 [33,33,33,34,32,30,27,24,22,20,19,19,18,17,17,16,16,15,14,13,12,12,12,12,12,12,11,10,10,11,12,12,12,11,10,9,9,8,8,6,6,5],
 [37,37,37,36,34,32,28,26,24,22,20,20,19,18,17,17,17,16,15,14,13,13,13,13,13,13,12,12,13,13,12,12,11,11,10,10,9,7,7,7,8,7],

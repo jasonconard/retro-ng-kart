@@ -13,7 +13,7 @@ import { toriisDecks } from "./torii/torii-layout";
 import { cargoDecks } from "./eastcoast/cargo-layout";
 import { sandwormDecks } from "./sandworm/sandworm-layout";
 import { canopyDecks } from "./canopy/canopy-layout";
-import { observatoryDecks } from "./observatory/observatory-layout";
+import { meteoriteRocks } from "./meteorite/meteorite-layout";
 import { orreryDecks } from "./orrery/orrery-layout";
 import { damDecks } from "./dam/dam-layout";
 import { beachDecks } from "./beach/beach-layout";
@@ -304,7 +304,12 @@ export class TunnelTerrain implements TerrainProvider {
     this.platforms =
       platforms.length + decks.length + own.decks.length > 0
         ? new PlatformSet(
-            [...platforms, ...own.platforms],
+            [
+              ...platforms,
+              ...own.platforms,
+              // (les rochers qui flottent : meteorite/meteorite-view.ts)
+              ...(island.info.id === "island1" ? meteoriteRocks() : []),
+            ],
             // (then the Kraken's pier, boss/kraken-cove.ts, the ghost ship's deck)
             [
               ...decks,
@@ -325,8 +330,6 @@ export class TunnelTerrain implements TerrainProvider {
                     ...canopyDecks(),
                     // (dessinés par orrery/orrery-view.ts)
                     ...orreryDecks(),
-                    // (dessinés par observatory/observatory-view.ts)
-                    ...observatoryDecks(),
                     ...damDecks(),
                     ...beachDecks(),
                     // (dessinés par frogs/frogs-models.ts)

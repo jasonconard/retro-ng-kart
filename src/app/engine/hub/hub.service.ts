@@ -701,9 +701,9 @@ import { EastCoast } from "./eastcoast/east-coast";
 import { Canopy } from "./canopy/canopy";
 import { canopyNpcs } from "./canopy/canopy-folk";
 import { canopyDecks, canopyGrassless } from "./canopy/canopy-layout";
-import { Observatory } from "./observatory/observatory";
-import { observatoryNpcs } from "./observatory/observatory-folk";
-import { OBSERVATORY_GRASSLESS } from "./observatory/observatory-layout";
+import { Meteorite } from "./meteorite/meteorite";
+import { meteoriteNpcs } from "./meteorite/meteorite-folk";
+import { METEORITE_GRASSLESS } from "./meteorite/meteorite-layout";
 import { Orrery } from "./orrery/orrery";
 import { orreryNpcs } from "./orrery/orrery-folk";
 import { ORRERY_GRASSLESS, STARS } from "./orrery/orrery-layout";
@@ -2303,7 +2303,6 @@ export class HubService implements HubDebugHost {
         (this.sandwormView !== null && sandwormBlocks(racer, x, y)) ||
         this.canopy.blocks(racer, x, y) ||
         this.orrery.blocks(racer, x, y) ||
-        this.observatory.blocks(racer, x, y) ||
         this.dam.blocks(racer, x, y) ||
         this.beach.blocks(racer, x, y) ||
         this.frogs.blocks(racer, x, y) ||
@@ -3428,7 +3427,7 @@ export class HubService implements HubDebugHost {
     this.eastCoast.dispose();
     this.canopy.dispose();
     this.orrery.dispose();
-    this.observatory.dispose();
+    this.meteorite.dispose();
     this.dam.dispose();
     this.beach.dispose();
     this.frogs.dispose();
@@ -3863,7 +3862,7 @@ export class HubService implements HubDebugHost {
               ...BLACK_GRASSLESS,
               ...canopyGrassless(),
               ...ORRERY_GRASSLESS,
-              ...OBSERVATORY_GRASSLESS,
+              ...METEORITE_GRASSLESS,
               ...damGrassless(),
               ...beachGrassless(),
               ...frogsGrassless(),
@@ -3983,7 +3982,7 @@ export class HubService implements HubDebugHost {
       );
       this.canopy.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.orrery.build(scene, farScene, far * LANDMARK_NEAR_REACH);
-      this.observatory.build(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.meteorite.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.dam.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.beach.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.frogs.build(scene, farScene, far * LANDMARK_NEAR_REACH);
@@ -4293,6 +4292,7 @@ export class HubService implements HubDebugHost {
     this.studsTick(player);
     this.obsidianTick(player, terrain);
     this.lanternTick(player, terrain);
+    this.lightTick(player, actions);
     this.applyActions(player, actions);
     if (this.heldRev !== null) {
       player.speed = player.accelerationLevel = 0;
@@ -4323,7 +4323,6 @@ export class HubService implements HubDebugHost {
     this.sandwormTick(player);
     this.canopyTick(player);
     this.orreryTick(player);
-    this.nudge(player, this.observatory.turn(player));
     this.damTick(player);
     this.beachTick(player);
     this.frogsTick(player);
@@ -5057,6 +5056,8 @@ export class HubService implements HubDebugHost {
       this.race ||
       this.aloft.race.running ||
       !this.skyGarden.allows(id) ||
+      // (au cratère, deux appuis sur saut : son second saut)
+      (id === "vol" && this.meteorite.gravity.on) ||
       !(tried || this.abilities.has(id))
     ) {
       return false;
@@ -5361,8 +5362,28 @@ export class HubService implements HubDebugHost {
   private readonly canopy = new Canopy();
   /** Le Grand Planétaire du Bout du Monde (orrery/) */
   private readonly orrery = new Orrery();
-  /** L'Observatoire des étoiles, au pied du volcan (observatory/) */
-  private readonly observatory = new Observatory();
+  /** Le Cratère de la météorite, au pied du volcan (meteorite/) */
+  private readonly meteorite = new Meteorite();
+
+  /** La gravité faible du cratère : en balade seulement */
+  private lightTick(player: Racer, actions: Actions) {
+    const event = this.meteorite.before(
+      player,
+      !this.race &&
+        this.challengeMarks === null &&
+        !this.kartSky.flying &&
+        !this.kartClimb.on &&
+        player.spinUntil <= this.tickedAt,
+      !!actions[MoveAction.jump],
+      this.drivers.getCarMaxSpeed(player)
+    );
+    if (event === "leap" || event === "rescue") {
+      this.racerService.cancelDrift(player);
+      this.playGame("kart-saut", 1, event === "leap" ? 0.72 : 0.9);
+    } else if (event === "bounce") {
+      this.playGame("kart-saut", 0.6, 0.6);
+    }
+  }
   /** Le Grand Barrage des castors (dam/) */
   private readonly dam = new Dam();
   /** La Plage du Château de sable (beach/) */
@@ -7428,7 +7449,7 @@ export class HubService implements HubDebugHost {
     if (this.race) {
       return this.abilities.set.lent.has("planeur");
     }
-    if (!this.skyGarden.allows("planeur")) {
+    if (!this.skyGarden.allows("planeur") || this.meteorite.gravity.on) {
       return false;
     }
     return (
@@ -7724,6 +7745,9 @@ export class HubService implements HubDebugHost {
       this.glide(racer);
     } else if (racer === this.player && this.terrain) {
       this.terrain.gliding = true;
+    }
+    if (racer === this.player) {
+      this.meteorite.gravity.lift(racer);
     }
     const fell = racer.airborne ? racer.vz : 0;
     const event = this.racerService.updateHeight(racer);
@@ -8359,8 +8383,8 @@ export class HubService implements HubDebugHost {
           (this.orrery.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.orrery")
             : null) ??
-          (this.observatory.inside(x, y, this.player?.h ?? 0)
-            ? this.i18n.t("hud.place.observatory")
+          (this.meteorite.inside(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.meteorite")
             : null) ??
           (this.beach.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.beach")
@@ -8749,7 +8773,7 @@ export class HubService implements HubDebugHost {
                 ...relayNpcs(),
                 ...treasureNpcs(),
                 ...orreryNpcs(),
-                ...observatoryNpcs(),
+                ...meteoriteNpcs(),
                 ...forgeNpcs(),
               ]
             : []),
@@ -9035,7 +9059,7 @@ export class HubService implements HubDebugHost {
         -this.camera.position.y,
         this.camera.quaternion
       );
-      this.observatory.render(
+      this.meteorite.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y,

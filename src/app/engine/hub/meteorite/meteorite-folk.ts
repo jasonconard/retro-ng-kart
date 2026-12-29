@@ -2,7 +2,7 @@ import type { VillagerLook } from "../hub-props";
 import type { IslandNpc } from "../island";
 import { ADULT, CHILD } from "../village/village-folk";
 
-/** Les gens de l'observatoire : en manteau de nuit ; un seul parle pour l'instant */
+/** Les gens du cratère : en manteau de nuit ; un seul parle pour l'instant */
 export interface Watcher {
   x: number;
   y: number;
@@ -33,17 +33,17 @@ export const BINOCLE = {
   nameEn: "Barnabé Binocle, star counter",
   lines: [
     "Quatre mille deux cent... Ah, un visiteur. Je recommence. Une.",
-    "Les anneaux tournent pour de vrai. Monte par la rampe au bout de la piste, laisse-toi emporter, et prends la rampe suivante quand elle passe.",
-    "D'en haut, la descente te ramène au grand télescope. On peut aussi tomber. C'est plus court.",
-    "J'ai découvert une planète à pois ! Rouge, à pois noirs. Elle marche sur ma lentille.",
-    "Au bout du monde, ils ont une coupole. Nous, on a des cristaux. Et il pleut dedans pareil.",
+    "Elle est tombée un mardi. Depuis, autour d'elle, plus rien ne pèse grand-chose.",
+    "Saute : tu verras. En l'air, ton volant et tes pédales marchent encore. Freine pour te poser, et resaute si tu tombes.",
+    "De rocher en rocher, on monte jusqu'à son cœur. Tomber ne fait pas mal. On a le temps d'y penser.",
+    "Ma soupe a quitté l'assiette lundi. Elle devrait repasser vers vingt heures.",
   ],
   linesEn: [
     "Four thousand two hundred and... Oh, a visitor. Starting again. One.",
-    "The rings really do turn. Take the ramp at the end of the track, let them carry you, and take the next ramp as it goes by.",
-    "From the top, the way down takes you back to the big telescope. You can also fall. It's shorter.",
-    "I've discovered a spotted planet! Red, with black spots. It's walking across my lens.",
-    "At the end of the world they've got a dome. We've got crystals. It rains in just the same.",
+    "It fell on a Tuesday. Nothing around it has weighed much since.",
+    "Jump and you'll see. Up there your wheel and pedals still work. Brake to land, and jump again if you fall.",
+    "Rock by rock, you can climb right up to its heart. Falling doesn't hurt. You get time to think about it.",
+    "My soup left its plate on Monday. It should be back round about eight.",
   ],
 } as const;
 
@@ -53,13 +53,10 @@ export const WATCHERS: readonly Watcher[] = [
   { x: 23_250, y: 2600, turn: 2.4, size: ADULT, look: ROSE },
   { x: 23_326, y: 2562, turn: 0.4, size: CHILD, look: LILAC },
   { x: 23_292, y: 2774, turn: 1.4, size: ADULT, look: LILAC },
-  { x: 23_926, y: 2614, turn: -1.1, size: ADULT, look: NIGHT },
-  { x: 23_918, y: 2622, turn: -0.9, size: CHILD, look: ROSE },
-  { x: 23_942, y: 3052, turn: -2, size: ADULT, look: ROSE },
   { x: 23_560, y: 2592, turn: 3, size: ADULT, look: NIGHT },
 ];
 
-export function observatoryNpcs(): IslandNpc[] {
+export function meteoriteNpcs(): IslandNpc[] {
   const { id, name, nameEn, x, y, size, lines, linesEn } = BINOCLE;
   return [
     {

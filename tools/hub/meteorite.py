@@ -1,5 +1,5 @@
 """
-L'Observatoire des étoiles (2026-12-29), sur la plaine au pied du volcan (23 630, 2 835) : le
+Le Cratère de la météorite (2026-12-29), sur la plaine au pied du volcan (23 630, 2 835) : le
 sol seulement, SUR L'ÎLE DÉJÀ EXPORTÉE (l'export complet est interdit : docs/nuit/regles-carte.md).
 Le plan : docs/nuit/observatoire/plan.png.
 
@@ -9,10 +9,10 @@ Le plan : docs/nuit/observatoire/plan.png.
 - la piste depuis la route de la côte ;
 - la lumière de la nuit (glow.png).
 
-Ce qui s'y dresse est dessiné par le jeu : src/app/engine/hub/observatory/. Reparti de BASE
+Ce qui s'y dresse est dessiné par le jeu : src/app/engine/hub/meteorite/. Reparti de BASE
 pour sa fenêtre seulement : le relancer ne cumule rien.
 
-    .venv/bin/python tools/hub/observatory.py
+    .venv/bin/python tools/hub/meteorite.py
     (puis far_terrain.py, horizon.py, painted_map.py)
 """
 
@@ -30,10 +30,10 @@ from riviera import OUT, base_dir, read, write  # noqa: E402
 #: L'île d'avant lui (feat/kermesse)
 BASE = "a2c148b2"
 CELL = 16
-GROUND_TS = os.path.join(HERE, "../../src/app/engine/hub/observatory/observatory-ground.data.ts")
+GROUND_TS = os.path.join(HERE, "../../src/app/engine/hub/meteorite/meteorite-ground.data.ts")
 WATER = 0x10
 WINDOW = (2280, 3400, 22960, 24300)
-#: observatory-layout.ts : les mêmes nombres
+#: meteorite-layout.ts : les mêmes nombres
 MID, LEVEL, FLAT, EASED = (23630, 2835), 34.0, 292.0, 332.0
 SCOPES = [(23965, 2590), (23985, 3080), (23250, 2790)]
 GEODES = [(23270, 2560), (23332, 2528), (23356, 2598), (23296, 2634), (23214, 2610)]
@@ -77,9 +77,9 @@ def ground(h):
     """Le sol, un point tous les 32 px : le jeu y pose ce qu'il dessine"""
     rows = [[int(round(v)) for v in row] for row in h[::2, ::2]]
     with open(GROUND_TS, "w", encoding="utf-8") as f:
-        f.write("// Généré par tools/hub/observatory.py : ne pas modifier à la main.\n"
+        f.write("// Généré par tools/hub/meteorite.py : ne pas modifier à la main.\n"
                 "/* eslint-disable */\n\n"
-                "/** Le sol autour de l'observatoire (px), un point tous les `step` px */\n"
+                "/** Le sol autour de la météorite (px), un point tous les `step` px */\n"
                 "export const GROUND = { x: %d, y: %d, step: 32, rows: [\n%s\n] } as const;\n" % (
                     WINDOW[2] // CELL * CELL, WINDOW[0] // CELL * CELL,
                     "\n".join("[" + ",".join(map(str, r)) + "]," for r in rows)))
