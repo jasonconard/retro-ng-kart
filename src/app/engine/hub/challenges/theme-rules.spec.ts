@@ -119,6 +119,9 @@ describe("theme rules", () => {
     const caught = drive(chase, KART_TOP);
     expect(caught.step.done?.value).toBeGreaterThan(0);
     expect(drive(new ChaseRules(route), 70).step.done?.value).toBeNull();
+    // (il part bien en vue, mais même un turbo sans fin ne le cueille pas au départ)
+    const turbo = drive(new ChaseRules(route), KART_TOP * 1.6);
+    expect(turbo.step.done?.value).toBeGreaterThan(3);
   });
 
   it("escape: reaching the shelter before the front, caught when it passes you", () => {

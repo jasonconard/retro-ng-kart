@@ -450,7 +450,7 @@ export const CHASE = {
   catch: 24,
   // (2026-12-29 : on ne le voyait pas au départ ; il part de là, bien en vue, et prend
   // son avance en autant de secondes)
-  shown: 150,
+  shown: 95,
   dash: 3.5,
 };
 
@@ -487,7 +487,8 @@ export class ChaseRules implements ThemeRules {
     const k = Math.min(1, elapsed / CHASE.dash);
     const from = Math.min(CHASE.shown, this.thief.s);
     const pose = this.path.at(
-      from + (this.thief.s - from) * k * k * (3 - 2 * k)
+      // (d'un coup : un départ turbo ne le cueille pas)
+      from + (this.thief.s - from) * k * (2 - k)
     );
     const state = this.state;
     state.rival = pose;

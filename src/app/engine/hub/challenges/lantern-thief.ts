@@ -14,7 +14,7 @@ import { CHASE, RoutePath, ThemePose } from "./theme-rules";
  */
 export const THIEF_OF = "chase-bambou";
 /** Plus grand qu'un habitant : on le suit de loin */
-const SCALE = 1.05;
+const SCALE = 1.7;
 /** Le milieu de son corps (unités du modèle) : la roue tourne autour */
 const MIDDLE = 4.4;
 /** Une moquerie toutes les (s) */
@@ -78,9 +78,9 @@ export class LanternThief {
     const b = new LowPolyBuilder(() => 0, 17);
     b.albedo = true;
     folkModel(b, "monkey", {
-      tunic: "#3a3a44",
-      tunicDark: "#26262e",
-      hat: "#d03a3a",
+      tunic: "#ffb52e",
+      tunicDark: "#c03a2a",
+      hat: "#e8402a",
       hatDark: "#942626",
     });
     // (la lanterne volée, à bout de bras)
