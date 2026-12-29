@@ -1,0 +1,413 @@
+[
+ {
+  "group": "Les sauts",
+  "sounds": [
+   {
+    "id": "cratere-saut",
+    "name": "Le grand saut au ralenti",
+    "when": "Le kart quitte le sol : long et doux, il revient très souvent",
+    "versions": [
+     [
+      {
+       "fs": 742833,
+       "long": 1.2,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 843664,
+       "long": 1.1,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 494791,
+       "long": 1.1,
+       "pitch": -5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "cratere-double",
+    "name": "Le second saut, en l'air",
+    "when": "Juste après le premier : plus court et plus haut",
+    "versions": [
+     [
+      {
+       "fs": 817695,
+       "long": 0.6,
+       "pitch": 2
+      }
+     ],
+     [
+      {
+       "fs": 714257,
+       "long": 0.5,
+       "pitch": 3
+      }
+     ],
+     [
+      {
+       "fs": 719636,
+       "long": 0.5,
+       "pitch": -4
+      },
+      {
+       "fs": 776443,
+       "long": 0.4,
+       "pitch": -2,
+       "gain": 0.35
+      }
+     ]
+    ]
+   },
+   {
+    "id": "cratere-pose",
+    "name": "Le kart se pose",
+    "when": "Un choc feutré, un peu de poussière",
+    "versions": [
+     [
+      {
+       "fs": 540272,
+       "long": 0.35,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 340307,
+       "long": 0.9,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 536766,
+       "long": 0.5,
+       "pitch": -2
+      },
+      {
+       "fs": 570968,
+       "long": 0.5,
+       "gain": 0.3,
+       "delay": 0.05
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Le geyser",
+  "sounds": [
+   {
+    "id": "cratere-charge",
+    "name": "Le cœur se charge",
+    "when": "L'étoile du sol grandit sous le kart",
+    "versions": [
+     [
+      {
+       "fs": 447784,
+       "long": 2.4,
+       "pitch": -5
+      }
+     ],
+     [
+      {
+       "fs": 150457,
+       "long": 2.4,
+       "pitch": -7,
+       "at": 0,
+       "fx": "atrim=0.05:3.2,areverse,silenceremove=1:0:-50dB"
+      }
+     ],
+     [
+      {
+       "fs": 689518,
+       "long": 2.4,
+       "pitch": -3
+      }
+     ]
+    ]
+   },
+   {
+    "id": "cratere-lance",
+    "name": "Le cœur lance le kart",
+    "when": "L'instant où il part vers le ciel",
+    "versions": [
+     [
+      {
+       "fs": 237980,
+       "long": 2.2,
+       "pitch": -2
+      }
+     ],
+     [
+      {
+       "fs": 186956,
+       "long": 1.4,
+       "pitch": -4
+      },
+      {
+       "fs": 150453,
+       "long": 1.8,
+       "pitch": -5,
+       "gain": 0.4
+      }
+     ],
+     [
+      {
+       "fs": 234547,
+       "long": 2.0,
+       "pitch": -2
+      },
+      {
+       "fs": 90143,
+       "long": 0.9,
+       "pitch": -5,
+       "gain": 0.35
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Le dîner de Barnabé",
+  "sounds": [
+   {
+    "id": "cratere-diner",
+    "name": "Le pain, la cuillère, la soupe",
+    "when": "Attrapés en plein saut",
+    "versions": [
+     [
+      {
+       "fs": 11593,
+       "long": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 322406,
+       "long": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 38542,
+       "long": 0.9
+      }
+     ]
+    ]
+   },
+   {
+    "id": "cratere-soupe",
+    "name": "Le dîner repart, Barnabé avec",
+    "when": "Le gag de la fin : il s'envole, serviette au cou",
+    "versions": [
+     [
+      {
+       "fs": 568043,
+       "long": 1.1
+      },
+      {
+       "fs": 202230,
+       "long": 0.6,
+       "delay": 1.0
+      }
+     ],
+     [
+      {
+       "fs": 568041,
+       "long": 1.2,
+       "pitch": 3
+      },
+      {
+       "fs": 882280,
+       "long": 1.4,
+       "delay": 1.0,
+       "gain": 0.6
+      }
+     ],
+     [
+      {
+       "fs": 362201,
+       "long": 0.5,
+       "pitch": -3
+      },
+      {
+       "fs": 690317,
+       "long": 2.2,
+       "delay": 0.35,
+       "gain": 0.6
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Les deux défis",
+  "sounds": [
+   {
+    "id": "cratere-passage",
+    "name": "Un passage de l'Ascension",
+    "when": "Le bon rocher sous les roues : cinq notes jusqu'au cœur",
+    "versions": [
+     [
+      {
+       "fs": 348883,
+       "long": 1.4
+      }
+     ],
+     [
+      {
+       "fs": 659909,
+       "long": 1.4
+      }
+     ],
+     [
+      {
+       "fs": 150452,
+       "long": 1.6
+      }
+     ]
+    ],
+    "tune": [
+     0,
+     2,
+     4,
+     7,
+     12
+    ],
+    "beat": 0.6
+   },
+   {
+    "id": "cratere-eclat",
+    "name": "Un éclat attrapé",
+    "when": "Souvent : court et clair",
+    "versions": [
+     [
+      {
+       "fs": 170237,
+       "long": 0.9
+      }
+     ],
+     [
+      {
+       "fs": 562196,
+       "long": 0.9
+      }
+     ],
+     [
+      {
+       "fs": 148103,
+       "long": 0.9
+      }
+     ]
+    ],
+    "tune": [
+     0,
+     4,
+     7
+    ],
+    "beat": 0.35
+   },
+   {
+    "id": "cratere-dore",
+    "name": "Un éclat doré attrapé",
+    "when": "Plus rare : plus riche que l'autre",
+    "versions": [
+     [
+      {
+       "fs": 639429,
+       "long": 1.8
+      }
+     ],
+     [
+      {
+       "fs": 349503,
+       "long": 1.4
+      },
+      {
+       "fs": 562196,
+       "long": 1.2,
+       "delay": 0.12,
+       "gain": 0.7
+      }
+     ],
+     [
+      {
+       "fs": 415447,
+       "long": 1.8
+      }
+     ]
+    ]
+   },
+   {
+    "id": "cratere-casse",
+    "name": "Un éclat se brise au sol",
+    "when": "Raté : un petit bruit de verre, jamais strident",
+    "versions": [
+     [
+      {
+       "fs": 221535,
+       "long": 0.8,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 422669,
+       "long": 0.4,
+       "pitch": 2
+      }
+     ],
+     [
+      {
+       "fs": 608677,
+       "long": 0.6,
+       "pitch": -2
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Le lieu",
+  "sounds": [
+   {
+    "id": "cratere-lieu",
+    "name": "Les cristaux chantent",
+    "when": "Tout près, toutes les 20 à 40 s : la signature du lieu",
+    "versions": [
+     [
+      {
+       "fs": 398494,
+       "long": 3.5,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 260017,
+       "long": 4.0,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 72621,
+       "long": 3.5,
+       "pitch": -3
+      }
+     ]
+    ]
+   }
+  ]
+ }
+]

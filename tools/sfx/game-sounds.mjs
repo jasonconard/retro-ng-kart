@@ -5,19 +5,20 @@
  *   node tools/sfx/game-sounds.mjs 2  ->  tools/sfx/out/bruitages-2.html (3 et 4 : les suivantes)
  *   node tools/sfx/game-sounds.mjs 5  ->  tools/sfx/out/roi-champignon.html (6 : titan-lave.html, 7 : colosse-capitaine.html,
  *                                         8 : dj-neon.html ;
- *                                         10 : carpe-celeste.html ; 11 : sons-lieux.html)
+ *                                         10 : carpe-celeste.html ; 11 : sons-lieux.html ; 12 : cratere.html)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const PAGE = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "11"].includes(process.argv[2]) ? `-${process.argv[2]}` : "";
+const PAGE = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"].includes(process.argv[2]) ? `-${process.argv[2]}` : "";
 const out = root + "tools/sfx/out/";
 const own = { "-5": ["roi-champignon", "du Roi champignon"], "-6": ["titan-lave", "du Titan de lave"], "-7": ["colosse-capitaine", "du Colosse et du Capitaine"],
   "-8": ["dj-neon", "de DJ Néon et de la moto"],
   "-9": ["moissonneuse", "de la Moissonneuse"],
   "-10": ["carpe-celeste", "de la Carpe céleste"],
-  "-11": ["sons-lieux", "des nouveaux lieux (premier lot)"] }[PAGE];
+  "-11": ["sons-lieux", "des nouveaux lieux (premier lot)"],
+  "-12": ["cratere", "du Cratère de la météorite"] }[PAGE];
 const folder = own?.[0] ?? `jeu${PAGE}`;
 const name = own?.[0] ?? `bruitages${PAGE}`;
 const title = `Bruitages ${own?.[1] ?? "du jeu"}`;
