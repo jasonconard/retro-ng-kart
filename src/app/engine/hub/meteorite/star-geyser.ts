@@ -9,7 +9,7 @@ import { ROCKS } from "./meteorite-layout";
  */
 export const HEART = ROCKS.at(-1);
 /** Assez près du milieu (px), assez lent (px par pas) */
-const NEAR = 34;
+export const NEAR = 34;
 const SLOW = 1.3;
 /** Au repos, il crache tout seul de temps en temps : on le voit du sol (s) */
 const CALL_EVERY = 7;
@@ -29,8 +29,6 @@ const DIVE = 2.1;
 const TURN = 0.7;
 const AIR_PACE = 0.9;
 
-/** Ce qui s'affiche en grimpant : le rocher atteint ; au cœur : le geste */
-export type GeyserTip = number | "release" | "wait" | null;
 export type GeyserEvent = "charge" | "launch" | "land" | null;
 
 export class StarGeyser {
@@ -39,10 +37,8 @@ export class StarGeyser {
   phase: "idle" | "rising" | "drifting" = "idle";
   /** Le jet (0..1) : il gonfle en charge, éclate, retombe */
   breath = 0;
-  /** Le kart est sur le cœur : le geste à faire s'affiche */
+  /** Le kart est sur le cœur */
   onHeart = false;
-  /** Le dernier rocher touché (1 : le premier) ; 0 : au sol */
-  rock = 0;
   private dive = false;
   private time = 0;
 
@@ -52,17 +48,6 @@ export class StarGeyser {
     const call =
       t < CALL_UP ? t / CALL_UP : Math.max(0, 1 - (t - CALL_UP) / CALL_DOWN);
     return Math.max(this.breath, call * CALL_HIGH);
-  }
-
-  /** Le rocher atteint ; au cœur, lâcher les pédales, puis attendre ; null : rien */
-  get tip(): GeyserTip {
-    if (this.flying) {
-      return null;
-    }
-    if (!this.onHeart) {
-      return this.rock || null;
-    }
-    return this.charge > 0 ? "wait" : "release";
   }
 
   /** Une image (s) */
@@ -84,7 +69,6 @@ export class StarGeyser {
     top: number
   ): GeyserEvent {
     this.breath = Math.max(this.charge * 0.22, this.breath - 1 / 200);
-    this.rock = may ? this.reached(racer) : 0;
     this.onHeart =
       may &&
       Math.abs(racer.h - HEART.top) < 3 &&
@@ -130,22 +114,6 @@ export class StarGeyser {
     return "launch";
   }
 
-  /** Le rocher sous les roues ; en l'air : celui d'où il a sauté */
-  private reached(racer: Racer): number {
-    if (racer.airborne) {
-      return this.rock;
-    }
-    for (const [k, { x, y, r, top }] of ROCKS.entries()) {
-      if (
-        Math.abs(racer.h - top) < 3 &&
-        Math.hypot(racer.x - x, racer.y - y) < r + 4
-      ) {
-        return k + 1;
-      }
-    }
-    return 0;
-  }
-
   /** Avant sa hauteur (RacerService.updateHeight, qui retire GRAVITY) */
   lift(racer: Racer) {
     if (!this.flying || !racer.airborne || racer.glideVz !== null) {
@@ -170,6 +138,5 @@ export class StarGeyser {
     this.phase = "idle";
     this.charge = 0;
     this.onHeart = false;
-    this.rock = 0;
   }
 }

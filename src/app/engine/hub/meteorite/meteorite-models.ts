@@ -14,6 +14,7 @@ import {
   METEOR,
   groundAt,
 } from "./meteorite-layout";
+import { NEAR } from "./star-geyser";
 
 /** Les modèles du cratère, autour de la météorite (x vers l'est, y vers le nord) */
 
@@ -181,6 +182,61 @@ export function stoneModel(far = false): BufferGeometry {
   });
 }
 
+// ---- Le sol du cœur ----
+
+/** Une dalle de nuit : aucun autre rocher n'a ce sol */
+const HEART_TOP = ["#2c2342", "#352a4f"];
+const GOLD = ["#ffc83d", "#ffdc7a"];
+const RAYS = 8;
+
+/** Une étoile à plat, son creux à `dip` du rayon */
+function flatStar(b: LowPolyBuilder, r: number, dip: number, z: number) {
+  const at = (k: number, by = 1): Vec => {
+    const a = (k / (RAYS * 2)) * TAU;
+    const out = (k % 2 ? r * dip : r) * by;
+    return [Math.cos(a) * out, Math.sin(a) * out, z];
+  };
+  for (let k = 0; k < RAYS * 2; k++) {
+    face(b, [at(k), at(k + 1), [0, 0, z]], [0, 0, z - 9], GOLD[k % 2], true);
+  }
+}
+
+/** Le cercle d'or où le geyser vous prend, les veines qui y mènent (z : au ras du sol) */
+function heartFloor(b: LowPolyBuilder, near: number, r: number, z: number) {
+  const core: Vec = [0, 0, z - 9];
+  const at = (a: number, out: number): Vec => [
+    Math.cos(a) * out,
+    Math.sin(a) * out,
+    z,
+  ];
+  const sides = 32;
+  for (let k = 0; k < sides; k++) {
+    const [a, e] = [(k / sides) * TAU, ((k + 1) / sides) * TAU];
+    face(
+      b,
+      [at(a, near), at(e, near), at(e, near + 2.4), at(a, near + 2.4)],
+      core,
+      GOLD[k % 2],
+      true
+    );
+  }
+  for (let k = 0; k < RAYS; k++) {
+    const a = (k / RAYS) * TAU;
+    // (des flèches qui pointent vers le milieu)
+    face(
+      b,
+      [at(a - 0.13, r * 0.94), at(a + 0.13, r * 0.94), at(a, near + 4)],
+      core,
+      TINTS[k % 3][3],
+      true
+    );
+  }
+}
+
+/** L'étoile au milieu : elle bat, puis grandit jusqu'au cercle en charge (r = 1) */
+export const heartStarModel = (): BufferGeometry =>
+  lowPoly((b) => flatStar(b, 1, 0.45, 0));
+
 /** Un rocher : dessus plat bordé de clair, flancs qui se referment, cristaux dessous */
 export function rocksModel(far = false): BufferGeometry {
   return lowPoly((b) => {
@@ -195,9 +251,18 @@ export function rocksModel(far = false): BufferGeometry {
       };
       const core: Vec = [cx, cy, top - deep * 0.45];
       const tip: Vec = [cx, cy, top - deep];
+      const heart = n === ROCKS.length - 1;
+      if (heart) {
+        heartFloor(b, NEAR, r, top + 0.35);
+      }
       for (let k = 0; k < sides; k++) {
         const [e, f] = [r + 1.5, r * 0.8];
-        face(b, [at(k, f, 0), at(k + 1, f, 0), [cx, cy, top]], core, ROCK_TOP);
+        face(
+          b,
+          [at(k, f, 0), at(k + 1, f, 0), [cx, cy, top]],
+          core,
+          heart ? HEART_TOP[k % 2] : ROCK_TOP
+        );
         face(
           b,
           [at(k, e, 0), at(k + 1, e, 0), at(k + 1, f, 0), at(k, f, 0)],

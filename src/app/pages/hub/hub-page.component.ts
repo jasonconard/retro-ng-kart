@@ -42,7 +42,6 @@ import { AloftHudComponent } from "./aloft/aloft-hud.component";
 import { SkyGardenHudComponent } from "./sky-garden/sky-garden-hud.component";
 import { SanctuaryHudComponent } from "./sanctuary/sanctuary-hud.component";
 import { CoasterHudComponent } from "./coaster/coaster-hud.component";
-import { GeyserHudComponent } from "./meteorite/geyser-hud.component";
 import { TinyHudComponent } from "./tiny/tiny-hud.component";
 import { LavaGaugeComponent } from "./lava-gauge/lava-gauge.component";
 import { SkyGaugeComponent } from "./sky-gauge/sky-gauge.component";
@@ -234,7 +233,6 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     SkyGardenHudComponent,
     TinyHudComponent,
     CoasterHudComponent,
-    GeyserHudComponent,
     SanctuaryHudComponent,
     ShrinkButtonComponent,
     BossLockButtonComponent,

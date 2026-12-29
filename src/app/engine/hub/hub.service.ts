@@ -702,7 +702,6 @@ import { Canopy } from "./canopy/canopy";
 import { canopyNpcs } from "./canopy/canopy-folk";
 import { canopyDecks, canopyGrassless } from "./canopy/canopy-layout";
 import { Meteorite } from "./meteorite/meteorite";
-import type { GeyserTip } from "./meteorite/star-geyser";
 import { meteoriteNpcs } from "./meteorite/meteorite-folk";
 import { METEORITE_GRASSLESS } from "./meteorite/meteorite-layout";
 import { Orrery } from "./orrery/orrery";
@@ -5369,8 +5368,6 @@ export class HubService implements HubDebugHost {
   private readonly meteorite = new Meteorite();
   /** Le dîner de Barnabé Binocle (quests/quest.service.ts) */
   readonly soup = this.meteorite.soup;
-  /** Le geste du geyser d'étoiles, sur le cœur de la météorite */
-  readonly geyserTip = signal<GeyserTip>(null);
 
   /** La gravité faible du cratère : en balade seulement */
   private lightTick(player: Racer, actions: Actions) {
@@ -5389,7 +5386,6 @@ export class HubService implements HubDebugHost {
           (actions[MoveAction.turn_left] ? 1 : 0),
       this.drivers.getCarMaxSpeed(player)
     );
-    this.geyserTip.set(this.meteorite.geyser.tip);
     switch (event) {
       case "leap":
       case "rescue": {

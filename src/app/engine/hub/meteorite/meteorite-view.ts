@@ -17,6 +17,7 @@ import {
   edgeModel,
   geodesModel,
   guideModel,
+  heartStarModel,
   ridgeModel,
   rocksModel,
   shardModel,
@@ -24,7 +25,7 @@ import {
   watchersModel,
 } from "./meteorite-models";
 import { DISHES, ORBITS, type Soup } from "./soup";
-import { HEART, type StarGeyser } from "./star-geyser";
+import { HEART, NEAR, type StarGeyser } from "./star-geyser";
 
 /**
  * Le cratère dessiné. Ce qui bouge : les éclats en suspens autour de la météorite. Les
@@ -95,6 +96,7 @@ export class MeteoriteView extends ShoreView {
   /** De quoi les voir de loin, tant qu'on les cherche */
   private readonly guides: Mesh[] = [];
   private readonly cook: Mesh;
+  private readonly star: Mesh;
   private readonly kart = { x: 0, y: 0, h: 0 };
   private laid = 0;
   private laidAt = -1;
@@ -160,6 +162,9 @@ export class MeteoriteView extends ShoreView {
     }
     this.cook = this.mesh(binocleModel());
     this.small.add(this.cook);
+    this.star = this.mesh(heartStarModel());
+    this.star.position.z = HEART.top + 0.5;
+    this.near.add(this.star);
     this.live();
   }
 
@@ -206,6 +211,11 @@ export class MeteoriteView extends ShoreView {
       mesh.scale.setScalar(soup.taken[k] ? 0.25 : size);
     }
     const { charge } = geyser;
+    // (elle bat ; en charge, elle remplit le cercle : c'est le temps qu'il reste)
+    const rest = 13 + 2.5 * Math.sin(time * 2.4);
+    const wide = rest + (NEAR - rest) * charge;
+    this.star.scale.set(wide, wide, 1);
+    this.star.rotation.z = time * 0.35;
     for (const [k, mesh] of this.ring.entries()) {
       // (au repos aussi : une ronde qui dit « c'est ici »)
       const a = (k / RING) * Math.PI * 2 + time * (0.6 + charge * 5);
