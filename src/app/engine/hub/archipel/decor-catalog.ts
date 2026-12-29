@@ -131,7 +131,7 @@ export const DECORS: readonly DecorInfo[] = [
     { scale: [0.5, 1.76] }
   ),
   trees("bamboo", "bamboo", "bamboogrove", [1], 1.1, [2.6, 12, 50, 0]),
-  trees("toadstool", "forest", "mushroom", [0], 1, [6, 16, 22, 0]),
+  trees("toadstool", "forest", "mushroom", [0], 1, [6, 14.1, 23.6, 0]),
   trees("autumnTree", "forest", "woodland", [2], 1.05, [3, 13.5, 30, 0]),
   trees("mossyLog", "forest", "woodland", [8], 1, [[14, 3], 14.5, 8, 1]),
   trees("carrot", "forest", "soupprop", [2], 1.35, [5, 7.5, 26, 2], {
@@ -418,8 +418,8 @@ export const DECORS: readonly DecorInfo[] = [
     { scale: [0.7, 2.4], open: 30 }
   ),
   big("rocket", "redcanyon", "marsbase", [64], 1.3, [3.6, 7.5, 38, 0]),
-  big("soupPot", "forest", "soupprop", [1], 1.4, [23, 23.5, 55, 35], {
-    room: 3,
+  big("soupPot", "forest", "soupprop", [1], 1.4, [23, 23.5, 49.8, 35], {
+    room: 2,
   }),
   big("blastFurnace", "volcano", "lavaworks", [4], 1, [[36, 14], 45, 92, 35], {
     room: 2,

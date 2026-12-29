@@ -787,11 +787,14 @@ export const FR_HUD = {
   "hud.power.plongee.how": "Rien à presser : va là où l'eau est profonde.",
   "hud.power.planeur": "Tu planes, et les courants d'air te remontent.",
   "hud.power.planeur.how": "Garde la touche en plein saut.",
-  "hud.power.grimpeur": "Ton kart grimpe à la verticale sur les parois marquées.",
+  "hud.power.grimpeur":
+    "Ton kart grimpe à la verticale sur les parois marquées.",
   "hud.power.grimpeur.how": "Rien à presser : fonce sur la paroi.",
-  "hud.power.rapetisser": "Minuscule quelques secondes : terriers et tuyaux s'ouvrent à toi.",
+  "hud.power.rapetisser":
+    "Minuscule quelques secondes : terriers et tuyaux s'ouvrent à toi.",
   "hud.power.rapetisser.how": "Appuie pour rapetisser, encore pour regrandir.",
-  "hud.power.crampons": "Tu tiens sur la glace et montes les pentes balisées de bleu.",
+  "hud.power.crampons":
+    "Tu tiens sur la glace et montes les pentes balisées de bleu.",
   "hud.power.crampons.how": "Rien à presser : roule sur la glace.",
   "hud.power.obsidienne": "Tu roules sur la lave quelques secondes.",
   "hud.power.obsidienne.how": "Rien à presser : surveille la jauge.",
@@ -807,18 +810,25 @@ export const FR_HUD = {
   "hud.boss.invite.fight": "Combattre",
   "hud.boss.taunt.sand-serpent": "Ssss… Un goûter à roulettes ? Trop aimable.",
   "hud.boss.taunt.wukong": "Je te laisse partir devant. Ça ne changera rien.",
-  "hud.boss.taunt.bourbeux": "Blorp. Approche, il reste de la place à l'intérieur.",
+  "hud.boss.taunt.bourbeux":
+    "Blorp. Approche, il reste de la place à l'intérieur.",
   "hud.boss.taunt.kraken": "Huit bras, et pas un seul pour te dire au revoir.",
-  "hud.boss.taunt.dragon-azur": "Mille ans que j'attends un adversaire. J'attends encore.",
+  "hud.boss.taunt.dragon-azur":
+    "Mille ans que j'attends un adversaire. J'attends encore.",
   "hud.boss.taunt.aigle": "De là-haut, tu ressembles à un déjeuner.",
-  "hud.boss.taunt.roi-champignon": "À genoux ! Ah non, tu es juste assis très bas.",
+  "hud.boss.taunt.roi-champignon":
+    "À genoux ! Ah non, tu es juste assis très bas.",
   "hud.boss.taunt.colosse": "Tu trembles… C'est le froid, ou c'est moi ?",
   "hud.boss.taunt.titan-lave": "Zzz… Hein ? On a livré le bois pour le feu ?",
-  "hud.boss.taunt.capitaine": "Dépêche-toi, je suis mort depuis trois siècles et je m'ennuie.",
+  "hud.boss.taunt.capitaine":
+    "Dépêche-toi, je suis mort depuis trois siècles et je m'ennuie.",
   "hud.boss.taunt.dj-neon": "Tu conduis à contretemps. Je t'entends d'ici.",
-  "hud.boss.taunt.moissonneuse": "Vroum ! Je fauche tout ce qui dépasse. Tu dépasses.",
-  "hud.boss.taunt.carpe-celeste": "J'ai remonté cent cascades. Et toi, combien de dos-d'âne ?",
-  "hud.boss.taunt.gardien": "Halte ! On ne passe pas. Enfin… sauf si tu gagnes.",
+  "hud.boss.taunt.moissonneuse":
+    "Vroum ! Je fauche tout ce qui dépasse. Tu dépasses.",
+  "hud.boss.taunt.carpe-celeste":
+    "J'ai remonté cent cascades. Et toi, combien de dos-d'âne ?",
+  "hud.boss.taunt.gardien":
+    "Halte ! On ne passe pas. Enfin… sauf si tu gagnes.",
   "hud.boss.asleep.waiting": "Boss : défis {done}/{total}",
   "hud.boss.guide": "Arène du boss · {d}",
 

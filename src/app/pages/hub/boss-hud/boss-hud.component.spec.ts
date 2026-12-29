@@ -133,7 +133,7 @@ describe("BossHudComponent: the hearts' arc", () => {
         ".reward.success svg"
       )?.outerHTML;
     });
-    expect(icons[0]).toContain("wind");
+    expect(icons[0]).toContain("plane");
     expect(icons[1]).toContain("mountain");
   });
 

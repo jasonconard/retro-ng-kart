@@ -767,7 +767,8 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.power.planeur.how": "Hold it in mid-jump.",
   "hud.power.grimpeur": "Your kart climbs straight up marked walls.",
   "hud.power.grimpeur.how": "Nothing to press: drive at the wall.",
-  "hud.power.rapetisser": "Tiny for a few seconds: burrows and pipes open up to you.",
+  "hud.power.rapetisser":
+    "Tiny for a few seconds: burrows and pipes open up to you.",
   "hud.power.rapetisser.how": "Press to shrink, again to grow back.",
   "hud.power.crampons": "You grip on ice and climb slopes marked in blue.",
   "hud.power.crampons.how": "Nothing to press: drive on the ice.",
@@ -787,15 +788,19 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.boss.taunt.wukong": "I'll give you a head start. It won't matter.",
   "hud.boss.taunt.bourbeux": "Blorp. Come closer, there's room inside.",
   "hud.boss.taunt.kraken": "Eight arms, and not one to wave you goodbye.",
-  "hud.boss.taunt.dragon-azur": "A thousand years waiting for a rival. Still waiting.",
+  "hud.boss.taunt.dragon-azur":
+    "A thousand years waiting for a rival. Still waiting.",
   "hud.boss.taunt.aigle": "From up there, you look like lunch.",
   "hud.boss.taunt.roi-champignon": "Kneel! Oh, you're just sitting very low.",
   "hud.boss.taunt.colosse": "You're shivering… Is it the cold, or me?",
   "hud.boss.taunt.titan-lave": "Zzz… Huh? Is that the firewood delivery?",
-  "hud.boss.taunt.capitaine": "Hurry up. I've been dead three centuries and I'm bored.",
+  "hud.boss.taunt.capitaine":
+    "Hurry up. I've been dead three centuries and I'm bored.",
   "hud.boss.taunt.dj-neon": "You drive off-beat. I can hear it from here.",
-  "hud.boss.taunt.moissonneuse": "Vroom! I mow whatever sticks out. You stick out.",
-  "hud.boss.taunt.carpe-celeste": "I've climbed a hundred waterfalls. And you, how many speed bumps?",
+  "hud.boss.taunt.moissonneuse":
+    "Vroom! I mow whatever sticks out. You stick out.",
+  "hud.boss.taunt.carpe-celeste":
+    "I've climbed a hundred waterfalls. And you, how many speed bumps?",
   "hud.boss.taunt.gardien": "Halt! No one gets past. Well… unless you win.",
   "hud.boss.asleep.waiting": "Boss: challenges {done}/{total}",
   "hud.boss.guide": "Boss arena · {d}",

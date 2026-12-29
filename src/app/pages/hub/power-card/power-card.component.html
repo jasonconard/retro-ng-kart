@@ -8,11 +8,17 @@
     @switch (power()) {
       @case ("amphibie") {
         <rect class="sky" width="320" height="170" />
-        <path class="water back" d="M-40 112q20-9 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0V170H-40z" />
+        <path
+          class="water back"
+          d="M-40 112q20-9 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0V170H-40z"
+        />
       }
       @case ("plongee") {
         <rect class="deep" width="320" height="170" />
-        <path class="coral" d="M30 170q-4-34 6-52 2 20 8 26 2-18 12-26-2 24 2 52zM262 170q-2-28-12-40 12 2 16 16 0-20 10-34 4 30 2 58z" />
+        <path
+          class="coral"
+          d="M30 170q-4-34 6-52 2 20 8 26 2-18 12-26-2 24 2 52zM262 170q-2-28-12-40 12 2 16 16 0-20 10-34 4 30 2 58z"
+        />
         <g class="bubbles">
           <circle cx="104" cy="70" r="5" />
           <circle cx="90" cy="96" r="3" />
@@ -21,16 +27,25 @@
       }
       @case ("planeur") {
         <rect class="sky" width="320" height="170" />
-        <path class="cloud" d="M20 140h70a14 14 0 0 0-14-20 20 20 0 0 0-38-4 14 14 0 0 0-18 24zM226 60h64a12 12 0 0 0-12-18 18 18 0 0 0-34-3 12 12 0 0 0-18 21z" />
+        <path
+          class="cloud"
+          d="M20 140h70a14 14 0 0 0-14-20 20 20 0 0 0-38-4 14 14 0 0 0-18 24zM226 60h64a12 12 0 0 0-12-18 18 18 0 0 0-34-3 12 12 0 0 0-18 21z"
+        />
       }
       @case ("grimpeur") {
         <rect class="sky" width="320" height="170" />
         <path class="rock" d="M196 0h124v170H190l8-50-6-46z" />
-        <path class="claws" d="M214 26l10 16m2-18l10 16M212 96l10 16m2-18l10 16" />
+        <path
+          class="claws"
+          d="M214 26l10 16m2-18l10 16M212 96l10 16m2-18l10 16"
+        />
       }
       @case ("rapetisser") {
         <rect class="sky" width="320" height="170" />
-        <path class="grass" d="M0 170V140h320v30zM40 142q4-60-14-104 28 40 30 104zM92 142q-2-46 16-84-2 44 2 84zM216 142q4-60-10-112 26 44 28 112zM268 142q0-44 22-80-8 42-4 80z" />
+        <path
+          class="grass"
+          d="M0 170V140h320v30zM40 142q4-60-14-104 28 40 30 104zM92 142q-2-46 16-84-2 44 2 84zM216 142q4-60-10-112 26 44 28 112zM268 142q0-44 22-80-8 42-4 80z"
+        />
       }
       @case ("crampons") {
         <rect class="sky" width="320" height="170" />
@@ -39,11 +54,17 @@
       }
       @case ("obsidienne") {
         <rect class="night" width="320" height="170" />
-        <path class="lava" d="M-40 130q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0V170H-40z" />
+        <path
+          class="lava"
+          d="M-40 130q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0V170H-40z"
+        />
       }
       @case ("lanterne") {
         <rect class="night" width="320" height="170" />
-        <path class="ghost" d="M0 142h320M20 142v28M80 142v28M140 142v28M200 142v28M260 142v28M310 142v28" />
+        <path
+          class="ghost"
+          d="M0 142h320M20 142v28M80 142v28M140 142v28M200 142v28M260 142v28M310 142v28"
+        />
         <circle class="glow" cx="212" cy="92" r="58" />
       }
       @case ("super-saut") {
@@ -53,7 +74,10 @@
       }
       @case ("vol") {
         <rect class="sky" width="320" height="170" />
-        <path class="cloud" d="M10 158h84a16 16 0 0 0-16-22 24 24 0 0 0-44-4 16 16 0 0 0-24 26zM220 150h80a14 14 0 0 0-14-20 22 22 0 0 0-40-4 14 14 0 0 0-26 24z" />
+        <path
+          class="cloud"
+          d="M10 158h84a16 16 0 0 0-16-22 24 24 0 0 0-44-4 16 16 0 0 0-24 26zM220 150h80a14 14 0 0 0-14-20 22 22 0 0 0-40-4 14 14 0 0 0-26 24z"
+        />
       }
     }
     <g class="place">
@@ -79,16 +103,21 @@
           <ellipse class="blade" cx="28" cy="-2" rx="20" ry="3.5" />
         } @else {
           <g class="wheel" transform="translate(-26 -4)">
-            <circle r="10" /><path d="M-5 0H5M0-5V5" />
+            <circle r="10" />
+            <path d="M-5 0H5M0-5V5" />
           </g>
           <g class="wheel" transform="translate(28 -4)">
-            <circle r="10" /><path d="M-5 0H5M0-5V5" />
+            <circle r="10" />
+            <path d="M-5 0H5M0-5V5" />
           </g>
         }
       </g>
     </g>
     @if (power() === "amphibie") {
-      <path class="water" d="M-40 128q20-9 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0V170H-40z" />
+      <path
+        class="water"
+        d="M-40 128q20-9 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0V170H-40z"
+      />
     }
   </svg>
   <span class="eyebrow">{{ "hud.boss.ability.notice" | t }}</span>

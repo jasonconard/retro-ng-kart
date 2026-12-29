@@ -12,6 +12,7 @@ import { COUNTDOWN_DURATION } from "../race/hub-race";
 import { bossInfo } from "./boss-catalog";
 import { bossCourse, HubBossFight } from "./hub-boss";
 import {
+  BLADES,
   Moissonneuse,
   MOISSONNEUSE_HP,
   MOISSONNEUSE_ID,
@@ -234,11 +235,11 @@ describe("le combat de la Moissonneuse (hub-boss.ts), le vrai kart", () => {
     const game = start();
     const { foe, fight, run, drive, player } = game;
     run(COUNTDOWN_DURATION + 50);
-    for (let blade = 0; blade < 3; blade++) {
+    for (let blade = 0; blade < BLADES; blade++) {
       bringDown(game, "jammed");
       run(4600);
     }
-    expect(foe.bladesLost).toBe(3);
+    expect(foe.bladesLost).toBe(BLADES);
     for (let crash = 0; crash < 20 && !fight.outcome; crash++) {
       bringDown(game, "stalled");
       for (let k = 0; k < 60 * 9 && foe.state === "stalled"; k++) {
@@ -289,7 +290,9 @@ describe("le combat de la Moissonneuse (hub-boss.ts), le vrai kart", () => {
     run(200_000);
     expect(fight.outcome).toBe("lost");
     // (sans bouger, on ne touche jamais son moteur)
-    expect(foe.phaseShown === 0 || foe.hp === MOISSONNEUSE_HP - 3).toBe(true);
+    expect(foe.phaseShown === 0 || foe.hp === MOISSONNEUSE_HP - BLADES).toBe(
+      true
+    );
     expect(fight.hits).toBe(0);
   });
 });

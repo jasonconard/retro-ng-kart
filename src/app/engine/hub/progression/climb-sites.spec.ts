@@ -227,7 +227,11 @@ describe("les lieux à grimper", () => {
     most = 60 * 150,
     each?: () => boolean
   ): number {
-    const way = pilot.tidy ? TIDY : WAYS[site.id];
+    // (chronométré, il passe la ligne d'arrivée : il ne s'arrête pas devant)
+    const way: Way = [
+      ...(pilot.tidy ? TIDY : WAYS[site.id]),
+      ...(each ? [[0, 455] as const] : []),
+    ];
     let at = 0;
     let held = NOTHING;
     let error = 0;
