@@ -21,6 +21,7 @@ import {
   KeyCapComponent,
   PadButtonComponent,
 } from "../../shared/pad-key/pad-key.component";
+import { RELEASE_NOTES } from "../../shared/release-notes";
 import { TranslatePipe } from "../../shared/i18n/i18n.service";
 
 /*
@@ -91,6 +92,14 @@ function frenchIn(text: string): string[] {
   return FRENCH.filter((word) => text.includes(word));
 }
 
+/** The release notes, written in French only: not the frame's */
+function withoutNotes(text: string): string {
+  return RELEASE_NOTES.flatMap(({ notes }) => notes).reduce(
+    (rest, note) => rest.replaceAll(note, ""),
+    text
+  );
+}
+
 // The pause's tabs' own screens left out: their stand-ins
 @Component({ selector: "app-hub-map", template: "" })
 class MapStub {}
@@ -144,7 +153,7 @@ describe("The game in English", () => {
       // (the detailed settings shown too)
       page.expanded.set(true);
       await fixture.whenStable();
-      const text = element.textContent ?? "";
+      const text = withoutNotes(element.textContent ?? "");
       expect(frenchIn(text), section.id).toEqual([]);
       const labels = [...element.querySelectorAll("[aria-label], [title]")]
         .map(
