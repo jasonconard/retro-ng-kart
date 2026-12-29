@@ -308,6 +308,7 @@ export class HubKart3d {
         obsidian: more.obsidian ?? 0,
         lantern: more.lantern ?? 0,
         rotors: more.rotors ?? 0,
+        airborne: racer.airborne,
       },
       more.fx,
       more.far

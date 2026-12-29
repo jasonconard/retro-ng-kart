@@ -46,6 +46,8 @@ export const EN_GARAGE: Record<keyof typeof FR_GARAGE, string> = {
   "garage3.at.champion": "Win it from {name}",
   "garage3.at.cup": "Gold in the {name}",
   "garage3.at.fair": "Fill the village fair's card",
+  "garage3.at.crater":
+    "Meteorite Crater: the dinner quest, and bronze in both challenges",
   "garage3.at.quests": "Finish every villager's quest",
   "garage3.outfit.none": "Original outfit",
   "garage3.paint.none": "Driver's colours",

@@ -9292,6 +9292,7 @@ export class HubService implements HubDebugHost {
     const dt = Math.min(0.1, delta / 1000);
     this.frameDt = dt;
     this.driftFx.update(dt);
+    this.driftFx.night = this.skyState.night;
     // (the amphibious kart's floats: out as it takes to the water, kept in a hop)
     const floating =
       player.floats &&
@@ -10517,6 +10518,9 @@ export class HubService implements HubDebugHost {
     const barrel = player.figure > 0 && player.figureRoll;
     if (barrel) {
       flags |= KART_FLAGS.barrel;
+    }
+    if (player.airborne) {
+      flags |= KART_FLAGS.air;
     }
     if (this.shrinking.shrink.active) {
       flags |= KART_FLAGS.small;

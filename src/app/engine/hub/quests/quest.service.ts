@@ -1,4 +1,11 @@
-import { Injectable, computed, effect, inject, signal } from "@angular/core";
+import {
+  Injectable,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from "@angular/core";
 import { StyleRewardsService } from "../../../menu/style-rewards.service";
 import { I18nService } from "../../../shared/i18n/i18n.service";
 import { CARNET_PLACES } from "../carnet/carnet-catalog";
@@ -13,10 +20,13 @@ import { skyGardenNpcs } from "../sky-garden/sky-folk";
 import { NoticeService } from "../notices/notice.service";
 import { villageNpcs } from "../village/hub-village";
 import { meteoriteNpcs } from "../meteorite/meteorite-folk";
+import { STAR_CHALLENGES } from "../meteorite/star-catalog";
 import type { QuestMarks } from "./hub-quests";
 import { QUEST_FLIGHTS, QUEST_SPOTS } from "./quest-spots.data";
 import {
   ALL_QUESTS_PAINT,
+  CRATER_PAINT,
+  CRATER_QUEST,
   GROUND_QUESTS,
   QUESTS,
   QUEST_GIVERS,
@@ -157,6 +167,16 @@ export class QuestService {
         localStorage.setItem(QUESTS_STORAGE_KEY, JSON.stringify(save));
       } catch {
         // (navigation privée : gardées le temps de la page)
+      }
+    });
+    // (dans n'importe quel ordre ; déjà fini avant cette version : gagnée au chargement)
+    effect(() => {
+      const medals = this.challenges.medals();
+      if (
+        this.done().includes(CRATER_QUEST) &&
+        STAR_CHALLENGES.every(({ id }) => medals[id] >= 1)
+      ) {
+        untracked(() => this.craterWon());
       }
     });
     // (les essais : `hubDebug.quete()` les liste, `hubDebug.quete("balai-fugueur")`
@@ -360,6 +380,17 @@ export class QuestService {
       });
     }
     this.changed();
+  }
+
+  private craterWon() {
+    if (this.style.award(CRATER_PAINT)) {
+      this.notices.push({
+        kind: "success",
+        eyebrow: this.i18n.t("quest.crater.eyebrow"),
+        name: this.i18n.t("quest.crater.paint"),
+        waiting: this.i18n.t("quest.crater.eyebrow"),
+      });
+    }
   }
 
   private changed() {

@@ -970,6 +970,10 @@ export const GROUND_QUESTS = QUESTS.filter(
 /** Toutes les quêtes du sol faites : une peinture (menu/style-rewards.service.ts) */
 export const ALL_QUESTS_PAINT = "quetes-ile";
 
+/** Le cratère fini : sa quête, et une médaille à chacun de ses défis */
+export const CRATER_QUEST = "soupe-en-orbite";
+export const CRATER_PAINT = "meteorite";
+
 /** Les habitants qui en proposent, chacun les siennes dans l'ordre */
 export const QUEST_GIVERS: readonly string[] = [
   ...new Set(QUESTS.map((quest) => quest.giver)),

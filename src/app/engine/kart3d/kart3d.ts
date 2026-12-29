@@ -67,7 +67,10 @@ import {
   PAINT_HUES,
   dropPaint,
   isPaint,
+  isStarry,
   paintBody,
+  shineOver,
+  shiningSheet,
   takePaint,
 } from "./kart-paint";
 
@@ -1077,6 +1080,8 @@ export interface Kart3dState {
   lantern?: number;
   /** 0 stowed … 1: its wheels laid flat, turning as rotors (kart-rotors.ts) */
   rotors?: number;
+  /** Les roues en l'air : une peinture étoilée sème ses étoiles (kart-paint.ts) */
+  airborne?: boolean;
 }
 
 /**
@@ -1103,6 +1108,11 @@ const VAPOUR_CARRY = 0.72;
 /** Smoke puffs and sparks: one every this many seconds per rear wheel */
 const PUFF_EVERY = 0.11;
 const SPARK_EVERY = 0.03;
+/** Les étoiles d'un saut : après (s) en l'air (pas au saut du dérapage), une toutes les */
+const STARS_FROM = 0.3;
+const STAR_EVERY = 0.03;
+/** La part de la vitesse du kart qu'elles gardent */
+const STAR_CARRY = 0.86;
 
 /** A pilot in its vehicle, ready to put in a scene: `group`, then `update` each frame */
 export class Kart3d {
@@ -1139,12 +1149,21 @@ export class Kart3d {
       distant: readonly Object3D[];
     } = { near: [], distant: [] },
     /** Les hélices du vol */
-    private readonly rotors: readonly Rotor[] = []
+    private readonly rotors: readonly Rotor[] = [],
+    /** Ce qui brille la nuit sur sa carrosserie, et la planche portée */
+    private readonly shine: Mesh | null = null,
+    private shineSheet: string | null = null
   ) {}
 
   private frames = 0;
   private puffClock = 0;
   private sparkClock = 0;
+  /** En l'air depuis (s), et ses étoiles semées */
+  private aloft = 0;
+  private starClock = 0;
+  private stars = 0;
+  private readonly was = new Vector3();
+  private readonly pace = new Vector3();
   private readonly at = new Vector3();
   private readonly dir = new Vector3();
   private readonly out = new Vector3();
@@ -1159,24 +1178,39 @@ export class Kart3d {
     detail: PilotDetail = "full"
   ): Promise<Kart3d | null> {
     const paint = isPaint(look.paint) ? look.paint : null;
+    const glowing = look.legend ? null : shiningSheet(paint);
     // (de loin : le plus léger des modèles, s'il existe)
     const light = LIGHT_PARTS.has(look.vehicle);
-    const [veh, wheel, farVeh, farWheel, acc, pilot, farPilot, emblem, coat] =
-      await Promise.all([
-        loadPart(look.vehicle, detail),
-        loadPart("wheel-" + look.wheel, detail),
-        light ? loadPart(look.vehicle, "mini") : null,
-        light ? loadPart("wheel-" + look.wheel, "mini") : null,
-        look.accessory ? loadModel("acc-" + look.accessory) : null,
-        loadPilot(look, detail),
-        loadFarPilot(look, detail),
-        loadEmblem(look.sticker ? "rares/" + look.sticker : look.driver),
-        paint ? takePaint(paint) : null,
-      ]);
+    const [
+      veh,
+      wheel,
+      farVeh,
+      farWheel,
+      acc,
+      pilot,
+      farPilot,
+      emblem,
+      coat,
+      lit,
+    ] = await Promise.all([
+      loadPart(look.vehicle, detail),
+      loadPart("wheel-" + look.wheel, detail),
+      light ? loadPart(look.vehicle, "mini") : null,
+      light ? loadPart("wheel-" + look.wheel, "mini") : null,
+      look.accessory ? loadModel("acc-" + look.accessory) : null,
+      loadPilot(look, detail),
+      loadFarPilot(look, detail),
+      loadEmblem(look.sticker ? "rares/" + look.sticker : look.driver),
+      paint ? takePaint(paint) : null,
+      glowing ? takePaint(glowing) : null,
+    ]);
     const wheelGltf = wheel ?? (await loadPart("wheel-classique", detail));
     if (!veh || !wheelGltf) {
       if (paint) {
         dropPaint(paint);
+      }
+      if (glowing) {
+        dropPaint(glowing);
       }
       return null;
     }
@@ -1377,6 +1411,10 @@ export class Kart3d {
       ...(rig ? mergeSkinned(rig.root) : []),
       ...(farVehicle?.merged ?? []),
     ];
+    const shine = v.painted && lit ? shineOver(v.painted, lit) : null;
+    if (shine) {
+      v.body.add(shine);
+    }
     // (its pilot from afar: hidden, on the same bones; Kart3d.update shows one or the other)
     const near: Object3D[] = [];
     rig?.root.traverse((o) => {
@@ -1437,7 +1475,9 @@ export class Kart3d {
       runes,
       paint,
       { near, distant },
-      rotors
+      rotors,
+      shine,
+      glowing
     );
     kart.group.add(group);
     group.scale.setScalar(GABARIT_SCALE[pl.gabarit]);
@@ -1497,6 +1537,13 @@ export class Kart3d {
     });
     if (fx && !far) {
       this.emitDrift(fx, dt, drift, fire, s.speed);
+      this.emitStars(fx, dt, s.airborne ?? false);
+    }
+    if (this.shine) {
+      const night = fx?.night ?? 0;
+      this.shine.visible = night > 0.02 && !far;
+      (this.shine.material as MeshBasicMaterial).opacity =
+        night * (0.8 + Math.sin(t * 1.8) * 0.2);
     }
     setFloats(this.floats, s.float ?? 0);
     setSail(this.sail, s.sail ?? 0, t);
@@ -1653,6 +1700,49 @@ export class Kart3d {
     }
   }
 
+  /** Une peinture étoilée, dans un vrai saut : des étoiles laissées derrière elle */
+  private emitStars(fx: DriftFx, dt: number, airborne: boolean) {
+    this.aloft = airborne ? this.aloft + dt : 0;
+    if (!airborne || dt <= 0 || !isStarry(this.paint)) {
+      return;
+    }
+    // (sa vraie vitesse, montée comprise : elles en gardent une part)
+    this.group.getWorldPosition(this.at);
+    this.pace.subVectors(this.at, this.was).divideScalar(dt);
+    this.was.copy(this.at);
+    if (this.aloft < STARS_FROM) {
+      return;
+    }
+    this.starClock += dt;
+    if (this.starClock < STAR_EVERY) {
+      return;
+    }
+    this.starClock = 0;
+    const { root, foot } = this.vehicle;
+    root.updateWorldMatrix(true, false);
+    const sc = root.getWorldScale(this.dir).x;
+    this.at
+      .set(
+        (Math.random() - 0.5) * foot.w * 1.1,
+        0.1 + Math.random() * 0.5,
+        -foot.l * 0.5
+      )
+      .applyMatrix4(root.matrixWorld);
+    // (elles traînent derrière lui, puis s'éteignent)
+    this.out
+      .set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
+      .multiplyScalar(1.4 * sc)
+      .addScaledVector(this.pace, STAR_CARRY);
+    this.stars++;
+    fx.star(
+      this.at,
+      this.out,
+      0.8 + Math.random() * 0.5,
+      (0.2 + Math.random() * 0.16) * sc,
+      this.stars
+    );
+  }
+
   /** A cloud on its way: a small wisp behind it now and then */
   private emitVapour(fx: DriftFx, speed: number) {
     if (speed < VAPOUR_FROM || this.puffClock < VAPOUR_EVERY) {
@@ -1703,6 +1793,10 @@ export class Kart3d {
     if (this.paint) {
       dropPaint(this.paint);
       this.paint = null;
+    }
+    if (this.shineSheet) {
+      dropPaint(this.shineSheet);
+      this.shineSheet = null;
     }
   }
 }

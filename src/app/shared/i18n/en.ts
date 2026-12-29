@@ -218,6 +218,8 @@ export const EN: Record<TextKey, string> = {
   "quest.got.spot": "Well spotted! Go and tell: {name}",
   "quest.got.visit": "You made it! Go and tell: {name}",
   "quest.got.catch": "That's everything! Take it back: {name}",
+  "quest.crater.eyebrow": "The crater holds no more secrets!",
+  "quest.crater.paint": "A paint job won: Meteorite",
   "quest.all.eyebrow": "Every quest is done!",
   "quest.all.paint": "A paint job won: Road Journal",
   "quest.list": "Little quests",

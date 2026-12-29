@@ -7,8 +7,8 @@ import type { ShopZone } from "../engine/hub/village/zone-merchants";
  * dans les sauvegardes et chez les amis en ligne.
  *
  * Trois sortes : en vente partout ; chez le marchand d'une seule zone (`zone`,
- * zone-goods.ts) ; et celles qui se gagnent sans jamais se vendre (`champion`, `cup`, `quest` :
- * gardées par StyleRewardsService sous le même identifiant).
+ * zone-goods.ts) ; et celles qui se gagnent sans jamais se vendre (`champion`, `cup`, `quest`,
+ * `fair`, `crater` : gardées par StyleRewardsService sous le même identifiant).
  */
 export interface Paint {
   id: string;
@@ -28,6 +28,8 @@ export interface Paint {
   quest?: true;
   /** Gagnée au carnet de fête de la kermesse, tous ses tampons */
   fair?: true;
+  /** Gagnée au Cratère de la météorite : sa quête et ses deux défis */
+  crater?: true;
 }
 
 export const PAINTS: readonly Paint[] = [
@@ -262,6 +264,17 @@ export const PAINTS: readonly Paint[] = [
     price: 0,
     quest: true,
   },
+  {
+    id: "meteorite",
+    name: "Météorite",
+    nameEn: "Meteorite",
+    description:
+      "Des cristaux qui brillent la nuit, des étoiles à chaque saut. Tombée du ciel, comme le pilote.",
+    descriptionEn:
+      "Crystals that glow at night, stars on every jump. It fell from the sky, much like the driver.",
+    price: 0,
+    crater: true,
+  },
   // ---- l'or d'une coupe ----
   {
     id: "coupe-neon",
@@ -456,7 +469,13 @@ export function paintById(id: string | null | undefined): Paint | undefined {
 
 /** Elle se gagne, sans jamais se vendre */
 export function isPrize(paint: Paint): boolean {
-  return !!paint.champion || !!paint.quest || !!paint.cup || !!paint.fair;
+  return !!(
+    paint.champion ||
+    paint.quest ||
+    paint.cup ||
+    paint.fair ||
+    paint.crater
+  );
 }
 
 /** La peinture de cette coupe (null : pas encore) */

@@ -15,9 +15,16 @@ import { villageNpcs } from "../village/hub-village";
 import { themeNpcs } from "../challenges/hub-theme-courses";
 import { meteoriteNpcs } from "../meteorite/meteorite-folk";
 import { Soup } from "../meteorite/soup";
+import { STAR_CHALLENGES } from "../meteorite/star-catalog";
 import type { QuestMarks } from "./hub-quests";
 import { QUEST_FLIGHTS, QUEST_SPOTS } from "./quest-spots.data";
-import { ALL_QUESTS_PAINT, QUESTS, Quest } from "./quest-table";
+import {
+  ALL_QUESTS_PAINT,
+  CRATER_PAINT,
+  CRATER_QUEST,
+  QUESTS,
+  Quest,
+} from "./quest-table";
 import { QUESTS_STORAGE_KEY, QuestService, REMARK_TIME } from "./quest.service";
 
 const questOf = (id: string) => QUESTS.find((q) => q.id === id)!;
@@ -50,7 +57,8 @@ describe("les petites quêtes : leur déroulé", () => {
     playQuest: vi.fn(),
     soup: new Soup({ x: 23_439, y: 2690, h: 34, turn: 0 }),
   };
-  const challenges = { run: signal<unknown>(null), award: vi.fn() };
+  const medals = signal<Record<string, number>>({});
+  const challenges = { run: signal<unknown>(null), award: vi.fn(), medals };
   const notices = { push: vi.fn() };
   let quests: QuestService;
 
@@ -373,6 +381,25 @@ describe("les petites quêtes : leur déroulé", () => {
     );
     expect(challenges.award).toHaveBeenCalledTimes(QUESTS.length);
     expect(near("indice-ville")).toBe(npcOf("indice-ville").lines[0]);
+  });
+
+  it("le cratère fini, dans n'importe quel ordre : sa peinture, une fois", () => {
+    const won = () => TestBed.inject(StyleRewardsService).has(CRATER_PAINT);
+    const [first, second] = STAR_CHALLENGES;
+    medals.set({ [first.id]: 3 });
+    play(questOf(CRATER_QUEST));
+    TestBed.tick();
+    expect(won()).toBe(false);
+    medals.set({ [first.id]: 3, [second.id]: 1 });
+    TestBed.tick();
+    expect(won()).toBe(true);
+    medals.set({ [first.id]: 3, [second.id]: 2 });
+    TestBed.tick();
+    const cards = notices.push.mock.calls.filter(
+      ([card]) => card.name === "Une peinture gagnée : Météorite"
+    );
+    expect(cards).toHaveLength(1);
+    medals.set({});
   });
 
   it("se garde dans le navigateur et dans le fichier, l'inconnu écarté", () => {

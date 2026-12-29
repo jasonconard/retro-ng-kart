@@ -174,6 +174,8 @@ export const KART_FLAGS = {
   fly: 1024,
   /** A barrel roll (race/figure.ts): its turn (deg) is the roll's, not a spin's */
   barrel: 2048,
+  /** Wheels off the ground (a starry paint's stars: kart3d/kart-paint.ts) */
+  air: 4096,
 } as const;
 
 /**

@@ -221,6 +221,8 @@ export const FR = {
   "quest.got.spot": "Bien vu ! Va le raconter : {name}",
   "quest.got.visit": "Tu y es ! Va le raconter : {name}",
   "quest.got.catch": "Tout est à bord ! Rapporte-le : {name}",
+  "quest.crater.eyebrow": "Le cratère n'a plus de secret !",
+  "quest.crater.paint": "Une peinture gagnée : Météorite",
   "quest.all.eyebrow": "Toutes les quêtes sont faites !",
   "quest.all.paint": "Une peinture gagnée : Carnet de route",
   "quest.list": "Petites quêtes",

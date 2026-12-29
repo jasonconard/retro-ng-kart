@@ -371,6 +371,7 @@ export class HubRemoteKarts {
       );
       kart.size = easeSize(kart.size, !!(at.flags & KART_FLAGS.small), dt);
       racer.size = kart.size;
+      racer.airborne = (at.flags & KART_FLAGS.air) !== 0;
       kart.kart3d.update(
         racer,
         dt,

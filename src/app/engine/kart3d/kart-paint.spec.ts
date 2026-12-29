@@ -1,6 +1,7 @@
 import {
   Box3,
   Mesh,
+  MeshBasicMaterial,
   MeshToonMaterial,
   Texture,
   TextureLoader,
@@ -18,6 +19,7 @@ import {
   paintUv,
   takePaint,
 } from "./kart-paint";
+import { DriftFx } from "./drift-fx";
 import { Kart3d, Kart3dLook } from "./kart3d";
 
 describe("la pose d'une peinture sur la carrosserie (paintUv)", () => {
@@ -216,6 +218,46 @@ describe("un kart peint", () => {
     dropPaint("flammes");
     expect(await takePaint("flammes")).not.toBeNull();
     dropPaint("flammes");
+  });
+
+  it("la Météorite : ses cristaux brillent la nuit seulement, de près ; ses étoiles, dans un vrai saut", async () => {
+    const kart = await build("kart", { paint: "meteorite" });
+    const shine = kart.group.getObjectByName("shine") as Mesh;
+    const fx = new DriftFx(kart.group, new Vector3(0, 1, 0));
+    const star = vi.spyOn(fx, "star");
+    const still = { speed: 8, steer: 0, boost: 0 };
+    kart.update(0.02, still, fx);
+    expect(shine.visible).toBe(false);
+    fx.night = 1;
+    kart.update(0.02, still, fx);
+    expect(shine.visible).toBe(true);
+    expect((shine.material as MeshBasicMaterial).opacity).toBeGreaterThan(0.5);
+    // (de loin, ou sans les effets de la scène : éteinte)
+    kart.update(0.02, still, fx, true);
+    expect(shine.visible).toBe(false);
+    const fly = (seconds: number, one = kart) => {
+      for (let t = 0; t < seconds; t += 0.02) {
+        one.update(0.02, { ...still, airborne: true }, fx);
+      }
+    };
+    // (le petit saut du dérapage : rien)
+    fly(0.24);
+    kart.update(0.02, still, fx);
+    fly(0.24);
+    expect(star).not.toHaveBeenCalled();
+    fly(1);
+    expect(star.mock.calls.length).toBeGreaterThan(12);
+    star.mockClear();
+    const other = await build("kart", { paint: "pois" });
+    fly(1, other);
+    expect(star).not.toHaveBeenCalled();
+    expect(other.group.getObjectByName("shine")).toBeUndefined();
+    kart.dispose();
+    other.dispose();
+    await Promise.resolve();
+    expect(disposed).toHaveBeenCalledWith(
+      "assets/img/paints/meteorite-nuit.webp"
+    );
   });
 
   it("inconnue ou absente : les couleurs du pilote ; la livrée légendaire passe devant", async () => {

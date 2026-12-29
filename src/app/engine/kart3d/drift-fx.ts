@@ -154,6 +154,8 @@ let TEX: {
   /** By fire level (1 blue, 2 orange; 0: the blue one) */
   flames: Texture[];
   sparks: Texture[];
+  /** Les étoiles de la peinture « Météorite », semées dans les sauts */
+  stars: Texture[];
 } | null = null;
 
 function textures() {
@@ -170,6 +172,7 @@ function textures() {
       puffs: [0, 1, 2].map(puffTex),
       flames: [blue.flame, blue.flame, red.flame],
       sparks: [blue.spark, blue.spark, red.spark],
+      stars: ["#c9a2ff", "#ff8fd8", "#7cc4ff", "#ffd35c"].map(sparkTex),
     };
   }
   return TEX;
@@ -228,6 +231,8 @@ interface Particle {
 /** The puffs and sparks of every drifting kart of a scene (pools, no new object a frame) */
 export class DriftFx {
   readonly group = new Group();
+  /** La nuit de la scène (0 … 1) : ce qui brille sur une carrosserie s'y allume */
+  night = 0;
   private readonly puffs: Particle[];
   private readonly sparks: Particle[];
 
@@ -269,6 +274,13 @@ export class DriftFx {
   spark(at: Vector3, v: Vector3, life: number, size: number, fire: number) {
     const p = this.spawn(this.sparks, at, v, life, size);
     p.sprite.material.map = textures().sparks[fire];
+  }
+
+  /** Une étoile, la `k`-ième : sa couleur */
+  star(at: Vector3, v: Vector3, life: number, size: number, k: number) {
+    const { stars } = textures();
+    const p = this.spawn(this.sparks, at, v, life, size);
+    p.sprite.material.map = stars[k % stars.length];
   }
 
   /** One frame: the puffs swell then shrink away; the sparks fly and fall */

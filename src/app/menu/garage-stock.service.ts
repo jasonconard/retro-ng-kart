@@ -427,7 +427,9 @@ export class GarageStockService {
             })
           : paint.fair
             ? this.i18n.t("garage3.at.fair")
-            : this.i18n.t("garage3.at.quests");
+            : paint.crater
+              ? this.i18n.t("garage3.at.crater")
+              : this.i18n.t("garage3.at.quests");
     return this.item("paint", paint.id, {
       ...this.words(paint),
       ...(isPrize(paint)

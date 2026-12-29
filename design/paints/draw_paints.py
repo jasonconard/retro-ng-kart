@@ -71,7 +71,7 @@ class Sheet:
             color,
         )
 
-    def save(self, name):
+    def save(self, name, thumb=True):
         image = Image.new("RGB", (SIZE * K, SIZE * K))
         image.paste(self.image, (0, 0))
         if not self.whole:
@@ -81,6 +81,8 @@ class Sheet:
         # (quelques teintes seulement : une vingtaine de Ko)
         flat = image.quantize(48, dither=Image.Dither.NONE).convert("RGB")
         flat.save(OUT / f"{name}.webp", lossless=True, quality=100, method=6)
+        if not thumb:
+            return
         # (la vignette de la boutique : le capot, le nez en haut)
         s = THUMBS.get(name, 594)
         hood = image.crop((s, 297, s + 430, 727)).rotate(90)
@@ -827,6 +829,35 @@ def kermesse(base, band, pin):
     return sheet
 
 
+def meteorite(base, band, pin, night=False):
+    # (le cratère : la croûte violette craquelée de lumière, des cristaux plantés dedans)
+    rng = random.Random(29)
+    dark = "#000000"
+    sheet = Sheet(mix(band, "#ffffff", 0.25) if night else band, whole=True)
+    for center, points in voronoi(rng, 230):
+        sheet.poly(shrunk(center, points, 26 if night else 12), mix(base, dark, 0.3) if night else base)
+        if rng.random() < 0.5 and not night:
+            sheet.poly(shrunk(center, points, 50), mix(base, band, 0.25))
+    tints = (pin, "#ff8fd8", "#7cc4ff")
+
+    def shard(s, t, long, wide, turn, color):
+        ratio = 2 * wide / long
+        for side, tone in ((0.5, color), (-0.5, mix(color, "#ffffff", 0.5))):
+            if night:
+                tone = mix(tone, dark, 0.05)
+            points = [(0, 1), (side * ratio, 0.1), (0, -0.62)]
+            sheet.shape(points, s, t, long, turn, tone)
+
+    # (en gerbes : une grande pointe, deux petites)
+    spots = ((800, 512), (440, 512), (110, 512), (260, 150), (600, 140), (920, 170),
+             (260, 874), (600, 884), (920, 854))
+    for i, (s, t) in enumerate(spots):
+        lean = -90 if t == 512 else (0 if t < 512 else 180)
+        for k, (turn, long) in enumerate(((46, 104), (-46, 104), (0, 158))):
+            shard(s, t, long, 42 if k == 2 else 30, lean + turn, tints[(i + k) % 3])
+    return sheet
+
+
 # ---- les spécialités des zones ----
 
 
@@ -1275,6 +1306,9 @@ def main():
         if wanted and name not in wanted:
             continue
         globals()[name.replace("-", "_")](*colors).save(name)
+        if name == "meteorite":
+            # (ce qui brille la nuit, sur du noir : kart-paint.ts, SHINING)
+            meteorite(*colors, night=True).save(f"{name}-nuit", thumb=False)
         print(name, (OUT / f"{name}.webp").stat().st_size // 1024, "Ko")
 
 

@@ -9,12 +9,14 @@
  * compilé, la peinture n'en ajoute aucun. Rien n'est calculé en roulant.
  */
 import {
+  AdditiveBlending,
   Box3,
   BufferAttribute,
   BufferGeometry,
   DataTexture,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshToonMaterial,
   NearestFilter,
   Object3D,
@@ -61,6 +63,8 @@ export const PAINT_HUES: Readonly<Record<string, [string, string, string]>> = {
   "quetes-ile": ["#cda26a", "#fbf3df", "#c8432f"],
   // (le carnet de fête de la kermesse)
   kermesse: ["#d8342f", "#fff3d6", "#ffc93a"],
+  // (le Cratère de la météorite, sa quête et ses défis)
+  meteorite: ["#5a3aa0", "#b48cff", "#e4ccff"],
   // (l'or d'une coupe)
   "coupe-neon": ["#14101f", "#ff2fa0", "#25e6ff"],
   "coupe-prestige": ["#14213f", "#f6ecd6", "#d9a63a"],
@@ -83,6 +87,39 @@ export const PAINT_HUES: Readonly<Record<string, [string, string, string]>> = {
   "zone-cote-mariniere": ["#fbf8f0", "#1f3566", "#d8342f"],
   "zone-ciel-aube": ["#ffc2a8", "#ff8fa6", "#ffe08a"],
 };
+
+/** Celles qui brillent la nuit : leur seconde planche, `<id>-nuit`, claire sur du noir */
+const SHINING: ReadonlySet<string> = new Set(["meteorite"]);
+
+export function shiningSheet(paint: string | null): string | null {
+  return paint && SHINING.has(paint) ? `${paint}-nuit` : null;
+}
+
+/** Celles qui sèment des étoiles dans les sauts */
+export function isStarry(paint: string | null): boolean {
+  return paint === "meteorite";
+}
+
+/**
+ * La lueur de la carrosserie peinte `coat` : la même géométrie, à peine plus grande, sa
+ * planche ajoutée. La recette du néon (kart3d.ts) : aucun pipeline de plus.
+ */
+export function shineOver(coat: Mesh, map: Texture): Mesh {
+  const shine = new Mesh(
+    coat.geometry,
+    new MeshBasicMaterial({
+      map,
+      transparent: true,
+      opacity: 0,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  shine.name = "shine";
+  shine.scale.setScalar(1.004);
+  shine.visible = false;
+  return shine;
+}
 
 export function isPaint(id: string | undefined): id is string {
   return !!id && Object.hasOwn(PAINT_HUES, id);
