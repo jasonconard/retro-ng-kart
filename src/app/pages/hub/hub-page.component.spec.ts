@@ -416,6 +416,32 @@ describe("HubPageComponent: the pause menu", () => {
     expect(bubble()).toBeNull();
   });
 
+  it("un boss tout près : son invite, et rien ne part sans « Combattre »", async () => {
+    hub.bossEntered.set("colosse");
+    await fixture.whenStable();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(hub.startBoss).not.toHaveBeenCalled();
+    page.querySelector<HTMLButtonElement>("app-boss-invite .go")?.click();
+    expect(hub.startBoss).toHaveBeenCalledTimes(1);
+    hub.bossEntered.set(null);
+    await fixture.whenStable();
+    expect(page.querySelector("app-boss-invite")).toBeNull();
+  });
+
+  it("un pouvoir gagné : le jeu attend sous sa carte, puis repart", async () => {
+    const bosses = TestBed.inject(BossService);
+    const paused = vi.spyOn(hub, "setPaused");
+    const page = fixture.nativeElement as HTMLElement;
+    bosses.freshPowers.set(["vol"]);
+    await fixture.whenStable();
+    expect(page.querySelector("app-power-card .name")?.textContent).toBe("Vol");
+    expect(paused).toHaveBeenLastCalledWith(true, true);
+    fixture.componentInstance.powerSeen();
+    await fixture.whenStable();
+    expect(page.querySelector("app-power-card")).toBeNull();
+    expect(paused).toHaveBeenLastCalledWith(false, true);
+  });
+
   it("a boss beaten, left before the victory shows: its ability is won", async () => {
     const bosses = TestBed.inject(BossService);
     const defeated = vi.spyOn(bosses, "defeated");

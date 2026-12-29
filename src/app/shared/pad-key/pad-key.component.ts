@@ -50,6 +50,7 @@ export function padGlyph(key: string): PadGlyph | null {
       return "LB RB";
     case "C":
       return "Y";
+    case "E":
     case "F":
       return "X";
     case "R":

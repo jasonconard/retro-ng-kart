@@ -652,7 +652,7 @@
         </button>
       }
     </div>
-  } @else if (freeSite(); as site) {
+  } @else if (atBoss() ? null : freeSite(); as site) {
     <div class="site">
       <span class="label">
         <span class="eyebrow">
@@ -711,12 +711,28 @@
     }
   }
 
+  @for (power of newPower() ? [newPower()!] : []; track power) {
+    <app-power-card
+      [power]="power"
+      [touch]="showTouch()"
+      (closed)="powerSeen()"
+    />
+  }
+  @if (atBoss(); as boss) {
+    <app-boss-invite
+      [boss]="boss"
+      [touch]="showTouch()"
+      (fight)="fightBoss()"
+    />
+  }
   @if (!hub.raceHud() && !hub.loading()) {
     <app-challenge-hud
       [touch]="showTouch()"
       [pad]="padActive()"
       [quiet]="
         !!entrance() ||
+        !!atBoss() ||
+        !!newPower() ||
         pauseOpen() ||
         !!arenaChoice() ||
         !!raceChoice() ||
@@ -728,6 +744,8 @@
       [pad]="padActive()"
       [quiet]="
         !!entrance() ||
+        !!atBoss() ||
+        !!newPower() ||
         pauseOpen() ||
         !!arenaChoice() ||
         !!raceChoice() ||

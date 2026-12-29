@@ -494,6 +494,7 @@ import { playSlimeSound, SlimeSoundKind } from "./boss/bourbeux-sounds";
 import { playJumpCue } from "./boss/jump-cue";
 import { SerpentSoundKind, playSerpentSound } from "./boss/serpent-sounds";
 import { BossMarkers } from "./boss/boss-markers";
+import { loadWaiting } from "./boss/boss-waiting";
 import { Guardian, GuardianEvents } from "./prelude/guardian";
 import { GuardianView } from "./prelude/guardian-view";
 import {
@@ -1088,6 +1089,8 @@ const LEVEL: Tilt = { pitch: 0, roll: 0 };
 const WAVE_CAMERA_SMOOTHING = 380;
 /** Out of a boss's arena's middle by this much (px): its fight can be called again */
 const BOSS_LEAVE = 60;
+/** ...offered from this far out of its ring (px) */
+const BOSS_INVITE = 90;
 /** A boss's arena made for the debug where the kart is (px: its radius) */
 const DEBUG_ARENA_RADIUS = 200;
 /** Destruction : la caméra derrière un survivant (px) */
@@ -1694,7 +1697,7 @@ export class HubService implements HubDebugHost {
   /**
    * The bosses' arenas (island.json's "bosses", boss/boss-catalog.ts), the ones open
    * (their zone's 3 challenges in bronze: the page's BossService), their marks on the ground; the
-   * kart driving into one's middle: `bossEntered` (once, until it has left it)
+   * kart by one's ring: `bossEntered` (until it has left it), the page offers its fight
    */
   private bossArenas: BossArena[] = [];
   private bossOpen: string[] = [];
@@ -1709,7 +1712,6 @@ export class HubService implements HubDebugHost {
   >();
   /** The challenge run: its next gate, its ghost (ChallengeService) */
   private challengeMarks: ChallengeMarks | null = null;
-  private bossArmed = false;
   readonly bossEntered = signal<string | null>(null);
   /** The garage's accessory (the boss fights' health points) */
   private gadget = "";
@@ -2072,7 +2074,6 @@ export class HubService implements HubDebugHost {
       this.pads = island.info.sites.filter((site) => site.entry === "pad");
       this.bossArenas = islandBossArenas(island.info);
       this.steles.setSteles(decodeHintSteles(island.info.hintSteles));
-      this.bossArmed = false;
       this.onPad = this.padAt(spawn.x, spawn.y);
       this.doors = new HubDoors(island.info.sites);
       this.doors.placed(spawn.x, spawn.y);
@@ -8332,7 +8333,12 @@ export class HubService implements HubDebugHost {
     );
     this.platforms?.render(now, beltLight);
     this.renderRace(alpha, now);
-    this.bossMarkers?.render(now, this.race !== null);
+    this.bossMarkers?.render(
+      now,
+      this.race !== null,
+      this.player.x,
+      this.player.y
+    );
     if (!this.race) {
       this.shoreMagnets?.render(now);
     }
@@ -11600,6 +11606,18 @@ export class HubService implements HubDebugHost {
         }
       });
     }
+    for (const arena of open) {
+      // (les autres, debout au milieu de leur cercle)
+      void loadWaiting(arena).then((waiting) => {
+        if (waiting && this.bossMarkers === markers) {
+          const { door } = arena;
+          const ground =
+            door?.h ?? arena.floor ?? island.heightAt(arena.x, arena.y);
+          markers?.stand(waiting, arena, ground);
+          void this.warm([waiting.model]);
+        }
+      });
+    }
     if (this.bossMarkers) {
       void this.warm([this.bossMarkers.root]);
     }
@@ -11611,8 +11629,8 @@ export class HubService implements HubDebugHost {
   }
 
   /**
-   * The kart driving into an open boss's arena's middle: its fight called
-   * (`bossEntered`), once until it has left it
+   * The kart by an open boss's ring: its fight offered (`bossEntered`) until the kart
+   * is away from it; the boss standing there is not driven through
    */
   private bossTrigger(player: Racer) {
     let inside: string | null = null;
@@ -11620,21 +11638,22 @@ export class HubService implements HubDebugHost {
     for (const arena of this.openBossArenas()) {
       const at = arena.door ?? arena;
       const dist = Math.hypot(player.x - at.x, player.y - at.y);
-      if (dist < BossMarkers.reach(arena)) {
+      const reach = BossMarkers.reach(arena) + BOSS_INVITE;
+      if (dist < reach) {
         inside = arena.id;
       }
-      if (dist < BossMarkers.reach(arena) + BOSS_LEAVE) {
+      if (dist < reach + BOSS_LEAVE && arena.id === this.bossEntered()) {
         near = true;
       }
     }
-    if (inside && this.bossArmed) {
-      this.bossArmed = false;
+    if (inside ? inside !== this.bossEntered() : !near) {
       this.bossEntered.set(inside);
-    } else if (!near) {
-      this.bossArmed = true;
-      if (this.bossEntered()) {
-        this.bossEntered.set(null);
-      }
+    }
+    const out = this.bossMarkers?.push(player.x, player.y);
+    if (out) {
+      player.x = out.x;
+      player.y = out.y;
+      player.speed *= 0.9;
     }
   }
 
@@ -13288,7 +13307,6 @@ export class HubService implements HubDebugHost {
       this.cameraGround = player.h;
       this.safe = { ...back };
       this.onPad = this.padAt(back.x, back.y);
-      this.bossArmed = false;
       this.doors?.placed(back.x, back.y);
       this.chunks?.update(back.x, back.y, LOAD_BUILD_BUDGET);
       this.props?.update(back.x, back.y, true);

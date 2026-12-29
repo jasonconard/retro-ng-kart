@@ -1,0 +1,112 @@
+@use "../../../../styles/rr" as *;
+
+:host {
+  position: absolute;
+  z-index: 21;
+  bottom: calc(max(28px, var(--safe-bottom)) + 40px);
+  right: 0;
+  left: 0;
+  width: fit-content;
+  margin: 0 auto;
+  max-width: min(680px, calc(100% - 24px));
+  font-family: $rr-font;
+  color: $rr-text;
+  pointer-events: none;
+}
+
+.invite {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 2px solid $rr-red;
+  border-radius: 6px 18px 6px 18px;
+  background: rgba(29, 10, 16, 0.9);
+  box-shadow: 0 0 20px rgba($rr-red, 0.4);
+  animation: invite-in 0.22s ease-out;
+}
+
+.badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: $rr-red;
+  color: #fff;
+  font-size: 24px;
+}
+
+.texts {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.eyebrow {
+  @include rr-eyebrow;
+  color: #ff8a8a;
+}
+
+.name {
+  @include rr-display(24px);
+}
+
+.taunt {
+  color: $rr-text;
+  font-size: 14px;
+  font-style: italic;
+  font-weight: 600;
+}
+
+.best {
+  color: $rr-gold;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.go {
+  @include rr-button-gold;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 15px;
+  pointer-events: auto;
+}
+
+@keyframes invite-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+// (au doigt : entre les commandes des deux pouces, en haut ; debout, sur deux lignes)
+:host-context(.hub.touch) {
+  top: calc(var(--safe-top) + 64px);
+  bottom: auto;
+  max-width: min(520px, calc(100% - 24px));
+
+  .badge {
+    display: none;
+  }
+  .name {
+    font-size: 18px;
+  }
+  .taunt {
+    font-size: 12px;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 760px) {
+  .invite {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}

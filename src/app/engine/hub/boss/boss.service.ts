@@ -212,35 +212,32 @@ export class BossService {
       accessory: boss.accessory?.name ?? null,
       success: boss.success,
       ...(pilot ? { pilot } : {}),
-      ...(boss.ability ? { ability: this.abilityText(boss.ability).name } : {}),
+      ...(boss.ability ? { ability: this.abilityName(boss.ability) } : {}),
       record,
     };
   }
 
-  private abilityText(id: AbilityId): { name: string; text: string } {
+  private abilityName(id: AbilityId): string {
     const ability = ABILITIES.find((one) => one.id === id);
     const english = this.i18n.language() === "en";
-    return {
-      name: (english ? ability?.nameEn : ability?.name) ?? "",
-      text: (english ? ability?.textEn : ability?.text) ?? "",
-    };
+    return (english ? ability?.nameEn : ability?.name) ?? "";
   }
 
-  /** The ability kept for good, its hint told once */
+  /** Les pouvoirs gagnés dont la carte attend (pages/hub/power-card), dans l'ordre */
+  readonly freshPowers = signal<readonly AbilityId[]>([]);
+
+  /** La carte du premier vue */
+  powerSeen() {
+    this.freshPowers.update((powers) => powers.slice(1));
+  }
+
+  /** The ability kept for good, its card shown once */
   private winAbility(id: AbilityId) {
     if (this.abilities.set.owned.has(id)) {
       return;
     }
     this.abilities.grant(id);
-    const { name, text } = this.abilityText(id);
-    this.notices.push({
-      kind: "hint",
-      eyebrow: this.i18n.t("hud.boss.ability.notice"),
-      name,
-      line: text,
-      waiting: name,
-      time: BOSS_NOTICE_TIME,
-    });
+    this.freshPowers.update((powers) => [...powers, id]);
   }
 
   /** Bosses just opened: their notice (« Un boss vous attend… »), kept as told */

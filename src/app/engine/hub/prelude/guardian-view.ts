@@ -8,6 +8,7 @@ import {
   DoubleSide,
   Group,
   Mesh,
+  Object3D,
   MeshBasicMaterial,
   MeshToonMaterial,
   NearestFilter,
@@ -214,6 +215,15 @@ export class GuardianView {
       this.rocks.push(boulder);
     }
     scene.add(this.root);
+  }
+
+  /** Avant le combat : son corps seul, le devant vers -y du monde (boss-waiting.ts) */
+  static waiting(arena: { x: number; y: number; radius: number }): Object3D {
+    const view = new GuardianView(new Scene(), new Guardian(arena, 0), () => 0);
+    const all = new Group();
+    view.body.rotation.z = Math.PI;
+    all.add(view.body);
+    return all;
   }
 
   private keep<T extends { dispose(): void }>(material: T): T {

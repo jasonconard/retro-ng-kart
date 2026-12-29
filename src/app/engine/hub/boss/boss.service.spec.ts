@@ -87,13 +87,13 @@ describe("BossService", () => {
     const { set } = TestBed.inject(AbilityService);
     set.owned.delete("amphibie");
     const bosses = TestBed.inject(BossService);
-    const notices = TestBed.inject(NoticeService);
     expect(bosses.defeated("bourbeux", 200_000)?.ability).toBe("Kart amphibie");
     expect(set.owned.has("amphibie")).toBe(true);
-    const told = () => notices.shown().filter((one) => one.kind === "hint");
-    expect(told()).toHaveLength(1);
+    // (sa carte attend, une seule fois)
+    expect(bosses.freshPowers()).toEqual(["amphibie"]);
+    bosses.powerSeen();
     bosses.defeated("bourbeux", 190_000);
-    expect(told()).toHaveLength(1);
+    expect(bosses.freshPowers()).toEqual([]);
     set.owned.delete("amphibie");
     localStorage.removeItem("retro-ng-kart.abilities.v1");
   });

@@ -12,6 +12,7 @@ import {
   Material,
   Matrix4,
   Mesh,
+  Object3D,
   MeshBasicMaterial,
   MeshToonMaterial,
   NearestFilter,
@@ -256,6 +257,38 @@ export class SerpentView {
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: Material[] = [];
   private readonly textures: Texture[] = [];
+
+  /** Avant le combat : sa tête dressée hors du sable, le devant vers -y du monde */
+  static waiting(arena: { x: number; y: number; radius: number }): Object3D {
+    const view = new SerpentView(
+      new Scene(),
+      new SandSerpent(arena, 0),
+      () => 0
+    );
+    const { head, jaw } = view;
+    const all = new Group();
+    const body = new Group();
+    // (son modèle regarde vers +x)
+    body.rotation.z = -Math.PI / 2;
+    const plate = new DodecahedronGeometry(1, 0);
+    const [sand, rust] = [toon(SAND), toon(RUST)];
+    for (let k = 0; k < 6; k++) {
+      const ring = new Mesh(plate, k % 2 ? rust : sand);
+      const size = HEAD * (0.72 + 0.07 * k);
+      ring.scale.set(size, size, size * 0.85);
+      ring.position.set(-1.1 * k - 3, 0, 30 - k * 6.4);
+      body.add(ring);
+    }
+    head.position.set(0, 0, 35);
+    head.quaternion.identity();
+    head.scale.setScalar(1);
+    head.visible = true;
+    // (la gueule entrouverte)
+    jaw.rotation.set(0, 0.35, 0);
+    body.add(head);
+    all.add(body);
+    return all;
+  }
 
   constructor(
     scene: Scene,

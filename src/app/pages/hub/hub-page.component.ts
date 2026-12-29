@@ -118,6 +118,8 @@ import {
   cupShare,
 } from "../../engine/hub/cup/custom-cup";
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
+import { PowerCardComponent } from "./power-card/power-card.component";
+import { BossInviteComponent } from "./boss-invite/boss-invite.component";
 import { BossHudComponent } from "./boss-hud/boss-hud.component";
 import { BossReward, BossService } from "../../engine/hub/boss/boss.service";
 import { FULL } from "../../engine/hub/prelude/fair-catalog";
@@ -260,6 +262,8 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     CupVeilComponent,
     HubRaceHudComponent,
     BossHudComponent,
+    BossInviteComponent,
+    PowerCardComponent,
     ScoresComponent,
     PowerSlotComponent,
     RaceFxComponent,
@@ -368,7 +372,10 @@ export class HubPageComponent implements OnDestroy {
     // (un défi en cours, ou celui dont le donneur est là, passe devant une entrée : son
     // cercle est petit, l'entrée large)
     const site =
-      this.challenges.run() || this.challenges.nearby() || this.atCup()
+      this.challenges.run() ||
+      this.challenges.nearby() ||
+      this.atCup() ||
+      this.hub.bossEntered()
         ? null
         : this.freeSite();
     return site && this.playable(site) ? site : null;
@@ -399,6 +406,43 @@ export class HubPageComponent implements OnDestroy {
       !this.challenges.run() &&
       !this.pauseOpen()
   );
+  /** Un pouvoir tout juste gagné : sa carte, une fois le combat et ses fenêtres finis */
+  readonly newPower = computed(() =>
+    this.pauseOpen() ||
+    this.teleporting() ||
+    this.choosing() ||
+    this.lobbyOpen() ||
+    this.archipel.building() ||
+    this.hub.loading() ||
+    !!this.hub.raceHud() ||
+    !!this.hub.raceResult() ||
+    !!this.challenges.run() ||
+    !!this.challenges.result()
+      ? null
+      : (this.bosses.freshPowers()[0] ?? null)
+  );
+  private readonly powerView = viewChild(PowerCardComponent);
+  powerSeen() {
+    this.bosses.powerSeen();
+  }
+
+  /** Près d'un boss ouvert : son invite, « Combattre » (Entrée, A, un toucher) */
+  readonly atBoss = computed(() =>
+    !this.hub.raceHud() &&
+    !this.challenges.nearby() &&
+    !this.challenges.run() &&
+    !this.pauseOpen() &&
+    !this.newPower() &&
+    !this.multi.active()
+      ? this.hub.bossEntered()
+      : null
+  );
+  fightBoss() {
+    const id = this.atBoss();
+    if (id) {
+      this.startBoss(id);
+    }
+  }
   /** Sur le quai du Grand Tour : Entrée (A, un toucher) fait monter */
   readonly atCoaster = computed(
     () =>
@@ -837,6 +881,10 @@ export class HubPageComponent implements OnDestroy {
 
   /** The keys: to the pause menu while it is open, else the island's ones */
   onKey(event: KeyboardEvent) {
+    if (this.newPower()) {
+      this.powerView()?.onKey(event);
+      return;
+    }
     if (this.archipel.building()) {
       // (un ami propose une course : Entrée, sauf sur un bouton)
       if (
@@ -1072,10 +1120,20 @@ export class HubPageComponent implements OnDestroy {
     effect(() =>
       this.notices.setPaused(
         this.pauseOpen() ||
+          !!this.newPower() ||
           !!this.challenges.result() ||
           !!this.hub.raceResult()
       )
     );
+    // Un pouvoir gagné : le jeu attend sous sa carte
+    let carded = false;
+    effect(() => {
+      const card = !!this.newPower();
+      if (card !== carded) {
+        carded = card;
+        untracked(() => this.hub.setPaused(card, true));
+      }
+    });
     // The pause menu, the archipelago's screens: the menus' music (Lap of Leisure)
     effect(() =>
       this.menuMusic.pauseMenu(this.pauseOpen() || this.archipel.building())
@@ -1089,6 +1147,7 @@ export class HubPageComponent implements OnDestroy {
         this.choosing() ||
         this.lobbyOpen() ||
         this.archipel.building() ||
+        !!this.newPower() ||
         !!this.challenges.result() ||
         !!this.hub.raceResult();
       this.pad.setOverlay("hub", open);
@@ -1217,13 +1276,6 @@ export class HubPageComponent implements OnDestroy {
     });
     effect(() => this.hub.setGadget(this.state.loadout().gadget));
     this.challenges.onFair = (challenge) => this.startFair(challenge);
-    // Into an open boss's arena: its fight
-    effect(() => {
-      const id = this.hub.bossEntered();
-      if (id) {
-        untracked(() => this.startBoss(id));
-      }
-    });
     // A boss beaten: its reward (the first time), given at once (the fight left before
     // its outcome shows: kept), told in its outcome
     effect(() => {
@@ -1383,6 +1435,7 @@ export class HubPageComponent implements OnDestroy {
       button === PAD.A &&
       driving &&
       (this.entrance() ||
+        !!this.atBoss() ||
         this.challenges.nearby() ||
         this.atGarage() ||
         this.atRustine() ||
@@ -1643,6 +1696,10 @@ export class HubPageComponent implements OnDestroy {
   /** Enter, the pad's A: a race's entrance, else the challenge whose start it is */
   startHere() {
     if (this.hub.coasterHud()) {
+      return;
+    }
+    if (this.atBoss()) {
+      this.fightBoss();
       return;
     }
     if (this.entrance()) {

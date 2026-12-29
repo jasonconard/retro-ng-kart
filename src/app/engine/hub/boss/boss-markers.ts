@@ -10,12 +10,14 @@ import {
   Scene,
 } from "three";
 import { BossArena } from "./boss-catalog";
+import type { Waiting } from "./boss-waiting";
 import { HEAD_RADIUS } from "./kraken";
 
 /**
  * The open bosses' arenas on the island, before their fight: a wide warning ring on
- * the sand round their middle and a dark swirl in it (the serpent's lair). Driving
- * into the ring (`reach`) calls the fight (hub.service.ts bossTrigger). Two flat
+ * the sand round their middle and a dark swirl in it (the serpent's lair). Near the
+ * ring (`reach`), the page offers the fight (hub.service.ts bossTrigger), the boss
+ * standing there facing the kart (boss-waiting.ts). Two flat
  * meshes per arena, plain colours (no light), made when the boss unlocks.
  */
 
@@ -24,6 +26,14 @@ const RING_SHARE = 0.22;
 const RING_COLOR = "#ff7a2a";
 const LAIR_COLOR = "#6b3a1c";
 const PUDDLE_COLOR = "#2f5a2a";
+
+/** Un boss debout : vu d'ici (px), il provoque le kart à tant de px de son cercle */
+const STAND_SEEN = 1800;
+const TAUNT_FROM = 200;
+/** Deux bonds (ms chacun, px de haut) toutes les tant de ms */
+const TAUNT_EVERY = 2600;
+const TAUNT_HOP = 380;
+const HOP = 6;
 
 /** The Kraken waiting: its foot under the sea (px) */
 const LURKS = -14;
@@ -77,8 +87,83 @@ export class BossMarkers {
 
   private readonly sleepers: { holder: Group; z: number }[] = [];
 
+  /** Un boss debout dans son arène : il se tourne vers le kart et le provoque */
+  stand(waiting: Waiting, arena: BossArena, ground: number) {
+    // (dans son cercle : celui d'appel, s'il est à part)
+    const { x, y } = arena.door ?? arena;
+    const holder = new Group();
+    holder.position.set(x, -y, ground + (waiting.lift ?? 0));
+    holder.add(waiting.model);
+    holder.visible = false;
+    this.root.add(holder);
+    this.standing.push({
+      ...waiting,
+      holder,
+      z: holder.position.z,
+      id: arena.id,
+      x,
+      y,
+      near: BossMarkers.reach(arena) + TAUNT_FROM,
+    });
+  }
+
+  private readonly standing: (Waiting & {
+    holder: Group;
+    id: string;
+    x: number;
+    y: number;
+    z: number;
+    near: number;
+  })[] = [];
+
+  /** Le kart contre un boss debout : poussé dehors (px, le long du rayon), sinon null */
+  push(x: number, y: number): { x: number; y: number } | null {
+    for (const one of this.standing) {
+      const dx = x - one.x;
+      const dy = y - one.y;
+      const far = Math.hypot(dx, dy);
+      if (far < one.radius) {
+        const k = far > 0.01 ? one.radius / far : 0;
+        return k
+          ? { x: one.x + dx * k, y: one.y + dy * k }
+          : { x: one.x, y: one.y + one.radius };
+      }
+    }
+    return null;
+  }
+
+  /** Ceux qui attendent debout : vus d'assez près, tournés vers le kart, sautillant */
+  private taunt(now: number, fighting: boolean, x: number, y: number) {
+    const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
+    this.last = now;
+    for (const one of this.standing) {
+      const far = Math.hypot(x - one.x, y - one.y);
+      const { holder } = one;
+      holder.visible = !fighting && far < STAND_SEEN;
+      if (!holder.visible) {
+        continue;
+      }
+      one.mixer?.update(dt);
+      // (monde : y = -y carte ; son devant : -y)
+      const turn = Math.atan2(x - one.x, y - one.y) - holder.rotation.z;
+      holder.rotation.z +=
+        Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 4);
+      // (deux bonds, puis il attend ; de loin, il respire seulement)
+      const beat = (now % TAUNT_EVERY) / TAUNT_HOP;
+      const hop =
+        far < one.near && beat < 2 ? Math.abs(Math.sin(beat * Math.PI)) : 0;
+      const breath = Math.sin(now / 520) * 0.015;
+      holder.position.z =
+        one.z + hop * HOP + (one.lift ? 4 * Math.sin(now / 700) : 0);
+      holder.scale.set(1 - breath, 1 - breath, 1 + breath + hop * 0.05);
+    }
+  }
+
+  private last = 0;
+
   /** It breathes with the sea (hidden during its fight) */
-  render(now: number, fighting: boolean) {
+  render(now: number, fighting: boolean, x = 0, y = 0) {
+    this.taunt(now, fighting, x, y);
     for (const { holder, z } of this.sleepers) {
       holder.visible = !fighting;
       holder.position.z = z + 2.5 * Math.sin(now / 1500);
@@ -153,7 +238,7 @@ export class BossMarkers {
   dispose() {
     this.root.removeFromParent();
     this.lurker?.removeFromParent();
-    for (const { holder } of this.sleepers) {
+    for (const { holder } of [...this.sleepers, ...this.standing]) {
       holder.removeFromParent();
     }
     for (const geometry of this.geometries) {
