@@ -372,12 +372,12 @@ export const EN: Record<TextKey, string> = {
     "Reach {to} by the roads and trails, as fast as you can: follow the arrows on the ground and go through the {gates} gates.",
   "ch.kind.ascent": "Climb",
   "ch.desc.ascent":
-    "From rock to rock, from the ground to the heart, as fast as you can. If you fall, climb again: the clock keeps running.",
+    "Five checkpoints, every other rock, up to the heart: a double jump clears the ones between. If you fall, climb again: the clock keeps running.",
   "ch.kind.shards": "Shards",
   "ch.desc.shards":
     "Catch the falling shards in the air, in {window} s. Gold ones are worth more, and several in one jump even more.",
-  "th.ascent.how": "Jump onto the first rock",
-  "th.ascent.line": "Rock {n}/{total}",
+  "th.ascent.how": "Jump, then jump again in the air",
+  "th.ascent.line": "Checkpoint {n}/{total}",
   "th.ascent.fell": "You fell! Climb again, the clock is running",
   "th.ascent.clean": "Not a single fall!",
   "th.ascent.falls": "Falls: {n}",

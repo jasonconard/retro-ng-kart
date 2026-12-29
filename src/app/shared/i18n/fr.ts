@@ -382,12 +382,12 @@ export const FR = {
     "Rejoins {to} par les routes et les sentiers, le plus vite possible : suis les flèches au sol et passe les {gates} portes.",
   "ch.kind.ascent": "Ascension",
   "ch.desc.ascent":
-    "De rocher en rocher, du sol au cœur, le plus vite possible. Si tu tombes, remonte : le temps continue.",
+    "Cinq passages, un rocher sur deux, jusqu'au cœur : le double saut passe par-dessus les autres. Si tu tombes, remonte : le temps continue.",
   "ch.kind.shards": "Éclats",
   "ch.desc.shards":
     "Attrape en l'air les éclats qui tombent, en {window} s. Les dorés valent plus, et plusieurs dans le même saut encore plus.",
-  "th.ascent.how": "Saute sur le premier rocher",
-  "th.ascent.line": "Rocher {n}/{total}",
+  "th.ascent.how": "Saute, puis resaute en l'air",
+  "th.ascent.line": "Passage {n}/{total}",
   "th.ascent.fell": "Tombé ! Remonte, le temps continue",
   "th.ascent.clean": "Sans tomber une seule fois !",
   "th.ascent.falls": "Chutes : {n}",

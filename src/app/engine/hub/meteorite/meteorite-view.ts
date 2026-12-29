@@ -16,7 +16,6 @@ import {
   dishModels,
   dropModel,
   dropRingModel,
-  dropThreadModel,
   edgeModel,
   geodesModel,
   guideModel,
@@ -105,7 +104,9 @@ export class MeteoriteView extends ShoreView {
   rain: readonly Drop[] | null = null;
   private readonly drops: Mesh[] = [];
   private readonly targets: Mesh[] = [];
-  private readonly threads: Mesh[] = [];
+  /** L'ascension : un cercle d'or sur le rocher où aller (-1 : aucun) */
+  rock = -1;
+  private readonly mark: Mesh;
   private readonly kart = { x: 0, y: 0, h: 0 };
   private laid = 0;
   private laidAt = -1;
@@ -176,17 +177,13 @@ export class MeteoriteView extends ShoreView {
     this.near.add(this.star);
     const [drop, goldDrop] = [dropModel(false), dropModel(true)];
     const [ring, goldRing] = [dropRingModel(false), dropRingModel(true)];
-    const [thread, goldThread] = [
-      dropThreadModel(false),
-      dropThreadModel(true),
-    ];
+    this.mark = this.mesh(goldRing);
+    this.near.add(this.mark);
     for (let k = 0; k < RAIN.drops; k++) {
       const gold = k % RAIN.goldEvery === RAIN.goldEvery - 1;
       const mesh = this.mesh(gold ? goldDrop : drop);
       const target = this.mesh(gold ? goldRing : ring);
-      const line = this.mesh(gold ? goldThread : thread);
-      this.near.add(mesh, target, line);
-      this.threads.push(line);
+      this.near.add(mesh, target);
       this.drops.push(mesh);
       this.targets.push(target);
     }
@@ -195,10 +192,17 @@ export class MeteoriteView extends ShoreView {
 
   /** Les éclats qui tombent, et le cercle qui se referme là où ils tombent */
   private pour() {
-    const { rain, time } = this;
+    const { rain, time, mark } = this;
+    mark.visible = this.rock >= 0;
+    if (mark.visible) {
+      const { x, y, r, top } = ROCKS[this.rock];
+      const wide = r * (0.62 + 0.08 * Math.sin(time * 4));
+      mark.position.set(x - MID.x, MID.y - y, top + 0.8);
+      mark.scale.set(wide, wide, 1);
+    }
     for (const [k, mesh] of this.drops.entries()) {
-      const [target, line] = [this.targets[k], this.threads[k]];
-      mesh.visible = target.visible = line.visible = rain !== null;
+      const target = this.targets[k];
+      mesh.visible = target.visible = rain !== null;
       if (!rain) {
         continue;
       }
@@ -210,8 +214,6 @@ export class MeteoriteView extends ShoreView {
       mesh.scale.setScalar(Math.min(1, (1 - left) * 12, 0.15 + left * 12));
       target.position.set(x - MID.x, MID.y - y, floor + 0.8);
       target.scale.set(7 + 20 * left, 7 + 20 * left, 1);
-      line.position.set(x - MID.x, MID.y - y, floor);
-      line.scale.set(1, 1, Math.max(0.1, h - floor - 8));
     }
   }
 

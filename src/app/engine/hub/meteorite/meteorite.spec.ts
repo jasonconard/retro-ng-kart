@@ -32,7 +32,7 @@ import { MeteoriteView } from "./meteorite-view";
 import { COOK_OFF, DISHES, ORBITS, Soup, TOUR } from "./soup";
 import { heartStarModel } from "./meteorite-models";
 import { STAR_CHALLENGES } from "./star-catalog";
-import { RAIN, type ShardRules, starRules } from "./star-rules";
+import { CHECKPOINTS, RAIN, type ShardRules, starRules } from "./star-rules";
 import { CHARGE, HEART, NEAR, SOAR, StarGeyser } from "./star-geyser";
 
 const tris = (g: BufferGeometry) =>
@@ -430,40 +430,95 @@ describe("le Cratère de la météorite", () => {
     return run;
   };
 
-  it("l'ascension : sans une faute, le kart de départ a l'or", () => {
+  /** Un bon joueur : un saut, un second au sommet du premier, par-dessus un rocher */
+  const leapTo = (from: { x: number; y: number; r: number }, k: number) => {
+    const to = ROCKS[k];
+    let jumps = 0;
+    for (let n = 0; n < 900; n++) {
+      const away = gapTo(kart, to);
+      // (au-dessus : il se tourne déjà vers le passage suivant)
+      const over = kart.airborne && away < to.r - 12 && kart.h > to.top;
+      const left = off(over && ROCKS[k + 2] ? ROCKS[k + 2] : to);
+      const steer = Math.abs(left) < 5 ? 0 : left > 0 ? -1 : 1;
+      if (!kart.airborne) {
+        if (jumps) {
+          return kart.h > to.top - 1 && away < to.r + 2;
+        }
+        const ready =
+          Math.abs(left) < 12 &&
+          (gapTo(kart, from) > from.r - 20 || away < to.r + 90);
+        jumps = ready ? 1 : 0;
+        step({ gas: Math.abs(left) < 60, steer, jump: ready });
+        continue;
+      }
+      const again = jumps === 1 && kart.vz < 0.1 && kart.h < to.top + 34;
+      jumps += again ? 1 : 0;
+      // (pas encore à sa hauteur : il attend devant, il s'y cognerait)
+      const low = kart.h < to.top - 12 && away < to.r + 26;
+      step({
+        gas: away > 24 && !low,
+        back: (away < 16 || low) && kart.speed > 0.2,
+        steer,
+        jump: again,
+      });
+    }
+    return false;
+  };
+
+  it("l'ascension : au double saut, le kart de départ a l'or", () => {
     const rules = starRules(ASCENT);
     const { x, y } = ASCENT.start!;
     put(x, y, LEVEL, ASCENT.rotation);
     const game = run(rules);
-    expect(rules.state.aim).toEqual({
-      x: ROCKS[0].x,
-      y: ROCKS[0].y,
-      z: ROCKS[0].top,
-    });
-    let from = { x, y, r: 500 };
-    for (const k of ROCKS.keys()) {
-      expect(hopTo(from, k), `rocher ${k + 1}`).toBe(true);
-      expect(rules.state.count).toEqual([k + 1, ROCKS.length]);
+    let from = { x, y, r: 70 };
+    for (const [n, k] of CHECKPOINTS.entries()) {
+      const { x: ax, y: ay, top } = ROCKS[k];
+      expect(rules.state.aim).toEqual({ x: ax, y: ay, z: top });
+      expect(
+        leapTo(from, k),
+        `rocher ${k + 1} : ${Math.round(kart.h)}/${top}, ${Math.round(gapTo(kart, ROCKS[k]))} px, ${game.elapsed.toFixed(1)} s`
+      ).toBe(true);
+      expect(rules.state.count).toEqual([n + 1, CHECKPOINTS.length]);
       from = ROCKS[k];
     }
     expect(game.done?.detail[0].key).toBe("th.ascent.clean");
     expect(medalOf(ASCENT, game.done!.value)).toBe(3);
   });
 
-  it("l'ascension : tomber compte une chute, jamais la fin", () => {
+  it("l'ascension : de rocher en rocher, sans double saut, une médaille sans l'or", () => {
     const rules = starRules(ASCENT);
-    put(ROCKS[3].x, ROCKS[3].y, ROCKS[3].top, 0);
+    const { x, y } = ASCENT.start!;
+    put(x, y, LEVEL, ASCENT.rotation);
+    const game = run(rules);
+    let from = { x, y, r: 500 };
+    for (const k of ROCKS.keys()) {
+      expect(hopTo(from, k), `rocher ${k + 1}`).toBe(true);
+      from = ROCKS[k];
+    }
+    expect(medalOf(ASCENT, game.done!.value)).toBe(2);
+  });
+
+  it("l'ascension : tomber compte une chute, garde les passages, jamais la fin", () => {
+    const rules = starRules(ASCENT);
+    const [first, second] = CHECKPOINTS.map((k) => ROCKS[k]);
+    // (le deuxième d'abord : il ne compte pas encore)
+    put(second.x, second.y, second.top, 0);
     const game = run(rules);
     step({});
-    expect(rules.state.count?.[0]).toBe(4);
+    expect(rules.state.count?.[0]).toBe(0);
+    put(first.x, first.y, first.top, 0);
+    step({});
+    expect(rules.state.count?.[0]).toBe(1);
     for (let n = 0; n < 1500; n++) {
       step({ gas: kart.h > LEVEL + 20 });
     }
     expect(game.done).toBeNull();
     expect(rules.state.line?.key).toBe("th.ascent.fell");
-    expect(rules.state.count?.[0]).toBe(0);
-    put(HEART.x, HEART.y, HEART.top, 0);
-    step({});
+    expect(rules.state.count?.[0]).toBe(1);
+    for (const k of CHECKPOINTS.slice(1)) {
+      put(ROCKS[k].x, ROCKS[k].y, ROCKS[k].top, 0);
+      step({});
+    }
     expect(game.done?.detail[0]).toEqual({
       key: "th.ascent.falls",
       params: { n: 1 },

@@ -59,10 +59,10 @@ export const WATCHERS: readonly Watcher[] = [
 export const HOSTS = [
   {
     id: "gontran-vertige",
-    x: 23_598,
+    x: 23_522,
     y: 2584,
     // (tourné vers son départ)
-    turn: 1.4,
+    turn: -1.4,
     size: ADULT,
     look: NIGHT,
     name: "Gontran Vertige, guide d'altitude",
@@ -70,12 +70,12 @@ export const HOSTS = [
     lines: [
       "Je connais chaque rocher par cœur. D'en bas.",
       "Le record est à ma grand-mère. Elle montait chercher du pain. Elle n'est jamais redescendue.",
-      "Dix rochers, un chrono. Si tu tombes, remonte : je ferme les yeux de toute façon.",
+      "Saute, puis resaute en l'air : tu passes par-dessus un rocher sur deux. Il paraît. Je ferme toujours les yeux.",
     ],
     linesEn: [
       "I know every single rock by heart. From down here.",
       "The record is my grandmother's. She went up for bread. She never came back down.",
-      "Ten rocks, one clock. If you fall, climb again: my eyes are shut anyway.",
+      "Jump, then jump again in the air: you clear every other rock. So they say. I always shut my eyes.",
     ],
   },
   {

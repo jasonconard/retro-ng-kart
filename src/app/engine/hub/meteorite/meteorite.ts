@@ -103,6 +103,7 @@ export class Meteorite {
     BINOCLE_NPC.h = aloft ? soup.cook.h : undefined;
     this.view.follow(kartX, kartY, kartH);
     this.view.rain = this.play?.drops ?? null;
+    this.view.rock = this.play?.rock ?? -1;
     this.view.render(dt, x, y, facing);
   }
 }

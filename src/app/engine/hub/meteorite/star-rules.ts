@@ -34,22 +34,33 @@ const word = (
 const ON_TOP = 3;
 const ON_EDGE = 4;
 
+/**
+ * Les points de passage : un rocher sur deux, le cœur au bout. On saute par-dessus celui du
+ * milieu : le double saut, le geste du cratère
+ */
+export const CHECKPOINTS: readonly number[] = [...ROCKS.keys()].filter(
+  (k) => k % 2 === 1
+);
+
 export class AscentRules implements ThemeRules {
   readonly state = emptyState();
   falls = 0;
-  /** Le rocher sous ses roues, gardé en l'air ; -1 : le sol */
-  private rock = -1;
+  /** Les points de passage pris ; ils le restent après une chute */
+  private passed = 0;
+  private up = false;
+  private readonly play = { drops: null, caught: 0, rock: CHECKPOINTS[0] };
 
   constructor(private readonly medals: readonly number[]) {
-    this.state.star = { drops: null, caught: 0 };
+    this.state.star = this.play;
     this.look({ key: "th.ascent.how" });
   }
 
   private look(line: ThemeText) {
-    const { state, rock } = this;
-    const next = ROCKS[Math.min(ROCKS.length - 1, rock + 1)];
-    state.aim = { x: next.x, y: next.y, z: next.top };
-    state.count = [rock + 1, ROCKS.length];
+    const { state, passed, play } = this;
+    play.rock = CHECKPOINTS[Math.min(passed, CHECKPOINTS.length - 1)];
+    const { x, y, top } = ROCKS[play.rock];
+    state.aim = { x, y, z: top };
+    state.count = [passed, CHECKPOINTS.length];
     state.line = line;
   }
 
@@ -62,23 +73,25 @@ export class AscentRules implements ThemeRules {
         Math.abs(s.h - top) < ON_TOP &&
         Math.hypot(s.x - x, s.y - y) < r + ON_EDGE
     );
-    if (rock === this.rock) {
+    if (rock < 0) {
+      if (this.up) {
+        this.up = false;
+        this.falls++;
+        this.look({ key: "th.ascent.fell" });
+      }
       return {};
     }
-    const fell = rock < 0;
-    this.rock = rock;
-    if (fell) {
-      this.falls++;
+    this.up = true;
+    if (rock !== CHECKPOINTS[this.passed]) {
+      return {};
     }
-    this.look(
-      fell
-        ? { key: "th.ascent.fell" }
-        : {
-            key: "th.ascent.line",
-            params: { n: rock + 1, total: ROCKS.length },
-          }
-    );
-    if (rock < ROCKS.length - 1) {
+    this.passed++;
+    this.play.caught++;
+    this.look({
+      key: "th.ascent.line",
+      params: { n: this.passed, total: CHECKPOINTS.length },
+    });
+    if (this.passed < CHECKPOINTS.length) {
       return {};
     }
     const { falls } = this;
@@ -110,8 +123,10 @@ export interface Drop {
 /** Ce que le cratère dessine d'un défi en cours */
 export interface StarPlay {
   drops: readonly Drop[] | null;
-  /** Combien d'éclats attrapés */
+  /** Combien d'éclats attrapés, de points de passage pris */
   caught: number;
+  /** L'ascension : le rocher où aller */
+  rock?: number;
 }
 
 export const RAIN = {

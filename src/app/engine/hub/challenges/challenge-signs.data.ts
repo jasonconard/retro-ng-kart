@@ -47,7 +47,7 @@ export const CHALLENGE_SIGNS: Readonly<
   "duel-montagne": [16273.8, 5222.3, 175],
   "route-refuge": [13751.8, 2038.4, 335.4],
   "ascension-ermitage": [17904, 7758, 351.1],
-  "ascension-cratere": [23517.7, 2577.7, 34],
+  "ascension-cratere": [23540.3, 2613.5, 34],
   "pluie-eclats": [23516.6, 3059.2, 34],
   "trial-volcan": [24252.5, 9103.7, 65.7],
   "drift-volcan": [26111.7, 8052.7, 47.8],

@@ -327,26 +327,6 @@ export function dropModel(gold: boolean): BufferGeometry {
   });
 }
 
-/** Le fil de lumière d'un éclat à son cercle (haut de 1) */
-export function dropThreadModel(gold: boolean): BufferGeometry {
-  return lowPoly((b) => {
-    const color = gold ? GOLD[1] : TINTS[2][3];
-    const at = (k: number, z: number): Vec => {
-      const a = (k / 4) * TAU;
-      return [Math.cos(a) * 0.5, Math.sin(a) * 0.5, z];
-    };
-    for (let k = 0; k < 4; k++) {
-      face(
-        b,
-        [at(k, 0), at(k + 1, 0), at(k + 1, 1), at(k, 1)],
-        [0, 0, 0.5],
-        color,
-        true
-      );
-    }
-  });
-}
-
 /** Où il va tomber : un cercle au sol (r = 1), qui se referme */
 export function dropRingModel(gold: boolean): BufferGeometry {
   return lowPoly((b) => {
