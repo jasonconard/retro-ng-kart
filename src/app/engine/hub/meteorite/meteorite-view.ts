@@ -42,7 +42,7 @@ export function meteoriteGlows(): Glow[] {
     glow(MID.x, MID.y, LEVEL + METEOR.high * 0.6, 210, "#ff9a3d", 0.02),
     // (dessous : au-dessus, il couperait le sol sous les roues)
     ...ROCKS.map(({ x, y, top, deep, tint }) =>
-      glow(x, y, top - deep - 2, deep * 2, TINTS[tint][0])
+      glow(x, y, top - deep - 2, deep * 1.1, TINTS[tint][0])
     ),
     ...RIDGE.map(({ x, y, tall, tint }, k) =>
       glow(
