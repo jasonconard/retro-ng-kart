@@ -19,6 +19,10 @@ export const RESCUE = 30;
 const RESCUE_SPEED = Math.sqrt(2 * GRAVITY * WEIGHT * RESCUE);
 /** En l'air, pas plus vite que cette part de sa vitesse de pointe */
 export const AIR_PACE = 0.5;
+/** Le volant, plus vif (degrés par pas) : en l'air ; au sol, au pas, presque sur place */
+const TURN_AIR = 1.1;
+const TURN_SLOW = 1.9;
+const SLOW = 1.1;
 /** Un rocher rattrape le kart : si près de son bord, si peu sous son dessus (px) */
 const CATCH = 9;
 const CATCH_UNDER = 15;
@@ -40,8 +44,17 @@ export class LowGravity {
   private leapt = false;
   private fell = 0;
 
-  /** Avant les pédales : le saut, les commandes en l'air. `jump` : la touche, tenue */
-  before(racer: Racer, may: boolean, jump: boolean, top: number): LightEvent {
+  /**
+   * Avant les pédales : le saut, les commandes en l'air. `jump` : la touche, tenue ;
+   * `steer` : -1 à gauche … 1 à droite ; `top` : sa vitesse de pointe
+   */
+  before(
+    racer: Racer,
+    may: boolean,
+    jump: boolean,
+    steer: number,
+    top: number
+  ): LightEvent {
     const was = this.on;
     this.on =
       may && !Number.isNaN(racer.h) && inLight(racer.x, racer.y, racer.h);
@@ -72,6 +85,12 @@ export class LowGravity {
       } else if (this.flew) {
         event = this.landed(racer);
       }
+    }
+    if (steer) {
+      const more = racer.airborne
+        ? TURN_AIR
+        : TURN_SLOW * Math.max(0, 1 - Math.abs(racer.speed) / SLOW);
+      racer.rotation = (racer.rotation - steer * more + 360) % 360;
     }
     // (la touche est prise : ni petit saut, ni figure)
     racer.jumpHeld = jump;

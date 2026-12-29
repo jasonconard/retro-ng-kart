@@ -5375,6 +5375,9 @@ export class HubService implements HubDebugHost {
         !this.kartClimb.on &&
         player.spinUntil <= this.tickedAt,
       !!actions[MoveAction.jump],
+      actions.steer ??
+        (actions[MoveAction.turn_right] ? 1 : 0) -
+          (actions[MoveAction.turn_left] ? 1 : 0),
       this.drivers.getCarMaxSpeed(player)
     );
     if (event === "leap" || event === "rescue") {

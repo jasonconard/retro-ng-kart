@@ -60,12 +60,12 @@ const TURN = 0.72;
 /** Le premier, posé au sol près de la piste ; puis la spirale, puis le cœur, tout en haut */
 export const ROCKS: readonly FloatingRock[] = [
   ...Array.from({ length: 9 }, (_, k): FloatingRock => {
-    const [x, y] = around(k % 2 ? 158 : 188, 4.15 + k * TURN);
+    const [x, y] = around(k % 2 || k === 8 ? 158 : 188, 4.15 + k * TURN);
     return {
       x,
       y,
       top: LEVEL + 13 + k * RISE,
-      r: 34 - (k % 3) * 2,
+      r: 40 - (k % 3) * 2,
       deep: k === 0 ? 18 : k === 1 ? 15 : 26 + (k % 3) * 5,
       tint: k % 3,
     };

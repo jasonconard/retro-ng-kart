@@ -27,8 +27,14 @@ export class Meteorite {
   }
 
   /** Avant les pédales ; `top` : sa vitesse de pointe */
-  before(racer: Racer, may: boolean, jump: boolean, top: number): LightEvent {
-    return this.gravity.before(racer, may && this.on, jump, top);
+  before(
+    racer: Racer,
+    may: boolean,
+    jump: boolean,
+    steer: number,
+    top: number
+  ): LightEvent {
+    return this.gravity.before(racer, may && this.on, jump, steer, top);
   }
 
   render(dt: number, x: number, y: number, facing: Quaternion) {

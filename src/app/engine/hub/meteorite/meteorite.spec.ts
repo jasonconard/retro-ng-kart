@@ -87,6 +87,7 @@ describe("le Cratère de la météorite", () => {
       kart,
       true,
       !!keys.jump,
+      steer,
       TestBed.inject(DriverService).getCarMaxSpeed(kart)
     );
     if (event) {
@@ -213,6 +214,20 @@ describe("le Cratère de la météorite", () => {
     }
     expect(lifts).toEqual([true, true, false]);
     expect(heard.slice(0, 2)).toEqual(["rescue", "rescue"]);
+  });
+
+  it("se retourne sur un rocher sans en sortir", () => {
+    const rock = ROCKS[4];
+    put(rock.x, rock.y, rock.top, 0);
+    let turned = 0;
+    for (let n = 0; n < 400 && turned < 180; n++) {
+      const was = kart.rotation;
+      step({ gas: kart.speed < 0.4, steer: 1 });
+      turned += ((((was - kart.rotation + 180) % 360) + 360) % 360) - 180;
+      expect(kart.airborne).toBe(false);
+    }
+    expect(turned).toBeGreaterThan(179);
+    expect(gapTo(kart, rock)).toBeLessThan(rock.r - 8);
   });
 
   it("tomber du cœur : une chute lente, des rebonds qui s'arrêtent", () => {
