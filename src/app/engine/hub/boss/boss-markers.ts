@@ -143,11 +143,16 @@ export class BossMarkers {
       if (!holder.visible) {
         continue;
       }
-      one.mixer?.update(dt);
       // (monde : y = -y carte ; son devant : -y)
-      const turn = Math.atan2(x - one.x, y - one.y) - holder.rotation.z;
-      holder.rotation.z +=
-        Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 4);
+      const want = Math.atan2(x - one.x, y - one.y);
+      if (one.turner) {
+        holder.rotation.z = one.turner.step(dt, holder.rotation.z, want);
+      } else {
+        one.mixer?.update(dt);
+        const turn = want - holder.rotation.z;
+        holder.rotation.z +=
+          Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 4);
+      }
       // (deux bonds, puis il attend ; de loin, il respire seulement ; un squelette a ses
       // propres gestes)
       const beat = (now % TAUNT_EVERY) / TAUNT_HOP;

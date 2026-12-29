@@ -40,7 +40,8 @@ Bones: root (at the feet, moves everything), pelvis, spine, chest, neck, head,
 upperarm/forearm/hand.L/R, thigh/shin/foot.L/R, tail_1..4, scarf_1..3, m_staff,
 m_staff_back.
 Actions (wukong_moves.py): idle_cloud, surf_cloud, perch, staff_ready, staff_swing, cast,
-levitate, hit, defeat, attente (waiting on the island).
+levitate, hit, defeat, attente (waiting on the island), tourne_gauche, tourne_droite
+(small steps on the spot).
   surf_cloud   riding the moving cloud as a surf / skate board: hips turned a quarter
                to his right, feet one before the other along his way (-Y), knees
                bent, face ahead, arms out (staff flat across as a balance pole),

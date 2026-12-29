@@ -6,7 +6,8 @@ l'écharpe qui traînent, un souffle qui ne s'arrête jamais.
 
 Les temps du combat ne bougent pas : la frappe touche à 9/24 s (SWING_BLOW, wukong-view.ts).
 « attente » : debout dans son arène sur l'île, il respire, change de jambe d'appui, regarde
-autour de lui (boss-waiting.ts).
+autour de lui (boss-waiting.ts). « tourne_gauche », « tourne_droite » : quatre petits pas sur
+place ; le jeu tourne le corps au même rythme (boss-turn.ts), un pied posé ne glisse donc pas.
 """
 import bpy
 import math
@@ -15,6 +16,10 @@ from mathutils import Quaternion, Vector
 FPS = 30
 CHAINS = ("tail", "scarf")
 # le bassin mène, le bâton suit (s d'avance sur le geste)
+# le demi-tour : son angle, sa durée, quand le corps tourne, quand chaque pied se lève
+# (À GARDER ÉGAL à boss-turn.ts : TURN_ANGLE, TURN_TIME, turned)
+TURN_ANGLE, TURN_TIME, TURN_SPAN = 60, 0.9, (0.04, 0.96)
+TURN_STEPS = {"first": ((0.04, 0.27), (0.50, 0.73)), "second": ((0.27, 0.50), (0.73, 0.96))}
 LEAD = {"pelvis": 0.05, "spine": 0.04, "chest": 0.025, "upperarm": 0.012, "head": 0.03, "neck": 0.03}
 
 
@@ -349,12 +354,49 @@ def make(rig, poses, kit):
                               (9 * wave(3 * t, -0.34), 0, 12 * wave(2 * t, -0.1))]
         return pose
 
+    def tourne(way):
+        """`way` 1 : vers sa gauche ; le pied de ce côté part le premier"""
+        def at(t):
+            pose = attente(0.05)
+            done = ease(*TURN_SPAN, t)
+            busy = ease(0.0, 0.14, t) * (1 - ease(0.86, 1.0, t))
+            shift = 0.0
+            for n, s in (("L", 1), ("R", -1)):
+                steps = TURN_STEPS["first" if s == way else "second"]
+                gone = sum(ease(a, b, t) for a, b in steps) / 2
+                up = sum(math.sin(math.pi * ease(a, b, t)) for a, b in steps)
+                # (dans le repère du corps, qui tourne : le pied posé recule d'autant)
+                back = rot(0, 0, way * TURN_ANGLE * (gone - done))
+                x, y, z = pose["to:foot." + n]
+                p = back @ Vector((x, y, 0))
+                pose["to:foot." + n] = (p.x, p.y, z + 0.17 * up)
+                pose["abs:foot." + n] = (-16 * up, 0, s * 17 + way * TURN_ANGLE * (gone - done))
+                pose["pole:foot." + n] = tuple(back @ Vector((s * 0.35, -1, 0)))
+                # (le poids passe sur l'autre jambe)
+                shift -= s * 0.10 * up
+            x, y, z = pose["at"]
+            pose["at"] = (x * (1 - busy) + shift, y, z - 0.05 * busy + 0.02 * abs(shift) / 0.10)
+            pose["pelvis"] = (-3 + 4 * busy, 5.5 * (1 - busy) - 26 * shift, 13)
+            pose["spine"] = (3, -4.5 * (1 - busy) + 14 * shift, -3 + way * 5 * busy)
+            pose["chest"] = (-4, -3.5 * (1 - busy) + 14 * shift, -3 + way * 6 * busy)
+            # (la tête est déjà tournée vers toi)
+            pose["head"] = (2, 0, -5 + way * 12 * busy)
+            # (il soulève son bâton, le repose à la fin)
+            lift = 0.20 * busy
+            grip(pose, (-1.22, -0.62, lift), (-1.12 + shift * 0.5, -0.60, 2.62 + lift * 0.8), (-72, 0, 14))
+            pose["to:hand.L"] = (0.69 + pose["at"][0] * 0.9, -0.10 + y, 2.06 + pose["at"][2])
+            pose["curl:tail"] = [(-20, 0, -way * 16 * busy), (8, 0, -way * 14 * busy), (10, 0, -way * 12 * busy), (6, 0, -way * 10 * busy)]
+            pose["curl:scarf"] = [(-6, 0, -way * 12 * busy), (0, 0, -way * 10 * busy), (0, 0, -way * 8 * busy)]
+            return pose
+        return at
+
     made = [
         # (nom, durée, pose, en boucle, une clé toutes les n images)
         ("idle_cloud", 4.0, idle_cloud, True, 3), ("perch", 4.0, perch, True, 3), ("staff_ready", 1.6, staff_ready, True, 2),
         ("staff_swing", swing_time, staff_swing, False, 1), ("cast", cast_time, cast, False, 1), ("levitate", lev_time, levitate, True, 2),
         ("surf_cloud", surf_time, surf_cloud, True, 2), ("hit", hit_time, hit, False, 1), ("defeat", defeat_time, defeat, False, 1),
         ("attente", 9.6, attente, True, 4),
+        ("tourne_gauche", TURN_TIME, tourne(1), False, 1), ("tourne_droite", TURN_TIME, tourne(-1), False, 1),
     ]
     solve = body.solve
 

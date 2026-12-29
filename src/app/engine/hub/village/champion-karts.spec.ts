@@ -155,6 +155,8 @@ describe("Wukong, ses gestes", () => {
       "staff_ready",
       "staff_swing",
       "surf_cloud",
+      "tourne_droite",
+      "tourne_gauche",
     ]);
     const time = (name: string) =>
       near.animations.find((clip) => clip.name === name)!.duration;

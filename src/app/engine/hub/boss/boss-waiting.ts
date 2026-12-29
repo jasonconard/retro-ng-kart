@@ -13,6 +13,7 @@ import type { BossArena } from "./boss-catalog";
 import { BODY_HEIGHT } from "./bourbeux";
 import { WUKONG_HEIGHT } from "./wukong";
 import { ramps, toonify } from "./wukong-view";
+import { StepTurner } from "./boss-turn";
 import { SerpentView } from "./serpent-view";
 import { GuardianView } from "../prelude/guardian-view";
 
@@ -24,6 +25,8 @@ import { GuardianView } from "../prelude/guardian-view";
 export interface Waiting {
   /** Debout (haut en z), le devant vers -y du monde, ses pieds à z = 0 */
   model: Object3D;
+  /** Il se tourne à petits pas (boss-turn.ts) ; absent : d'un seul tenant */
+  turner?: StepTurner;
   /** Le kart ne le traverse pas (px) */
   radius: number;
   /** Au-dessus du sol (px) : il plane */
@@ -142,16 +145,19 @@ function standing(gltf: GLTF, look: Look): Waiting {
   model.scale.setScalar(look.scale ?? 1);
   const clip = gltf.animations.find(({ name }) => name === look.clip);
   let mixer: AnimationMixer | undefined;
+  let turner: StepTurner | null = null;
   if (clip) {
     mixer = new AnimationMixer(model);
     mixer.clipAction(clip).play();
     mixer.update(0);
+    turner = StepTurner.of(model, mixer, gltf.animations, clip);
   }
   return {
     model: upright(model),
     radius: look.radius,
     ...(look.lift ? { lift: look.lift } : {}),
     ...(mixer ? { mixer } : {}),
+    ...(turner ? { turner } : {}),
   };
 }
 
