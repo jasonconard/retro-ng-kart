@@ -220,6 +220,7 @@ export const FR = {
   "quest.got.sheep": "Vexé, il a gonflé ! Tiens bien la ficelle : {name}",
   "quest.got.spot": "Bien vu ! Va le raconter : {name}",
   "quest.got.visit": "Tu y es ! Va le raconter : {name}",
+  "quest.got.catch": "Tout est à bord ! Rapporte-le : {name}",
   "quest.all.eyebrow": "Toutes les quêtes sont faites !",
   "quest.all.paint": "Une peinture gagnée : Carnet de route",
   "quest.list": "Petites quêtes",

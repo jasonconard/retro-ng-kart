@@ -12,6 +12,8 @@ import {
 } from "./meteorite-layout";
 import {
   TINTS,
+  binocleModel,
+  dishModels,
   edgeModel,
   geodesModel,
   ridgeModel,
@@ -20,6 +22,8 @@ import {
   stoneModel,
   watchersModel,
 } from "./meteorite-models";
+import { DISHES, type Soup } from "./soup";
+import { HEART, type StarGeyser } from "./star-geyser";
 
 /**
  * Le cratère dessiné. Ce qui bouge : les éclats en suspens autour de la météorite. Les
@@ -36,8 +40,9 @@ export function meteoriteGlows(): Glow[] {
   ): Glow => ({ x, y, z, size, color, beat: "lave", beacon });
   return [
     glow(MID.x, MID.y, LEVEL + METEOR.high * 0.6, 210, "#ff9a3d", 0.02),
-    ...ROCKS.map(({ x, y, top, r, tint }) =>
-      glow(x, y, top - 4, r * 2.6, TINTS[tint][0])
+    // (dessous : au-dessus, il couperait le sol sous les roues)
+    ...ROCKS.map(({ x, y, top, deep, tint }) =>
+      glow(x, y, top - deep - 2, deep * 2, TINTS[tint][0])
     ),
     ...RIDGE.map(({ x, y, tall, tint }, k) =>
       glow(
@@ -68,11 +73,36 @@ export function meteoriteGlows(): Glow[] {
 const PER_LEAP = 3;
 const TRACED = (ROCKS.length - 1) * PER_LEAP;
 const SHARDS = TRACED + 14;
+/** Autour du cœur quand il se charge ; derrière le kart qu'il a lancé */
+const RING = 10;
+const TRAIL = 16;
+/** Et ceux qui tournent autour de lui, en l'air */
+const SWIRL = 7;
+/** Un point du sillage toutes les (s) ; il s'éteint en (s) */
+const TRAIL_STEP = 0.11;
+const TRAIL_LIFE = TRAIL * TRAIL_STEP;
 
 export class MeteoriteView extends ShoreView {
   private readonly shards: Mesh[] = [];
 
-  constructor(scene: Scene, farScene: Scene, reach: number) {
+  private readonly ring: Mesh[] = [];
+  private readonly trail: Mesh[] = [];
+  private readonly swirl: Mesh[] = [];
+  /** x, y, h, quand (s) : un point par éclat du sillage */
+  private readonly path = new Float32Array(TRAIL * 4).fill(-1e6);
+  private readonly dishes: Mesh[] = [];
+  private readonly cook: Mesh;
+  private readonly kart = { x: 0, y: 0, h: 0 };
+  private laid = 0;
+  private laidAt = -1;
+
+  constructor(
+    scene: Scene,
+    farScene: Scene,
+    reach: number,
+    private readonly soup: Soup,
+    private readonly geyser: StarGeyser
+  ) {
     super(scene, farScene, reach, {
       name: "meteorite",
       ...MID,
@@ -87,7 +117,20 @@ export class MeteoriteView extends ShoreView {
         ridgeModel(true),
       ],
       glows: meteoriteGlows(),
-      plumes: [],
+      plumes: [
+        {
+          x: HEART.x,
+          y: HEART.y,
+          z: HEART.top,
+          puffs: 16,
+          size: 15,
+          high: 330,
+          every: 0.9,
+          color: "#cfa6ff",
+          straight: true,
+          breath: () => geyser.breath,
+        },
+      ],
     });
     const models = [0, 1, 2].map((tint) => shardModel(tint));
     for (let k = 0; k < SHARDS; k++) {
@@ -95,10 +138,112 @@ export class MeteoriteView extends ShoreView {
       this.small.add(mesh);
       this.shards.push(mesh);
     }
+    for (let k = 0; k < RING + TRAIL + SWIRL; k++) {
+      const mesh = this.mesh(models[k % 3]);
+      mesh.visible = false;
+      this.near.add(mesh);
+      const list = k < RING + TRAIL ? this.trail : this.swirl;
+      (k < RING ? this.ring : list).push(mesh);
+    }
+    for (const model of dishModels()) {
+      const mesh = this.mesh(model);
+      this.small.add(mesh);
+      this.dishes.push(mesh);
+    }
+    this.cook = this.mesh(binocleModel());
+    this.small.add(this.cook);
     this.live();
   }
 
+  /** Le kart, avant `render` */
+  follow(x: number, y: number, h: number) {
+    this.kart.x = x;
+    this.kart.y = y;
+    this.kart.h = h;
+  }
+
+  /** Le dîner, Barnabé, le cœur qui se charge, le sillage d'éclats */
+  private alive() {
+    const { soup, geyser, time, path, kart } = this;
+    const { cook } = soup;
+    this.cook.position.set(cook.x - MID.x, MID.y - cook.y, cook.h);
+    // (en l'air, il ne sait plus trop où est le haut)
+    const swing = Math.min(
+      1,
+      Math.max(0, cook.h - groundAt(cook.x, cook.y)) / 30
+    );
+    this.cook.rotation.set(
+      Math.sin(time * 1.1) * 0.35 * swing,
+      Math.sin(time * 0.8) * 0.3 * swing,
+      cook.turn
+    );
+    for (let k = 0; k < DISHES; k++) {
+      const { x, y, h, turn } = soup.dishes[k];
+      const mesh = this.dishes[k];
+      mesh.position.set(x - MID.x, MID.y - y, h);
+      mesh.rotation.set(
+        Math.sin(time * 0.9 + k) * 0.35,
+        Math.cos(time * 0.7 + k) * 0.3,
+        turn
+      );
+      // (à bord : petit, il ne cache pas la route ; en tour, il ne cache pas Barnabé)
+      const size = soup.tour >= 0 ? 0.6 : 1.25;
+      mesh.scale.setScalar(soup.taken[k] ? 0.25 : size);
+    }
+    const { charge } = geyser;
+    for (const [k, mesh] of this.ring.entries()) {
+      mesh.visible = charge > 0.02;
+      if (mesh.visible) {
+        const a = (k / RING) * Math.PI * 2 + time * (1 + charge * 5);
+        const r = 52 - 34 * charge;
+        mesh.position.set(
+          Math.cos(a) * r,
+          Math.sin(a) * r,
+          HEART.top + 5 + charge * 16 + Math.sin(a * 3) * 2
+        );
+        mesh.rotation.set(a, 0, a);
+        mesh.scale.setScalar(0.35 + 0.5 * charge);
+      }
+    }
+    if (geyser.flying && time - this.laidAt > TRAIL_STEP) {
+      this.laidAt = time;
+      const k = (this.laid++ % TRAIL) * 4;
+      path[k] = kart.x + Math.sin(time * 9) * 5;
+      path[k + 1] = kart.y + Math.cos(time * 7) * 5;
+      path[k + 2] = kart.h + 2;
+      path[k + 3] = time;
+    }
+    for (const [k, mesh] of this.swirl.entries()) {
+      mesh.visible = geyser.flying;
+      if (mesh.visible) {
+        const a = (k / SWIRL) * Math.PI * 2 + time * 2.6;
+        const r = 15 + 4 * Math.sin(time * 1.3 + k);
+        mesh.position.set(
+          kart.x - MID.x + Math.cos(a) * r,
+          MID.y - kart.y + Math.sin(a) * r,
+          kart.h + 7 + 8 * Math.sin(a * 2 + time)
+        );
+        mesh.rotation.set(time * 2 + k, time * 1.4, k);
+        mesh.scale.setScalar(0.24);
+      }
+    }
+    for (const [k, mesh] of this.trail.entries()) {
+      const age = (time - path[k * 4 + 3]) / TRAIL_LIFE;
+      mesh.visible = age > 0.06 && age < 1;
+      if (mesh.visible) {
+        mesh.position.set(
+          path[k * 4] - MID.x,
+          MID.y - path[k * 4 + 1],
+          path[k * 4 + 2]
+        );
+        mesh.rotation.set(time * 2 + k, time * 1.4, k);
+        mesh.scale.setScalar(0.62 * (1 - age));
+      }
+    }
+  }
+
   protected override live() {
+    this.alive();
     for (const [k, mesh] of this.shards.entries()) {
       mesh.rotation.set(this.time * 0.2 + k, this.time * 0.13, k);
       if (k < TRACED) {

@@ -27,6 +27,8 @@ import {
   meteoriteCrags,
 } from "./meteorite-layout";
 import { MeteoriteView } from "./meteorite-view";
+import { COOK_OFF, DISHES, ORBITS, Soup, TOUR } from "./soup";
+import { CHARGE, HEART, SOAR, StarGeyser } from "./star-geyser";
 
 const tris = (g: BufferGeometry) =>
   (g.index?.count ?? g.getAttribute("position").count) / 3;
@@ -39,6 +41,7 @@ describe("le Cratère de la météorite", () => {
   let terrain: TunnelTerrain;
   let kart: Racer;
   let light: LowGravity;
+  let geyser: StarGeyser;
   const heard: string[] = [];
   let read: (name: string) => unknown;
   beforeAll(async () => {
@@ -59,6 +62,7 @@ describe("le Cratère de la météorite", () => {
       {}
     );
     light = new LowGravity();
+    geyser = new StarGeyser();
     heard.length = 0;
   });
 
@@ -83,13 +87,10 @@ describe("le Cratère de la météorite", () => {
   }) => {
     terrain.attend(kart.h);
     const steer = keys.steer ?? 0;
-    const event = light.before(
-      kart,
-      true,
-      !!keys.jump,
-      steer,
-      TestBed.inject(DriverService).getCarMaxSpeed(kart)
-    );
+    const top = TestBed.inject(DriverService).getCarMaxSpeed(kart);
+    const lit = light.before(kart, !geyser.flying, !!keys.jump, steer, top);
+    const event =
+      geyser.before(kart, true, !!keys.gas, !!keys.back, steer, top) ?? lit;
     if (event) {
       heard.push(event);
     }
@@ -108,7 +109,11 @@ describe("le Cratère de la météorite", () => {
     } as Actions);
     terrain.follow(kart.x, kart.y, kart.h, kart.airborne);
     terrain.attend(kart.h);
-    light.lift(kart);
+    if (geyser.flying) {
+      geyser.lift(kart);
+    } else {
+      light.lift(kart);
+    }
     service.updateHeight(kart);
   };
   const off = (to: { x: number; y: number }) => {
@@ -144,6 +149,14 @@ describe("le Cratère de la météorite", () => {
     }
     return false;
   };
+
+  it("personne n'est pris dans un rocher", () => {
+    for (const { x, y } of [BINOCLE, ...WATCHERS]) {
+      for (const rock of ROCKS) {
+        expect(gapTo({ x, y }, rock), `${x}, ${y}`).toBeGreaterThan(rock.r + 6);
+      }
+    }
+  });
 
   it("la terrasse est à plat, et le sol des modèles est celui de l'île", () => {
     for (let k = 0; k < 64; k++) {
@@ -320,9 +333,113 @@ describe("le Cratère de la météorite", () => {
     }
   });
 
+  it("le geyser : à l'arrêt au cœur il se charge, lance très haut, repose doucement", () => {
+    put(HEART.x, HEART.y, HEART.top, 90);
+    let most = 0;
+    let up = 0;
+    let n = 0;
+    for (; n < CHARGE + 5 && !geyser.flying; n++) {
+      step({});
+    }
+    expect(heard).toEqual(["charge", "launch"]);
+    while (geyser.flying && up < 3000) {
+      const was = kart.h;
+      step({ gas: true });
+      most = Math.max(most, kart.h);
+      expect(was - kart.h).toBeLessThan(1.2);
+      up++;
+    }
+    expect(heard.at(-1)).toBe("land");
+    expect(most - HEART.top).toBeGreaterThan(SOAR - 30);
+    expect(most - HEART.top).toBeLessThan(SOAR + 30);
+    expect(up / 60).toBeGreaterThan(9);
+    expect(up / 60).toBeLessThan(24);
+    // (il s'est promené, et tout redevient normal)
+    expect(gapTo(kart, HEART)).toBeGreaterThan(300);
+    expect(kart.rotors).toBe(false);
+  });
+
+  it("le geyser laisse partir qui roule, qui passe, qu'on emmène", () => {
+    put(HEART.x, HEART.y, HEART.top, 90);
+    for (let n = 0; n < CHARGE / 2; n++) {
+      step({});
+    }
+    expect(geyser.charge).toBeGreaterThan(0.4);
+    for (let n = 0; n < 90; n++) {
+      step({ gas: true });
+    }
+    expect(geyser.flying).toBe(false);
+    expect(geyser.charge).toBe(0);
+    geyser.phase = "rising";
+    kart.airborne = kart.rotors = true;
+    geyser.before(kart, false, false, false, 0, 1);
+    expect(geyser.flying).toBe(false);
+    expect(kart.rotors).toBe(false);
+  });
+
+  it("la soupe : hors des rochers, à portée de saut", () => {
+    for (const [k, { r, up }] of ORBITS.entries()) {
+      expect(up, `${k}`).toBeGreaterThan(24);
+      expect(up, `${k}`).toBeLessThan(LEAP + 30);
+      expect(r).toBeGreaterThan(METEOR.r * 1.2 + 20);
+      for (const rock of ROCKS.slice(0, -1)) {
+        const gap = Math.abs(gapTo(rock, MID) - r) - rock.r;
+        expect(gap, `${k}`).toBeGreaterThan(8);
+      }
+    }
+    // (chacune s'attrape vraiment, depuis le sol, en un ou deux sauts)
+    const soup = new Soup({ x: BINOCLE.x, y: BINOCLE.y, h: LEVEL, turn: 0 });
+    soup.sync(true, false);
+    for (let k = 0; k < DISHES; k++) {
+      for (let tries = 0; tries < 6 && !soup.taken[k]; tries++) {
+        const { x, y } = soup.dishes[k];
+        put(x, y, LEVEL, 0);
+        for (let n = 0; n < 400 && !soup.taken[k]; n++) {
+          step({ jump: n === 0 || n === 70 });
+          soup.move(1 / 60, kart.x, kart.y, kart.h);
+          soup.grab(kart.x, kart.y, kart.h);
+        }
+      }
+      expect(soup.taken[k], `${k}`).toBe(true);
+    }
+    expect(soup.left).toBe(0);
+  });
+
+  it("rendue, elle repart, et Barnabé avec, sans heurter un rocher ; il revient", () => {
+    const home = { x: BINOCLE.x, y: BINOCLE.y, h: LEVEL, turn: 0 };
+    const soup = new Soup(home);
+    soup.give();
+    let high = 0;
+    for (let t = 0; t < TOUR - 0.05; t += 1 / 30) {
+      const { x, y, h } = soup.cook;
+      soup.move(1 / 30, 0, 0, 0);
+      const now = soup.cook;
+      expect(Math.hypot(now.x - x, now.y - y)).toBeLessThan(6);
+      high = Math.max(high, h - LEVEL);
+      if (t < COOK_OFF - 0.1) {
+        expect(h).toBe(LEVEL);
+      }
+      for (const rock of ROCKS) {
+        const beside = gapTo(now, rock) > rock.r + 3;
+        const over = now.h > rock.top || now.h + 12 < rock.top - rock.deep;
+        expect(beside || over, `${t.toFixed(1)} s`).toBe(true);
+      }
+    }
+    expect(high).toBeGreaterThan(60);
+    soup.move(0.2, 0, 0, 0);
+    expect(soup.tour).toBe(-1);
+    expect(soup.cook).toEqual(home);
+  });
+
   it("tient son budget de triangles", () => {
     const [scene, far] = [new Scene(), new Scene()];
-    const view = new MeteoriteView(scene, far, 4000);
+    const view = new MeteoriteView(
+      scene,
+      far,
+      4000,
+      new Soup({ x: BINOCLE.x, y: BINOCLE.y, h: LEVEL, turn: 0 }),
+      new StarGeyser()
+    );
     const count = (root: Scene, name: string) => {
       let sum = 0;
       root.getObjectByName(name)!.traverse((one: Object3D) => {

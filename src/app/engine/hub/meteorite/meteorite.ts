@@ -1,16 +1,33 @@
 import type { Quaternion, Scene } from "three";
 import type { Racer } from "../../models/racer";
 import { type LightEvent, LowGravity } from "./low-gravity";
-import { inMeteorite } from "./meteorite-layout";
+import { BINOCLE, BINOCLE_NPC } from "./meteorite-folk";
+import { groundAt, inMeteorite } from "./meteorite-layout";
 import { MeteoriteView } from "./meteorite-view";
+import { Soup } from "./soup";
+import { type GeyserEvent, StarGeyser } from "./star-geyser";
 
 /** Le Cratère de la météorite, branché d'un bloc (HubService : des appels courts) */
 export class Meteorite {
   readonly gravity = new LowGravity();
+  readonly geyser = new StarGeyser();
+  /** La soupe en orbite (quests/quest.service.ts la prend, la rend) */
+  readonly soup = new Soup({
+    x: BINOCLE.x,
+    y: BINOCLE.y,
+    h: groundAt(BINOCLE.x, BINOCLE.y),
+    turn: BINOCLE.turn,
+  });
   private view: MeteoriteView | null = null;
 
   build(scene: Scene, farScene: Scene, reach: number) {
-    this.view = new MeteoriteView(scene, farScene, reach);
+    this.view = new MeteoriteView(
+      scene,
+      farScene,
+      reach,
+      this.soup,
+      this.geyser
+    );
   }
 
   get on(): boolean {
@@ -20,6 +37,7 @@ export class Meteorite {
   dispose() {
     this.view?.dispose();
     this.view = null;
+    this.geyser.stop(null);
   }
 
   inside(x: number, y: number, h: number): boolean {
@@ -31,13 +49,52 @@ export class Meteorite {
     racer: Racer,
     may: boolean,
     jump: boolean,
+    gas: boolean,
+    back: boolean,
     steer: number,
     top: number
-  ): LightEvent {
-    return this.gravity.before(racer, may && this.on, jump, steer, top);
+  ): LightEvent | GeyserEvent {
+    const free = may && this.on;
+    const light = this.gravity.before(
+      racer,
+      free && !this.geyser.flying,
+      jump,
+      steer,
+      top
+    );
+    return this.geyser.before(racer, free, gas, back, steer, top) ?? light;
   }
 
-  render(dt: number, x: number, y: number, facing: Quaternion) {
-    this.view?.render(dt, x, y, facing);
+  /** Avant sa hauteur */
+  lift(racer: Racer) {
+    if (this.geyser.flying) {
+      this.geyser.lift(racer);
+    } else {
+      this.gravity.lift(racer);
+    }
+  }
+
+  /** Une image : la caméra, puis le kart */
+  render(
+    dt: number,
+    x: number,
+    y: number,
+    facing: Quaternion,
+    kartX: number,
+    kartY: number,
+    kartH: number
+  ) {
+    if (!this.view) {
+      return;
+    }
+    const { soup } = this;
+    soup.move(dt, kartX, kartY, kartH);
+    // (sa bulle le suit en l'air)
+    const aloft = soup.tour >= 0;
+    BINOCLE_NPC.x = aloft ? soup.cook.x : BINOCLE.x;
+    BINOCLE_NPC.y = aloft ? soup.cook.y : BINOCLE.y;
+    BINOCLE_NPC.h = aloft ? soup.cook.h : undefined;
+    this.view.follow(kartX, kartY, kartH);
+    this.view.render(dt, x, y, facing);
   }
 }

@@ -343,24 +343,25 @@ export class HubProgressionComponent {
   });
   /** Les petites quêtes de la zone (engine/hub/quests/) ; null : elle n'en a pas */
   readonly quests = computed(() => {
-    const rows = QUESTS.filter((quest) => quest.zone === this.region()).map(
-      (quest) => {
-        const done = this.questing.done().includes(quest.id);
-        const active = this.questing.active()?.id === quest.id;
-        return {
-          id: quest.id,
-          done,
-          name: this.questing.say(quest.name),
-          state: done
-            ? this.i18n.t("quest.list.done")
-            : active
-              ? this.i18n.t("quest.list.active")
-              : this.i18n.t("quest.list.waits", {
-                  name: this.questing.npcName(quest.giver),
-                }),
-        };
-      }
-    );
+    // (celle du cratère, au pied du volcan : avec les siennes)
+    const rows = QUESTS.filter(
+      ({ zone }) => (zone === "cratere" ? "volcan" : zone) === this.region()
+    ).map((quest) => {
+      const done = this.questing.done().includes(quest.id);
+      const active = this.questing.active()?.id === quest.id;
+      return {
+        id: quest.id,
+        done,
+        name: this.questing.say(quest.name),
+        state: done
+          ? this.i18n.t("quest.list.done")
+          : active
+            ? this.i18n.t("quest.list.active")
+            : this.i18n.t("quest.list.waits", {
+                name: this.questing.npcName(quest.giver),
+              }),
+      };
+    });
     return rows.length > 0
       ? { rows, done: rows.filter((row) => row.done).length }
       : null;

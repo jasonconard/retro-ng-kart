@@ -312,9 +312,71 @@ export function geodesModel(far = false): BufferGeometry {
   });
 }
 
+/** Barnabé, à part (il s'envole) : les pieds en 0, sa serviette au cou */
+export function binocleModel(): BufferGeometry {
+  return lowPoly((b) => {
+    villagerModel(b, BINOCLE.look);
+    b.prism([0, 0.5, 5.9], [0, 0.55, 6.5], 1.35, 1.1, 7, "#fbf7ee");
+    for (const x of [-1, 0, 1]) {
+      b.box(
+        [x * 0.72, 1.62, 3.6 + Math.abs(x) * 0.5],
+        0.72,
+        0.22,
+        2.5,
+        0,
+        x ? "#fbf7ee" : "#e2574c"
+      );
+    }
+    b.resize(0, BINOCLE.size);
+  });
+}
+
+/** Son dîner : le pain, la cuillère, la soupe (soup.ts, dans cet ordre) */
+export const dishModels = (): BufferGeometry[] => [
+  lowPoly((b) => {
+    // (une miche dorée, ses bouts qui s'affinent, sa grigne claire)
+    for (const [x, r] of [
+      [0, 3.6],
+      [-3.4, 3.1],
+      [3.4, 3.1],
+      [-6.2, 2],
+      [6.2, 2],
+    ]) {
+      b.blob([x, 0, 0], r, r * 0.8, x % 2 ? "#e0a050" : "#e6ab5c", 0.03);
+    }
+    for (const x of [-4.2, -1.4, 1.4, 4.2]) {
+      b.box([x, 0, 2.1], 0.9, 3.2, 0.7, 0.5, "#fbe8bd", true);
+    }
+  }),
+  lowPoly((b) => {
+    b.prism([0, -6, 0], [0, 3, 0], 0.6, 0.6, 5, "#cfd8e6", undefined, true);
+    b.blob([0, 5, 0], 2.6, 1.1, "#e8eef8", 0.02);
+    b.blob([0, 5, 0.8], 1.6, 0.7, "#a9b6cc", 0.02);
+  }),
+  lowPoly((b) => {
+    b.prism(
+      [0, 0, -2.6],
+      [0, 0, 1.4],
+      2.6,
+      5.6,
+      11,
+      "#f4efe6",
+      "#e8772e",
+      true
+    );
+    b.prism([0, 0, 1], [0, 0, 1.8], 5.9, 5.9, 11, "#6aa7e8", "#e8772e", true);
+    // (elle déborde : elle ne sait plus où est le bas)
+    b.blob([0.6, 0.4, 2.6], 3.4, 1.7, "#f0863a", 0.12);
+    b.blob([2.6, 1.4, 5.4], 1.1, 1.1, "#f0863a", 0.08);
+    b.blob([-1.8, -1, 6.6], 0.8, 0.8, "#f0863a", 0.08);
+    b.blob([-1.6, 1.4, 3.6], 0.9, 0.7, "#7cc04b", 0.1);
+    b.blob([1.4, -1.6, 3.4], 0.9, 0.7, "#ffc65c", 0.1);
+  }),
+];
+
 export function watchersModel(): BufferGeometry {
   return lowPoly((b) => {
-    for (const { x, y, turn, size, look } of [BINOCLE, ...WATCHERS]) {
+    for (const { x, y, turn, size, look } of WATCHERS) {
       const from = b.vertexCount;
       villagerModel(b, look);
       b.resize(from, size);

@@ -217,6 +217,7 @@ export const EN: Record<TextKey, string> = {
   "quest.got.sheep": "Offended, he swelled up! Hold that string: {name}",
   "quest.got.spot": "Well spotted! Go and tell: {name}",
   "quest.got.visit": "You made it! Go and tell: {name}",
+  "quest.got.catch": "That's everything! Take it back: {name}",
   "quest.all.eyebrow": "Every quest is done!",
   "quest.all.paint": "A paint job won: Road Journal",
   "quest.list": "Little quests",

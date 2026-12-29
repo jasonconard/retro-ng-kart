@@ -47,6 +47,7 @@ export const SULKS: Partial<Record<QuestThing, QuestVoice>> = {
 const once = (id: GameSoundId, rate = 1) =>
   of(game(id), 1, [rate, rate], [0, 0]);
 export const FLEES_OFF = once("kart-saut", 1.35);
+export const CAUGHT = once("kart-anneau", 1.1);
 export const FOUND: Partial<Record<QuestThing, QuestVoice>> = {
   sheep: once("kart-bouee-gonfle"),
 };

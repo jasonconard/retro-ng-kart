@@ -13,6 +13,8 @@ import type { IslandNpc } from "../island";
 import { NoticeService } from "../notices/notice.service";
 import { villageNpcs } from "../village/hub-village";
 import { themeNpcs } from "../challenges/hub-theme-courses";
+import { meteoriteNpcs } from "../meteorite/meteorite-folk";
+import { Soup } from "../meteorite/soup";
 import type { QuestMarks } from "./hub-quests";
 import { QUEST_FLIGHTS, QUEST_SPOTS } from "./quest-spots.data";
 import { ALL_QUESTS_PAINT, QUESTS, Quest } from "./quest-table";
@@ -20,9 +22,13 @@ import { QUESTS_STORAGE_KEY, QuestService, REMARK_TIME } from "./quest.service";
 
 const questOf = (id: string) => QUESTS.find((q) => q.id === id)!;
 const npcOf = (id: string): IslandNpc =>
-  [...villageNpcs(), ...themeNpcs(), ...forgeNpcs(), ...skyGardenNpcs()].find(
-    (npc) => npc.id === id
-  )!;
+  [
+    ...villageNpcs(),
+    ...themeNpcs(),
+    ...forgeNpcs(),
+    ...skyGardenNpcs(),
+    ...meteoriteNpcs(),
+  ].find((npc) => npc.id === id)!;
 
 describe("les petites quêtes : leur déroulé", () => {
   const kart = { x: 0, y: 0, h: 0, rotation: 0, airborne: false };
@@ -42,6 +48,7 @@ describe("les petites quêtes : leur déroulé", () => {
     questMarks: null as QuestMarks | null,
     refreshTalk: vi.fn(),
     playQuest: vi.fn(),
+    soup: new Soup({ x: 23_439, y: 2690, h: 34, turn: 0 }),
   };
   const challenges = { run: signal<unknown>(null), award: vi.fn() };
   const notices = { push: vi.fn() };
@@ -103,6 +110,23 @@ describe("les petites quêtes : leur déroulé", () => {
     switch (quest.kind) {
       case "find": {
         chase(quest);
+
+        break;
+      }
+      case "catch": {
+        for (const said of [...quest.catches!, null]) {
+          const { x, y, h } = hub.soup.nearest(kart.x, kart.y)!;
+          // (dessous, sans sauter : rien)
+          kart.h = h - 40;
+          away(x, y);
+          expect(quests.got()).toBe(false);
+          kart.h = h - 6;
+          away(x, y);
+          if (said) {
+            expect(quests.remark()).toBe(said[0]);
+          }
+        }
+        kart.h = 0;
 
         break;
       }

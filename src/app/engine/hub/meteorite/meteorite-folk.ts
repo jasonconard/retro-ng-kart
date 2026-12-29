@@ -24,8 +24,8 @@ const ROSE = look("#b75c8e", "#8d4069", "#efe3cc", "#cbbd9f");
 /** Barnabé Binocle, à l'entrée de la terrasse */
 export const BINOCLE = {
   id: "astronome-binocle",
-  x: 23_528,
-  y: 2664,
+  x: 23_439,
+  y: 2690,
   turn: 0.6,
   size: ADULT,
   look: LILAC,
@@ -56,19 +56,16 @@ export const WATCHERS: readonly Watcher[] = [
   { x: 23_560, y: 2592, turn: 3, size: ADULT, look: NIGHT },
 ];
 
-export function meteoriteNpcs(): IslandNpc[] {
-  const { id, name, nameEn, x, y, size, lines, linesEn } = BINOCLE;
-  return [
-    {
-      id,
-      name,
-      nameEn,
-      x,
-      y,
-      head: 9.6 * size,
-      view: [x - 20, y - 36],
-      lines: [...lines],
-      linesEn: [...linesEn],
-    },
-  ];
-}
+/** Un seul, partagé : quand il s'envole avec sa soupe, sa bulle le suit (meteorite.ts) */
+export const BINOCLE_NPC: IslandNpc = {
+  id: BINOCLE.id,
+  name: BINOCLE.name,
+  nameEn: BINOCLE.nameEn,
+  x: BINOCLE.x,
+  y: BINOCLE.y,
+  head: 9.6 * BINOCLE.size,
+  view: [BINOCLE.x - 20, BINOCLE.y - 36],
+  lines: [...BINOCLE.lines],
+  linesEn: [...BINOCLE.linesEn],
+};
+export const meteoriteNpcs = (): IslandNpc[] => [BINOCLE_NPC];

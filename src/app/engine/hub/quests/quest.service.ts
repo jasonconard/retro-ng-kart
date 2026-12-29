@@ -12,6 +12,7 @@ import type { IslandNpc } from "../island";
 import { skyGardenNpcs } from "../sky-garden/sky-folk";
 import { NoticeService } from "../notices/notice.service";
 import { villageNpcs } from "../village/hub-village";
+import { meteoriteNpcs } from "../meteorite/meteorite-folk";
 import type { QuestMarks } from "./hub-quests";
 import { QUEST_FLIGHTS, QUEST_SPOTS } from "./quest-spots.data";
 import {
@@ -24,6 +25,7 @@ import {
   questById,
 } from "./quest-table";
 import {
+  CAUGHT,
   FLEES_OFF,
   FOUND,
   GIVEN,
@@ -232,6 +234,7 @@ export class QuestService {
       themeNpcs().find((npc) => npc.id === id) ??
       forgeNpcs().find((npc) => npc.id === id) ??
       skyGardenNpcs().find((npc) => npc.id === id) ??
+      meteoriteNpcs().find((npc) => npc.id === id) ??
       null
     );
   }
@@ -246,6 +249,10 @@ export class QuestService {
         CARNET_PLACES.find((place) => place.id === quest.place)?.points[0] ??
         null
       );
+    }
+    if (quest.kind === "catch") {
+      const { x, y } = this.hub.kart() ?? { x: 0, y: 0 };
+      return this.hub.soup.nearest(x, y);
     }
     const spot = this.spotOf(quest);
     return spot ? { x: spot[0], y: spot[1] } : null;
@@ -330,6 +337,10 @@ export class QuestService {
   private finish(quest: Quest, npc: IslandNpc) {
     this.saying = { npc, text: this.say(quest.thanks) };
     this.play(quest.thing && GIVEN[quest.thing]);
+    if (quest.kind === "catch") {
+      this.hub.soup.give();
+      this.play(FLEES_OFF);
+    }
     const done = [...this.save().done, quest.id];
     this.save.set({ active: null, done });
     this.challenges.award(
@@ -396,6 +407,11 @@ export class QuestService {
     this.leave(kart.x, kart.y);
     this.meet(busy);
     const quest = this.active();
+    const { soup } = this.hub;
+    soup.sync(quest?.kind === "catch", this.got());
+    if (quest?.kind === "catch" && !busy && !this.got()) {
+      this.catches(quest, kart);
+    }
     let goal = quest && this.goalOf(quest, this.got());
     const away = () =>
       goal ? Math.hypot(kart.x - goal.x, kart.y - goal.y) : 0;
@@ -421,6 +437,23 @@ export class QuestService {
     this.marks.h = kart.h;
     this.draw(kart.x, kart.y);
     this.ticks++;
+  }
+
+  /** Ce que le kart attrape en l'air ; tout pris : retour */
+  private catches(quest: Quest, kart: { x: number; y: number; h: number }) {
+    const { soup } = this.hub;
+    if (soup.grab(kart.x, kart.y, kart.h) < 0) {
+      return;
+    }
+    this.play(CAUGHT);
+    if (soup.left === 0) {
+      this.reach(quest);
+      return;
+    }
+    const line = quest.catches?.at(-soup.left);
+    if (line) {
+      this.tell(this.say(line));
+    }
   }
 
   /** En route : une réplique à mi-chemin, et la voix de ce qu'on transporte */

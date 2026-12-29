@@ -5057,7 +5057,9 @@ export class HubService implements HubDebugHost {
       this.aloft.race.running ||
       !this.skyGarden.allows(id) ||
       // (au cratère, deux appuis sur saut : son second saut)
-      (id === "vol" && this.meteorite.gravity.on) ||
+      (id === "vol" &&
+        (this.meteorite.gravity.on ||
+          this.meteorite.geyser.phase === "rising")) ||
       !(tried || this.abilities.has(id))
     ) {
       return false;
@@ -5364,6 +5366,8 @@ export class HubService implements HubDebugHost {
   private readonly orrery = new Orrery();
   /** Le Cratère de la météorite, au pied du volcan (meteorite/) */
   private readonly meteorite = new Meteorite();
+  /** Le dîner de Barnabé Binocle (quests/quest.service.ts) */
+  readonly soup = this.meteorite.soup;
 
   /** La gravité faible du cratère : en balade seulement */
   private lightTick(player: Racer, actions: Actions) {
@@ -5375,16 +5379,39 @@ export class HubService implements HubDebugHost {
         !this.kartClimb.on &&
         player.spinUntil <= this.tickedAt,
       !!actions[MoveAction.jump],
+      !!actions[MoveAction.go_forward],
+      !!actions[MoveAction.go_backward] || !!actions[MoveAction.brake_turn],
       actions.steer ??
         (actions[MoveAction.turn_right] ? 1 : 0) -
           (actions[MoveAction.turn_left] ? 1 : 0),
       this.drivers.getCarMaxSpeed(player)
     );
-    if (event === "leap" || event === "rescue") {
-      this.racerService.cancelDrift(player);
-      this.playGame("kart-saut", 1, event === "leap" ? 0.72 : 0.9);
-    } else if (event === "bounce") {
-      this.playGame("kart-saut", 0.6, 0.6);
+    switch (event) {
+      case "leap":
+      case "rescue": {
+        this.racerService.cancelDrift(player);
+        this.playGame("kart-saut", 1, event === "leap" ? 0.72 : 0.9);
+
+        break;
+      }
+      case "bounce": {
+        this.playGame("kart-saut", 0.6, 0.6);
+
+        break;
+      }
+      case "charge": {
+        this.playGame("kart-lanterne", 0.7, 0.8);
+
+        break;
+      }
+      case "launch": {
+        this.racerService.cancelDrift(player);
+        this.playGame("kart-saut", 1, 0.5);
+        this.playGame("kart-mini-turbo", 0.8, 0.8);
+
+        break;
+      }
+      // No default
     }
   }
   /** Le Grand Barrage des castors (dam/) */
@@ -7452,7 +7479,11 @@ export class HubService implements HubDebugHost {
     if (this.race) {
       return this.abilities.set.lent.has("planeur");
     }
-    if (!this.skyGarden.allows("planeur") || this.meteorite.gravity.on) {
+    if (
+      !this.skyGarden.allows("planeur") ||
+      this.meteorite.gravity.on ||
+      this.meteorite.geyser.phase === "rising"
+    ) {
       return false;
     }
     return (
@@ -7508,6 +7539,7 @@ export class HubService implements HubDebugHost {
 
   /** Its sail folded at once, without a sound */
   private foldSail(player: Racer | null) {
+    this.meteorite.geyser.stop(player);
     this.kartSky.reset(player);
     if (player) {
       this.glider.reset(player);
@@ -7750,7 +7782,7 @@ export class HubService implements HubDebugHost {
       this.terrain.gliding = true;
     }
     if (racer === this.player) {
-      this.meteorite.gravity.lift(racer);
+      this.meteorite.lift(racer);
     }
     const fell = racer.airborne ? racer.vz : 0;
     const event = this.racerService.updateHeight(racer);
@@ -9066,7 +9098,10 @@ export class HubService implements HubDebugHost {
         Math.min(0.1, delta / 1000),
         this.camera.position.x,
         -this.camera.position.y,
-        this.camera.quaternion
+        this.camera.quaternion,
+        x,
+        y,
+        this.player?.h ?? 0
       );
       this.orrery.render(
         Math.min(0.1, delta / 1000),
@@ -9316,7 +9351,10 @@ export class HubService implements HubDebugHost {
     // went through the cap's underside)
     const onRails = this.kermesse.coaster.on;
     this.cameraGround =
-      onRails || this.features?.flying(player)
+      onRails ||
+      // (lancé par la météorite : elle monte avec lui)
+      this.meteorite.geyser.phase === "rising" ||
+      this.features?.flying(player)
         ? ground
         : this.cameraGround +
           (ground - this.cameraGround) *

@@ -19,6 +19,7 @@ import { villageNpcs } from "../village/hub-village";
 import { skyGardenNpcs } from "../sky-garden/sky-folk";
 import { Compass, ZONE_FOLK } from "../village/zone-folk";
 import { QUEST_FLIGHTS, QUEST_SPOTS } from "./quest-spots.data";
+import { BINOCLE, meteoriteNpcs } from "../meteorite/meteorite-folk";
 import { GROUND_QUESTS, QUESTS, QUEST_GIVERS, Quest } from "./quest-table";
 import { QUEST_FLEE } from "./quest.service";
 
@@ -41,9 +42,13 @@ const SIDES: Record<Compass, number> = {
 };
 
 const npcOf = (id: string) =>
-  [...villageNpcs(), ...themeNpcs(), ...forgeNpcs(), ...skyGardenNpcs()].find(
-    (npc) => npc.id === id
-  );
+  [
+    ...villageNpcs(),
+    ...themeNpcs(),
+    ...forgeNpcs(),
+    ...skyGardenNpcs(),
+    ...meteoriteNpcs(),
+  ].find((npc) => npc.id === id);
 const placeOf = (id: string) => CARNET_PLACES.find((place) => place.id === id);
 
 /** Où elle mène d'abord */
@@ -77,11 +82,11 @@ describe("les petites quêtes : la table", () => {
       givers.delete(FORGES);
       expect(givers.size, id).toBe(1);
     }
-    // (et une au ciel, aux Jardins suspendus)
-    expect(QUESTS.length - GROUND_QUESTS.length).toBe(1);
+    // (et une au ciel, aux Jardins suspendus ; une au cratère de la météorite)
+    expect(QUESTS.length - GROUND_QUESTS.length).toBe(2);
     const sky = new Set(skyGardenNpcs().map(({ id }) => id));
     for (const giver of QUEST_GIVERS.filter(
-      (id) => id !== FORGES && !sky.has(id)
+      (id) => id !== FORGES && id !== BINOCLE.id && !sky.has(id)
     )) {
       const zones = QUESTS.filter((q) => q.giver === giver).map((q) => q.zone);
       const folk = ZONE_FOLK.find((f) => f.id === giver);
@@ -99,7 +104,11 @@ describe("les petites quêtes : la table", () => {
         }
       }
       // (dans la pastille de la quête : deux lignes au plus)
-      for (const text of [quest.aside, ...(quest.flees ?? [])].flat()) {
+      for (const text of [
+        quest.aside,
+        ...(quest.flees ?? []),
+        ...(quest.catches ?? []),
+      ].flat()) {
         expect(text.length, text).toBeGreaterThan(5);
         expect(text.length, text).toBeLessThanOrEqual(62);
       }
@@ -145,7 +154,8 @@ describe("les petites quêtes : la table", () => {
   });
 
   it("annonce le bon côté, et mène assez loin pour une balade", () => {
-    for (const quest of QUESTS) {
+    // (la soupe tourne autour de son cuisinier : meteorite.spec.ts)
+    for (const quest of QUESTS.filter(({ kind }) => kind !== "catch")) {
       const giver = npcOf(quest.giver)!;
       const [x, y] = goal(quest);
       const texts = `${quest.ask[0]} ${quest.wait[0]}`.toLowerCase();

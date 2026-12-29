@@ -10,7 +10,8 @@ import type { Compass } from "../village/zone-folk";
  *   d'abord une fois ou deux ;
  * - `carry` : porter un colis à quelqu'un, qui donne la récompense ;
  * - `spot` : voir une bête de près, revenir le dire (trois bêtes rares, à leur heure) ;
- * - `visit` : aller voir un lieu, revenir raconter.
+ * - `visit` : aller voir un lieu, revenir raconter ;
+ * - `catch` : attraper en l'air tout ce qui flotte (meteorite/soup.ts), le rapporter.
  *
  * Ce qu'on transporte se voit et fait des siennes, et une réplique tombe à mi-chemin (le
  * joueur : « y ajouter du gag ça peut être drôle »).
@@ -18,7 +19,7 @@ import type { Compass } from "../village/zone-folk";
  * Les places (objets, bêtes, fuites) sont cherchées par tools/quests/plan-quests.ts et écrites
  * dans quest-spots.data.ts ; quest-table.spec.ts les contrôle sur les données de l'île.
  */
-export type QuestKind = "find" | "carry" | "spot" | "visit";
+export type QuestKind = "find" | "carry" | "spot" | "visit" | "catch";
 
 /** Ce qui se retrouve ou se porte (son modèle : quest-models.ts, sa route : quest-ride.ts) */
 export type QuestThing =
@@ -49,8 +50,8 @@ export interface Quest {
   /** Gardé dans la sauvegarde : ne change plus */
   id: string;
   kind: QuestKind;
-  /** (« ciel » : les Jardins suspendus, hors du carnet des zones) */
-  zone: CarnetRegionId | "ciel";
+  /** (« ciel », « cratere » : hors du carnet des zones ; la peinture ne les demande pas) */
+  zone: CarnetRegionId | "ciel" | "cratere";
   /** L'habitant qui la propose (son id de personnage : hub-talk.ts) */
   giver: string;
   name: Said;
@@ -64,6 +65,8 @@ export interface Quest {
   aside: Said;
   /** Il se sauve à l'approche, autant de fois que de répliques (quest-spots.data.ts) */
   flees?: readonly Said[];
+  /** Des prises en l'air : une réplique à chacune, la dernière à part (`aside`) */
+  catches?: readonly Said[];
   /** En pièces (20 à 80) */
   reward: number;
   /** L'objet perdu, ou le colis */
@@ -925,10 +928,44 @@ export const QUESTS: readonly Quest[] = [
     thing: "cloud",
     to: "jardins-plumette",
   },
+  // ---- Le Cratère de la météorite : Barnabé Binocle (meteorite/soup.ts) ----
+  {
+    id: "soupe-en-orbite",
+    kind: "catch",
+    zone: "cratere",
+    giver: "astronome-binocle",
+    name: ["La soupe en orbite", "Soup in orbit"],
+    ask: [
+      "Mon dîner s'est envolé : le pain, la cuillère, la soupe. Attrape-les en sautant. Pour la soupe, deux sauts.",
+      "My dinner floated off: bread, spoon, soup. Jump and catch them! The soup takes two jumps.",
+    ],
+    wait: [
+      "Ils tournent autour de la météorite. Saute, puis resaute en l'air. J'ai déjà mis ma serviette.",
+      "They're circling the meteorite. Jump, then jump again in the air. My napkin's already on.",
+    ],
+    thanks: [
+      "Ma soupe ! Enfin posée, enfin chaude, enfin... Non. Reviens ! Tiens. Le sol s'en va aussi.",
+      "My soup! Served at last, warm at last, at... No. Come back! Oh. There goes the ground, too.",
+    ],
+    aside: [
+      "Tout y est ! Barnabé Binocle se lèche déjà les babines.",
+      "That's all of it! Barnabé Binocle is licking his lips.",
+    ],
+    catches: [
+      ["Attrapé ! Encore deux qui flottent.", "Got it! Two more floating."],
+      [
+        "Et de deux ! Il en reste un là-haut.",
+        "That's two! One left up there.",
+      ],
+    ],
+    reward: COINS.find,
+  },
 ];
 
 /** Celles du sol : la peinture ne demande pas de monter au ciel */
-export const GROUND_QUESTS = QUESTS.filter((quest) => quest.zone !== "ciel");
+export const GROUND_QUESTS = QUESTS.filter(
+  ({ zone }) => zone !== "ciel" && zone !== "cratere"
+);
 
 /** Toutes les quêtes du sol faites : une peinture (menu/style-rewards.service.ts) */
 export const ALL_QUESTS_PAINT = "quetes-ile";
