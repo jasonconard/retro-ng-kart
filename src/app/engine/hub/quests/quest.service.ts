@@ -38,6 +38,7 @@ import {
   CAUGHT,
   FLEES_OFF,
   FOUND,
+  SOUP_OFF,
   GIVEN,
   QuestCries,
   QuestVoice,
@@ -359,7 +360,7 @@ export class QuestService {
     this.play(quest.thing && GIVEN[quest.thing]);
     if (quest.kind === "catch") {
       this.hub.soup.give();
-      this.play(FLEES_OFF);
+      this.play(SOUP_OFF);
     }
     const done = [...this.save().done, quest.id];
     this.save.set({ active: null, done });

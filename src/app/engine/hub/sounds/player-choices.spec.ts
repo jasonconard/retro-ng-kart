@@ -4,7 +4,7 @@ import { ENGINE_LOOP_URLS } from "../../race/engine-loops";
 import { NEON_TUNE } from "../boss/neon-music";
 import { gameSound, GameSoundId } from "./game-sounds";
 
-/** Les versions choisies à l'oreille par le joueur, page par page (la 11 : le 2026-12-28) */
+/** Les versions choisies à l'oreille par le joueur, page par page (la 11 : le 2026-12-28, la 12 : le 2026-12-29) */
 const CHOSEN: Record<number, string> = {
   6: "titan-rugit b, titan-leve b, titan-poing a, titan-fissure a, titan-vapeur a, titan-brise a, titan-maree b, titan-braise a, titan-dalle c, titan-brule a, titan-corniche a, titan-meurt a, kart-lave c, kart-lave-fin b",
   7: "colosse-grogne c, colosse-rugit c, colosse-pas b, colosse-leve b, colosse-lance c, colosse-eclat a, colosse-glisse b, colosse-poings a, colosse-verglas b, colosse-vise a, colosse-charge a, colosse-ecroule a, colosse-coeur a, colosse-rebati c, colosse-blizzard a, colosse-feu c, colosse-meurt a, colosse-rocher a, kart-crampons a, capitaine-ordre b, capitaine-canon b, capitaine-boulet b, capitaine-baril a, capitaine-pousse c, capitaine-coque a, capitaine-explose b, capitaine-marin a, capitaine-os a, capitaine-lame b, capitaine-meche a, capitaine-tombe c, capitaine-grille a, capitaine-souffle b, capitaine-rire b, capitaine-bond c, capitaine-atterrit a, capitaine-tourne b, capitaine-lance b, capitaine-plante b, capitaine-tire b, capitaine-sabre a, capitaine-charge a, capitaine-pont b, capitaine-roule b, capitaine-touche b, capitaine-meurt b, kart-lanterne a",
@@ -12,6 +12,7 @@ const CHOSEN: Record<number, string> = {
   9: "moissonneuse-beugle b, moissonneuse-moteur a, moissonneuse-vise a, moissonneuse-charge a, moissonneuse-freine b, moissonneuse-ecorne b, moissonneuse-choc b, moissonneuse-lame c, moissonneuse-cale a, moissonneuse-capot b, moissonneuse-touche a, moissonneuse-redemarre a, moissonneuse-hisse c, moissonneuse-lance a, moissonneuse-botte a, moissonneuse-roule b, moissonneuse-flamme c, moissonneuse-roc c, moissonneuse-meurt a",
   10: "carpe-ombre a, carpe-plonge b, carpe-surgit a, carpe-chant c, carpe-boit a, carpe-ecaille a, carpe-souffle c, carpe-prison a, carpe-creve c, carpe-queue b, carpe-cascade c, carpe-vague a, carpe-descend b, carpe-sommet b, carpe-meurt a",
   11: "grenouilles-lame a, grenouilles-tambour a, grenouilles-rate a, grenouilles-chant a, foire-quilles b, foire-anneau a, foire-monte b, foire-roue a, toriis-cloche a, toriis-gong c, toriis-vent b, perche-cloche a, perche-perdu b, perche-toboggan a, perche-hibou b, noire-bout a, noire-jet b, noire-corne b",
+  12: "cratere-saut c, cratere-double b, cratere-pose a, cratere-charge a, cratere-lance c, cratere-diner c, cratere-soupe a, cratere-passage b, cratere-eclat a, cratere-dore a, cratere-casse a, cratere-lieu b",
 };
 
 interface Entry {
@@ -32,7 +33,7 @@ describe("les bruitages choisis par le joueur", () => {
   );
 
   it("chacun est validé au registre, dans la version choisie, avec sa source", () => {
-    expect(picks).toHaveLength(130);
+    expect(picks).toHaveLength(142);
     for (const { id, version, page } of picks) {
       const entry = entries.get(`jeu-${id}`);
       expect(entry?.status, id).toBe("ok");

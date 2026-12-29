@@ -3128,11 +3128,10 @@ export class HubService implements HubDebugHost {
     }
     this.challengeMarks = marks;
     const star = marks?.theme?.star ?? null;
-    if (star && star.caught > this.meteorite.heard) {
-      this.playGame("course-porte");
+    const shot = this.meteorite.follow(star);
+    if (shot) {
+      this.playGame(shot.id, 1, shot.rate);
     }
-    this.meteorite.heard = star?.caught ?? 0;
-    this.meteorite.play = star;
   }
 
   /**
@@ -5397,24 +5396,32 @@ export class HubService implements HubDebugHost {
       case "leap":
       case "rescue": {
         this.racerService.cancelDrift(player);
-        this.playGame("kart-saut", 1, event === "leap" ? 0.72 : 0.9);
+        this.playGame(
+          event === "leap" ? "cratere-saut" : "cratere-double",
+          1,
+          0.94 + Math.random() * 0.12
+        );
 
         break;
       }
       case "bounce": {
-        this.playGame("kart-saut", 0.6, 0.6);
+        this.playGame("cratere-pose", 1, 1.1);
+
+        break;
+      }
+      case "land": {
+        this.playGame("cratere-pose", 0.85, 0.94 + Math.random() * 0.12);
 
         break;
       }
       case "charge": {
-        this.playGame("kart-lanterne", 0.7, 0.8);
+        this.playGame("cratere-charge");
 
         break;
       }
       case "launch": {
         this.racerService.cancelDrift(player);
-        this.playGame("kart-saut", 1, 0.5);
-        this.playGame("kart-mini-turbo", 0.8, 0.8);
+        this.playGame("cratere-lance");
 
         break;
       }

@@ -2,6 +2,7 @@ import { WHEEL } from "../fair/fair-layout";
 import { MAESTRO } from "../frogs/frogs-layout";
 import { OWL } from "../canopy/canopy-layout";
 import { LIGHTHOUSE } from "../eastcoast/black-layout";
+import { MID } from "../meteorite/meteorite-layout";
 import { WAY } from "../torii/torii-layout";
 import type { GameSoundId } from "./game-sounds";
 
@@ -9,7 +10,7 @@ import type { GameSoundId } from "./game-sounds";
  * Les sons des lieux de l'île (docs/nuit/2026-12-28-sons-lieux.md), choisis à l'oreille par le
  * joueur : leurs airs (une seule prise, plus haute ou plus basse) et leur signature, un seul
  * son de temps en temps, tout près. Les airs sont ceux de la page d'écoute
- * (tools/sfx/game-sounds-11.json, `tune`). Pur.
+ * (tools/sfx/game-sounds-11.json et -12.json, `tune`). Pur.
  */
 
 /** Les airs, en demi-tons au-dessus de la prise */
@@ -20,6 +21,9 @@ export const TUNES = {
   /** Les cloches : l'air se déroule, dans quelque ordre qu'on les prenne */
   "toriis-cloche": [7, 8, 7, 3, 2, 3, 0],
   "perche-cloche": [0, 4, 7, 9, 7, 4, 12],
+  /** Le cratère : les passages de l'Ascension, les éclats pris dans le même envol */
+  "cratere-passage": [0, 2, 4, 7, 12],
+  "cratere-eclat": [0, 4, 7],
 } as const satisfies Partial<Record<GameSoundId, readonly number[]>>;
 
 /** La vitesse de la prise pour la note `k` de son air (au-delà : la dernière) */
@@ -66,6 +70,7 @@ export const SITE_CALLS: readonly SiteCall[] = [
     reach: 1100,
     every: EVERY,
   },
+  { id: "cratere-lieu", spots: [[MID.x, MID.y]], reach: 640, every: EVERY },
 ];
 
 /** Ses sons se chargent quand le kart approche d'autant de plus que sa portée (px) */

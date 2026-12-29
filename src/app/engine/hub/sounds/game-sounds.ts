@@ -273,6 +273,18 @@ export const GAME_SOUNDS = {
   "noire-bout": 0.2,
   "noire-jet": 0.38,
   "noire-corne": 0.3,
+  "cratere-saut": 0.3,
+  "cratere-double": 0.3,
+  "cratere-pose": 0.28,
+  "cratere-charge": 0.36,
+  "cratere-lance": 0.48,
+  "cratere-diner": 0.45,
+  "cratere-soupe": 0.45,
+  "cratere-passage": 0.42,
+  "cratere-eclat": 0.34,
+  "cratere-dore": 0.4,
+  "cratere-casse": 0.2,
+  "cratere-lieu": 0.18,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;

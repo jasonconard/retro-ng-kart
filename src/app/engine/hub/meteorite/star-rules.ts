@@ -127,6 +127,11 @@ export interface StarPlay {
   caught: number;
   /** L'ascension : le rocher où aller */
   rock?: number;
+  /** Le dernier éclat attrapé : doré, et son rang dans l'envol (1 : le premier) */
+  gold?: boolean;
+  chain?: number;
+  /** Combien d'éclats se sont brisés au sol tout près */
+  broken?: number;
 }
 
 export const RAIN = {
@@ -153,10 +158,13 @@ const GOLD_ROCKS = 5;
 const APART = 48;
 const wave = (k: number, by: number) => (((k * by) % 1) + 1) % 1;
 
+/** Un éclat qui se brise s'entend d'aussi loin (px) */
+const BREAK_HEARD = 240;
+
 export class ShardRules implements ThemeRules {
   readonly state = emptyState();
   readonly drops: readonly Drop[];
-  private readonly play: { drops: readonly Drop[]; caught: number };
+  private readonly play: StarPlay & { broken: number };
   private chain = 0;
   best = 0;
   private turn = 0;
@@ -173,7 +181,13 @@ export class ShardRules implements ThemeRules {
       floor: 0,
       gold: k % RAIN.goldEvery === RAIN.goldEvery - 1,
     }));
-    this.play = { drops: this.drops, caught: 0 };
+    this.play = {
+      drops: this.drops,
+      caught: 0,
+      gold: false,
+      chain: 0,
+      broken: 0,
+    };
     this.state.star = this.play;
     this.state.points = 0;
     this.state.line = { key: "th.shards.how" };
@@ -236,6 +250,8 @@ export class ShardRules implements ThemeRules {
         this.chain++;
         this.best = Math.max(this.best, this.chain);
         play.caught++;
+        play.gold = drop.gold;
+        play.chain = this.chain;
         const times = Math.min(RAIN.chain, this.chain);
         const points = (drop.gold ? RAIN.gold : RAIN.points) * times;
         state.points = (state.points ?? 0) + points;
@@ -248,6 +264,7 @@ export class ShardRules implements ThemeRules {
         continue;
       }
       if (drop.h < drop.floor) {
+        play.broken += away < BREAK_HEARD ? 1 : 0;
         this.put(drop, s.x, s.y);
         continue;
       }

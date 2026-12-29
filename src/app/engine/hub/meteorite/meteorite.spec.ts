@@ -32,6 +32,7 @@ import { MeteoriteView } from "./meteorite-view";
 import { COOK_OFF, DISHES, ORBITS, Soup, TOUR } from "./soup";
 import { heartStarModel } from "./meteorite-models";
 import { STAR_CHALLENGES } from "./star-catalog";
+import { Meteorite } from "./meteorite";
 import { CHECKPOINTS, RAIN, type ShardRules, starRules } from "./star-rules";
 import { CHARGE, HEART, NEAR, SOAR, StarGeyser } from "./star-geyser";
 
@@ -465,7 +466,7 @@ describe("le Cratère de la météorite", () => {
     return false;
   };
 
-  it("l'ascension : au double saut, le kart de départ a l'or", () => {
+  it("l'ascension : au double saut, le kart de départ passe sous les 25 s", () => {
     const rules = starRules(ASCENT);
     const { x, y } = ASCENT.start!;
     put(x, y, LEVEL, ASCENT.rotation);
@@ -482,10 +483,34 @@ describe("le Cratère de la météorite", () => {
       from = ROCKS[k];
     }
     expect(game.done?.detail[0].key).toBe("th.ascent.clean");
-    expect(medalOf(ASCENT, game.done!.value)).toBe(3);
+    // (l'or à 20 s, voulu par le joueur, demande d'enchaîner mieux que ce pilote-là)
+    expect(game.done!.value).toBeLessThan(25);
+    expect(medalOf(ASCENT, game.done!.value)).toBe(2);
   });
 
-  it("l'ascension : de rocher en rocher, sans double saut, une médaille sans l'or", () => {
+  it("les défis s'entendent : une note par passage, jusqu'au dernier ; les éclats selon l'envol", () => {
+    const crater = new Meteorite();
+    const climb = { drops: null, caught: 0, rock: 1 };
+    expect(crater.follow(climb)).toBeNull();
+    climb.caught = 1;
+    expect(crater.follow(climb)).toEqual({ id: "cratere-passage", rate: 1 });
+    expect(crater.follow(climb)).toBeNull();
+    // (le dernier : le défi se ferme dans la même image)
+    climb.caught = 5;
+    expect(crater.follow(null)).toEqual({ id: "cratere-passage", rate: 2 });
+    expect(crater.follow(null)).toBeNull();
+    const rain = { drops: [], caught: 1, gold: false, chain: 1, broken: 0 };
+    expect(crater.follow(rain)).toEqual({ id: "cratere-eclat", rate: 1 });
+    Object.assign(rain, { caught: 2, chain: 3 });
+    expect(crater.follow(rain)?.rate).toBeCloseTo(2 ** (7 / 12));
+    Object.assign(rain, { caught: 3, gold: true });
+    expect(crater.follow(rain)?.id).toBe("cratere-dore");
+    rain.broken = 1;
+    expect(crater.follow(rain)?.id).toBe("cratere-casse");
+    expect(crater.follow(rain)).toBeNull();
+  });
+
+  it("l'ascension : de rocher en rocher, sans double saut, l'argent quand même", () => {
     const rules = starRules(ASCENT);
     const { x, y } = ASCENT.start!;
     put(x, y, LEVEL, ASCENT.rotation);

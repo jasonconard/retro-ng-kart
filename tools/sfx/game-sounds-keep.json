@@ -52,5 +52,8 @@
   "foire-quilles": "11b", "foire-anneau": "11a", "foire-monte": "11b", "foire-roue": "11a",
   "toriis-cloche": "11a", "toriis-gong": "11c", "toriis-vent": "11b", "perche-cloche": "11a",
   "perche-perdu": "11b", "perche-toboggan": "11a", "perche-hibou": "11b", "noire-bout": "11a",
-  "noire-jet": "11b", "noire-corne": "11b"
+  "noire-jet": "11b", "noire-corne": "11b",
+  "cratere-saut": "12c", "cratere-double": "12b", "cratere-pose": "12a", "cratere-charge": "12a",
+  "cratere-lance": "12c", "cratere-diner": "12c", "cratere-soupe": "12a", "cratere-passage": "12b",
+  "cratere-eclat": "12a", "cratere-dore": "12a", "cratere-casse": "12a", "cratere-lieu": "12b"
 }

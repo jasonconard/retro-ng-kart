@@ -1,4 +1,5 @@
-import pages from "../../../../../tools/sfx/game-sounds-11.json";
+import places from "../../../../../tools/sfx/game-sounds-11.json";
+import crater from "../../../../../tools/sfx/game-sounds-12.json";
 import { BELLS as PERCHED } from "../canopy/canopy-layout";
 import { GEYSERS } from "../eastcoast/black-layout";
 import { GEYSER_EVERY, GEYSER_WARN, Geysers } from "../eastcoast/geysers";
@@ -31,7 +32,9 @@ const view = (x: number, y: number) => ({
 describe("les sons des lieux", () => {
   it("les airs sont ceux de la page d'écoute, une note par cloche et par tambour", () => {
     const heard = new Map<string, number[] | undefined>();
-    for (const one of pages.flatMap(({ sounds }) => sounds)) {
+    for (const one of [...places, ...crater].flatMap(
+      ({ sounds }): { id: string }[] => sounds
+    )) {
       heard.set(one.id, (one as { tune?: number[] }).tune);
     }
     for (const [id, tune] of Object.entries(TUNES)) {

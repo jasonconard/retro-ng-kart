@@ -34,7 +34,7 @@ export const STAR_CHALLENGES: readonly Challenge[] = [
     start: spot(268, 4.45, "Gontran Vertige"),
     rotation: 43,
     window: 0,
-    medals: [60, 40, 25],
+    medals: [60, 40, 20],
     lower: true,
     star: "ascent",
   },

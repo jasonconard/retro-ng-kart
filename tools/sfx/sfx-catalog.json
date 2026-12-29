@@ -9167,5 +9167,299 @@
       }
     ],
     "integration": "en jeu : assets/sfx/jeu/noire-corne.mp3 (choisi par le joueur le 2026-12-28)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-cratere-saut",
+    "name": "Le grand saut au ralenti",
+    "text": "(tools/sfx/game-sounds.py 12, version c)",
+    "duration": 0.6,
+    "loop": false,
+    "round": 12,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 494791,
+        "title": "Jacket/Cloth Rustle 1",
+        "author": "brandondelehoy",
+        "url": "https://freesound.org/s/494791/",
+        "licence": "CC0",
+        "taken": "2026-12-29"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/cratere-saut.mp3 (choisi par le joueur le 2026-12-29)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-cratere-double",
+    "name": "Le second saut, en l'air",
+    "text": "(tools/sfx/game-sounds.py 12, version b)",
+    "duration": 0.35,
+    "loop": false,
+    "round": 12,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 714257,
+        "title": "Puff of Smoke",
+        "author": "qubodup",
+        "url": "https://freesound.org/s/714257/",
+        "licence": "CC0",
+        "taken": "2026-12-29"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/cratere-double.mp3 (choisi par le joueur le 2026-12-29)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-cratere-pose",
+    "name": "Le kart se pose",
+    "text": "(tools/sfx/game-sounds.py 12, version a)",
+    "duration": 0.32,
+    "loop": false,
+    "round": 12,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 540272,
+        "title": "land a jump.wav",
+        "author": "zepurple",
+        "url": "https://freesound.org/s/540272/",
+        "licence": "CC0",
+        "taken": "2026-12-29"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/cratere-pose.mp3 (choisi par le joueur le 2026-12-29)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-cratere-charge",
+    "name": "Le cœur se charge",
+    "text": "(tools/sfx/game-sounds.py 12, version a)",
+    "duration": 2.37,
+    "loop": false,
+    "round": 12,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 447784,
+        "title": "glass - singing wine glass - full 04.wav",
+        "author": "Anthousai",
+        "url": "https://freesound.org/s/447784/",
+        "licence": "CC0",
+        "taken": "2026-12-29"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/cratere-charge.mp3 (choisi par le joueur le 2026-12-29)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-cratere-lance",
+    "name": "Le cœur lance le kart",
+    "text": "(tools/sfx/game-sounds.py 12, version c)",
+    "duration": 1.9,
+    "loop": false,
+    "round": 12,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 234547,
+        "title": "Big Swoosh",
+        "author": "Electroviolence",
+        "url": "https://freesound.org/s/234547/",
+        "licence": "CC0",
+        "taken": "2026-12-29"
+      },
+      {
+        "from": "Freesound",
+        "id": 90143,
+        "title": "steam_burst.wav",
+        "author": "pengo_au",
+        "url": "https://freesound.org/s/90143/",
+        "licence": "CC0",
+        "taken": "2026-12-29"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/cratere-lance.mp3 (choisi par le joueur le 2026-12-29)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-cratere-diner",
+    "name": "Le pain, la cuillère, la soupe",
+    "text": "(tools/sfx/game-sounds.py 12, version c)",
+    "duration": 0.54,
+    "loop": false,
+    "round": 12,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 38542,
+        "title": "cereal bowl.wav",
+        "author": "cognito perceptu",
+        "url": "https://freesound.org/s/38542/",
+        "licence": "CC0",
+        "taken": "2026-12-29"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/cratere-diner.mp3 (choisi par le joueur le 2026-12-29)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-cratere-soupe",
+    "name": "Le dîner repart, Barnabé avec",
+    "text": "(tools/sfx/game-sounds.py 12, version a)",
+    "duration": 1.2,
+    "loop": false,
+    "round": 12,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 568043,
+        "title": "coffee slurp 5",
+        "author": "benkenart",
+        "url": "https://freesound.org/s/568043/",
+        "licence": "CC0",
+        "taken": "2026-12-29"
+      },
+      {
+        "from": "Freesound",
+        "id": 202230,
+        "title": "Pop sound",
+        "author": "deraj",
+        "url": "https://freesound.org/s/202230/",
+        "licence": "CC0",
+        "taken": "2026-12-29"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/cratere-soupe.mp3 (choisi par le joueur le 2026-12-29)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-cratere-passage",
+    "name": "Un passage de l'Ascension",
+    "text": "(tools/sfx/game-sounds.py 12, version b)",
+    "duration": 1.34,
+    "loop": false,
+    "round": 12,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 659909,
+        "title": "Kalimba.wav",
+        "author": "PanPiper5",
+        "url": "https://freesound.org/s/659909/",
+        "licence": "CC0",
+        "taken": "2026-12-29"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/cratere-passage.mp3 (choisi par le joueur le 2026-12-29)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-cratere-eclat",
+    "name": "Un éclat attrapé",
+    "text": "(tools/sfx/game-sounds.py 12, version a)",
+    "duration": 0.75,
+    "loop": false,
+    "round": 12,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 170237,
+        "title": "Glass Ting.wav",
+        "author": "LuttoAudio",
+        "url": "https://freesound.org/s/170237/",
+        "licence": "CC0",
+        "taken": "2026-12-29"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/cratere-eclat.mp3 (choisi par le joueur le 2026-12-29)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-cratere-dore",
+    "name": "Un éclat doré attrapé",
+    "text": "(tools/sfx/game-sounds.py 12, version a)",
+    "duration": 1.73,
+    "loop": false,
+    "round": 12,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 639429,
+        "title": "Crystal Twinkle",
+        "author": "LaurenPonder",
+        "url": "https://freesound.org/s/639429/",
+        "licence": "CC0",
+        "taken": "2026-12-29"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/cratere-dore.mp3 (choisi par le joueur le 2026-12-29)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-cratere-casse",
+    "name": "Un éclat se brise au sol",
+    "text": "(tools/sfx/game-sounds.py 12, version a)",
+    "duration": 0.56,
+    "loop": false,
+    "round": 12,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 221535,
+        "title": "Glass Shards 3",
+        "author": "unfa",
+        "url": "https://freesound.org/s/221535/",
+        "licence": "CC0",
+        "taken": "2026-12-29"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/cratere-casse.mp3 (choisi par le joueur le 2026-12-29)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-cratere-lieu",
+    "name": "Les cristaux chantent",
+    "text": "(tools/sfx/game-sounds.py 12, version b)",
+    "duration": 3.97,
+    "loop": false,
+    "round": 12,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 260017,
+        "title": "glass chimes loop.flac",
+        "author": "arseniiv",
+        "url": "https://freesound.org/s/260017/",
+        "licence": "CC0",
+        "taken": "2026-12-29"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/cratere-lieu.mp3 (choisi par le joueur le 2026-12-29)"
   }
 ]

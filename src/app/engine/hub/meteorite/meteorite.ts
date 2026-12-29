@@ -1,5 +1,7 @@
 import type { Quaternion, Scene } from "three";
 import type { Racer } from "../../models/racer";
+import type { GameShot } from "../sounds/game-sounds";
+import { noteRate } from "../sounds/site-sounds";
 import { type LightEvent, LowGravity } from "./low-gravity";
 import { BINOCLE, BINOCLE_NPC } from "./meteorite-folk";
 import { groundAt, inMeteorite } from "./meteorite-layout";
@@ -21,8 +23,9 @@ export class Meteorite {
   });
   /** Un défi du cratère en cours : sa pluie ; null : aucun (le geyser marche) */
   play: StarPlay | null = null;
-  /** Les éclats attrapés déjà entendus */
-  heard = 0;
+  /** Ce qu'on a déjà entendu du défi */
+  private heard = 0;
+  private broken = 0;
   private view: MeteoriteView | null = null;
 
   build(scene: Scene, farScene: Scene, reach: number) {
@@ -47,6 +50,30 @@ export class Meteorite {
 
   inside(x: number, y: number, h: number): boolean {
     return this.on && inMeteorite(x, y, h);
+  }
+
+  /** Le défi tel qu'il est maintenant (null : fini) ; ce qu'il fait entendre */
+  follow(star: StarPlay | null): GameShot | null {
+    // (fini à l'instant : son dernier passage s'entend encore)
+    const now = star ?? this.play;
+    let shot: GameShot | null = null;
+    if (now && now.caught > this.heard) {
+      if (now.drops === null) {
+        const rate = noteRate("cratere-passage", now.caught - 1);
+        shot = { id: "cratere-passage", rate };
+      } else if (now.gold) {
+        shot = { id: "cratere-dore" };
+      } else {
+        const rate = noteRate("cratere-eclat", (now.chain ?? 1) - 1);
+        shot = { id: "cratere-eclat", rate };
+      }
+    } else if (now && (now.broken ?? 0) > this.broken) {
+      shot = { id: "cratere-casse" };
+    }
+    this.heard = star?.caught ?? 0;
+    this.broken = star?.broken ?? 0;
+    this.play = star;
+    return shot;
   }
 
   /** Avant les pédales ; `top` : sa vitesse de pointe */
