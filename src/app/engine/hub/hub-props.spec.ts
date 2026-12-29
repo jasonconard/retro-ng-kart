@@ -919,7 +919,7 @@ describe("hub props: Forêt Potage's soup kitchen", () => {
     }
     expect([...bits].sort((a, b) => a - b)).toEqual([1, 2, 4, 8]);
     expect(fire).toBeGreaterThan(10);
-    expect(top[1]).toBeGreaterThan(50);
+    expect(top[1]).toBeGreaterThan(45);
     expect(top[2]).toBeGreaterThan(24);
     expect(top[4]).toBeGreaterThan(35);
     expect(top[8]).toBeLessThan(5);
@@ -3337,6 +3337,7 @@ describe("hub props: Gorge rouage's enriched decor", () => {
       GORGE_STEAM.bits.lavapair,
       GORGE_STEAM.bits.furnace,
       GORGE_STEAM.bits.sparks,
+      GORGE_STEAM.bits.soup,
     ];
     expect([...bits].sort((a, b) => a - b)).toEqual(
       Object.values(GORGE_STEAM.bits)

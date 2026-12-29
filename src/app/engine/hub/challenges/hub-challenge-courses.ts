@@ -568,49 +568,51 @@ export function groundLine(
 }
 
 function trialGates(b: LowPolyBuilder, course: TrialCourse, h: HeightAt) {
-  const all = [...course.gates, course.finish];
-  all.forEach((gate, i) => {
-    const finish = i === all.length - 1;
-    const posts = gatePosts(gate);
-    const tops: Vec[] = [];
-    for (const [x, y] of posts) {
-      const ground = z(h, x, y, gate.z) - 1;
-      b.prism(
-        v(x, y, ground),
-        v(x, y, ground + MAST.height),
-        MAST.radius,
-        MAST.radius,
-        6,
-        finish ? WHITE : NAVY
-      );
-      // (une bande lumineuse en haut de chaque mât)
-      b.prism(
-        v(x, y, ground + MAST.height * 0.7),
-        v(x, y, ground + MAST.height * 0.85),
-        MAST.radius + 0.3,
-        MAST.radius + 0.3,
-        6,
-        finish ? GOLD : CYAN
-      );
-      tops.push(v(x, y, ground + MAST.height));
-    }
-    // (la traverse : cyan, ou en damier pour l'arrivée)
-    const [a, c] = tops;
-    const top = Math.max(a[2], c[2]);
-    const pieces = finish ? 8 : 1;
-    for (let k = 0; k < pieces; k++) {
-      const t0 = k / pieces;
-      const t1 = (k + 1) / pieces;
-      const color = finish ? (k % 2 ? BLACK : WHITE) : CYAN;
-      bar(
-        b,
-        [a[0] + (c[0] - a[0]) * t0, a[1] + (c[1] - a[1]) * t0, top],
-        [a[0] + (c[0] - a[0]) * t1, a[1] + (c[1] - a[1]) * t1, top],
-        4,
-        color
-      );
-    }
-    groundLine(b, gate, h, finish ? WHITE : CYAN, 2);
+  for (const gate of course.gates) {
+    gateFrame(b, gate, h, NAVY, CYAN, [CYAN]);
+    groundLine(b, gate, h, CYAN, 2);
+  }
+  gateFrame(b, course.finish, h, WHITE, GOLD, CHECKER);
+  groundLine(b, course.finish, h, WHITE, 2);
+}
+
+/** L'arrivée en damier : les couleurs de sa traverse, d'un poteau à l'autre */
+const CHECKER = Array.from({ length: 8 }, (_, k) => (k % 2 ? BLACK : WHITE));
+
+/**
+ * Une porte : deux mâts (`post`), une bande lumineuse en haut de chacun (`band`), la
+ * traverse en `top.length` morceaux. En pente, le mât du bas monte jusqu'à la
+ * traverse : elle les relie toujours, à niveau
+ */
+export function gateFrame(
+  b: LowPolyBuilder,
+  gate: CourseGate,
+  h: HeightAt,
+  post: string,
+  band: string,
+  top: readonly string[]
+) {
+  const feet = gatePosts(gate).map(([x, y]) => v(x, y, z(h, x, y, gate.z) - 1));
+  const high = Math.max(...feet.map((foot) => foot[2])) + MAST.height;
+  for (const [x, y, ground] of feet) {
+    b.prism([x, y, ground], [x, y, high], MAST.radius, MAST.radius, 6, post);
+    b.prism(
+      [x, y, high - MAST.height * 0.3],
+      [x, y, high - MAST.height * 0.15],
+      MAST.radius + 0.3,
+      MAST.radius + 0.3,
+      6,
+      band
+    );
+  }
+  const [a, c] = feet;
+  const at = (t: number): Vec => [
+    a[0] + (c[0] - a[0]) * t,
+    a[1] + (c[1] - a[1]) * t,
+    high,
+  ];
+  top.forEach((color, k) => {
+    bar(b, at(k / top.length), at((k + 1) / top.length), 4, color);
   });
 }
 

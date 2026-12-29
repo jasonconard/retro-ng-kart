@@ -7,9 +7,9 @@ import type { IslandNpc } from "../island";
 import { ADULT } from "../village/village-folk";
 import { CourseGate, forwardOf, gatePosts } from "./challenge-courses";
 import {
-  bar,
   drawRamp,
   drawTargets,
+  gateFrame,
   groundLine,
   v,
   z,
@@ -62,7 +62,6 @@ const POST = "#5a4632";
 const STONE = "#8a8a94";
 const STONE_DARK = "#64646e";
 const CRYSTAL = "#7af0ff";
-const MAST = { height: 30, radius: 1.5 };
 
 /**
  * Les couleurs d'un front : son pied (l'ombre, la croûte, le fond de l'eau), son corps
@@ -152,6 +151,8 @@ export function themePoints(theme: ThemeCourse): { x: number; y: number }[] {
   return points;
 }
 
+const CHECKER = Array.from({ length: 8 }, (_, k) => (k % 2 ? NAVY : WHITE));
+
 /** Une porte : deux mâts (leur bande), une traverse (ou un damier), un trait au sol */
 function drawGate(
   b: LowPolyBuilder,
@@ -161,43 +162,9 @@ function drawGate(
   band: string,
   top: string
 ) {
-  const tops: Vec[] = [];
-  for (const [x, y] of gatePosts(gate)) {
-    const ground = z(h, x, y, gate.z) - 1;
-    b.prism(
-      v(x, y, ground),
-      v(x, y, ground + MAST.height),
-      MAST.radius,
-      MAST.radius,
-      6,
-      post
-    );
-    b.prism(
-      v(x, y, ground + MAST.height * 0.7),
-      v(x, y, ground + MAST.height * 0.85),
-      MAST.radius + 0.3,
-      MAST.radius + 0.3,
-      6,
-      band
-    );
-    tops.push(v(x, y, ground + MAST.height));
-  }
-  const [a, c] = tops;
-  const high = Math.max(a[2], c[2]);
-  const pieces = top === "checker" ? 8 : 1;
-  for (let k = 0; k < pieces; k++) {
-    const t0 = k / pieces;
-    const t1 = (k + 1) / pieces;
-    const color = top === "checker" ? (k % 2 ? NAVY : WHITE) : top;
-    bar(
-      b,
-      [a[0] + (c[0] - a[0]) * t0, a[1] + (c[1] - a[1]) * t0, high],
-      [a[0] + (c[0] - a[0]) * t1, a[1] + (c[1] - a[1]) * t1, high],
-      4,
-      color
-    );
-  }
-  groundLine(b, gate, h, top === "checker" ? WHITE : band, 2);
+  const checker = top === "checker";
+  gateFrame(b, gate, h, post, band, checker ? CHECKER : [top]);
+  groundLine(b, gate, h, checker ? WHITE : band, 2);
 }
 
 /** Une porte de nuit : deux poteaux de bois, une lanterne qui brille sur chacun */

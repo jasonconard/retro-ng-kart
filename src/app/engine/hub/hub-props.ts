@@ -1,3 +1,4 @@
+import { SOUP_STEAM } from "./soup-steam";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -399,6 +400,12 @@ const DEADWOOD_DARK = "#5c432e";
 const LEAVES = ["#a8743a", "#8f5a2c", "#b98a44", "#7d4f2a"];
 const WOOD_CUT = "#d2ae7a";
 const MOSS = "#5f8a3a";
+/** Le champignon rouge : son pied, son chapeau, son bord, ses lamelles, ses pois */
+const RED_STEM = "#efe6d2";
+const RED_CAP = "#d8342f";
+const RED_CAP_RIM = "#c02a28";
+const RED_GILL = "#f1dcc0";
+const RED_SPOT = "#ffffff";
 const MUSHROOM_STEM = "#e6dcc6";
 const MUSHROOM_CAP = "#9a6a3e";
 const BONE = "#ece6d6";
@@ -771,13 +778,7 @@ const MODELS: Record<string, (b: LowPolyBuilder, o: Vec) => void> = {
       );
     }
   },
-  mushroom: (b, o) => {
-    b.prism(o, [0, 0, 14], 3.5, 3, 7, "#efe6d2");
-    b.blob([0, 0, 16], 14, 6, "#d8342f");
-    b.blob([5, 3, 20], 2, 1.2, "#ffffff", 0.1, true);
-    b.blob([-4, 4, 19], 1.8, 1.1, "#ffffff", 0.1, true);
-    b.blob([-2, -5, 20], 2, 1.2, "#ffffff", 0.1, true);
-  },
+  mushroom: (b) => redMushroom(b),
   lamppost: (b, o) => {
     b.prism(o, [0, 0, 26], 0.9, 0.7, 6, "#3a3d4a");
     b.prism([0, 0, 25], [4, 0, 26], 0.6, 0.6, 4, "#3a3d4a");
@@ -8312,6 +8313,86 @@ function smallMushroom(b: LowPolyBuilder, x: number, y: number, h: number) {
 }
 
 /**
+ * Un champignon rouge : un pied un peu ventru, un chapeau bombé (son bord, son épaule,
+ * sa couronne), ses lamelles claires dessous, des pois blancs posés dessus
+ */
+function redMushroom(b: LowPolyBuilder) {
+  b.prism([0, 0, -1], [0, 0, 6], 4, 3.1, 7, RED_STEM);
+  b.prism([0, 0, 6], [0, 0, 15], 3.1, 2.7, 7, RED_STEM);
+  const n = 11;
+  /** Le chapeau vu de côté : [rayon, hauteur], du bord au sommet */
+  const side = [
+    [13.6, 13.4],
+    [13.2, 16.2],
+    [10.4, 20],
+    [5.6, 22.8],
+  ] as const;
+  const rings = side.map(([radius, high]) =>
+    Array.from({ length: n }, (_, k): Vec => {
+      const a = (k / n) * Math.PI * 2;
+      const wave = radius * (1 + 0.03 * Math.sin(a * 3 + 0.5));
+      return [Math.cos(a) * wave, Math.sin(a) * wave, high];
+    })
+  );
+  for (let k = 0; k < n; k++) {
+    const j = (k + 1) % n;
+    for (let i = 0; i + 1 < rings.length; i++) {
+      const color = i === 0 ? RED_CAP_RIM : RED_CAP;
+      quad(
+        b,
+        rings[i][k],
+        rings[i][j],
+        rings[i + 1][j],
+        rings[i + 1][k],
+        color
+      );
+    }
+    b.tri(rings[3][k], rings[3][j], [0, 0, 23.6], RED_CAP);
+    b.tri([0, 0, 14.6], rings[0][j], rings[0][k], RED_GILL);
+  }
+  // (les pois : des pastilles à cinq pans, couchées sur la pente du chapeau)
+  for (const [a, along, size] of [
+    [0.3, 0.05, 2.1],
+    [1.2, 1.5, 2.3],
+    [2.2, 1.1, 1.6],
+    [3.1, 1.6, 2.4],
+    [4.1, 1.2, 1.8],
+    [5.2, 1.5, 2.2],
+    [2.7, 2.5, 1.7],
+    [5.7, 2.6, 1.6],
+  ]) {
+    const i = Math.min(2, Math.floor(along));
+    const t = along - i;
+    const [r0, z0] = side[i];
+    const [r1, z1] = side[i + 1];
+    const out = r0 + (r1 - r0) * t;
+    const high = z0 + (z1 - z0) * t;
+    // (la pente : le long du profil, et sa normale vers le dehors)
+    const long = Math.hypot(r1 - r0, z1 - z0);
+    const [ur, uz] = [(r1 - r0) / long, (z1 - z0) / long];
+    const [c, d] = [Math.cos(a), Math.sin(a)];
+    const at = (up: number, across: number, off: number): Vec => {
+      const radius = out * 0.97 + ur * up + uz * off;
+      return [
+        c * radius - d * across,
+        d * radius + c * across,
+        high + uz * up - ur * off,
+      ];
+    };
+    for (let k = 0; k < 5; k++) {
+      const p = (k / 5) * Math.PI * 2;
+      const q = ((k + 1) / 5) * Math.PI * 2;
+      b.tri(
+        at(Math.sin(p) * size, Math.cos(p) * size, 0.15),
+        at(Math.sin(q) * size, Math.cos(q) * size, 0.15),
+        at(0, 0, 0.75),
+        RED_SPOT
+      );
+    }
+  }
+}
+
+/**
  * A glowing mushroom: a leaning stem (roots spreading at its foot on the big ones), a
  * wide cap, glowing gills striped under it, its top glowing softer, a few bright
  * spots. The glowing parts are white: tinted per instance (`hubTint`)
@@ -11164,7 +11245,6 @@ const HEARTH_STONE_DARK = "#6c665e";
 const HEARTH_ASH = "#4a4440";
 const POT_EMBER = "#ff7a26";
 const FLAME = "#ffc04a";
-const STEAM = "#f2f0ea";
 const CARROT = "#ee7a22";
 const CARROT_DARK = "#c85e16";
 const CARROT_CORE = "#f6a64a";
@@ -11299,16 +11379,7 @@ function soupPot(b: LowPolyBuilder) {
   b.blob([2, 4, 30.6], 4.2, 1.4, WOOD, 0.1);
   b.prism([2, 4, 31], [4, 19, 47], 0.9, 0.8, 6, WOOD_LIGHT);
   b.prism([4, 19, 47], [4.3, 21, 49.2], 1.1, 0.9, 6, WOOD);
-  // (the steam puffing above)
-  for (const [x, y, z, r] of [
-    [-3, -2, 36, 5],
-    [-6, -4, 42, 4.2],
-    [-3, -7, 48, 3.4],
-    [-7, -9, 53, 2.6],
-    [5, -3, 38, 3.6],
-  ]) {
-    b.blob([x, y, z], r, r * 0.75, STEAM, 0.2);
-  }
+  // (its steam: GORGE_STEAM `soup`, moving, placed with it: Island.fetchRegion)
 }
 
 /** A giant carrot in its mound of soil (see soupPropParts) */
@@ -20564,6 +20635,8 @@ export const GORGE_STEAM = {
     lavapair: 4096,
     furnace: 8192,
     sparks: 16_384,
+    // (la soupe de Forêt Potage : posée avec son chaudron, soup-steam.ts)
+    soup: SOUP_STEAM,
   },
   kinds: { plume: 0, jet: 1, vent: 2, side: 3 },
 } as const;
@@ -24797,6 +24870,7 @@ export const SPLIT_VARIANTS: Record<string, readonly number[]> = {
     GORGE_STEAM.bits.lavapair,
     GORGE_STEAM.bits.furnace,
     GORGE_STEAM.bits.sparks,
+    GORGE_STEAM.bits.soup,
   ],
   // (the Mars base's pieces, mars_base.py: in one mesh, each of its ~30 pieces ran the
   // whole base's ~13 500 vertices, the radio tower's lattice the most of it (~140 000
@@ -24872,6 +24946,7 @@ export const LOOSE_VARIANTS: Record<
     [GORGE_STEAM.bits.lavapair]: null,
     [GORGE_STEAM.bits.furnace]: null,
     [GORGE_STEAM.bits.sparks]: null,
+    [GORGE_STEAM.bits.soup]: null,
   },
 };
 
@@ -28962,6 +29037,12 @@ function gorgeSteamParts(b: LowPolyBuilder, part: PropPart) {
     ]) {
       puffs(b, [x, y, terrace.water + 0.8], kinds.vent, 2, 2.2);
     }
+  });
+  // (la soupe : une grosse volute au milieu, deux petites au bord)
+  part(bits.soup, 1, 0, () => {
+    puffs(b, [-3, -2, 32], kinds.plume, 5, 4.4);
+    puffs(b, [7, 4, 31.4], kinds.vent, 2, 2.6);
+    puffs(b, [-9, 5, 31.4], kinds.vent, 2, 2.4);
   });
   // (Lava Works' smoke, dark, rising high from its stacks and its furnace; its
   // welder's sparks, small and glowing, spraying out of its seam now and then)

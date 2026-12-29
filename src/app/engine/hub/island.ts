@@ -11,6 +11,8 @@ import { BEACH_PROP_SOLIDS } from "./props/beachprop";
 import { BEAVER_WOOD_SOLIDS } from "./props/beaverwood";
 import { UNDERGROWTH_SOLIDS } from "./props/undergrowth";
 import { islandClearings } from "./boss/mushroom-glade";
+import { soupSteam } from "./soup-steam";
+import { growsInCourse } from "./challenges/course-clearings";
 
 /**
  * An island of the hub, as tools/hub/island1_map.py exports it: a grid of points every
@@ -2535,10 +2537,15 @@ export class Island implements TerrainProvider {
     );
     // (la clairière du Roi champignon : rien n'y pousse)
     const cleared = islandClearings(this.info.id);
+    const main = this.info.id === "island1";
     const kept = (props as number[][]).filter(
-      ([, x, y]) => !cleared.some((c) => Math.hypot(x - c.x, y - c.y) < c.r)
+      ([type, x, y]) =>
+        !cleared.some((c) => Math.hypot(x - c.x, y - c.y) < c.r) &&
+        // (ni dans les obstacles des défis)
+        !(main && growsInCourse(this.info.propTypes[type], x, y))
     );
-    const bare = { heights, attrs, shore, props: kept.map(islandProp) };
+    const placed = [...kept, ...soupSteam(this.info.propTypes, kept)];
+    const bare = { heights, attrs, shore, props: placed.map(islandProp) };
     if (this.patchesOn(rx, ry).length === 0) {
       return this.regionOf(bare);
     }
