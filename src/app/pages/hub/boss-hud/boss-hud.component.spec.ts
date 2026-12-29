@@ -198,4 +198,30 @@ describe("BossHudComponent: the hearts' arc", () => {
     expect(hearts()).toEqual([]);
     expect(hub.bossHeartsSlot).toBeNull();
   });
+
+  it("fin du combat : les flèches choisissent, Entrée prend, pas tout de suite", () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    const quit = vi.fn();
+    const retry = vi.fn();
+    fixture.componentInstance.quit.subscribe(quit);
+    fixture.componentInstance.retry.subscribe(retry);
+    const press = (key: string) => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key }));
+      fixture.detectChanges();
+    };
+    const held = () =>
+      (fixture.nativeElement as HTMLElement).querySelector(".actions .held")
+        ?.className;
+    show(fightHud({ outcome: "won" }));
+    press("Enter");
+    expect(quit).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(500);
+    expect(held()).toContain("primary");
+    press("Enter");
+    expect(quit).toHaveBeenCalledTimes(1);
+    press("ArrowRight");
+    expect(held()).toContain("secondary");
+    press("Enter");
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
 });

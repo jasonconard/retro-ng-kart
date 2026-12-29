@@ -22,6 +22,8 @@ import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.com
 import { VEHICLES } from "../../../menu/catalog";
 import { PARTS_EN } from "../../../menu/catalog-en";
 import { IconComponent } from "../../../menu/ui/icon.component";
+import { GamepadService, PAD } from "../../../engine/services/gamepad.service";
+import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
 import { heartsShown } from "../../../shared/hearts-arc/hearts-arc";
 import { HeartsArcComponent } from "../../../shared/hearts-arc/hearts-arc.component";
 import { fightTexts } from "../../../engine/hub/boss/boss-catalog-en";
@@ -112,6 +114,9 @@ const BUBBLE_KEYS = new Map<string, HudKey>([
     `hud.boss.carpe.${id}` as HudKey,
   ]),
 ]);
+
+/** L'issue vient de s'afficher : les touches du combat ne la ferment pas (ms) */
+const OUTCOME_HOLD = 450;
 
 /** Each boss's phases' banners' texts as they begin (the first: none) */
 const PHASE_BANNERS: Readonly<Record<string, readonly (HudKey | null)[]>> = {
@@ -277,6 +282,7 @@ const PICTURE_TONES: Readonly<Record<string, string>> = {
   templateUrl: "./boss-hud.component.html",
   styleUrls: ["./boss-hud.component.scss"],
   imports: [
+    PadButtonComponent,
     StartGaugeComponent,
     IconComponent,
     NgTemplateOutlet,
@@ -284,6 +290,7 @@ const PICTURE_TONES: Readonly<Record<string, string>> = {
     TranslatePipe,
   ],
   host: {
+    "(document:keydown)": "onKey($event)",
     "[class.enraged]": "enraged() && !boss().outcome",
     "[class.covering]": "showIntro() || !!boss().outcome",
   },
@@ -501,7 +508,27 @@ export class BossHudComponent {
       : null;
   });
 
+  private readonly pad = inject(GamepadService);
+  readonly padActive = this.pad.active;
+  /** L'issue affichée : le bouton tenu (le premier, le second), depuis quand */
+  readonly choice = signal<0 | 1>(0);
+  private outcomeAt = 0;
+
   constructor() {
+    effect(() => {
+      if (this.boss().outcome) {
+        this.outcomeAt = performance.now();
+        untracked(() => this.choice.set(0));
+      }
+    });
+    // (X : l'autre bouton de la victoire, « Rejouer », comme après une course)
+    const presses = this.pad.pressed$.subscribe(({ button, driving }) => {
+      if (button === PAD.X && !driving && this.boss().outcome === "won") {
+        this.take(1);
+      }
+    });
+    inject(DestroyRef).onDestroy(() => presses.unsubscribe());
+
     const destroyRef = inject(DestroyRef);
     // (the hub places the sight each frame, over the serpent)
     effect(() => {
@@ -559,5 +586,36 @@ export class BossHudComponent {
         clearTimeout(timer);
       }
     });
+  }
+
+  /** Un bouton de l'issue (0 : le premier) ; trop tôt : la fin du combat, rien */
+  private take(which: 0 | 1) {
+    const { outcome } = this.boss();
+    if (!outcome || performance.now() - this.outcomeAt < OUTCOME_HOLD) {
+      return;
+    }
+    if ((outcome === "won") === (which === 0)) {
+      this.quit.emit();
+    } else {
+      this.retry.emit();
+    }
+  }
+
+  /** L'issue : les flèches choisissent, Entrée prend, R rejoue (Échap : la page) */
+  onKey(event: KeyboardEvent) {
+    if (!this.boss().outcome || event.repeat) {
+      return;
+    }
+    const { key } = event;
+    if (key.startsWith("Arrow")) {
+      this.choice.set(key === "ArrowRight" || key === "ArrowDown" ? 1 : 0);
+    } else if (key === "Enter" || key === " ") {
+      this.take(this.choice());
+    } else if (key.toLowerCase() === "r") {
+      this.take(this.boss().outcome === "won" ? 1 : 0);
+    } else {
+      return;
+    }
+    event.preventDefault();
   }
 }

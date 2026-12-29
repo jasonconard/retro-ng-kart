@@ -73,4 +73,31 @@ describe("ScoresComponent", () => {
       vi.useRealTimers();
     }
   });
+
+  it("la flèche gauche tient « Rejouer », Entrée le prend", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    try {
+      const fixture = await create();
+      const scores = fixture.componentInstance;
+      const retry = vi.fn();
+      const continued = vi.fn();
+      scores.retry.subscribe(retry);
+      scores.continued.subscribe(continued);
+      scores.skip();
+      vi.advanceTimersByTime(400);
+      const press = (key: string) =>
+        document.dispatchEvent(new KeyboardEvent("keydown", { key }));
+      press("ArrowLeft");
+      await fixture.whenStable();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(".btn.held")
+          ?.textContent
+      ).toContain("Rejouer");
+      press("Enter");
+      expect(retry).toHaveBeenCalledTimes(1);
+      expect(continued).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

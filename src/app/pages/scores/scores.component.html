@@ -115,13 +115,25 @@
     <button
       type="button"
       class="btn"
+      [class.held]="!touch && choice() === 'retry'"
       [disabled]="!retryable()"
       (click)="act('retry', $event)"
     >
       <app-icon name="rotate-ccw" />Rejouer
+      @if (padActive()) {
+        <app-pad-button glyph="X" />
+      }
     </button>
-    <button type="button" class="btn gold" (click)="act('continue', $event)">
+    <button
+      type="button"
+      class="btn gold"
+      [class.held]="!touch && choice() === 'continue'"
+      (click)="act('continue', $event)"
+    >
       Continuer<app-icon name="chevron-right" />
+      @if (padActive()) {
+        <app-pad-button glyph="A" />
+      }
     </button>
   </div>
   <ng-content />

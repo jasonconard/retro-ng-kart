@@ -122,3 +122,40 @@ export function centreOn(
 ): MapView {
   return clampView({ ...view, cx: x, cy: y, zoom }, map);
 }
+
+/** The pad's cursor stays this far inside the frame (CSS px) */
+const CURSOR_EDGE = 16;
+
+/**
+ * The pad's cursor moved by (dx, dy) CSS px: it stays at the frame's centre, the map
+ * gliding under it, until the map is at its edge; then the cursor itself goes on, to
+ * the frame's edge (and first comes back to the centre on the way back). `offset`: the
+ * cursor's place from the centre (CSS px)
+ */
+export function moveCursor(
+  view: MapView,
+  map: MapSize,
+  offset: readonly [number, number],
+  dx: number,
+  dy: number
+): { view: MapView; offset: [number, number] } {
+  // (the part of the move bringing it back to the centre, on each axis)
+  const back = (at: number, by: number) =>
+    at * by < 0 ? Math.sign(by) * Math.min(Math.abs(at), Math.abs(by)) : 0;
+  const bx = back(offset[0], dx);
+  const by = back(offset[1], dy);
+  const s = viewScale(view, map);
+  const next = panBy(view, map, bx - dx, by - dy);
+  // (what the map could not give, the cursor takes)
+  const rest = (at: number, whole: number, moved: number, size: number) => {
+    const half = Math.max(0, size / 2 - CURSOR_EDGE);
+    return Math.min(half, Math.max(-half, at + whole - moved));
+  };
+  return {
+    view: next,
+    offset: [
+      rest(offset[0], dx, (next.cx - view.cx) * s, view.width),
+      rest(offset[1], dy, (next.cy - view.cy) * s, view.height),
+    ],
+  };
+}

@@ -1145,6 +1145,12 @@ $line: rgba(255, 255, 255, 0.2);
     outline-offset: -0.75px;
     color: $rr-text;
   }
+
+  // (le bouton tenu à la manette, au clavier)
+  .held {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+  }
 }
 
 .lost .actions {

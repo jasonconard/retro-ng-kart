@@ -4,6 +4,7 @@ import {
   MapView,
   centreOn,
   clampView,
+  moveCursor,
   panBy,
   toMap,
   toScreen,
@@ -63,5 +64,28 @@ describe("map-view: the island's map through its frame", () => {
     expect(far.cy).toBeGreaterThan(0);
     // (the whole island in view: centred whatever the drag)
     expect(clampView({ ...VIEW, cx: 0, cy: 0 }, MAP).cx).toBe(14_000);
+  });
+
+  it("glides the map under the pad's cursor, then takes the cursor to the edge", () => {
+    const view = centreOn(VIEW, MAP, 14_000, 10_000, 4);
+    const inside = moveCursor(view, MAP, [0, 0], 100, 0);
+    expect(inside.view.cx).toBeCloseTo(15_000);
+    expect(inside.offset[0]).toBeCloseTo(0);
+    // (the map at its edge: the cursor goes on, inside the frame)
+    const edge = moveCursor(view, MAP, [0, 0], 1e5, 0);
+    expect(edge.offset[0]).toBe(VIEW.width / 2 - 16);
+    // (the way back: the cursor first, the map only once it is centred)
+    const back = moveCursor(edge.view, MAP, edge.offset, -100, 0);
+    expect(back.view.cx).toBeCloseTo(edge.view.cx);
+    expect(back.offset[0]).toBeCloseTo(edge.offset[0] - 100);
+    const more = moveCursor(
+      edge.view,
+      MAP,
+      edge.offset,
+      -edge.offset[0] - 100,
+      0
+    );
+    expect(more.offset[0]).toBeCloseTo(0);
+    expect(more.view.cx).toBeCloseTo(edge.view.cx - 1000);
   });
 });

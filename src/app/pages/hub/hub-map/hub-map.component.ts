@@ -15,7 +15,11 @@ import {
 } from "@angular/core";
 import { HubService } from "../../../engine/hub/hub.service";
 import type { IslandInfo } from "../../../engine/hub/island";
-import { GamepadService, PAD } from "../../../engine/services/gamepad.service";
+import {
+  GamepadService,
+  PAD,
+  PadSnapshot,
+} from "../../../engine/services/gamepad.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
 import { IconComponent } from "../../../menu/ui/icon.component";
@@ -44,6 +48,7 @@ import {
   MAX_ZOOM,
   MapView,
   centreOn,
+  moveCursor,
   panBy,
   toMap,
   toScreen,
@@ -102,6 +107,9 @@ const PAD_ZOOM = 1.8;
 const PLAYERS_EVERY = 120;
 /** « Y aller »: the kart put this far behind the player (map px) */
 const BEHIND = 14;
+/** The left stick out (its arrows then ignored: the loop pans already) */
+const stickTilted = (s: PadSnapshot | null) =>
+  !!s && Math.max(Math.abs(s.lx), Math.abs(s.ly)) >= 0.45;
 /** The arrows' pan (the map moves the other way: the view goes the arrow's way) */
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [1, 0],
@@ -366,7 +374,12 @@ export class HubMapComponent {
     counts.friend = this.players().length;
     return counts;
   });
-  readonly legendOpen = signal(true);
+  /** (fermés au départ : la carte d'abord) */
+  readonly legendOpen = signal(false);
+  /** Le filtre tenu à la manette (son rang), null : la croix et les sticks à la carte */
+  readonly legendRow = signal<number | null>(null);
+  /** Le curseur de la manette, depuis le centre du cadre (px CSS) : voir moveCursor */
+  readonly aimOffset = signal<readonly [number, number]>([0, 0]);
   /** The point under the mouse (map px), null without one */
   readonly cursor = signal<[number, number] | null>(null);
   readonly target = signal<MapTarget | null>(null);
@@ -503,8 +516,8 @@ export class HubMapComponent {
         y: cursor[1],
       };
     }
-    const view = this.view();
-    return { label: this.i18n.t("island.map.centre"), x: view.cx, y: view.cy };
+    const [x, y] = this.aimedPoint();
+    return { label: this.i18n.t("island.map.centre"), x, y };
   });
   /**
    * A wide map: the aimed point's panel a bubble beside it, on its right (on its left
@@ -541,8 +554,6 @@ export class HubMapComponent {
   private drawFrame = 0;
   private loopFrame = 0;
   private lastTick = 0;
-  /** The pad's stick out (its arrows then ignored: the loop pans already) */
-  private stickOut = false;
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private dragged = false;
   private pressAt: { x: number; y: number } | null = null;
@@ -555,15 +566,11 @@ export class HubMapComponent {
     const presses = this.pad.pressed$.subscribe(({ button, driving }) => {
       if (button === PAD.X && !driving) {
         this.openIsles();
+      } else if (button === PAD.RS && !driving) {
+        this.toggleLegend(true);
       }
     });
     destroy.onDestroy(() => presses.unsubscribe());
-    if (typeof matchMedia === "function") {
-      // (a phone: folded, a « Filtres » button)
-      this.legendOpen.set(
-        !matchMedia("(max-height: 500px), (max-width: 760px)").matches
-      );
-    }
     // The map redrawn when its view or its image change
     effect(() => {
       this.view();
@@ -575,6 +582,7 @@ export class HubMapComponent {
     effect(() => {
       const focus = this.focus();
       if (focus && untracked(() => this.sized)) {
+        this.aimOffset.set([0, 0]);
         untracked(() =>
           this.view.update((v) =>
             centreOn(v, this.size(), focus.x, focus.y, focus.zoom)
@@ -650,8 +658,78 @@ export class HubMapComponent {
     this.view.update((v) => panBy(v, this.size(), dx, dy));
   }
 
+  /** The pad's cursor (or the arrows') moved by (dx, dy) CSS px */
+  private moveAim(dx: number, dy: number) {
+    const moved = moveCursor(
+      this.view(),
+      this.size(),
+      this.aimOffset(),
+      dx,
+      dy
+    );
+    this.view.set(moved.view);
+    this.aimOffset.set(moved.offset);
+  }
+
+  /** The map point under the pad's cursor (map px) */
+  private aimedPoint(): [number, number] {
+    const view = this.view();
+    const [dx, dy] = this.aimOffset();
+    return toMap(view, this.size(), view.width / 2 + dx, view.height / 2 + dy);
+  }
+
+  // ---- The filters ----
+
+  /** Opened, closed; `held`: from the keys or the pad, the arrows then in the list */
+  toggleLegend(held = false) {
+    if (!this.travels()) {
+      return;
+    }
+    const open = !this.legendOpen();
+    this.legendOpen.set(open);
+    this.legendRow.set(open && held ? 0 : null);
+  }
+
+  /** The filters' keys while they hold the arrows; false: not theirs */
+  private legendKey(key: string): boolean {
+    const row = this.legendRow();
+    if (row === null) {
+      return false;
+    }
+    const kinds = this.kinds();
+    switch (key) {
+      case "Escape": {
+        this.toggleLegend();
+
+        break;
+      }
+      case "Enter":
+      case " ": {
+        this.toggleKind(kinds[row].kind);
+
+        break;
+      }
+      case "ArrowUp":
+      case "ArrowDown": {
+        const next =
+          (row + (key === "ArrowDown" ? 1 : -1) + kinds.length) % kinds.length;
+        this.legendRow.set(next);
+        this.frame()
+          .nativeElement.querySelectorAll(".legend .filter")
+          [next]?.scrollIntoView?.({ block: "nearest" });
+
+        break;
+      }
+      default: {
+        return key.startsWith("Arrow");
+      }
+    }
+    return true;
+  }
+
   /** Back on the kart (at least a little zoomed in) */
   recentre() {
+    this.aimOffset.set([0, 0]);
     const kart = this.hub.position(true);
     if (kart) {
       this.view.update((v) =>
@@ -936,6 +1014,10 @@ export class HubMapComponent {
       "button, input, label"
     );
     let handled = true;
+    if (this.legendKey(key)) {
+      event.preventDefault();
+      return;
+    }
     if (key === "Escape") {
       if (this.cluster()) {
         this.cluster.set(null);
@@ -954,22 +1036,26 @@ export class HubMapComponent {
         void this.go();
       } else {
         const view = this.view();
-        const near = this.shownNear(view.width / 2, view.height / 2);
+        const [dx, dy] = this.aimOffset();
+        const near = this.shownNear(view.width / 2 + dx, view.height / 2 + dy);
         if (near) {
           this.take(near);
         } else {
-          void this.aim(view.cx, view.cy);
+          void this.aim(...this.aimedPoint());
         }
       }
     } else if (key.startsWith("Arrow")) {
-      if (!event.isTrusted && this.stickOut) {
+      // (read now: the pad sends its arrow before the loop has seen the stick)
+      if (!event.isTrusted && stickTilted(this.pad.snapshot())) {
         event.preventDefault();
         return;
       }
       const view = this.view();
       const step = Math.min(view.width, view.height) * PAN_STEP;
       const [dx, dy] = ARROWS[key] ?? [0, 0];
-      this.pan(dx * step, dy * step);
+      this.moveAim(-dx * step, -dy * step);
+    } else if (key.toLowerCase() === "f" && !event.repeat) {
+      this.toggleLegend(true);
     } else if (key === "+" || key === "=" || event.code === "NumpadAdd") {
       this.zoomBy(ZOOM_STEP);
     } else if (key === "-" || key === "_" || event.code === "NumpadSubtract") {
@@ -1014,20 +1100,24 @@ export class HubMapComponent {
     }
     const s = this.pad.snapshot();
     if (!s) {
-      this.stickOut = false;
       return;
     }
     const x = Math.abs(s.lx) > Math.abs(s.rx) ? s.lx : s.rx;
     const y = Math.abs(s.ly) > Math.abs(s.ry) ? s.ly : s.ry;
-    this.stickOut = Math.max(Math.abs(s.lx), Math.abs(s.ly)) >= 0.45;
-    if (x || y) {
+    if ((x || y) && this.legendRow() === null) {
       const view = this.view();
       const speed = Math.min(view.width, view.height) * PAD_PAN * dt;
-      this.pan(-x * speed, -y * speed);
+      this.moveAim(x * speed, y * speed);
     }
     const zoom = s.rt - s.lt;
     if (Math.abs(zoom) > 0.05) {
-      this.zoomBy(Math.exp(zoom * Math.log(PAD_ZOOM) * dt * 2));
+      const view = this.view();
+      const [dx, dy] = this.aimOffset();
+      this.zoomBy(
+        Math.exp(zoom * Math.log(PAD_ZOOM) * dt * 2),
+        view.width / 2 + dx,
+        view.height / 2 + dy
+      );
     }
   };
 

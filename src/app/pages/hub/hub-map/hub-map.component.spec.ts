@@ -235,11 +235,13 @@ describe("HubMapComponent: the island's big map", () => {
     expect(map.pois().find((p) => p.kind === "school")?.name).toBe(
       "École des armes"
     );
+    await key("f");
     expect(element.querySelector(".legend")?.textContent).toContain("Relais");
   });
 
   it("hides a kind from the legend, and remembers it", async () => {
     await create();
+    await key("f");
     const circuits = [
       ...element.querySelectorAll<HTMLElement>(".legend .filter"),
     ]
@@ -250,12 +252,35 @@ describe("HubMapComponent: the island's big map", () => {
     expect(element.querySelectorAll(".poi").length).toBe(0);
     fixture.destroy();
     await create();
+    await key("f");
     expect(map.hidden().has("circuit")).toBe(true);
     expect(
       [...element.querySelectorAll<HTMLElement>(".legend .filter")]
         .find((f) => f.textContent?.includes("Circuits"))!
         .querySelector<HTMLInputElement>("input")!.checked
     ).toBe(false);
+  });
+
+  it("ouvre les filtres d'une touche, les parcourt, en cache un, les referme", async () => {
+    await create();
+    expect(element.querySelector(".legend.open")).toBeNull();
+    await key("f");
+    const rows = () => [
+      ...element.querySelectorAll<HTMLElement>(".legend .filter"),
+    ];
+    expect(rows()[0].classList).toContain("held");
+    const before = map.view();
+    await key("ArrowDown");
+    expect(rows()[1].classList).toContain("held");
+    // (la carte, elle, ne bouge pas)
+    expect(map.view()).toBe(before);
+    const kind = map.kinds()[1].kind;
+    const was = map.hidden().has(kind);
+    await key("Enter");
+    expect(map.hidden().has(kind)).toBe(!was);
+    await key("Escape");
+    expect(element.querySelector(".legend.open")).toBeNull();
+    expect(closed).toEqual([]);
   });
 
   it("zooms with + / − and the buttons, about the centre", async () => {

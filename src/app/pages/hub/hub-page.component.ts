@@ -1076,8 +1076,10 @@ export class HubPageComponent implements OnDestroy {
           !!this.hub.raceResult()
       )
     );
-    // The pause menu: the menus' music under it (Lap of Leisure)
-    effect(() => this.menuMusic.pauseMenu(this.pauseOpen()));
+    // The pause menu, the archipelago's screens: the menus' music (Lap of Leisure)
+    effect(() =>
+      this.menuMusic.pauseMenu(this.pauseOpen() || this.archipel.building())
+    );
     // A menu over the island (the pause, a teleport's flash): the pad
     // navigates it instead of driving
     effect(() => {

@@ -40,6 +40,8 @@ const MIRROR_RADIUS = 10;
 /** Its fade in and out (ms) */
 const FADE_IN = 250;
 const FADE_OUT = 450;
+/** Not drawn for longer than this: the game was paused (ms) */
+const HOLD_AFTER = 400;
 /** Its camera turning slowly round the animal (radians a second) */
 const ORBIT_SPEED = 0.16;
 /** Its camera kept this high over the ground at least (at most: a share of its distance) */
@@ -259,6 +261,8 @@ export class HubMirror {
   private watching = false;
   private start = 0;
   private end = 0;
+  /** Last asked to draw (hold) */
+  private seen = 0;
   private angle = 0;
   /** Its last image's angle */
   private drawnAngle = 0;
@@ -338,12 +342,26 @@ export class HubMirror {
    */
   watch(now: number, time: number, angle: number) {
     this.watching = true;
+    this.seen = now;
     this.start = now;
     this.end = now + time;
     this.angle = angle;
     this.drawnAngle = angle;
     this.frames = 0;
     this.drawn = false;
+  }
+
+  /**
+   * Its time stops while nobody sees it (`shown` false: no frame, a result over it; or
+   * a pause: no call for a while): the animal still there when the toast comes back
+   */
+  hold(now: number, shown: boolean) {
+    const gone = now - this.seen;
+    this.seen = now;
+    if (!shown || gone > HOLD_AFTER) {
+      this.start += gone;
+      this.end += gone;
+    }
   }
 
   stop() {

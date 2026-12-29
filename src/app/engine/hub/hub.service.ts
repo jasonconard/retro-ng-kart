@@ -8738,6 +8738,7 @@ export class HubService implements HubDebugHost {
     }
     const slot = this.carnet.mirrorSlot?.getBoundingClientRect() ?? null;
     this.compileWatch.lap("découverte : mise en page");
+    mirror.hold(now, !!slot);
     mirror.render(
       renderer,
       this.scene,

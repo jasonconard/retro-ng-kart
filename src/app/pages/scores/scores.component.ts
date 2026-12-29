@@ -156,6 +156,9 @@ export class ScoresComponent {
     { pad: "A", key: "Entrée", label: "Continuer", show: true },
   ]);
 
+  /** Le bouton tenu (les flèches, la croix) : Entrée, A le prennent */
+  readonly choice = signal<"continue" | "retry">("continue");
+
   private frame = 0;
 
   constructor() {
@@ -215,7 +218,16 @@ export class ScoresComponent {
           return;
         }
         event.preventDefault();
-        this.act("continue");
+        this.act(this.choice());
+
+        break;
+      }
+      case "ArrowLeft":
+      case "ArrowRight": {
+        event.preventDefault();
+        this.choice.set(
+          key === "ArrowLeft" && this.retryable() ? "retry" : "continue"
+        );
 
         break;
       }

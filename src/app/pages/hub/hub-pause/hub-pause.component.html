@@ -80,7 +80,11 @@
     <button type="button" class="resume" data-sfx="back" (click)="resume()">
       <app-icon name="play" />
       <span>{{ "pause.resume" | t }}</span>
-      <kbd>{{ i18n.language() === "en" ? "Esc" : "Échap" }}</kbd>
+      @if (padActive()) {
+        <app-pad-button glyph="B" />
+      } @else {
+        <kbd>{{ i18n.language() === "en" ? "Esc" : "Échap" }}</kbd>
+      }
     </button>
   </header>
 }

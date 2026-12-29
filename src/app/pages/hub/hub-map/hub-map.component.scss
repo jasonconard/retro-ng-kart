@@ -421,6 +421,7 @@ canvas,
 .crosshair {
   left: 50% !important;
   top: 50% !important;
+  // (déplacé par la manette aux bords de la carte)
   width: 28px;
   height: 28px;
   margin: -14px 0 0 -14px;
@@ -599,6 +600,15 @@ canvas,
   .count {
     color: $muted;
     font-size: 11px;
+  }
+
+  // (le filtre tenu à la manette ou au clavier)
+  &.held {
+    margin: 0 -8px;
+    padding: 0 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.14);
+    box-shadow: inset 3px 0 0 #fff;
   }
 
   &.off {

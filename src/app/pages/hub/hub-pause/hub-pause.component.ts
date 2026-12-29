@@ -81,6 +81,7 @@ const PAUSE_HINTS: Record<PauseTabId, PauseHint[]> = {
     { key: "↵", pad: ["A"], label: "pause.hint.travel" },
     { key: "C", pad: ["Y"], label: "pause.hint.center" },
     { key: "I", pad: ["X"], label: "pause.hint.isles" },
+    { key: "F", pad: ["R"], label: "island.map.filters" },
     RESUME,
   ],
   progression: [

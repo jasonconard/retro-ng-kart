@@ -343,11 +343,27 @@
         </div>
       }
       <div class="actions">
-        <button type="button" class="primary" (click)="quit.emit()">
+        <button
+          type="button"
+          class="primary"
+          [class.held]="!touch() && choice() === 0"
+          (click)="quit.emit()"
+        >
           <app-icon name="map" /> {{ "hud.boss.toIsland" | t }}
+          @if (padActive()) {
+            <app-pad-button glyph="A" />
+          }
         </button>
-        <button type="button" class="secondary" (click)="retry.emit()">
+        <button
+          type="button"
+          class="secondary"
+          [class.held]="!touch() && choice() === 1"
+          (click)="retry.emit()"
+        >
           <app-icon name="rotate-ccw" /> {{ "hud.boss.replay" | t }}
+          @if (padActive()) {
+            <app-pad-button glyph="X" />
+          }
         </button>
       </div>
     </div>
@@ -375,11 +391,27 @@
         </div>
       }
       <div class="actions">
-        <button type="button" class="primary" (click)="retry.emit()">
+        <button
+          type="button"
+          class="primary"
+          [class.held]="!touch() && choice() === 0"
+          (click)="retry.emit()"
+        >
           <app-icon name="rotate-ccw" /> {{ "hud.boss.retry" | t }}
+          @if (padActive()) {
+            <app-pad-button glyph="A" />
+          }
         </button>
-        <button type="button" class="secondary" (click)="quit.emit()">
+        <button
+          type="button"
+          class="secondary"
+          [class.held]="!touch() && choice() === 1"
+          (click)="quit.emit()"
+        >
           <app-icon name="log-out" /> {{ "hud.boss.quit" | t }}
+          @if (padActive()) {
+            <app-pad-button glyph="B" />
+          }
         </button>
       </div>
       <span class="note">{{ "hud.boss.retryNote" | t }}</span>

@@ -305,8 +305,11 @@
     </div>
   }
 
-  @if (!pauseOpen() && !hub.loading()) {
-    <!-- The coins a success gave (their own line), the notifications' pile under it -->
+  @if (
+    !pauseOpen() && !hub.loading() && !hub.raceResult() && !challenges.result()
+  ) {
+    <!-- The coins a success gave (their own line), the notifications' pile under it
+      (never over a result: they wait for it to close) -->
     <app-coin-gain class="coin-gain" />
     <app-notice-pile class="notice-pile" [class.running]="!!challenges.run()" />
   }

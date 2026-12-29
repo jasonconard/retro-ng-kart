@@ -119,4 +119,37 @@ describe("Rétroviseur des découvertes", () => {
     expect([target.width, target.height]).toEqual([126, 126]);
     expect(freed).toBe(1);
   });
+
+  it("garde son temps tant qu'on ne la voit pas : une pause, un résultat dessus", () => {
+    const mirror = new HubMirror(1);
+    mirror.watch(0, 1000, 0);
+    const late = (now: number) =>
+      mirror.render(
+        {} as never,
+        new Scene(),
+        new Color(),
+        { x: 0, y: 0, z: 0, radius: 5 },
+        null,
+        {} as DOMRect,
+        now,
+        16,
+        true,
+        () => 0
+      );
+    // (cinq secondes de pause, puis dix images cachée)
+    mirror.hold(5000, true);
+    late(5000);
+    expect(mirror.active).toBe(true);
+    for (let now = 5100; now <= 8000; now += 100) {
+      mirror.hold(now, false);
+      late(now);
+    }
+    expect(mirror.active).toBe(true);
+    // (vue : son temps passe)
+    for (let now = 8100; now <= 9100; now += 100) {
+      mirror.hold(now, true);
+      late(now);
+    }
+    expect(mirror.active).toBe(false);
+  });
 });

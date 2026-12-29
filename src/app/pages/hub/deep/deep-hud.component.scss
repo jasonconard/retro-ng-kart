@@ -46,10 +46,7 @@
   }
 }
 
-// (une fenêtre étroite : sous la barre du haut, comme le panneau des défis, jamais sur
-// le nom du lieu ni sur l'heure)
-@media (max-width: 1280px) {
-  :host-context(.hub:not(.touch)) {
-    top: calc(var(--safe-top) + 70px);
-  }
+// (sous la barre du haut : un nom de lieu est parfois long, jamais dessus ni sur l'heure)
+:host-context(.hub:not(.touch)) {
+  top: calc(var(--safe-top) + 78px);
 }

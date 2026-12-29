@@ -157,7 +157,12 @@
       }
 
       @if (padActive() && !target()) {
-        <span class="crosshair"></span>
+        <span
+          class="crosshair"
+          [style.transform]="
+            'translate(' + aimOffset()[0] + 'px,' + aimOffset()[1] + 'px)'
+          "
+        ></span>
       }
     </div>
 
@@ -212,7 +217,7 @@
             type="button"
             [attr.aria-label]="'island.map.closeFilters' | t"
             [attr.aria-expanded]="true"
-            (click)="legendOpen.set(false)"
+            (click)="toggleLegend()"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
@@ -220,7 +225,11 @@
           </button>
         </div>
         @for (k of kinds(); track k.kind) {
-          <label class="filter" [class.off]="hidden().has(k.kind)">
+          <label
+            class="filter"
+            [class.off]="hidden().has(k.kind)"
+            [class.held]="legendRow() === $index"
+          >
             <input
               type="checkbox"
               [checked]="!hidden().has(k.kind)"
@@ -241,12 +250,15 @@
         type="button"
         animate.enter="legend-btn-in"
         [attr.aria-expanded]="false"
-        (click)="legendOpen.set(true)"
+        (click)="toggleLegend()"
       >
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />
         </svg>
         <span>{{ "island.map.filters" | t }}</span>
+        @if (padActive()) {
+          <app-pad-button glyph="R" />
+        }
       </button>
     }
 

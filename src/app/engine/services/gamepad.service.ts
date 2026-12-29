@@ -30,6 +30,8 @@ export const PAD = {
   HOME: 16,
 } as const;
 const BUTTON_COUNT = 17;
+/** Pressées seules, elles ne disent pas qu'on joue au clavier */
+const MODIFIERS = new Set(["Meta", "Control", "Alt", "Shift"]);
 
 /** A stick under this (0..1, from the centre) counts as at rest */
 export const STICK_DEAD_ZONE = 0.25;
@@ -312,7 +314,11 @@ export class GamepadService {
   };
   /** A touch, a click or a real key: the pad no longer the last input */
   private readonly onOtherInput = (e: Event) => {
-    if (e.isTrusted) {
+    // (une touche seule d'un raccourci, une capture d'écran : on joue encore à la manette)
+    const key = e instanceof KeyboardEvent ? e : null;
+    const shortcut =
+      key && (key.metaKey || MODIFIERS.has(key.key) || key.ctrlKey);
+    if (e.isTrusted && !shortcut) {
       this.otherInput();
     }
   };

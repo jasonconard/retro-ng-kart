@@ -640,9 +640,10 @@ $ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
     cursor: default;
   }
 
-  &:focus-visible {
-    outline: 2px solid $rr-cyan;
-    outline-offset: 2px;
+  &:focus-visible,
+  &.held {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
   }
 }
 
