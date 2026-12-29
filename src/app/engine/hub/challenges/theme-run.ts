@@ -13,6 +13,7 @@ import {
 import { ExamRules } from "../school/exam-rules";
 import type { WeaponBoost } from "../school/weapon-school";
 import { fairRules } from "../prelude/fair-rules";
+import { starRules } from "../meteorite/star-rules";
 
 /**
  * Les règles d'un défi thématique (theme-rules.ts) ou d'un examen de l'école des armes
@@ -28,6 +29,9 @@ export function themeRules(
   }
   if (challenge.fair && "run" in challenge.fair) {
     return fairRules(challenge.fair.run);
+  }
+  if (challenge.star) {
+    return starRules(challenge);
   }
   const theme = challenge.theme;
   if (!theme) {

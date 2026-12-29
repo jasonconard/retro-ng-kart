@@ -3127,6 +3127,12 @@ export class HubService implements HubDebugHost {
       this.playGame("course-porte");
     }
     this.challengeMarks = marks;
+    const star = marks?.theme?.star ?? null;
+    if (star && star.caught > this.meteorite.heard) {
+      this.playGame("course-porte");
+    }
+    this.meteorite.heard = star?.caught ?? 0;
+    this.meteorite.play = star;
   }
 
   /**
@@ -3360,6 +3366,7 @@ export class HubService implements HubDebugHost {
     this.panoramaShot?.resolve();
     this.panoramaShot = null;
     this.challengeMarks = null;
+    this.meteorite.play = null;
     this.lavaView?.dispose();
     this.lavaView = null;
     this.lavaRise = null;
@@ -5374,7 +5381,7 @@ export class HubService implements HubDebugHost {
     const event = this.meteorite.before(
       player,
       !this.race &&
-        this.challengeMarks === null &&
+        (this.challengeMarks === null || this.meteorite.play !== null) &&
         !this.kartSky.flying &&
         !this.kartClimb.on &&
         player.spinUntil <= this.tickedAt,

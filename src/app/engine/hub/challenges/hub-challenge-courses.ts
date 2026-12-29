@@ -413,7 +413,7 @@ export class HubChallengeCourses {
       const aim = marks?.theme?.aim ?? null;
       const gate = marks
         ? aim
-          ? { ...aim, z: this.heightAt(aim.x, aim.y) }
+          ? { ...aim, z: aim.z ?? this.heightAt(aim.x, aim.y) }
           : nextGate(marks)
         : null;
       arrow.visible = !!gate;

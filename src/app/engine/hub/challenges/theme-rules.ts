@@ -2,6 +2,7 @@ import { TrialCourse, forwardOf, rotationOf } from "./challenge-courses";
 import { TrialProgress } from "./challenge-rules";
 import type { ThemeItem, ThemePad, ThemeRing } from "./theme-courses";
 import type { PowerAim } from "../../models/power";
+import type { StarPlay } from "../meteorite/star-rules";
 import type { ExamView } from "../school/exam-rules";
 import type { StartHud, StartResult } from "../../race/start-gauge";
 
@@ -59,7 +60,7 @@ export interface ThemeState {
   /** Le chiffre du HUD : des points, ou rien (le temps : celui du service) */
   points: number | null;
   /** Où aller (la flèche du HUD, la flèche dorée sur l'île) */
-  aim: { x: number; y: number } | null;
+  aim: { x: number; y: number; z?: number } | null;
   /** Le rival ou le fuyard sur l'île */
   rival: ThemePose | null;
   /** Le front d'une fuite : où il en est sur le tracé (px), null : aucun */
@@ -83,6 +84,8 @@ export interface ThemeState {
   lights?: number | null;
   /** La part de l'aspiration (0..1) */
   draft?: number;
+  /** Un défi du cratère (meteorite/star-rules.ts) : ce qui tombe, ce qui est attrapé */
+  star?: StarPlay;
 }
 
 /** Une image : un gain à montrer, ou la fin (sa valeur : null raté ; son détail) */

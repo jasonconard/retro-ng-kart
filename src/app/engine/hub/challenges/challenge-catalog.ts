@@ -21,6 +21,7 @@ import { REFERENCE_TIMES } from "./challenge-times.data";
 import { FORMER_MEDALS } from "./challenge-former-medals.data";
 import type { ExamSpec } from "../school/exam-specs";
 import type { FairGame } from "../prelude/fair-catalog";
+import { type StarGame, STAR_CHALLENGES } from "../meteorite/star-catalog";
 
 /**
  * The island's challenges (Roam Riders): set in each zone (the notebook's regions),
@@ -60,6 +61,8 @@ export type ChallengeKind =
   | "route"
   | "climb"
   | "fair"
+  | "ascent"
+  | "shards"
   | ThemeFamily;
 
 /** The base's kinds (« le socle »), the notebook's; the others: a zone's themes */
@@ -119,6 +122,8 @@ export interface Challenge {
   exam?: ExamSpec;
   /** Une attraction de la kermesse (prelude/fair-catalog.ts) : ce qu'on y joue */
   fair?: FairGame;
+  /** Un défi du Cratère de la météorite (meteorite/star-catalog.ts) */
+  star?: StarGame;
 }
 
 /**
@@ -684,6 +689,7 @@ export const CHALLENGES: readonly Challenge[] = CARNET_REGIONS.flatMap(
     ...themeChallenges(region.id),
     ...routeChallenges(region.id),
     ...climbChallenges(region.id),
+    ...STAR_CHALLENGES.filter((one) => one.region === region.id),
   ]
 );
 
@@ -796,6 +802,7 @@ export function formatValue(
     case "trial":
     case "route":
     case "climb":
+    case "ascent":
     case "chase":
     case "escape":
     case "delivery":
@@ -809,6 +816,7 @@ export function formatValue(
     case "precision":
     case "collect":
     case "exam":
+    case "shards":
       return `${formatPoints(value, language)} pts`;
     case "fair":
       return formatFair(challenge, value, language);
@@ -852,6 +860,7 @@ export function timed(challenge: Challenge): boolean {
     "trial",
     "route",
     "climb",
+    "ascent",
     "chase",
     "escape",
     "delivery",

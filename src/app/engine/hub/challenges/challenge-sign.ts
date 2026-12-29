@@ -44,6 +44,8 @@ const BAND: Readonly<Partial<Record<ChallengeKind, string>>> = {
   collect: GREEN,
   precision: GREEN,
   rings: GOLD,
+  ascent: "#8a5fd0",
+  shards: "#8a5fd0",
   night: "#5a4a9a",
 };
 
@@ -227,6 +229,32 @@ function symbol(kind: ChallengeKind, poly: Poly, box: Box) {
       poly(round(cx, cy, 4.4), RED, 2);
       poly(round(cx, cy, 2.8), BOARD, 3);
       poly(round(cx, cy, 1.3, 6), RED, 4);
+      break;
+    }
+    case "ascent": {
+      // (des rochers en escalier)
+      for (const [k, w] of [-3.6, -0.8, 2].entries()) {
+        box(cx - 4.4 + k * 3, cy + w, cx - 1.6 + k * 3, cy + w + 1.8, INK, 2);
+      }
+      break;
+    }
+    case "shards": {
+      for (const [u, w] of [
+        [-2.6, 1.6],
+        [2.6, 2],
+        [0, -2],
+      ]) {
+        poly(
+          [
+            [cx + u, cy + w - 2.4],
+            [cx + u + 1.5, cy + w],
+            [cx + u, cy + w + 2.4],
+            [cx + u - 1.5, cy + w],
+          ],
+          "#8a5fd0",
+          2
+        );
+      }
       break;
     }
     case "collect": {

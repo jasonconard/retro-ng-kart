@@ -14,6 +14,9 @@ import {
   TINTS,
   binocleModel,
   dishModels,
+  dropModel,
+  dropRingModel,
+  dropThreadModel,
   edgeModel,
   geodesModel,
   guideModel,
@@ -25,6 +28,7 @@ import {
   watchersModel,
 } from "./meteorite-models";
 import { DISHES, ORBITS, type Soup } from "./soup";
+import { type Drop, RAIN } from "./star-rules";
 import { HEART, NEAR, type StarGeyser } from "./star-geyser";
 
 /**
@@ -97,6 +101,11 @@ export class MeteoriteView extends ShoreView {
   private readonly guides: Mesh[] = [];
   private readonly cook: Mesh;
   private readonly star: Mesh;
+  /** La pluie d'éclats (star-rules.ts) ; null : il ne pleut pas */
+  rain: readonly Drop[] | null = null;
+  private readonly drops: Mesh[] = [];
+  private readonly targets: Mesh[] = [];
+  private readonly threads: Mesh[] = [];
   private readonly kart = { x: 0, y: 0, h: 0 };
   private laid = 0;
   private laidAt = -1;
@@ -165,7 +174,45 @@ export class MeteoriteView extends ShoreView {
     this.star = this.mesh(heartStarModel());
     this.star.position.z = HEART.top + 0.5;
     this.near.add(this.star);
+    const [drop, goldDrop] = [dropModel(false), dropModel(true)];
+    const [ring, goldRing] = [dropRingModel(false), dropRingModel(true)];
+    const [thread, goldThread] = [
+      dropThreadModel(false),
+      dropThreadModel(true),
+    ];
+    for (let k = 0; k < RAIN.drops; k++) {
+      const gold = k % RAIN.goldEvery === RAIN.goldEvery - 1;
+      const mesh = this.mesh(gold ? goldDrop : drop);
+      const target = this.mesh(gold ? goldRing : ring);
+      const line = this.mesh(gold ? goldThread : thread);
+      this.near.add(mesh, target, line);
+      this.threads.push(line);
+      this.drops.push(mesh);
+      this.targets.push(target);
+    }
     this.live();
+  }
+
+  /** Les éclats qui tombent, et le cercle qui se referme là où ils tombent */
+  private pour() {
+    const { rain, time } = this;
+    for (const [k, mesh] of this.drops.entries()) {
+      const [target, line] = [this.targets[k], this.threads[k]];
+      mesh.visible = target.visible = line.visible = rain !== null;
+      if (!rain) {
+        continue;
+      }
+      const { x, y, h, floor } = rain[k];
+      const left = Math.max(0, (h - floor) / RAIN.high);
+      mesh.position.set(x - MID.x, MID.y - y, h);
+      mesh.rotation.set(0, 0, time * 1.4 + k);
+      // (il éclôt en haut, s'éteint au sol)
+      mesh.scale.setScalar(Math.min(1, (1 - left) * 12, 0.15 + left * 12));
+      target.position.set(x - MID.x, MID.y - y, floor + 0.8);
+      target.scale.set(7 + 20 * left, 7 + 20 * left, 1);
+      line.position.set(x - MID.x, MID.y - y, floor);
+      line.scale.set(1, 1, Math.max(0.1, h - floor - 8));
+    }
   }
 
   /** Le kart, avant `render` */
@@ -203,7 +250,7 @@ export class MeteoriteView extends ShoreView {
       const idle = soup.open ? 2 : 1.25;
       const size = soup.tour >= 0 ? 0.6 : idle;
       const guide = this.guides[k];
-      guide.visible = soup.open && !soup.taken[k];
+      guide.visible = soup.open && !soup.taken[k] && !this.rain;
       if (guide.visible) {
         guide.position.set(x - MID.x, MID.y - y, h);
         guide.rotation.z = time * 0.9 + k;
@@ -267,6 +314,7 @@ export class MeteoriteView extends ShoreView {
 
   protected override live() {
     this.alive();
+    this.pour();
     for (const [k, mesh] of this.shards.entries()) {
       mesh.rotation.set(this.time * 0.2 + k, this.time * 0.13, k);
       if (k < TRACED) {
@@ -289,6 +337,8 @@ export class MeteoriteView extends ShoreView {
         mesh.scale.setScalar(0.8);
         continue;
       }
+      // (sous la pluie : ceux qui tombent se voient mieux sans eux)
+      mesh.visible = !this.rain;
       const a = k * 2.4 + this.time * 0.03;
       const r = 70 + ((k * 47) % 230);
       mesh.position.set(

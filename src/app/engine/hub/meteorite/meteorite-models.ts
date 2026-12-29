@@ -3,7 +3,7 @@ import type { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { villagerModel } from "../hub-props";
 import { type Frame, TAU, bar, face, slab } from "../kermesse/kermesse-parts";
 import { lowPoly } from "../progression/climb-models";
-import { BINOCLE, WATCHERS } from "./meteorite-folk";
+import { BINOCLE, HOSTS, WATCHERS } from "./meteorite-folk";
 import {
   EDGE,
   GEODES,
@@ -302,6 +302,70 @@ export function shardModel(tint: number): BufferGeometry {
   });
 }
 
+/** Un éclat de la pluie, la pointe en bas ; doré : il vaut plus */
+export function dropModel(gold: boolean): BufferGeometry {
+  const colors = gold
+    ? ["#ffc83d", "#ffdc7a", "#fff0b0"]
+    : [TINTS[0][0], TINTS[2][2], TINTS[0][3]];
+  return lowPoly((b) => {
+    const [long, r] = gold ? [17, 7] : [14, 5.4];
+    const at = (k: number): Vec => {
+      const a = (k / 5) * TAU;
+      return [Math.cos(a) * r, Math.sin(a) * r, long * 0.35];
+    };
+    for (let k = 0; k < 5; k++) {
+      for (const tip of [long, -long]) {
+        face(
+          b,
+          [at(k), at(k + 1), [0, 0, tip]],
+          [0, 0, 0],
+          colors[k % 3],
+          true
+        );
+      }
+    }
+  });
+}
+
+/** Le fil de lumière d'un éclat à son cercle (haut de 1) */
+export function dropThreadModel(gold: boolean): BufferGeometry {
+  return lowPoly((b) => {
+    const color = gold ? GOLD[1] : TINTS[2][3];
+    const at = (k: number, z: number): Vec => {
+      const a = (k / 4) * TAU;
+      return [Math.cos(a) * 0.5, Math.sin(a) * 0.5, z];
+    };
+    for (let k = 0; k < 4; k++) {
+      face(
+        b,
+        [at(k, 0), at(k + 1, 0), at(k + 1, 1), at(k, 1)],
+        [0, 0, 0.5],
+        color,
+        true
+      );
+    }
+  });
+}
+
+/** Où il va tomber : un cercle au sol (r = 1), qui se referme */
+export function dropRingModel(gold: boolean): BufferGeometry {
+  return lowPoly((b) => {
+    const at = (k: number, r: number): Vec => {
+      const a = (k / 18) * TAU;
+      return [Math.cos(a) * r, Math.sin(a) * r, 0];
+    };
+    for (let k = 0; k < 18; k++) {
+      face(
+        b,
+        [at(k, 0.84), at(k + 1, 0.84), at(k + 1, 1), at(k, 1)],
+        [0, 0, -9],
+        gold ? GOLD[0] : TINTS[0][3],
+        true
+      );
+    }
+  });
+}
+
 // ---- Le hameau ----
 
 export function geodesModel(far = false): BufferGeometry {
@@ -465,7 +529,7 @@ export const guideModel = (up: number): BufferGeometry =>
 
 export function watchersModel(): BufferGeometry {
   return lowPoly((b) => {
-    for (const { x, y, turn, size, look } of WATCHERS) {
+    for (const { x, y, turn, size, look } of [...WATCHERS, ...HOSTS]) {
       const from = b.vertexCount;
       villagerModel(b, look);
       b.resize(from, size);

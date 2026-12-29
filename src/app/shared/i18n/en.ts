@@ -370,6 +370,33 @@ export const EN: Record<TextKey, string> = {
   "ch.kind.route": "Itinerary",
   "ch.desc.route":
     "Reach {to} by the roads and trails, as fast as you can: follow the arrows on the ground and go through the {gates} gates.",
+  "ch.kind.ascent": "Climb",
+  "ch.desc.ascent":
+    "From rock to rock, from the ground to the heart, as fast as you can. If you fall, climb again: the clock keeps running.",
+  "ch.kind.shards": "Shards",
+  "ch.desc.shards":
+    "Catch the falling shards in the air, in {window} s. Gold ones are worth more, and several in one jump even more.",
+  "th.ascent.how": "Jump onto the first rock",
+  "th.ascent.line": "Rock {n}/{total}",
+  "th.ascent.fell": "You fell! Climb again, the clock is running",
+  "th.ascent.clean": "Not a single fall!",
+  "th.ascent.falls": "Falls: {n}",
+  "th.ascent.word.0":
+    "Gontran: “You took your time. So have I, for twelve years.”",
+  "th.ascent.word.1": "Gontran: “You're up! I felt dizzy for you.”",
+  "th.ascent.word.2": "Gontran: “Grandma is starting to worry.”",
+  "th.ascent.word.3": "Gontran: “Grandma wants a rematch.”",
+  "th.shards.how": "Jump to catch them in the air",
+  "th.shards.line": "Shards caught: {n}",
+  "th.shards.got": "+{p}",
+  "th.shards.chain": "+{p} · same jump ×{n}",
+  "th.shards.done": "Shards: {n} · best jump: {chain}",
+  "th.shards.word.0":
+    "Zélie: “My colander has more than you. And it has holes.”",
+  "th.shards.word.1": "Zélie: “Not bad! Just like me when I was three.”",
+  "th.shards.word.2": "Zélie: “I need a bigger colander.”",
+  "th.shards.word.3":
+    "Zélie: “Take the colander. You earned it. Bring it back tomorrow.”",
   "ch.kind.climb": "Climb",
   "ch.desc.climb":
     "Climb the marked walls up to {to} through the {gates} gates, as fast as you can. If you fall, climb again: the clock keeps running.",

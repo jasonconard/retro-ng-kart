@@ -53,8 +53,52 @@ export const WATCHERS: readonly Watcher[] = [
   { x: 23_250, y: 2600, turn: 2.4, size: ADULT, look: ROSE },
   { x: 23_326, y: 2562, turn: 0.4, size: CHILD, look: LILAC },
   { x: 23_292, y: 2774, turn: 1.4, size: ADULT, look: LILAC },
-  { x: 23_560, y: 2592, turn: 3, size: ADULT, look: NIGHT },
 ];
+
+/** Les deux hôtes des défis (star-catalog.ts), chacun à côté de son départ */
+export const HOSTS = [
+  {
+    id: "gontran-vertige",
+    x: 23_598,
+    y: 2584,
+    // (tourné vers son départ)
+    turn: 1.4,
+    size: ADULT,
+    look: NIGHT,
+    name: "Gontran Vertige, guide d'altitude",
+    nameEn: "Gontran Vertige, mountain guide",
+    lines: [
+      "Je connais chaque rocher par cœur. D'en bas.",
+      "Le record est à ma grand-mère. Elle montait chercher du pain. Elle n'est jamais redescendue.",
+      "Dix rochers, un chrono. Si tu tombes, remonte : je ferme les yeux de toute façon.",
+    ],
+    linesEn: [
+      "I know every single rock by heart. From down here.",
+      "The record is my grandmother's. She went up for bread. She never came back down.",
+      "Ten rocks, one clock. If you fall, climb again: my eyes are shut anyway.",
+    ],
+  },
+  {
+    id: "zelie-passoire",
+    x: 23_440,
+    y: 3022,
+    turn: -2.2,
+    size: CHILD,
+    look: ROSE,
+    name: "Zélie Passoire, cueilleuse d'éclats",
+    nameEn: "Zélie Passoire, shard picker",
+    lines: [
+      "Je récolte les éclats avec une passoire. Le plus long, c'est d'attendre.",
+      "Hier, un éclat m'est tombé dessus. J'ai eu le temps de goûter, puis de me pousser.",
+      "Attrape-les en l'air, plusieurs d'un coup : ils valent plus. Par terre, ils boudent.",
+    ],
+    linesEn: [
+      "I pick shards with a colander. The slow part is the waiting.",
+      "A shard fell on me yesterday. I had time to eat my snack, then step aside.",
+      "Catch them in the air, several in one go: they're worth more. On the ground, they sulk.",
+    ],
+  },
+] as const;
 
 /** Un seul, partagé : quand il s'envole avec sa soupe, sa bulle le suit (meteorite.ts) */
 export const BINOCLE_NPC: IslandNpc = {
@@ -68,4 +112,17 @@ export const BINOCLE_NPC: IslandNpc = {
   lines: [...BINOCLE.lines],
   linesEn: [...BINOCLE.linesEn],
 };
-export const meteoriteNpcs = (): IslandNpc[] => [BINOCLE_NPC];
+export const meteoriteNpcs = (): IslandNpc[] => [
+  BINOCLE_NPC,
+  ...HOSTS.map(({ id, name, nameEn, x, y, size, lines, linesEn }) => ({
+    id,
+    name,
+    nameEn,
+    x,
+    y,
+    head: 9.6 * size,
+    view: [x - 20, y - 36] as [number, number],
+    lines: [...lines],
+    linesEn: [...linesEn],
+  })),
+];

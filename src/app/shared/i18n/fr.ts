@@ -380,6 +380,33 @@ export const FR = {
   "ch.kind.route": "Itinéraire",
   "ch.desc.route":
     "Rejoins {to} par les routes et les sentiers, le plus vite possible : suis les flèches au sol et passe les {gates} portes.",
+  "ch.kind.ascent": "Ascension",
+  "ch.desc.ascent":
+    "De rocher en rocher, du sol au cœur, le plus vite possible. Si tu tombes, remonte : le temps continue.",
+  "ch.kind.shards": "Éclats",
+  "ch.desc.shards":
+    "Attrape en l'air les éclats qui tombent, en {window} s. Les dorés valent plus, et plusieurs dans le même saut encore plus.",
+  "th.ascent.how": "Saute sur le premier rocher",
+  "th.ascent.line": "Rocher {n}/{total}",
+  "th.ascent.fell": "Tombé ! Remonte, le temps continue",
+  "th.ascent.clean": "Sans tomber une seule fois !",
+  "th.ascent.falls": "Chutes : {n}",
+  "th.ascent.word.0":
+    "Gontran : « Tu as pris ton temps. Moi aussi, depuis douze ans. »",
+  "th.ascent.word.1": "Gontran : « En haut ! J'ai eu le vertige pour toi. »",
+  "th.ascent.word.2": "Gontran : « Grand-mère commence à s'inquiéter. »",
+  "th.ascent.word.3": "Gontran : « Grand-mère demande une revanche. »",
+  "th.shards.how": "Saute pour les attraper en l'air",
+  "th.shards.line": "Éclats attrapés : {n}",
+  "th.shards.got": "+{p}",
+  "th.shards.chain": "+{p} · même saut ×{n}",
+  "th.shards.done": "Éclats : {n} · meilleur saut : {chain}",
+  "th.shards.word.0":
+    "Zélie : « Ma passoire en a plus que toi. Et elle a des trous. »",
+  "th.shards.word.1": "Zélie : « Pas mal ! On dirait moi, à trois ans. »",
+  "th.shards.word.2": "Zélie : « Il me faut une plus grande passoire. »",
+  "th.shards.word.3":
+    "Zélie : « Prends la passoire. Tu l'as méritée. Rends-la demain. »",
   "ch.kind.climb": "Ascension",
   "ch.desc.climb":
     "Grimpe les parois marquées jusqu'à {to} en passant les {gates} portes, le plus vite possible. Si tu tombes, remonte : le temps continue.",

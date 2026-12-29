@@ -5,6 +5,7 @@ import { BINOCLE, BINOCLE_NPC } from "./meteorite-folk";
 import { groundAt, inMeteorite } from "./meteorite-layout";
 import { MeteoriteView } from "./meteorite-view";
 import { Soup } from "./soup";
+import type { StarPlay } from "./star-rules";
 import { type GeyserEvent, StarGeyser } from "./star-geyser";
 
 /** Le Cratère de la météorite, branché d'un bloc (HubService : des appels courts) */
@@ -18,6 +19,10 @@ export class Meteorite {
     h: groundAt(BINOCLE.x, BINOCLE.y),
     turn: BINOCLE.turn,
   });
+  /** Un défi du cratère en cours : sa pluie ; null : aucun (le geyser marche) */
+  play: StarPlay | null = null;
+  /** Les éclats attrapés déjà entendus */
+  heard = 0;
   private view: MeteoriteView | null = null;
 
   build(scene: Scene, farScene: Scene, reach: number) {
@@ -62,7 +67,8 @@ export class Meteorite {
       steer,
       top
     );
-    return this.geyser.before(racer, free, gas, back, steer, top) ?? light;
+    const calm = free && this.play === null;
+    return this.geyser.before(racer, calm, gas, back, steer, top) ?? light;
   }
 
   /** Avant sa hauteur */
@@ -96,6 +102,7 @@ export class Meteorite {
     BINOCLE_NPC.y = aloft ? soup.cook.y : BINOCLE.y;
     BINOCLE_NPC.h = aloft ? soup.cook.h : undefined;
     this.view.follow(kartX, kartY, kartH);
+    this.view.rain = this.play?.drops ?? null;
     this.view.render(dt, x, y, facing);
   }
 }

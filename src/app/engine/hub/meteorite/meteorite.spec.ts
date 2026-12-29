@@ -2,16 +2,18 @@ import { TestBed } from "@angular/core/testing";
 import { type BufferGeometry, Mesh, type Object3D, Scene } from "three";
 import { MoveAction, type Racer } from "../../models/racer";
 import type { Actions } from "../../ai/ai-driver";
-import { Difficulty } from "../../models/rules";
+import { Difficulty, ROAM_CLASS } from "../../models/rules";
 import { gridRacer } from "../../race/starting-grid";
 import { DriverService } from "../../services/driver.service";
 import type { RacerService } from "../../services/racer.service";
+import { CHALLENGES, medalOf } from "../challenges/challenge-catalog";
+import type { ThemeRules, ThemeStep } from "../challenges/theme-rules";
 import { cragAt } from "../progression/climber";
 import { TunnelTerrain } from "../hub-tunnels";
 import type { Island } from "../island";
 import { driving, propsAround, readIsland } from "../tiny/island-bench";
 import { LEAP, LowGravity } from "./low-gravity";
-import { BINOCLE, WATCHERS } from "./meteorite-folk";
+import { BINOCLE, HOSTS, WATCHERS } from "./meteorite-folk";
 import {
   EDGE,
   GEODES,
@@ -29,6 +31,8 @@ import {
 import { MeteoriteView } from "./meteorite-view";
 import { COOK_OFF, DISHES, ORBITS, Soup, TOUR } from "./soup";
 import { heartStarModel } from "./meteorite-models";
+import { STAR_CHALLENGES } from "./star-catalog";
+import { RAIN, type ShardRules, starRules } from "./star-rules";
 import { CHARGE, HEART, NEAR, SOAR, StarGeyser } from "./star-geyser";
 
 const tris = (g: BufferGeometry) =>
@@ -44,6 +48,8 @@ describe("le Cratère de la météorite", () => {
   let light: LowGravity;
   let geyser: StarGeyser;
   const heard: string[] = [];
+  /** Un défi en cours, nourri à chaque pas */
+  let play: (() => void) | null = null;
   let read: (name: string) => unknown;
   beforeAll(async () => {
     ({ island, read } = await readIsland([{ ...MID, r: 800 }]));
@@ -65,6 +71,7 @@ describe("le Cratère de la météorite", () => {
     light = new LowGravity();
     geyser = new StarGeyser();
     heard.length = 0;
+    play = null;
   });
 
   const put = (x: number, y: number, h: number, way: number) => {
@@ -116,6 +123,7 @@ describe("le Cratère de la météorite", () => {
       light.lift(kart);
     }
     service.updateHeight(kart);
+    play?.();
   };
   const off = (to: { x: number; y: number }) => {
     const aim = (Math.atan2(to.x - kart.x, to.y - kart.y) * 180) / Math.PI;
@@ -152,7 +160,7 @@ describe("le Cratère de la météorite", () => {
   };
 
   it("personne n'est pris dans un rocher", () => {
-    for (const { x, y } of [BINOCLE, ...WATCHERS]) {
+    for (const { x, y } of [BINOCLE, ...WATCHERS, ...HOSTS]) {
       for (const rock of ROCKS) {
         expect(gapTo({ x, y }, rock), `${x}, ${y}`).toBeGreaterThan(rock.r + 6);
       }
@@ -396,6 +404,165 @@ describe("le Cratère de la météorite", () => {
     star.computeBoundingBox();
     expect(star.boundingBox!.max.x).toBeCloseTo(1, 1);
     expect(NEAR + 2.4).toBeLessThan(HEART.r * 0.8);
+  });
+
+  const [ASCENT, SHARDS] = STAR_CHALLENGES;
+  /** Un défi joué dans la classe de l'île, avec le kart de départ */
+  const run = (rules: ThemeRules) => {
+    const run = {
+      elapsed: 0,
+      done: null as ThemeStep["done"] | null,
+    };
+    kart.difficulty = ROAM_CLASS;
+    play = () => {
+      if (run.done) {
+        return;
+      }
+      run.elapsed += 1 / 60;
+      const { x, y, h, speed, airborne, vz } = kart;
+      run.done =
+        rules.step(
+          { x, y, h, speed, airborne, vz, wallHits: 0 },
+          run.elapsed,
+          1 / 60
+        ).done ?? null;
+    };
+    return run;
+  };
+
+  it("l'ascension : sans une faute, le kart de départ a l'or", () => {
+    const rules = starRules(ASCENT);
+    const { x, y } = ASCENT.start!;
+    put(x, y, LEVEL, ASCENT.rotation);
+    const game = run(rules);
+    expect(rules.state.aim).toEqual({
+      x: ROCKS[0].x,
+      y: ROCKS[0].y,
+      z: ROCKS[0].top,
+    });
+    let from = { x, y, r: 500 };
+    for (const k of ROCKS.keys()) {
+      expect(hopTo(from, k), `rocher ${k + 1}`).toBe(true);
+      expect(rules.state.count).toEqual([k + 1, ROCKS.length]);
+      from = ROCKS[k];
+    }
+    expect(game.done?.detail[0].key).toBe("th.ascent.clean");
+    expect(medalOf(ASCENT, game.done!.value)).toBe(3);
+  });
+
+  it("l'ascension : tomber compte une chute, jamais la fin", () => {
+    const rules = starRules(ASCENT);
+    put(ROCKS[3].x, ROCKS[3].y, ROCKS[3].top, 0);
+    const game = run(rules);
+    step({});
+    expect(rules.state.count?.[0]).toBe(4);
+    for (let n = 0; n < 1500; n++) {
+      step({ gas: kart.h > LEVEL + 20 });
+    }
+    expect(game.done).toBeNull();
+    expect(rules.state.line?.key).toBe("th.ascent.fell");
+    expect(rules.state.count?.[0]).toBe(0);
+    put(HEART.x, HEART.y, HEART.top, 0);
+    step({});
+    expect(game.done?.detail[0]).toEqual({
+      key: "th.ascent.falls",
+      params: { n: 1 },
+    });
+  });
+
+  it("la pluie : sans les dorés, le kart de départ peut avoir l'or", () => {
+    const rules = starRules(SHARDS) as ShardRules;
+    const { x, y } = SHARDS.start!;
+    put(x, y, LEVEL, SHARDS.rotation);
+    const game = run(rules);
+    for (let n = 0; n < 60 * 90 && !game.done; n++) {
+      // (le plus proche qu'il peut atteindre ; dessous, il saute quand il est à portée)
+      let to: { x: number; y: number; h: number } | null = null;
+      let near = Infinity;
+      for (const drop of rules.drops) {
+        const up = drop.h - kart.h;
+        const away = gapTo(kart, drop);
+        if (!drop.gold && up > 14 && up < 90 && away < near) {
+          near = away;
+          to = drop;
+        }
+      }
+      if (!to) {
+        step({});
+        continue;
+      }
+      const left = off(to);
+      const steer = Math.abs(left) < 6 ? 0 : left > 0 ? -1 : 1;
+      step({
+        gas: near > 20 && Math.abs(left) < 60,
+        back: near < 14 && kart.speed > 0.2,
+        steer,
+        jump: near < 42 && to.h - kart.h < 58 && n % 2 === 0,
+      });
+    }
+    expect(medalOf(SHARDS, game.done!.value)).toBe(3);
+  });
+
+  it("la pluie : en l'air seulement, plusieurs dans un saut valent plus", () => {
+    const rules = starRules(SHARDS) as ShardRules;
+    const at = (h: number, airborne: boolean) =>
+      rules.step(
+        { ...rules.drops[0], h, speed: 0, airborne, vz: 0, wallHits: 0 },
+        1,
+        0
+      );
+    rules.step(
+      {
+        x: MID.x + 250,
+        y: MID.y,
+        h: LEVEL,
+        speed: 0,
+        airborne: false,
+        vz: 0,
+        wallHits: 0,
+      },
+      0,
+      0
+    );
+    const under = () => rules.drops[0].h - 6;
+    expect(at(under(), false).gain).toBeUndefined();
+    expect(at(under(), true).gain?.points).toBe(RAIN.points);
+    expect(at(under(), true).gain?.points).toBe(RAIN.points * 2);
+    at(LEVEL, false);
+    expect(at(under(), true).gain?.points).toBe(RAIN.points);
+    // (chacun tombe là où l'on peut aller : hors des rochers, ou sur leur dessus)
+    for (let n = 0; n < 4000; n++) {
+      rules.step(
+        {
+          x: MID.x + 250,
+          y: MID.y,
+          h: 0,
+          speed: 0,
+          airborne: false,
+          vz: 0,
+          wallHits: 0,
+        },
+        1,
+        0.05
+      );
+      for (const drop of rules.drops) {
+        const over = ROCKS.find((rock) => gapTo(rock, drop) < rock.r);
+        if (drop.gold) {
+          expect(over?.top).toBe(drop.floor);
+        } else {
+          expect(over).toBeUndefined();
+        }
+      }
+    }
+  });
+
+  it("les deux défis : dans la Montagne, loin l'un de l'autre et de Barnabé", () => {
+    for (const one of STAR_CHALLENGES) {
+      expect(CHALLENGES).toContain(one);
+      expect(gapTo(one.start!, BINOCLE)).toBeGreaterThan(150);
+      const host = HOSTS.find(({ x, y }) => gapTo({ x, y }, one.start!) < 60);
+      expect(host?.name).toContain(one.start!.name);
+    }
   });
 
   it("la soupe : hors des rochers, à portée de saut", () => {

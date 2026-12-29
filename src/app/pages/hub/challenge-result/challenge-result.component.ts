@@ -91,6 +91,7 @@ export class ChallengeResultComponent {
       case "precision":
       case "collect":
       case "exam":
+      case "shards":
         return "ch.points";
       case "duel":
         return "th.gapLabel";
