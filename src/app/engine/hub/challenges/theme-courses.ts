@@ -1,3 +1,4 @@
+import { DRAWN_DUELS } from "./duel-courses.data";
 import type { CarnetRegionId } from "../carnet/carnet-catalog";
 import type { CourseStart, JumpCourse, TrialCourse } from "./challenge-courses";
 import { THEME_COURSES_DATA } from "./theme-courses.data";
@@ -95,7 +96,27 @@ export interface ZoneThemes {
 /** Les parcours thématiques de toutes les zones : générés, repris à la main par-dessus */
 export const THEME_COURSES: Readonly<
   Partial<Record<CarnetRegionId, ZoneThemes>>
-> = applyThemeOverrides(THEME_COURSES_DATA, THEME_OVERRIDES);
+> = withDrawnDuels(applyThemeOverrides(THEME_COURSES_DATA, THEME_OVERRIDES));
+
+/** Les duels redessinés en longues courbes (2026-12-29) à la place des générés */
+function withDrawnDuels(
+  zones: Partial<Record<CarnetRegionId, ZoneThemes>>
+): Partial<Record<CarnetRegionId, ZoneThemes>> {
+  return Object.fromEntries(
+    Object.entries(zones).map(([region, zone]) => [
+      region,
+      {
+        ...zone,
+        themes: zone.themes.map((theme) => {
+          const drawn = DRAWN_DUELS[theme.id];
+          return drawn
+            ? { ...theme, ...drawn, start: drawn.route.start }
+            : theme;
+        }),
+      },
+    ])
+  );
+}
 
 export function applyThemeOverrides(
   generated: Partial<Record<CarnetRegionId, ZoneThemes>>,

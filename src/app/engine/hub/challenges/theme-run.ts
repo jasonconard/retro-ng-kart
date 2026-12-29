@@ -1,4 +1,8 @@
-import { type Challenge, referenceOf } from "./challenge-catalog";
+import {
+  type Challenge,
+  championReference,
+  referenceOf,
+} from "./challenge-catalog";
 import {
   ChaseRules,
   CollectRules,
@@ -43,7 +47,12 @@ export function themeRules(
   switch (course.family) {
     case "duel":
       return route
-        ? new DuelRules(route, entry.pace, course.grip, reference)
+        ? new DuelRules(
+            route,
+            entry.pace,
+            course.grip,
+            championReference(challenge.region, course.id, route.length)
+          )
         : null;
     case "chase":
       return route

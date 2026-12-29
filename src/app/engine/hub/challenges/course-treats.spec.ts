@@ -14,7 +14,7 @@ describe("les plaisirs des défis à trajet, les défis refaits", () => {
       for (const { a } of [...(hops ?? []), ...(bumps ?? [])]) {
         expect(off(a[0], a[1])).toBeLessThan(60);
       }
-      expect(coins.length).toBeLessThanOrEqual(40);
+      expect(coins.length).toBeLessThanOrEqual(45);
       for (const [x, y] of coins) {
         expect(off(x, y)).toBeLessThan(400);
       }

@@ -80,6 +80,8 @@ export interface TrialCourse {
   /** Le tracé trouvé (un point tous les ~64 px), sa longueur (px) */
   path: [number, number][];
   length: number;
+  /** Dessiné en longues courbes : les plantes s'en écartent (course-clearings.ts) */
+  cleared?: boolean;
 }
 
 export interface RegionCourses {

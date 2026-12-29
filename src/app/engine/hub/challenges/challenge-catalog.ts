@@ -16,7 +16,7 @@ import { THEME_COURSES, ThemeCourse, ThemeFamily } from "./theme-courses";
 import { THEME_TABLE, ThemeEntry } from "./theme-table";
 import { ROUTE_COURSES, RouteCourse } from "./route-courses";
 import { CLIMB_MEDALS, CLIMB_RUNS } from "../progression/climb-run";
-import { ChaseRules, DuelRules, EscapeRules } from "./theme-rules";
+import { ChaseRules, DUEL, DuelRules, EscapeRules } from "./theme-rules";
 import { HARD_TIMES, REFERENCE_TIMES } from "./challenge-times.data";
 import { FORMER_MEDALS } from "./challenge-former-medals.data";
 import type { ExamSpec } from "../school/exam-specs";
@@ -147,6 +147,38 @@ export const TRIAL_MEDALS = [1.8, 1.4, 1.15] as const;
  * une chute ou deux
  */
 export const HARD_MEDALS = { bronze: 1.35, silver: 1.02, gold: 1.08 } as const;
+/**
+ * Sur une vraie route, déraper rapporte peu : l'or reste sous une conduite propre sans
+ * pièces (`clean`), mais jamais collé au meilleur temps mesuré (`hard`)
+ */
+const GOLD_EDGE = { clean: 0.97, hard: 1.015 } as const;
+
+const goldTime = (clean: number, hard: number): number =>
+  Math.max(
+    hard * GOLD_EDGE.hard,
+    Math.min(hard * HARD_MEDALS.gold, clean * GOLD_EDGE.clean)
+  );
+
+/**
+ * Le champion d'un duel refait (HARD_TIMES) : le battre de 2 s, c'est l'or, une conduite
+ * qui dérape. Le temps d'avant ses fautes et son allure, que DuelRules ajoute (DUEL.time,
+ * `pace` : celle de la table, sans celle d'une revanche)
+ */
+export function championReference(
+  region: CarnetRegionId,
+  id: string,
+  length: number
+): number {
+  const clean = referenceOf(id, length);
+  const hard = HARD_TIMES[id];
+  if (!hard) {
+    return clean;
+  }
+  const pace =
+    THEME_TABLE[region]?.find(({ family }) => family === "duel")?.pace ?? 1;
+  const time = goldTime(clean, hard) - THEME_MEDALS.duel[2];
+  return (time * pace) / DUEL.time;
+}
 
 /** Les médailles d'un trajet au temps : ces parts de sa référence, ou HARD_MEDALS */
 function timedMedals(
@@ -160,7 +192,7 @@ function timedMedals(
     ? [
         round(clean * HARD_MEDALS.bronze),
         round(clean * HARD_MEDALS.silver),
-        round(hard * HARD_MEDALS.gold),
+        round(goldTime(clean, hard)),
       ]
     : [
         round(clean * shares[0]),
@@ -550,7 +582,12 @@ function themeChallenge(
   let lower = true;
   switch (course.family) {
     case "duel": {
-      const duel = new DuelRules(route!, entry.pace, course.grip, ideal);
+      const duel = new DuelRules(
+        route!,
+        entry.pace,
+        course.grip,
+        championReference(region, course.id, route!.length)
+      );
       medals = THEME_MEDALS.duel;
       window = round(duel.rivalTime);
       break;

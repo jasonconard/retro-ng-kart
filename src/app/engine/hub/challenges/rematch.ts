@@ -10,11 +10,11 @@ import { CHALLENGES, Challenge } from "./challenge-catalog";
  */
 
 /**
- * Son allure, tant de fois celle du duel : il arrive ~4,5 % après une conduite propre
- * sans dérapage ni turbo (DUEL.time / 1,1). Une petite faute se rattrape avec un
- * mini-turbo, deux non : à peu près l'or du duel (rematch.spec.ts)
+ * Son allure, tant de fois celle du duel : il arrive juste au temps de l'or du duel
+ * (`window` : son temps au duel). Il faut déraper, et une petite faute se rattrape
  */
-export const REMATCH_PACE = 1.1;
+const rematchPace = ({ window, medals }: Challenge): number =>
+  window / (window + medals[2]);
 
 const nameOf = (name: string, from: string, to: string) =>
   name.startsWith(from) ? to + name.slice(from.length) : `${to} : ${name}`;
@@ -31,7 +31,7 @@ function rematchOf(duel: Challenge): Challenge {
     legacy: null,
     theme: {
       course,
-      entry: { ...entry, pace: (entry.pace ?? 1) * REMATCH_PACE },
+      entry: { ...entry, pace: (entry.pace ?? 1) * rematchPace(duel) },
     },
   };
 }

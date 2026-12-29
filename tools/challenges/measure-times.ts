@@ -22,7 +22,7 @@ import { takenSpots } from "../../src/app/engine/hub/challenges/testing/challeng
 import { COURSE_TREATS } from "../../src/app/engine/hub/challenges/course-treats";
 import {
   drive,
-  driveRoute,
+  driveHard,
 } from "../../src/app/engine/hub/challenges/testing/challenge-drives";
 import { bench } from "./bench-ground";
 
@@ -41,8 +41,9 @@ for (const challenge of CHALLENGES) {
   const treats = COURSE_TREATS[challenge.id];
   const route = challenge.trial ?? challenge.theme?.course.route;
   if (treats && route) {
-    const best = driveRoute(pilot(), route, 150, treats);
-    if (best.ok) hard[challenge.id] = Math.round(best.time * 10) / 10;
+    const best = driveHard(() => pilot(), route, 90, treats.coins);
+    if (best.ok && best.walls <= run.walls)
+      hard[challenge.id] = Math.round(best.time * 10) / 10;
     console.log(
       `   ${challenge.id} en dérapant : ${best.time.toFixed(1)} s, chocs ${best.walls}, ${best.note}`
     );

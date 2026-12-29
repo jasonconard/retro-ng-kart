@@ -11,7 +11,7 @@ import { allThemes } from "./theme-courses";
  */
 
 /** Ce qui pousse : retiré d'un obstacle */
-const PLANTS: ReadonlySet<string> = new Set([
+export const PLANTS: ReadonlySet<string> = new Set([
   "pine",
   "snowpine",
   "oak",
@@ -20,6 +20,7 @@ const PLANTS: ReadonlySet<string> = new Set([
   "jungletree",
   "sakura",
   "deadtree",
+  "cactus",
   "bush",
   "rock",
   "mushroom",
@@ -44,7 +45,7 @@ const RAMP_ROOM = 12;
 const TARGET_ROOM = 6;
 const POST_ROOM = 9;
 const COIN_ROOM = 16;
-/** De part et d'autre d'une ligne de dérapage dessinée : on y passe en travers */
+/** De part et d'autre d'une ligne dessinée pour déraper : on y passe en travers */
 const DRIFT_ROOM = 44;
 /** De part et d'autre du chemin droit d'une lueur à la suivante, dans la brume */
 const WISP_ROOM = 24;
@@ -90,6 +91,9 @@ function circles(): Circle[] {
     all.push(...(ramps ?? []).flatMap(rampCircles));
     if (route) {
       gates.push(...route.gates, route.finish);
+      if (route.cleared) {
+        all.push(...route.path.map(([x, y]): Circle => [x, y, DRIFT_ROOM]));
+      }
       if (FOGGY.has(id)) {
         const lights = wisps(fogWay(route.path));
         for (let k = 1; k < lights.length; k++) {

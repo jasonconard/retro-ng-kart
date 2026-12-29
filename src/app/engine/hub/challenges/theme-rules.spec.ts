@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TrialCourse } from "./challenge-courses";
-import { REFERENCE_TIMES } from "./challenge-times.data";
+import { HARD_TIMES, REFERENCE_TIMES } from "./challenge-times.data";
 import { CHALLENGES, medalOf, timed } from "./challenge-catalog";
 import {
   CHASE,
@@ -344,10 +344,13 @@ describe("theme challenges in the catalog", () => {
         Math.hypot(end.x - finish.x, end.y - finish.y),
         duel.id
       ).toBeLessThan(finish.half + 30);
-      // (une conduite propre : gagné ; un cinquième plus lent : perdu)
+      // (qui dérape et prend les pièces : l'or, au kart par défaut ; une conduite propre
+      // sans un dérapage : au moins au coude à coude ; un cinquième plus lent : perdu)
       const reference = REFERENCE_TIMES[duel.id];
+      const hard = HARD_TIMES[duel.id] - rules.rivalTime;
+      expect(medalOf(duel, hard), `${duel.id} ${hard}`).toBe(3);
       const clean = reference - rules.rivalTime;
-      expect(medalOf(duel, clean), `${duel.id} ${clean}`).toBeGreaterThan(1);
+      expect(medalOf(duel, clean), `${duel.id} ${clean}`).toBeGreaterThan(0);
       const slow = reference / 0.8 - rules.rivalTime;
       expect(medalOf(duel, slow), `${duel.id} ${slow}`).toBeLessThan(2);
     }

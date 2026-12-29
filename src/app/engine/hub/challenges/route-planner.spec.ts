@@ -1,4 +1,4 @@
-import { REFERENCE_TIMES } from "./challenge-times.data";
+import { HARD_TIMES, REFERENCE_TIMES } from "./challenge-times.data";
 import { Island } from "../island";
 import { TunnelTerrain, tunnelFloor, tunnelPoint } from "../hub-tunnels";
 import { bossChallenges } from "../boss/boss-catalog";
@@ -282,9 +282,10 @@ describe("les itinéraires, sur les données de l'île", () => {
   it("donne des médailles atteignables, de plus en plus serrées", () => {
     for (const route of ROUTE_COURSES) {
       const { medals } = CHALLENGES.find((c) => c.id === route.id)!;
-      // (l'or : un peu plus que la conduite propre en 200cc ; jamais plus vite que le
-      // kart)
-      expect(medals[2]).toBeGreaterThan(REFERENCE_TIMES[route.id]);
+      // (l'or : sous une conduite propre sans pièces ni dérapage, à la rondeur près, mais
+      // le kart par défaut le tient en se donnant du mal ; jamais plus vite que le kart)
+      expect(medals[2]).toBeLessThanOrEqual(REFERENCE_TIMES[route.id] + 0.3);
+      expect(medals[2]).toBeGreaterThan(HARD_TIMES[route.id]);
       expect(route.length / medals[2]).toBeLessThan(158);
       expect(medals[1]).toBeGreaterThan(medals[2]);
       expect(medals[0]).toBeGreaterThan(medals[1]);

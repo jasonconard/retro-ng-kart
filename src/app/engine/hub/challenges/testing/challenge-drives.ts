@@ -82,7 +82,32 @@ const DRIFT_BEND = 32;
 /** Un pilote qui se donne du mal : ses dérapages, leurs turbos, les pièces du chemin */
 export interface Effort {
   coins: readonly (readonly [number, number, number])[];
+  /** Sa façon de déraper (STYLES) */
+  style?: DriftStyle;
 }
+
+/** Quand il commence (degrés du virage à venir, vus d'aussi loin), quand il lâche */
+export interface DriftStyle {
+  bend: number;
+  far: number;
+  release: number;
+  /** De combien il peut couper à l'intérieur (px) */
+  inside: number;
+}
+
+/** Les longues courbes seulement ; puis de plus en plus tôt, de plus en plus longtemps */
+export const STYLES: readonly DriftStyle[] = [
+  { bend: DRIFT_BEND, far: 40, release: 2.5, inside: 30 },
+  // (jamais : les pièces seulement)
+  { bend: Infinity, far: 40, release: 0, inside: 0 },
+  ...[14, 22].flatMap((bend) =>
+    [24, 40].flatMap((far) =>
+      [-2, 1].flatMap((release) =>
+        [16, 30].map((inside) => ({ bend, far, release, inside }))
+      )
+    )
+  ),
+];
 
 /** De combien la ligne tourne sur les `far` prochains points (degrés, > 0 : à gauche) */
 function bendAhead(line: [number, number][], at: number, far: number): number {
@@ -102,20 +127,21 @@ class DriftHand {
 
   constructor(
     private readonly pilot: CleanPilot,
-    private readonly line: [number, number][]
+    private readonly line: [number, number][],
+    private readonly style: DriftStyle = STYLES[0]
   ) {}
 
   /** Les pédales d'une conduite propre, reprises */
   pedals(clean: Pedals): Pedals {
-    const { pilot, line } = this;
+    const { pilot, line, style } = this;
     const { racer, lineIndex } = pilot;
-    const bend = bendAhead(line, lineIndex, 40);
+    const bend = bendAhead(line, lineIndex, style.far);
     // (il commence, il finit : la ligne juste devant)
     const now = bendAhead(line, lineIndex + 2, 6);
     const off = pilot.offLine(line);
     if (this.side === 0) {
       if (
-        Math.abs(bend) > DRIFT_BEND &&
+        Math.abs(bend) > style.bend &&
         now * bend > 0 &&
         Math.abs(now) > 3 &&
         racer.speed > 1.6
@@ -125,7 +151,7 @@ class DriftHand {
     } else if (
       // (le petit saut va jusqu'au bout : son côté est pris à l'atterrissage)
       racer.status !== RacerStatus.jumping &&
-      (now * this.side < 2.5 || off * this.side < -30)
+      (now * this.side < style.release || off * this.side < -style.inside)
     ) {
       this.side = 0;
     }
@@ -163,7 +189,7 @@ export function driveRoute(
   ]);
   const plan = linePlan(line, pilot.racer);
   let wet = 0;
-  const hand = new DriftHand(pilot, line);
+  const hand = new DriftHand(pilot, line, effort?.style);
   const taken = new Set<number>();
   while (pilot.seconds < limit) {
     let pedals = pilot.follow(line, plan);
@@ -205,6 +231,32 @@ export function driveRoute(
     null,
     `porte ${progress.next}/${route.gates.length}`
   );
+}
+
+/**
+ * Le meilleur temps d'un pilote qui dérape : chaque façon essayée (STYLES), la plus rapide
+ * qui finit sans un choc. `fresh` : un pilote neuf
+ */
+export function driveHard(
+  fresh: () => CleanPilot,
+  route: TrialCourse,
+  limit: number,
+  coins: Effort["coins"]
+): Drive {
+  let best: Drive | null = null;
+  for (const style of STYLES) {
+    const run = driveRoute(fresh(), route, limit, { coins, style });
+    if (
+      !best ||
+      (run.ok &&
+        (!best.ok ||
+          (run.walls === 0 && best.walls > 0) ||
+          (run.walls <= best.walls && run.time < best.time)))
+    ) {
+      best = run;
+    }
+  }
+  return best!;
 }
 
 /** Le saut : un essai par allure, chaque cible visée ; ses points : les cinq meilleurs */

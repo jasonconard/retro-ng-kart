@@ -1,5 +1,5 @@
 import { CHALLENGES, medalOf } from "./challenge-catalog";
-import { REFERENCE_TIMES } from "./challenge-times.data";
+import { HARD_TIMES, REFERENCE_TIMES } from "./challenge-times.data";
 import { REMATCHES, championPaint, courseIdOf, isRematch } from "./rematch";
 import { DuelRules } from "./theme-rules";
 import { themeRules } from "./theme-run";
@@ -29,9 +29,10 @@ describe("la revanche des champions", () => {
     );
   });
 
-  it("se gagne d'une conduite propre, se perd d'une conduite molle", () => {
+  it("se gagne en dérapant, au kart par défaut, se perd d'une conduite molle", () => {
     for (const rematch of REMATCHES) {
-      // (le temps du pilote propre, sans dérapage ni turbo : challenge-times.data.ts)
+      // (le pilote propre, celui qui dérape : challenge-times.data.ts)
+      const hard = HARD_TIMES[courseIdOf(rematch)];
       const clean = REFERENCE_TIMES[courseIdOf(rematch)];
       const rival = (themeRules(rematch) as DuelRules).rivalTime;
       const duel = (
@@ -40,7 +41,7 @@ describe("la revanche des champions", () => {
         ) as DuelRules
       ).rivalTime;
       expect(rival, rematch.id).toBeLessThan(duel - 0.8);
-      expect(medalOf(rematch, clean - rival), rematch.id).toBe(3);
+      expect(medalOf(rematch, hard - rival), rematch.id).toBe(3);
       expect(medalOf(rematch, clean * 1.1 - rival), rematch.id).toBe(0);
     }
   });

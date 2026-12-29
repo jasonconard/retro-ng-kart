@@ -17,7 +17,6 @@ import type { CarnetRegionId } from "../../src/app/engine/hub/carnet/carnet-cata
 import {
   RAMP,
   type CourseGate,
-  type DriftCourse,
   type TrialCourse,
 } from "../../src/app/engine/hub/challenges/challenge-courses";
 import {
@@ -33,6 +32,7 @@ import {
 } from "../../src/app/engine/hub/challenges/testing/challenge-drives";
 import type { IslandStrip } from "../../src/app/engine/hub/hub-platforms";
 import { bench } from "./bench-ground";
+import { driftOf } from "./drawn-drift";
 import { writeOverride, writeTreats } from "./treats-file";
 import {
   type Way,
@@ -147,6 +147,198 @@ const DRIFTS: Record<
       [9460, 12_130],
     ],
     radius: 270,
+    half: 48,
+  },
+  // (trouvé par plan-drifts.ts)
+  desert: {
+    region: "desert",
+    corners: [
+      [20_810, 13_867],
+      [20_615, 13_269],
+      [19_893, 13_694],
+      [19_578, 13_032],
+      [20_075, 12_532],
+      [19_413, 12_155],
+      [19_646, 11_532],
+      [19_251, 11_265],
+    ],
+    radius: 253,
+    half: 48,
+  },
+  // (trouvé par plan-drifts.ts)
+  nord: {
+    region: "nord",
+    corners: [
+      [14_173, 8143],
+      [14_076, 8693],
+      [14_776, 8933],
+      [14_667, 9623],
+      [14_042, 9716],
+      [13_917, 10_457],
+      [13_106, 10_270],
+      [13_236, 9745],
+    ],
+    radius: 259,
+    half: 48,
+  },
+  // (trouvé par plan-drifts.ts)
+  toundra: {
+    region: "toundra",
+    corners: [
+      [12_054, 4179],
+      [12_639, 4361],
+      [12_617, 5076],
+      [11_763, 5301],
+      [12_270, 6009],
+      [11_698, 6492],
+      [11_389, 5896],
+      [10_862, 5967],
+    ],
+    radius: 245,
+    half: 48,
+  },
+  // (trouvé par plan-drifts.ts)
+  ville: {
+    region: "ville",
+    corners: [
+      [4211, 9636],
+      [4664, 9315],
+      [5297, 9747],
+      [5616, 8754],
+      [6385, 9185],
+      [6128, 9846],
+      [6594, 10_271],
+      [6304, 10_691],
+    ],
+    radius: 276,
+    half: 48,
+  },
+  // (trouvé par plan-drifts.ts)
+  sakura: {
+    region: "sakura",
+    corners: [
+      [4966, 6487],
+      [5383, 6972],
+      [4636, 7421],
+      [4228, 6719],
+      [3548, 7263],
+      [2988, 6696],
+      [3689, 6214],
+      [3536, 5738],
+    ],
+    radius: 283,
+    half: 48,
+  },
+  // (trouvé par plan-drifts.ts)
+  volcan: {
+    region: "volcan",
+    corners: [
+      [26_354, 7810],
+      [26_839, 8383],
+      [27_264, 7590],
+      [26_678, 7098],
+      [27_072, 6533],
+      [26_482, 6136],
+      [26_057, 6528],
+      [26_239, 6952],
+    ],
+    radius: 248,
+    half: 48,
+  },
+  // (trouvé par plan-drifts.ts)
+  basalte: {
+    region: "basalte",
+    corners: [
+      [26_603, 10_576],
+      [26_881, 11_134],
+      [26_200, 11_265],
+      [26_082, 12_018],
+      [25_371, 11_853],
+      [25_441, 11_149],
+      [24_618, 11_046],
+      [24_788, 10_488],
+    ],
+    radius: 245,
+    half: 48,
+  },
+  // (trouvé par plan-drifts.ts)
+  montagne: {
+    region: "montagne",
+    corners: [
+      [20_643, 5079],
+      [20_392, 4508],
+      [19_794, 4661],
+      [19_715, 5438],
+      [20_653, 5395],
+      [20_409, 6142],
+      [20_943, 6485],
+      [20_802, 6949],
+    ],
+    radius: 250,
+    half: 48,
+  },
+  // (trouvé par plan-drifts.ts)
+  bambou: {
+    region: "bambou",
+    corners: [
+      [4398, 5043],
+      [4670, 4541],
+      [4176, 4195],
+      [4317, 3663],
+      [3741, 3283],
+      [4166, 2676],
+      [4853, 2882],
+      [4643, 3475],
+    ],
+    radius: 246,
+    half: 48,
+  },
+  // (trouvé par plan-drifts.ts)
+  gres: {
+    region: "gres",
+    corners: [
+      [26_507, 19_160],
+      [26_025, 18_797],
+      [25_524, 19_196],
+      [25_019, 18_770],
+      [25_264, 18_107],
+      [24_558, 17_702],
+      [25_033, 17_146],
+      [25_489, 17_362],
+    ],
+    radius: 264,
+    half: 48,
+  },
+  // (trouvé par plan-drifts.ts)
+  sud: {
+    region: "sud",
+    corners: [
+      [4482, 16_676],
+      [4747, 16_061],
+      [5591, 16_223],
+      [5491, 15_349],
+      [4836, 15_228],
+      [4504, 15_801],
+      [3938, 15_596],
+      [3563, 16_025],
+    ],
+    radius: 270,
+    half: 48,
+  },
+  // (trouvé par plan-drifts.ts)
+  cote: {
+    region: "cote",
+    corners: [
+      [2174, 7282],
+      [2031, 7873],
+      [2672, 8016],
+      [3061, 7397],
+      [3804, 7755],
+      [3861, 6973],
+      [3282, 6792],
+      [2929, 7254],
+    ],
+    radius: 249,
     half: 48,
   },
 };
@@ -282,26 +474,10 @@ for (const [id, d] of Object.entries(DRAWN)) {
 for (const [id, d] of Object.entries(DRIFTS)) {
   if (only.length > 0 && !only.includes(`drift-${id}`)) continue;
   const way = wayRounded(d.corners, d.radius);
-  // (la porte d'un coin : au plus près de lui, puis un peu plus loin dans la courbe)
-  const gates = d.corners.slice(1, -1).map(([x, y]): CourseGate => {
-    const p = way.at(way.near(x, y) + 40);
-    return {
-      x: round(p.x),
-      y: round(p.y),
-      z: round(ground.heightAt(p.x, p.y)),
-      rotation: round(p.rotation),
-      half: d.half,
-    };
-  });
-  const drift: DriftCourse = {
-    start: {
-      x: d.corners[0][0],
-      y: d.corners[0][1],
-      rotation: round(way.at(0).rotation),
-    },
-    gates,
-    path: way.points(40).map(([x, y]) => [round(x), round(y)]),
-  };
+  const drift = driftOf(way, d.corners, d.half, (x, y) =>
+    ground.heightAt(x, y)
+  );
+  const { gates } = drift;
   console.log(
     `drift-${id} : ${Math.round(way.length)} px, ${gates.length} portes, ${way.tightest().toFixed(0)} px au plus serré`
   );
