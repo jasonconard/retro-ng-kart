@@ -118,12 +118,12 @@ export const HELP_TIPS: HelpTip[] = [
     id: "slipstream",
     title: "Aspiration",
     summary:
-      "Roule juste derrière un kart : quand la jauge est pleine, tu prends un boost.",
+      "Roule juste derrière un kart : tu vas un peu plus vite, et quand la jauge est pleine, tu prends un boost.",
     icon: "wind",
     level: "advanced",
     steps: [
       "Place-toi juste derrière un kart, dans sa trajectoire.",
-      "Reste collé : des traits d'air apparaissent et la jauge se remplit.",
+      "Reste collé : des traits d'air apparaissent, la jauge se remplit et tu accélères.",
       "Jauge pleine : tu prends un boost, déboîte pour le doubler.",
     ],
     tips: [

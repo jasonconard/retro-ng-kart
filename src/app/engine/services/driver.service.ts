@@ -1,3 +1,4 @@
+import { draftPace } from "../race/slipstream";
 import { shrunkPace, shrunkPedals } from "../hub/progression/shrink";
 import { DriverJson } from "../models/gameData";
 import { Injectable, signal } from "@angular/core";
@@ -69,6 +70,7 @@ export class DriverService {
       (racer.surge ?? 1) *
       // (les talents : race/talents.ts)
       (racer.aura ?? 1) *
+      draftPace(racer) *
       (racer.size === undefined ? 1 : shrunkPace(racer.size))
     );
   }

@@ -69,10 +69,10 @@ export const EN_HELP_TIPS: Record<string, HelpTipTexts> = {
   slipstream: {
     title: "Slipstream",
     summary:
-      "Drive right behind a kart: when the gauge is full, you get a boost.",
+      "Drive right behind a kart: you go a little faster, and when the gauge is full, you get a boost.",
     steps: [
       "Get right behind a kart, on its line.",
-      "Stay close: air streaks appear and the gauge fills up.",
+      "Stay close: air streaks appear, the gauge fills up and you speed up.",
       "Gauge full: you get a boost, pull out to overtake.",
     ],
     tips: [

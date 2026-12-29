@@ -35,6 +35,18 @@ export const DOME_PROFILE: readonly (readonly [number, number, number])[] = [
   [310, 150, 0],
 ];
 /**
+ * Celui d'une course : une barrière lumineuse de 4 m (un peu plus qu'un kart), on voit
+ * l'île par-dessus. On ne la passe pas plus que l'autre : la course suit son contour,
+ * pas sa hauteur. Les arènes et les boss gardent leur grand mur
+ */
+export const RAIL_PROFILE: typeof DOME_PROFILE = [
+  [-14, 0, 1],
+  [13, 0, 1],
+  [16, 0, 0],
+];
+/** Si basse, elle suit le relief de plus près (px) */
+export const RAIL_STEP = 24;
+/**
  * Its colours (the lattice's, its lines' and foot's glow): the storm's blue and its
  * light; under ground, in a pit (island.json `pits`: the toxic lab's), a dark
  * green-grey and a dim toxic green over the bunker's dark walls, not a bright blue wall
@@ -80,9 +92,10 @@ export function domeRing(outline: readonly Point[], step = DOME_STEP): Point[] {
 export function domeGeometry(
   ring: readonly Point[],
   heightAt: (x: number, y: number) => number,
-  rooms: readonly (readonly number[])[] = []
+  rooms: readonly (readonly number[])[] = [],
+  profile = DOME_PROFILE
 ): BufferGeometry {
-  const rows = DOME_PROFILE.length;
+  const rows = profile.length;
   const count = ring.length;
   const cx = ring.reduce((sum, p) => sum + p.x, 0) / count;
   const cy = ring.reduce((sum, p) => sum + p.y, 0) / count;
@@ -101,13 +114,13 @@ export function domeGeometry(
     }
     const z = heightAt(p.x, p.y);
     const toMiddle = Math.hypot(cx - p.x, cy - p.y) || 1;
-    DOME_PROFILE.forEach(([height, lean, opacity], r) => {
+    profile.forEach(([height, lean, opacity], r) => {
       const k = c * rows + r;
       const inward = Math.min(lean, toMiddle * 0.5) / toMiddle;
       position[k * 3] = p.x + (cx - p.x) * inward;
       position[k * 3 + 1] = -(p.y + (cy - p.y) * inward);
       position[k * 3 + 2] = z + height;
-      ground[k] = z + DOME_PROFILE[0][0];
+      ground[k] = z + profile[0][0];
       wall[k * 2] = along;
       wall[k * 2 + 1] = height;
       fade[k] = opacity;
@@ -162,7 +175,8 @@ export class HubDome {
     heightAt: (x: number, y: number) => number,
     now: number,
     look: { color: number; glow: number } = DOME_LOOK,
-    rooms: readonly (readonly number[])[] = []
+    rooms: readonly (readonly number[])[] = [],
+    low = false
   ) {
     this.since = now;
     this.born = now;
@@ -174,7 +188,12 @@ export class HubDome {
     };
     const material = hubNodes()?.dome(uniforms) ?? untranslated(uniforms);
     this.mesh = new Mesh(
-      domeGeometry(domeRing(outline), heightAt, rooms),
+      domeGeometry(
+        domeRing(outline, low ? RAIL_STEP : DOME_STEP),
+        heightAt,
+        rooms,
+        low ? RAIL_PROFILE : DOME_PROFILE
+      ),
       material
     );
     this.mesh.renderOrder = 20;

@@ -1,3 +1,4 @@
+import { draftPace } from "./slipstream";
 import { shrunkPace } from "../hub/progression/shrink";
 import { Actions } from "../ai/ai-driver";
 import { MoveAction, Racer } from "../models/racer";
@@ -174,6 +175,7 @@ export function topSpeed(racer: Racer): number {
       (racer.paint ?? 1) *
       (racer.surge ?? 1) *
       (racer.aura ?? 1) *
+      draftPace(racer) *
       // (rapetissé : le circuit miniature)
       (racer.size === undefined ? 1 : shrunkPace(racer.size))) /
     racer.difficulty

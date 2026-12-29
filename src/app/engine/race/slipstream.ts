@@ -12,6 +12,13 @@ export const DRAFT_MIN_SPEED = 0.6;
 export const DRAFT_TICKS = 70;
 export const DRAFT_BOOST = 1.3;
 export const DRAFT_BOOST_TIME = 1000;
+/** Dans l'aspiration, l'allure de pointe monte avec la jauge : d'autant, pleine */
+export const DRAFT_PACE = 0.08;
+
+/** Ce que l'aspiration ajoute à l'allure de pointe d'un kart (1 : rien) */
+export function draftPace(racer: Racer): number {
+  return 1 + DRAFT_PACE * Math.min(1, (racer.draftTicks ?? 0) / DRAFT_TICKS);
+}
 
 /**
  * Is `racer` right behind another kart of `racers` (in its slipstream). `apart`: two
@@ -38,8 +45,8 @@ export function inSlipstream(
 
 /**
  * A physics step of the slipstream: a kart going fast (over DRAFT_MIN_SPEED of its
- * `topSpeed`) right behind another one fills its gauge (`draftTicks`); full, it gets
- * a boost (`setBonus`) and `boosted` is told
+ * `topSpeed`) right behind another one fills its gauge (`draftTicks`), its top speed rising with
+ * it (draftPace); full, it gets a boost (`setBonus`) and `boosted` is told
  */
 export function updateSlipstream(
   racers: readonly Racer[],

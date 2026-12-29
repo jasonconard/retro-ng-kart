@@ -7,6 +7,8 @@ import {
   DOME_LOOK,
   DOME_PIT_LOOK,
   DOME_PROFILE,
+  RAIL_PROFILE,
+  RAIL_STEP,
   DOME_STEP,
   HubDome,
   domeGeometry,
@@ -308,6 +310,19 @@ describe("the dome (hub-dome)", () => {
       const q = ring[(i + 1) % ring.length];
       expect(Math.hypot(q.x - p.x, q.y - p.y)).toBeLessThanOrEqual(DOME_STEP);
     });
+  });
+
+  it("pour une course : une barrière basse, au plus près du relief", () => {
+    const ring = domeRing(square, RAIL_STEP);
+    expect(ring).toHaveLength(4 * Math.ceil(400 / RAIL_STEP));
+    const position = domeGeometry(ring, () => 5, [], RAIL_PROFILE).getAttribute(
+      "position"
+    );
+    const heights = Array.from({ length: position.count }, (_, k) =>
+      position.getZ(k)
+    );
+    expect(Math.max(...heights)).toBe(5 + 16);
+    expect(Math.min(...heights)).toBeLessThan(0);
   });
 
   it("has no wall inside a building", () => {

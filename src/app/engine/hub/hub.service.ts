@@ -1128,7 +1128,7 @@ export interface HubPrelude {
 const WALL = 0.05;
 /** An arena game's hit (a spin, ms) */
 const ARENA_GAME_SPIN = 1100;
-/** Hit (a trap): spinning, no control (the races' SPIN_ACTIONS) */
+/** Hit (a trap), or nobody at the wheel: it slows down, no control */
 const SPIN_ACTIONS: Actions = {
   [MoveAction.no_move]: true,
   [MoveAction.no_turn]: true,
@@ -4297,9 +4297,9 @@ export class HubService implements HubDebugHost {
     // (hit by a trap: spinning, no control)
     // (the prelude's belvedere shot: the kart waits on the ledge)
     const actions =
-      player.spinUntil > now
+      player.spinUntil > now || this.handsOff
         ? SPIN_ACTIONS
-        : this.panoramaShot || this.heldRev !== null || this.handsOff
+        : this.panoramaShot || this.heldRev !== null
           ? NO_ACTIONS
           : this.controls.getAction();
     this.roamActions = actions;
@@ -13151,7 +13151,9 @@ export class HubService implements HubDebugHost {
                   : island.heightAt(x, y),
               now,
               this.neonView ? DOME_NEON_LOOK : pit ? DOME_PIT_LOOK : DOME_LOOK,
-              island.info.halls ?? []
+              island.info.halls ?? [],
+              // (une course : une barrière basse ; une arène, un boss : le grand mur)
+              !(race instanceof HubBattle)
             );
       this.magnets = new Magnets(scene);
       void this.warm(this.raceAdded(scene, before));

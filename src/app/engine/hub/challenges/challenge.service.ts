@@ -931,8 +931,9 @@ export class ChallengeService {
       void this.hub.moveWithin(start.x, start.y, challenge.rotation);
     }
     if (!lights) {
-      this.hub.setPaused(true, true);
+      // (avant la pause : elle fait taire l'île)
       this.hub.countIn?.();
+      this.hub.setPaused(true, true);
     }
     this.mark();
   }

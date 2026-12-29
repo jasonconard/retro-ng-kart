@@ -15,6 +15,7 @@ import {
 import {
   DRAFT_BOOST,
   DRAFT_BOOST_TIME,
+  DRAFT_PACE,
   DRAFT_TICKS,
   inSlipstream,
   slipstreamGauge,
@@ -288,6 +289,11 @@ describe("the slipstream", () => {
     }
     expect(me.draftTicks).toBe(20);
     expect(slipstreamGauge(me)).toBe(0.3);
+    // (sa pointe a monté avec la jauge, sans rien changer au kart de devant)
+    expect(topSpeed(me) / topSpeed(ahead)).toBeCloseTo(
+      1 + (DRAFT_PACE * 20) / DRAFT_TICKS,
+      5
+    );
     ahead.x = 60;
     step();
     expect(me.draftTicks).toBe(18);
