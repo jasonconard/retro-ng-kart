@@ -146,28 +146,43 @@ export function coinMesh(): Mesh {
   return b.mesh()!;
 }
 
-/** Les pièces d'une course : pour le joueur de cet appareil seulement */
+/**
+ * Les pièces d'une course ou d'un défi : pour le joueur de cet appareil seulement.
+ * `most` : la place gardée pour en poser d'autres (`lay`) sans rien refaire
+ */
 export class RaceCoins {
   /** Ramassées dans cette course */
   taken = 0;
   /** Prises à la suite : la hauteur du son */
   streak = 0;
-  private readonly takenAt: number[];
+  private takenAt: number[] = [];
   private readonly mesh: InstancedMesh;
   private readonly matrix = new Matrix4();
   private lastAt = -Infinity;
 
   constructor(
     private readonly scene: Scene,
-    private readonly coins: readonly (readonly [number, number, number])[]
+    private coins: readonly (readonly [number, number, number])[],
+    most = coins.length
   ) {
     const { geometry, material } = coinMesh();
     (material as MeshBasicMaterial).side = DoubleSide;
-    this.mesh = new InstancedMesh(geometry, material, coins.length);
+    this.mesh = new InstancedMesh(geometry, material, most);
     // (posées loin les unes des autres : toujours dessinées, elles sont légères)
     this.mesh.frustumCulled = false;
-    this.takenAt = coins.map(() => -Infinity);
     scene.add(this.mesh);
+    this.lay(coins);
+  }
+
+  /** D'autres pièces, toutes à prendre (aucune : rien n'est dessiné) */
+  lay(coins: readonly (readonly [number, number, number])[]) {
+    this.coins = coins;
+    this.takenAt = coins.map(() => -Infinity);
+    this.taken = 0;
+    this.streak = 0;
+    this.lastAt = -Infinity;
+    this.mesh.count = coins.length;
+    this.mesh.visible = coins.length > 0;
   }
 
   /** Un pas : vrai s'il vient d'en prendre une */
@@ -199,6 +214,9 @@ export class RaceCoins {
 
   render(now: number) {
     const { matrix, mesh } = this;
+    if (this.coins.length === 0) {
+      return;
+    }
     for (let k = 0; k < this.coins.length; k++) {
       const [x, y, h] = this.coins[k];
       const back = now - this.takenAt[k] - BACK;

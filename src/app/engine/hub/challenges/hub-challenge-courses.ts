@@ -31,6 +31,8 @@ import { CHALLENGE_SIGNS } from "./challenge-signs.data";
 import { RING_RAMP, allThemes } from "./theme-courses";
 import { HubThemeCourses, drawTheme, themePoints } from "./hub-theme-courses";
 import { ROUTE_COURSES } from "./route-courses";
+import { COURSE_TREATS } from "./course-treats";
+import { drawTreats } from "./course-treats-view";
 import { CLIMB_RUNS } from "../progression/climb-run";
 import { HubRouteArrows } from "./hub-route-arrows";
 import { HubSchool, drawSchool, schoolPoints } from "../school/hub-school";
@@ -238,6 +240,17 @@ export class HubChallengeCourses {
         (b, h) => trialGates(b, route, h),
         true
       );
+    }
+    // (leurs bosses et leurs grands tremplins, toujours là aussi : on roule dessus)
+    for (const [id, treats] of Object.entries(COURSE_TREATS)) {
+      const strips = [...(treats.bumps ?? []), ...(treats.vaults ?? [])];
+      if (strips.length > 0) {
+        this.add(
+          `plaisirs-${id}`,
+          strips.map(({ b }) => ({ x: b[0], y: b[1] })),
+          (b, h) => drawTreats(b, treats, h)
+        );
+      }
     }
     // (leur panneau, lui, toujours là)
     for (const { id } of [...ROUTE_COURSES, ...CLIMB_RUNS]) {

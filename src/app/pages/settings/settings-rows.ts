@@ -372,7 +372,7 @@ export const ROWS: Record<SectionId, SettingRow[]> = {
       kind: "toggle",
       icon: "navigation",
       name: "Flèches au sol",
-      sub: "Le chemin peint sur la route pendant un défi d'itinéraire",
+      sub: "Le chemin peint au sol pendant un défi à trajet",
     },
     {
       key: "cameraShake",

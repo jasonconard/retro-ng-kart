@@ -64,7 +64,7 @@ export const REFERENCE_TIMES: Readonly<Record<string, number>> = {
   "chase-desert": 36.7,
   "duel-desert": 22.3,
   "route-marais": 40.5,
-  "trial-sud": 34.2,
+  "trial-sud": 37.8,
   "drift-sud": 23.3,
   "jump-sud": 5.6,
   "delivery-sud": 34.4,
@@ -82,4 +82,12 @@ export const REFERENCE_TIMES: Readonly<Record<string, number>> = {
   "duel-basalte": 24.4,
   "duel-gres": 26.2,
   "duel-sud": 19.9,
+};
+
+/**
+ * Celui d'une conduite qui dérape dans chaque longue courbe, lâche ses turbos dans les
+ * bouts droits et prend les pièces : l'or des défis refaits en vient (HARD_MEDALS)
+ */
+export const HARD_TIMES: Readonly<Record<string, number>> = {
+  "trial-sud": 31.2,
 };

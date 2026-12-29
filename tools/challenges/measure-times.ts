@@ -13,10 +13,17 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { CHALLENGES } from "../../src/app/engine/hub/challenges/challenge-catalog";
-import { REFERENCE_TIMES } from "../../src/app/engine/hub/challenges/challenge-times.data";
+import {
+  HARD_TIMES,
+  REFERENCE_TIMES,
+} from "../../src/app/engine/hub/challenges/challenge-times.data";
 import { signSpot } from "../../src/app/engine/hub/challenges/challenge-sign";
 import { takenSpots } from "../../src/app/engine/hub/challenges/testing/challenge-spots";
-import { drive } from "../../src/app/engine/hub/challenges/testing/challenge-drives";
+import { COURSE_TREATS } from "../../src/app/engine/hub/challenges/course-treats";
+import {
+  drive,
+  driveRoute,
+} from "../../src/app/engine/hub/challenges/testing/challenge-drives";
 import { bench } from "./bench-ground";
 
 const OUT = "src/app/engine/hub/challenges/challenge-times.data.ts";
@@ -24,11 +31,24 @@ const write = process.argv.includes("--ecrit");
 const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const { ground, pilot } = await bench();
 const times: Record<string, number> = { ...REFERENCE_TIMES };
+const hard: Record<string, number> = { ...HARD_TIMES };
 for (const challenge of CHALLENGES) {
   if (only.length > 0 && !only.includes(challenge.id)) continue;
   const run = drive(pilot(), ground, challenge);
   if (!run) continue;
   if (run.ok) times[challenge.id] = Math.round(run.time * 10) / 10;
+  // (un défi refait : la même route, en dérapant et en prenant ses pièces)
+  const treats = COURSE_TREATS[challenge.id];
+  const route = challenge.trial ?? challenge.theme?.course.route;
+  if (treats && route) {
+    const best = driveRoute(pilot(), route, 150, treats);
+    if (best.ok) hard[challenge.id] = Math.round(best.time * 10) / 10;
+    console.log(
+      `   ${challenge.id} en dérapant : ${best.time.toFixed(1)} s, chocs ${best.walls}, ${best.note}`
+    );
+  } else {
+    delete hard[challenge.id];
+  }
   console.log(
     [
       run.ok && run.walls === 0 && run.wet < 0.5 ? "ok" : "KO",
@@ -45,10 +65,11 @@ for (const challenge of CHALLENGES) {
 }
 if (write) {
   const ids = new Set(CHALLENGES.map((c) => c.id));
-  const body = Object.entries(times)
-    .filter(([id]) => ids.has(id))
-    .map(([id, t]) => `  "${id}": ${t},`)
-    .join("\n");
+  const lines = (of: Record<string, number>) =>
+    Object.entries(of)
+      .filter(([id]) => ids.has(id))
+      .map(([id, t]) => `  "${id}": ${t},`)
+      .join("\n");
   writeFileSync(
     OUT,
     `// Généré par tools/challenges/measure-times.ts : ne pas modifier à la main
@@ -59,7 +80,15 @@ if (write) {
  * 200cc (sans dérapage ni turbo) : les médailles en viennent
  */
 export const REFERENCE_TIMES: Readonly<Record<string, number>> = {
-${body}
+${lines(times)}
+};
+
+/**
+ * Celui d'une conduite qui dérape dans chaque longue courbe, lâche ses turbos dans les
+ * bouts droits et prend les pièces : l'or des défis refaits en vient (HARD_MEDALS)
+ */
+export const HARD_TIMES: Readonly<Record<string, number>> = {
+${lines(hard)}
 };
 `
   );

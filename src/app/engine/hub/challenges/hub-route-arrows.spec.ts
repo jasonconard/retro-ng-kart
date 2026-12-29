@@ -1,5 +1,6 @@
 import { InstancedMesh, Object3D } from "three";
 import { CHALLENGES, Challenge } from "./challenge-catalog";
+import { courseLine } from "./course-line";
 import type { ChallengeMarks } from "./challenge.service";
 import { HubRouteArrows, SHOWN } from "./hub-route-arrows";
 import { ARROW_GAP, nearestArrow, routeArrows } from "./route-arrows";
@@ -38,12 +39,12 @@ describe("hub-route-arrows : les flèches au sol d'un itinéraire", () => {
     );
   });
 
-  it("un seul maillage, caché sans itinéraire ou le réglage éteint", () => {
+  it("un seul maillage, caché sans trajet ou le réglage éteint", () => {
     expect(root.children).toEqual([arrows.mesh]);
     const { x, y } = challenge.start!;
     arrows.update(x, y, null);
     expect(arrows.mesh.visible).toBe(false);
-    const other = CHALLENGES.find((c) => c.kind === "trial") as Challenge;
+    const other = CHALLENGES.find((c) => c.kind === "jump") as Challenge;
     arrows.update(x, y, marks({ challenge: other }));
     expect(arrows.mesh.visible).toBe(false);
     arrows.update(x, y, marks());
@@ -72,6 +73,31 @@ describe("hub-route-arrows : les flèches au sol d'un itinéraire", () => {
             0
           );
         }
+      }
+    }
+  });
+
+  it("tous les défis à trajet ont leurs flèches, sauf dans la brume", () => {
+    for (const one of CHALLENGES) {
+      const line = courseLine(one);
+      const fog = one.theme?.entry.mood === "fog";
+      const wanted =
+        !fog &&
+        [
+          "trial",
+          "route",
+          "drift",
+          "duel",
+          "delivery",
+          "chase",
+          "escape",
+          "night",
+        ].includes(one.kind);
+      expect([one.id, !!line]).toEqual([one.id, wanted]);
+      if (line && one.start) {
+        expect(
+          Math.hypot(line[0][0] - one.start.x, line[0][1] - one.start.y)
+        ).toBeLessThan(80);
       }
     }
   });

@@ -73,10 +73,13 @@ export function arrowWidth(half: number): number {
   );
 }
 
-/** La chaussée en un point : le relief s'il est à sa hauteur, sinon celle du tracé */
+/**
+ * La chaussée en un point : le relief s'il est à sa hauteur, sinon celle du tracé ; un
+ * tracé sans hauteur (course-line.ts) suit le relief
+ */
 function roadAt(heightAt: HeightAt, x: number, y: number, kept: number) {
   const h = heightAt(x, y);
-  return Math.abs(h - kept) <= ROAD_LEVEL ? h : kept;
+  return Math.abs(h - kept) <= ROAD_LEVEL || Number.isNaN(kept) ? h : kept;
 }
 
 /**

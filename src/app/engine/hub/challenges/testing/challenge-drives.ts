@@ -9,7 +9,9 @@ import { forwardOf } from "../challenge-courses";
 import { DriftScorer, JumpScorer, TrialProgress } from "../challenge-rules";
 import type { PlanGround } from "../course-planner";
 import { planWay } from "../course-planner";
+import { RacerStatus } from "../../../models/racer";
 import type { ThemeCourse } from "../theme-courses";
+import { COIN_BOOST } from "../../race/race-treats-view";
 import {
   CollectRules,
   PrecisionRules,
@@ -72,11 +74,33 @@ const soaked = (pilot: CleanPilot) =>
 /** Le pilote vise un point à cette distance après la ligne (px) */
 const PAST = 60;
 
+/** Une pièce se prend à cette distance (px) : race-treats-view.ts REACH, REACH_UP */
+const COIN_REACH = [9, 14] as const;
+/** Un virage d'au moins tant (degrés, sur les 40 points qui suivent) mérite un dérapage */
+const DRIFT_BEND = 32;
+
+/** Un pilote qui se donne du mal : ses dérapages, leurs turbos, les pièces du chemin */
+export interface Effort {
+  coins: readonly (readonly [number, number, number])[];
+}
+
+/** De combien la ligne tourne sur les `far` prochains points (degrés, > 0 : à gauche) */
+function bendAhead(line: [number, number][], at: number, far: number): number {
+  const way = (i: number) => {
+    const a = line[Math.min(line.length - 2, i)];
+    const b = line[Math.min(line.length - 1, i + 1)];
+    return Math.atan2(b[0] - a[0], b[1] - a[1]);
+  };
+  const turn = way(at + far) - way(at);
+  return (Math.atan2(Math.sin(turn), Math.cos(turn)) * 180) / Math.PI;
+}
+
 /** Un tracé et ses portes (contre-la-montre, itinéraire, thème au temps) */
 export function driveRoute(
   pilot: CleanPilot,
   route: TrialCourse,
-  limit = 150
+  limit = 150,
+  effort: Effort | null = null
 ): Drive {
   const { start } = route;
   pilot.put(start.x, start.y, start.rotation);
@@ -91,11 +115,70 @@ export function driveRoute(
   ]);
   const plan = linePlan(line, pilot.racer);
   let wet = 0;
+  // (le côté du dérapage en cours, 0 : aucun ; les pièces prises)
+  let side = 0;
+  const taken = new Set<number>();
   while (pilot.seconds < limit) {
-    pilot.step(pilot.follow(line, plan));
+    let pedals = pilot.follow(line, plan);
+    if (effort) {
+      const { racer } = pilot;
+      const { lineIndex } = pilot;
+      const bend = bendAhead(line, lineIndex, 40);
+      // (il commence, il finit : la ligne juste devant)
+      const now = bendAhead(line, lineIndex + 2, 6);
+      const off = pilot.offLine(line);
+      if (side === 0) {
+        if (
+          Math.abs(bend) > DRIFT_BEND &&
+          now * bend > 0 &&
+          Math.abs(now) > 3 &&
+          racer.speed > 1.6
+        ) {
+          side = Math.sign(bend);
+        }
+      } else if (
+        // (le petit saut va jusqu'au bout : son côté est pris à l'atterrissage)
+        racer.status !== RacerStatus.jumping &&
+        (now * side < 2.5 || off * side < -30)
+      ) {
+        side = 0;
+      }
+      if (side !== 0) {
+        pedals = {
+          gas: !pedals.brake || pilot.drifting,
+          jump: true,
+          // (le saut part du bon côté ; en dérapage le volant dose le virage)
+          steer: pilot.drifting
+            ? Math.max(-1, Math.min(1, off / 8 + side * 0.15))
+            : side,
+        };
+      }
+      effort.coins.forEach(([x, y, h], k) => {
+        if (
+          !taken.has(k) &&
+          Math.abs(racer.x - x) < COIN_REACH[0] &&
+          Math.abs(racer.y - y) < COIN_REACH[0] &&
+          Math.abs(racer.h + 3 - h) < COIN_REACH[1]
+        ) {
+          taken.add(k);
+          if (racer.bonus <= COIN_BOOST.boost) {
+            pilot.service.setBonus(racer, COIN_BOOST.boost, COIN_BOOST.time);
+          }
+        }
+      });
+    }
+    pilot.step(pedals);
     wet += soaked(pilot);
     if (progress.step(pilot.racer.x, pilot.racer.y) === "finish") {
-      return over(pilot, true, wet);
+      return over(
+        pilot,
+        true,
+        wet,
+        null,
+        effort
+          ? `${pilot.racer.miniTurbos} turbos, ${taken.size}/${effort.coins.length} pièces`
+          : ""
+      );
     }
   }
   return over(

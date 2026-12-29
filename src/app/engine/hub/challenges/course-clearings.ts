@@ -1,4 +1,5 @@
 import { DRAWN_COURSES, gatePosts } from "./challenge-courses";
+import { COURSE_TREATS } from "./course-treats";
 import { allThemes } from "./theme-courses";
 
 /**
@@ -41,6 +42,7 @@ const PLANTS: ReadonlySet<string> = new Set([
 const RAMP_ROOM = 12;
 const TARGET_ROOM = 6;
 const POST_ROOM = 9;
+const COIN_ROOM = 16;
 /** Un tremplin : un rond tous les… (px) */
 const RAMP_STEP = 12;
 
@@ -81,6 +83,14 @@ function circles(): Circle[] {
     if (route) {
       gates.push(...route.gates, route.finish);
     }
+  }
+  for (const { hops, bumps, vaults, coins } of Object.values(COURSE_TREATS)) {
+    all.push(
+      ...[...(hops ?? []), ...(bumps ?? []), ...(vaults ?? [])].flatMap(
+        rampCircles
+      ),
+      ...coins.map(([x, y]): Circle => [x, y, COIN_ROOM])
+    );
   }
   for (const gate of gates) {
     for (const [x, y] of gatePosts(gate)) {

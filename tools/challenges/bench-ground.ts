@@ -14,6 +14,7 @@ import { DriverService } from "../../src/app/engine/services/driver.service";
 import { RacerService } from "../../src/app/engine/services/racer.service";
 import { HubAloft } from "../../src/app/engine/hub/aloft/hub-aloft";
 import { challengeRamps } from "../../src/app/engine/hub/challenges/hub-challenge-courses";
+import { courseTreatStrips } from "../../src/app/engine/hub/challenges/course-treats";
 import { CleanPilot } from "../../src/app/engine/hub/challenges/testing/clean-pilot";
 import { CLIMB_WALLS } from "../../src/app/engine/hub/progression/climb-places";
 import {
@@ -58,7 +59,9 @@ export async function bench() {
     service.terrain = terrain;
     return terrain;
   };
-  const terrain = withRamps(challengeRamps());
+  /** Les tremplins du jeu : ceux des défis, les plaisirs de leurs parcours */
+  const ownRamps = () => [...challengeRamps(), ...courseTreatStrips()];
+  const terrain = withRamps(ownRamps());
   const data = JSON.parse(
     readFileSync("src/assets/json/gamedata.json", "utf8")
   ) as { drivers: { id: string }[] };
@@ -71,5 +74,14 @@ export async function bench() {
       service.terrain as TunnelTerrain,
       driver(id)
     );
-  return { island, ground, terrain, service, drivers, pilot, withRamps };
+  return {
+    island,
+    ground,
+    terrain,
+    service,
+    drivers,
+    pilot,
+    withRamps,
+    ownRamps,
+  };
 }

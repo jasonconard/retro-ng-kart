@@ -17,10 +17,11 @@ import {
   nearestArrow,
   routeArrows,
 } from "./route-arrows";
-import type { RouteCourse } from "./route-courses";
+import { courseLine } from "./course-line";
+import type { RoutePoint } from "./route-courses";
 
 /**
- * Les flèches au sol d'un itinéraire (route-courses.ts) : des chevrons cyan bordés de
+ * Les flèches au sol d'un défi à trajet (course-line.ts) : des chevrons cyan bordés de
  * nuit (ceux des portes du contre-la-montre), peints sur la chaussée devant le kart,
  * tournés vers la suite. Vus pendant le défi seulement, et si le réglage « Flèches au
  * sol » est allumé (`marks.arrows`).
@@ -81,7 +82,7 @@ function chevron(): BufferGeometry {
 export class HubRouteArrows {
   readonly mesh: InstancedMesh;
   private readonly material: MeshBasicMaterial;
-  private route: RouteCourse | null = null;
+  private line: readonly RoutePoint[] | null = null;
   private arrows: RouteArrow[] = [];
   /** Chaque flèche couchée sur le sol (sa matrice), une fois ce sol chargé */
   private laid = new Float32Array(0);
@@ -113,16 +114,16 @@ export class HubRouteArrows {
     parent.add(this.mesh);
   }
 
-  /** Une image : les flèches devant le kart, ou rien (pas d'itinéraire, réglage éteint) */
+  /** Une image : les flèches devant le kart, ou rien (pas de trajet, réglage éteint) */
   update(kartX: number, kartY: number, marks: ChallengeMarks | null) {
-    const route = marks?.arrows ? (marks.challenge.route ?? null) : null;
-    this.mesh.visible = route !== null;
-    if (!route) {
+    const line = marks?.arrows ? courseLine(marks.challenge) : null;
+    this.mesh.visible = line !== null;
+    if (!line) {
       return;
     }
-    if (route !== this.route) {
-      this.route = route;
-      this.arrows = routeArrows(route.points);
+    if (line !== this.line) {
+      this.line = line;
+      this.arrows = routeArrows(line);
       this.laid = new Float32Array(this.arrows.length * 16);
       this.ready = new Uint8Array(this.arrows.length);
       this.near = 0;

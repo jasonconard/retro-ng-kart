@@ -17,7 +17,7 @@ import { THEME_TABLE, ThemeEntry } from "./theme-table";
 import { ROUTE_COURSES, RouteCourse } from "./route-courses";
 import { CLIMB_MEDALS, CLIMB_RUNS } from "../progression/climb-run";
 import { ChaseRules, DuelRules, EscapeRules } from "./theme-rules";
-import { REFERENCE_TIMES } from "./challenge-times.data";
+import { HARD_TIMES, REFERENCE_TIMES } from "./challenge-times.data";
 import { FORMER_MEDALS } from "./challenge-former-medals.data";
 import type { ExamSpec } from "../school/exam-specs";
 import type { FairGame } from "../prelude/fair-catalog";
@@ -140,6 +140,35 @@ export const referenceOf = (id: string, length: number): number =>
  * drive with a small mistake; silver, a correct one; bronze, a fall or two
  */
 export const TRIAL_MEDALS = [1.8, 1.4, 1.15] as const;
+/**
+ * Un défi à trajet qui récompense le pilotage (2026-12-29) : son or se compte sur une
+ * conduite qui dérape, lâche ses turbos et prend les pièces (HARD_TIMES), avec un peu de
+ * marge ; l'argent, sur une conduite propre sans un seul dérapage ; le bronze pardonne
+ * une chute ou deux
+ */
+export const HARD_MEDALS = { bronze: 1.35, silver: 1.02, gold: 1.08 } as const;
+
+/** Les médailles d'un trajet au temps : ces parts de sa référence, ou HARD_MEDALS */
+function timedMedals(
+  id: string,
+  length: number,
+  shares: readonly [number, number, number]
+): readonly [number, number, number] {
+  const clean = referenceOf(id, length);
+  const hard = HARD_TIMES[id];
+  return hard
+    ? [
+        round(clean * HARD_MEDALS.bronze),
+        round(clean * HARD_MEDALS.silver),
+        round(hard * HARD_MEDALS.gold),
+      ]
+    : [
+        round(clean * shares[0]),
+        round(clean * shares[1]),
+        round(clean * shares[2]),
+      ];
+}
+
 /** The former rules' time trials (legacy): their average speed (map px per s) */
 const LEGACY_TRIAL_SPEED = 80;
 /** The former rules (legacy): the place-to-place time trial's, drift's, jump's medals */
@@ -396,7 +425,6 @@ function regionChallenges(
   };
   const trial = courses.trial;
   if (trial) {
-    const ideal = referenceOf(`trial-${region}`, trial.length);
     // (the former rules' time trial: from place to place, as the crow flies)
     const legacy = places.trial
       ? gap(pointOf(places.trial.from), pointOf(places.trial.to)) /
@@ -411,11 +439,7 @@ function regionChallenges(
       start: { x: trial.start.x, y: trial.start.y, name: trial.from },
       rotation: trial.start.rotation,
       finish: { x: trial.finish.x, y: trial.finish.y, name: trial.to },
-      medals: [
-        round(ideal * TRIAL_MEDALS[0]),
-        round(ideal * TRIAL_MEDALS[1]),
-        round(ideal * TRIAL_MEDALS[2]),
-      ],
+      medals: timedMedals(`trial-${region}`, trial.length, TRIAL_MEDALS),
       legacy:
         legacy === null
           ? null
@@ -640,11 +664,7 @@ function routeChallenges(region: CarnetRegionId): Challenge[] {
       finish: { x: route.finish.x, y: route.finish.y, name: route.to },
       window: 0,
       tries: 0,
-      medals: [
-        round(referenceOf(route.id, route.length) * ROUTE_MEDALS[0]),
-        round(referenceOf(route.id, route.length) * ROUTE_MEDALS[1]),
-        round(referenceOf(route.id, route.length) * ROUTE_MEDALS[2]),
-      ],
+      medals: timedMedals(route.id, route.length, ROUTE_MEDALS),
       lower: true,
       legacy: null,
       trial: route,
@@ -708,7 +728,7 @@ export function formerMedalOf(challenge: Challenge, value: number | null) {
   return medals ? medalFor(medals, challenge.lower, value) : 0;
 }
 
-function medalFor(
+export function medalFor(
   medals: readonly number[],
   lower: boolean,
   value: number | null

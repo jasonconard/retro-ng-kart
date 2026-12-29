@@ -22,6 +22,7 @@ import {
   MEDAL_COINS,
   BASE_KINDS,
   formerMedalOf,
+  medalFor,
   legacyMedalOf,
   medalOf,
 } from "./challenge-catalog";
@@ -29,6 +30,7 @@ import { SettingsService } from "../../../shared/services/settings.service";
 import { HubClockService } from "../hub-clock.service";
 import { I18nService, TextKey } from "../../../shared/i18n/i18n.service";
 import { ThemeRules, ThemeState, ThemeText } from "./theme-rules";
+import { REDRAWN } from "./redrawn-courses";
 import {
   REMATCHES,
   championPaint,
@@ -141,6 +143,8 @@ export interface ChallengeSave {
   kept: Record<string, number>;
   /** The rules the save knows (CHALLENGE_RULE) */
   rule: number;
+  /** The redrawn challenges' versions the records belong to (redrawn-courses.ts) */
+  redrawn: Record<string, number>;
   /** The time trials' ghost shown (the pause, Progression) */
   ghost: boolean;
 }
@@ -246,6 +250,9 @@ function emptySave(): ChallengeSave {
     paid: {},
     kept: {},
     rule: CHALLENGE_RULE,
+    redrawn: Object.fromEntries(
+      Object.entries(REDRAWN).map(([id, { version }]) => [id, version])
+    ),
     ghost: true,
   };
 }
@@ -272,7 +279,12 @@ function cleanSave(saved: unknown): ChallengeSave {
     if (!challenge || !Number.isFinite(value)) {
       continue;
     }
-    const medal = formerMedal(challenge, value, data.rule);
+    const redrawn = REDRAWN[id];
+    const medal =
+      formerMedal(challenge, value, data.rule) ??
+      (redrawn && data.redrawn?.[id] !== redrawn.version
+        ? medalFor(redrawn.medals, challenge.lower, value)
+        : null);
     if (medal === null) {
       save.best[id] = value;
     } else {
@@ -930,6 +942,7 @@ export class ChallengeService {
     if (start) {
       void this.hub.moveWithin(start.x, start.y, challenge.rotation);
     }
+    this.hub.layCoins?.(courseIdOf(challenge));
     if (!lights) {
       // (avant la pause : elle fait taire l'île)
       this.hub.countIn?.();
@@ -953,6 +966,7 @@ export class ChallengeService {
   /** The island's marks of a run taken away (none shown: nothing asked of it) */
   private unmark() {
     this.hub.holdPlayer?.(null);
+    this.hub.layCoins?.(null);
     if (this.marked) {
       this.marked = false;
       this.hub.showChallenge(null);
@@ -1583,7 +1597,12 @@ export class ChallengeService {
     detail: ChallengeDetail | null = null,
     learned = false
   ) {
-    const { medal, medalBefore, record, coins } = this.record(challenge, value);
+    // (les pièces ramassées en route : gardées à l'arrivée seulement)
+    const picked = value === null ? 0 : (this.hub.coinsTaken?.() ?? 0);
+    this.earn(picked);
+    const outcome = this.record(challenge, value);
+    const { medal, medalBefore, record } = outcome;
+    const coins = outcome.coins + picked;
     // (an exam's first bronze: its permit, said on the result)
     const exam = challenge.exam;
     if (

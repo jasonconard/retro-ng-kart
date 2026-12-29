@@ -133,7 +133,7 @@ export const EN_SUBS: Partial<Record<SettingRow["key"], string>> = {
   minimapTurn: "On the island: north up, or the map turning with the kart",
   showSpeedometer: "Bottom right, on the island and in races",
   pilotLabels: "Avatar and name above the karts, in races and arenas",
-  routeArrows: "The way painted on the road during an itinerary challenge",
+  routeArrows: "The way painted on the ground during a challenge with a course",
   cameraShake: "Volcano, meteorites, nearby explosions, strong boosts",
   motionBlur: "The screen's edges blurred during a boost (Ultra profile)",
   heatHaze: "The picture ripples above the lava (Quality and Ultra profiles)",

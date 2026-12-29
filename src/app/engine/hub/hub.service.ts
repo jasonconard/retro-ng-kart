@@ -851,6 +851,7 @@ import {
 } from "./trail-hops";
 import { RACE_TREATS, treatPads, treatStrips } from "./race/race-treats";
 import { COIN_BOOST, RaceCoins, TreatHops } from "./race/race-treats-view";
+import { COURSE_TREATS, courseTreatStrips } from "./challenges/course-treats";
 import { PowerHost, Powers, PowersOptions } from "../world/powers";
 import { Volcano } from "../world/volcano";
 import { SurfacePlacer } from "../world/antigravity-place";
@@ -1540,6 +1541,8 @@ export class HubService implements HubDebugHost {
   private treatHops: TreatHops | null = null;
   /** Les pièces de la course en cours, s'il y en a */
   private coins: RaceCoins | null = null;
+  /** Celles du défi en cours (challenges/course-treats.ts) */
+  private courseCoins: RaceCoins | null = null;
   /** Les bosses de la route et leurs pièces, en balade (trail-hops.ts) */
   private trail: TrailHops | null = null;
   /** Une série prise en l'air : son turbo à la réception */
@@ -2005,6 +2008,7 @@ export class HubService implements HubDebugHost {
               leapStrip(),
               ...hopStrips(),
               ...treatStrips(),
+              ...courseTreatStrips(),
               ...trailStrips(),
               ...forgeStrips(),
               ...shopStrips(),
@@ -2249,7 +2253,15 @@ export class HubService implements HubDebugHost {
         this.treatHops = new TreatHops(this.scene, [
           ...treatStrips(),
           ...trailStrips(),
+          ...Object.values(COURSE_TREATS).flatMap(({ hops }) => hops ?? []),
         ]);
+        this.courseCoins = new RaceCoins(
+          this.scene,
+          [],
+          Math.max(
+            ...Object.values(COURSE_TREATS).map(({ coins }) => coins.length)
+          )
+        );
         this.trail = new TrailHops(this.scene);
       }
       const rings = (island.info.decks ?? []).flatMap(
@@ -3124,6 +3136,16 @@ export class HubService implements HubDebugHost {
     this.music.win();
   }
 
+  /** Les pièces d'un défi posées sur son parcours (null : retirées) */
+  layCoins(id: string | null) {
+    this.courseCoins?.lay((id && COURSE_TREATS[id]?.coins) || []);
+  }
+
+  /** Celles qu'on y a prises */
+  coinsTaken(): number {
+    return this.courseCoins?.taken ?? 0;
+  }
+
   /** A challenge's run as the island draws it (its next gate, its ghost), null: none */
   showChallenge(marks: ChallengeMarks | null) {
     // (une porte passée : la suivante est montrée, ou plus aucune après la dernière)
@@ -3348,6 +3370,8 @@ export class HubService implements HubDebugHost {
     this.treatPads = null;
     this.treatHops?.dispose();
     this.treatHops = null;
+    this.courseCoins?.dispose();
+    this.courseCoins = null;
     this.trail?.dispose();
     this.trail = null;
     this.platforms?.dispose();
@@ -7898,16 +7922,19 @@ export class HubService implements HubDebugHost {
     return `bosse ${n} : tout droit, sur le côté marqué de chevrons`;
   });
 
-  /** Une pièce de la course : de l'argent, et un mini boost qui ne se cumule jamais */
+  /** Une pièce de la course ou du défi : de l'argent, et un mini boost qui ne se cumule jamais */
   private pickCoins(racer: Racer, now: number) {
-    const { coins, race } = this;
-    if (!coins || !race || racer !== this.player || this.raceResult()) {
+    const { race } = this;
+    const coins = race ? this.coins : this.courseCoins;
+    if (!coins || racer !== this.player || (race && this.raceResult())) {
       return;
     }
     if (racer.fallStart >= 0 || !coins.tick(racer, now)) {
       return;
     }
-    race.coins = coins.taken;
+    if (race) {
+      race.coins = coins.taken;
+    }
     // (un turbo plus fort court déjà : gardé)
     if (racer.bonus <= COIN_BOOST.boost) {
       this.racerService.setBonus(
@@ -8324,6 +8351,7 @@ export class HubService implements HubDebugHost {
     this.stationPads?.render(now);
     this.treatPads?.render(now, beltLight);
     this.treatHops?.render(beltLight);
+    this.courseCoins?.render(now);
     this.trail?.render(player, now, this.trailOpen());
     this.builtPads?.render(now, beltLight);
     this.lanes?.render(
