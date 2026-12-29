@@ -3122,7 +3122,9 @@ export class HubService implements HubDebugHost {
       marks &&
       last?.challenge === marks.challenge &&
       last.next >= 0 &&
-      (marks.next > last.next || marks.next < 0)
+      (marks.next > last.next || marks.next < 0) &&
+      // (le cratère a ses propres notes)
+      !marks.theme?.star
     ) {
       this.playGame("course-porte");
     }
@@ -5410,7 +5412,10 @@ export class HubService implements HubDebugHost {
         break;
       }
       case "land": {
-        this.playGame("cratere-pose", 0.85, 0.94 + Math.random() * 0.12);
+        // (redescendu du geyser hors du cratère : l'atterrissage ordinaire suffit)
+        if (this.meteorite.gravity.on) {
+          this.playGame("cratere-pose", 0.85, 0.94 + Math.random() * 0.12);
+        }
 
         break;
       }
@@ -15114,6 +15119,10 @@ export class HubService implements HubDebugHost {
       this.frameDt
     );
     for (const shot of shots) {
+      // (en gravité faible, il se pose autrement : lightTick)
+      if (shot.id === "kart-atterrit" && this.meteorite.gravity.on) {
+        continue;
+      }
       this.playGame(shot.id, shot.volume, shot.rate);
     }
   }
