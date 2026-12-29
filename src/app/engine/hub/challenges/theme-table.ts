@@ -266,12 +266,12 @@ export const THEME_TABLE: Readonly<
         name: "Moine Bao",
         nameEn: "Monk Bao",
         lines: [
-          "Un voleur a pris la lanterne du temple ! Rattrape-le !",
-          "Il file sur son kart… tu peux encore l'avoir !",
+          "Ce singe a volé la lanterne du temple ! Regarde-le : il fait la roue avec !",
+          "Je lui ai couru après. Trois mètres. À mon âge, c'est un marathon.",
         ],
         linesEn: [
-          "A thief took the temple's lantern! Catch him!",
-          "He's speeding off in his kart… you can still get him!",
+          "That monkey stole the temple lantern! Look at him: he's doing cartwheels with it!",
+          "I ran after him. Three metres. At my age, that's a marathon.",
         ],
         colors: ["#e0902a", "#b8701e", "#6a4a2a"],
       },
@@ -286,11 +286,11 @@ export const THEME_TABLE: Readonly<
         name: "Mère Lin",
         nameEn: "Mother Lin",
         lines: [
-          "Les jeunes pousses sont prêtes ! Ramasse-les toutes.",
+          "Je me suis baissée pour une pousse, et mon dos est resté en bas. Ramasse les autres, tu veux ?",
           "Une bonne soupe de pousses, ça se mérite.",
         ],
         linesEn: [
-          "The young shoots are ready! Pick them all.",
+          "I bent down for one shoot, and my back stayed there. Pick the others for me, would you?",
           "A good shoot soup must be earned.",
         ],
         colors: ["#4a8a5a", "#3a6a46", "#c9a23a"],

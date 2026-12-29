@@ -110,6 +110,27 @@ h2 {
   font-weight: 700;
 }
 
+/* Le mot de la fin de l'habitant : une bulle */
+.word {
+  width: 100%;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #f6f2ea;
+  color: #1d2a44;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+
+  b {
+    display: block;
+    margin-bottom: 2px;
+    color: #96601a;
+    font-size: 12px;
+    font-weight: 800;
+  }
+}
+
 .next {
   display: flex;
   align-items: center;

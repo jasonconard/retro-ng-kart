@@ -430,6 +430,10 @@ export interface IslandNpc {
   /** Its lines in English (the challenges' givers: theme-table.ts), absent: French */
   linesEn?: string[];
   nameEn?: string;
+  /** Heard from this many times further than the others (hub-talk.ts), absent: 1 */
+  reach?: number;
+  /** Changes when it has something else to say (the lantern thief's taunts) */
+  beat?: number;
 }
 
 /**

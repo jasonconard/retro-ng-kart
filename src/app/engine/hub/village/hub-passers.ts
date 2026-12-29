@@ -92,10 +92,12 @@ export class HubPassers {
 
 /** Une silhouette : ses personnes côte à côte, à leur taille, en un seul maillage */
 function geometryOf(group: PasserGroup): BufferGeometry {
-  const parts = group.people.map(({ aside, scale, look }) => {
+  const parts = group.people.map(({ aside, scale, look }, k) => {
     const b = new LowPolyBuilder(() => 0, 17);
     b.albedo = true;
-    villagerModel(b, look);
+    // (des humains, et un robot de service de temps en temps)
+    const robot = k === 0 && PASSER_GROUPS.indexOf(group) % 3 === 2;
+    villagerModel(b, { ...look, species: robot ? "robot" : "human" });
     const mesh = b.mesh() ?? new Mesh();
     (mesh.material as MeshBasicMaterial).dispose();
     return mesh.geometry.scale(scale, scale, scale).translate(aside, 0, 0);

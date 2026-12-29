@@ -108,6 +108,7 @@ export class HubTalk {
   private readonly turns = new Map<string, number>();
   /** The one near has something else to say (refresh()) */
   private stale = false;
+  private beat: number | undefined;
 
   /**
    * `linesOf`: a character's lines now, if they change (the prelude's mentor: by the
@@ -140,7 +141,9 @@ export class HubTalk {
       // (the one near kept until TALK_FAR, unless another one in sight is TALK_SWITCH
       // px nearer, or the one near is out of sight and another one in it: the
       // hamlet's folk stand closer to one another than that, its child runs round)
-      const kept = near ? Math.hypot(near.x - x, near.y - y) : Infinity;
+      const away = (npc: IslandNpc) =>
+        Math.hypot(npc.x - x, npc.y - y) / (npc.reach ?? 1);
+      const kept = near ? away(near) : Infinity;
       if (kept > TALK_FAR * this.reach) {
         near = null;
       }
@@ -153,14 +156,15 @@ export class HubTalk {
           : around;
       }
       for (const npc of this.npcs) {
-        const d = Math.hypot(npc.x - x, npc.y - y);
+        const d = away(npc);
         if (npc !== current && d <= best && (!current || seen(npc))) {
           best = d;
           near = npc;
         }
       }
     }
-    if (near !== this.near || this.stale) {
+    if (near !== this.near || this.stale || near?.beat !== this.beat) {
+      this.beat = near?.beat;
       this.near = near;
       this.stale = false;
       if (near) {

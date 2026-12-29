@@ -7,6 +7,11 @@
     <app-icon [name]="result().medal > 0 ? 'medal' : 'timer-off'" />
   </div>
   <h2>{{ title() | t }}</h2>
+  @if (word(); as word) {
+    <p class="word">
+      <b>{{ word.name }}</b>{{ word.text }}
+    </p>
+  }
   @if (stamp(); as won) {
     <p class="detail stamp"><app-icon name="stamp" /> {{ won }}</p>
   }

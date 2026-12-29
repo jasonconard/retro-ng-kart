@@ -444,7 +444,15 @@ export class DuelRules implements ThemeRules {
  * laquelle on l'attrape (px). Le temps vient de la vraie conduite, pas de la vitesse de
  * pointe : dans les dunes, un fuyard compté sur elle s'éloignait (Chrome, 2026-12-22)
  */
-export const CHASE = { lead: 520, time: 1.42, catch: 24 };
+export const CHASE = {
+  lead: 520,
+  time: 1.42,
+  catch: 24,
+  // (2026-12-29 : on ne le voyait pas au départ ; il part de là, bien en vue, et prend
+  // son avance en autant de secondes)
+  shown: 150,
+  dash: 3.5,
+};
 
 /**
  * La poursuite : un fuyard part devant toi sur le tracé ; le rattraper (à moins de
@@ -476,7 +484,11 @@ export class ChaseRules implements ThemeRules {
 
   step(s: ThemeSample, elapsed: number, dt: number): ThemeStep {
     this.thief.advance(dt);
-    const pose = this.thief.pose();
+    const k = Math.min(1, elapsed / CHASE.dash);
+    const from = Math.min(CHASE.shown, this.thief.s);
+    const pose = this.path.at(
+      from + (this.thief.s - from) * k * k * (3 - 2 * k)
+    );
     const state = this.state;
     state.rival = pose;
     state.aim = { x: pose.x, y: pose.y };

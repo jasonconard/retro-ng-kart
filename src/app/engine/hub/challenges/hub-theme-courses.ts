@@ -1,10 +1,16 @@
 import { BufferAttribute, Mesh, MeshBasicMaterial, Object3D } from "three";
 import type { FixedCaster } from "../hub-shadows";
 import { LowPolyBuilder, Vec } from "../../world/lowpoly";
-import { VILLAGER, villagerModel } from "../hub-props";
+import { VILLAGER, type VillagerLook, villagerModel } from "../hub-props";
 import type { CarnetRegionId } from "../carnet/carnet-catalog";
 import type { IslandNpc } from "../island";
 import { ADULT } from "../village/village-folk";
+import { type FolkSpecies, folkPilot } from "../village/folk-models";
+import { speciesOf } from "../village/folk-species";
+import { FOLK_FAR } from "../village/hub-village";
+import { CHALLENGE_HOSTS, RECEIVERS } from "./challenge-hosts";
+import { HOST_SPOTS, type HostSpot } from "./challenge-hosts.data";
+import { LanternThief, THIEF_NPC, THIEF_OF } from "./lantern-thief";
 import { CourseGate, forwardOf, gatePosts } from "./challenge-courses";
 import {
   drawRamp,
@@ -230,14 +236,28 @@ function drawRing(b: LowPolyBuilder, ring: ThemeRing) {
 }
 
 /** Un kart de pilote (le champion, le fuyard), tourné vers +y local, ~8 px de long */
-export function pilotKart(b: LowPolyBuilder, body: string, helmet: string) {
+export function pilotKart(
+  b: LowPolyBuilder,
+  body: string,
+  helmet: string,
+  species?: FolkSpecies
+) {
   b.box([0, 0, 1.2], 4.6, 7.6, 1.6, 0, body);
   b.box([0, 3.2, 1.6], 4.2, 1.4, 1, 0, "#2a2a2a");
   b.box([0, -0.6, 2.8], 3, 3, 1.6, 0, "#3a3a44");
   // (le pilote : son corps, son casque)
   b.box([0, -0.4, 3.6], 2.2, 1.8, 1.8, 0, body);
-  b.blob([0, -0.2, 5.4], 1.4, 1.4, helmet, 0.05);
-  b.box([0, 0.9, 5.4], 1.6, 0.4, 0.7, 0, "#1a1a22");
+  if (species) {
+    folkPilot(b, species, {
+      tunic: body,
+      tunicDark: body,
+      hat: helmet,
+      hatDark: body,
+    });
+  } else {
+    b.blob([0, -0.2, 5.4], 1.4, 1.4, helmet, 0.05);
+    b.box([0, 0.9, 5.4], 1.6, 0.4, 0.7, 0, "#1a1a22");
+  }
   for (const [x, y] of [
     [-2.6, 2.4],
     [2.6, 2.4],
@@ -294,12 +314,17 @@ interface Placed {
   /** Posé sur le relief chargé (sa hauteur prise) */
   placed: boolean;
   lift: number;
+  /** Sa silhouette, quand il est loin */
+  far?: Mesh;
 }
 
 export class HubThemeCourses {
   readonly root = new Object3D();
   /** Les donneurs (un par défi), par id du défi */
   private readonly npcs = new Map<string, Placed>();
+  /** Les habitants des autres défis, ceux qui attendent une livraison */
+  private readonly hosts: Placed[] = [];
+  private readonly thief: LanternThief;
   /** Les relais, par zone : la pierre, le cristal */
   private readonly relays = new Map<
     CarnetRegionId,
@@ -327,25 +352,25 @@ export class HubThemeCourses {
         continue;
       }
       const giver = entry.giver;
+      const species = speciesOf(theme.id);
+      const draw = (far: boolean) => (b: LowPolyBuilder) => {
+        if (giver.pilot) {
+          pilotKart(b, giver.colors[0], giver.colors[2], species);
+        } else {
+          villagerModel(b, lookOf(giver.colors, species), far);
+        }
+      };
       const npc = this.model(
-        (b) => {
-          if (giver.pilot) {
-            pilotKart(b, giver.colors[0], giver.colors[2]);
-          } else {
-            villagerModel(b, {
-              tunic: giver.colors[0],
-              tunicDark: giver.colors[1],
-              hat: giver.colors[2],
-              hatDark: giver.colors[1],
-            });
-          }
-        },
+        draw(false),
         theme.npc.x,
         theme.npc.y,
         // (un villageois : son devant +y ; un kart : tourné vers le départ aussi)
         Math.PI + (theme.npc.rotation * Math.PI) / 180,
         giver.pilot ? 1 : NPC_SCALE
       );
+      if (!giver.pilot) {
+        this.silhouette(npc, draw(true));
+      }
       this.npcs.set(theme.id, npc);
       if (theme.items && entry.loot) {
         const loot = entry.loot;
@@ -381,6 +406,24 @@ export class HubThemeCourses {
         });
       }
     }
+    for (const { spot, colors, species } of standing()) {
+      const look = lookOf(colors, species);
+      const host = this.model(
+        (b) => villagerModel(b, look),
+        spot[0],
+        spot[1],
+        Math.PI + (spot[2] * Math.PI) / 180,
+        NPC_SCALE
+      );
+      this.silhouette(host, (b) => villagerModel(b, look, true));
+      this.hosts.push(host);
+    }
+    this.thief = new LanternThief(
+      this.root,
+      this.material,
+      this.heightAt,
+      this.loaded
+    );
     // Les fronts : un par danger, cachés (préparés au chargement avec le reste)
     for (const hazard of Object.keys(FRONT_COLORS) as ThemeHazard[]) {
       const mesh = this.frontMesh(hazard);
@@ -402,6 +445,7 @@ export class HubThemeCourses {
   shadowCasters(): FixedCaster[] {
     return [
       ...this.npcs.values(),
+      ...this.hosts,
       ...[...this.relays.values()].map((relay) => relay.stone),
     ].map(({ mesh, x, y }) => ({
       geometry: mesh.geometry,
@@ -435,10 +479,16 @@ export class HubThemeCourses {
     return { mesh, x, y, placed: false, lift };
   }
 
-  private makeRival(body: string, helmet: string) {
+  /** Son modèle de loin, à la même place */
+  private silhouette(near: Placed, draw: (b: LowPolyBuilder) => void) {
+    const { mesh, x, y } = near;
+    near.far = this.model(draw, x, y, mesh.rotation.z, mesh.scale.x).mesh;
+  }
+
+  private makeRival(body: string, helmet: string, species?: FolkSpecies) {
     const b = new LowPolyBuilder(() => 0, 11);
     b.albedo = true;
-    pilotKart(b, body, helmet);
+    pilotKart(b, body, helmet, species);
     const mesh = b.mesh();
     if (!mesh) {
       return;
@@ -595,17 +645,29 @@ export class HubThemeCourses {
     const check = this.frame++ % 20 === 0;
     const running = marks?.theme ? courseIdOf(marks.challenge) : null;
     const show = (placed: Placed, on: boolean) => {
-      const near = on && Math.hypot(placed.x - kartX, placed.y - kartY) < SEEN;
+      const away = Math.hypot(placed.x - kartX, placed.y - kartY);
+      const near = on && away < SEEN;
       if (near && !placed.placed && check && this.loaded(placed.x, placed.y)) {
         placed.mesh.position.z =
           this.heightAt(placed.x, placed.y) + placed.lift;
         placed.placed = true;
       }
       placed.mesh.visible = near && placed.placed;
+      if (placed.far) {
+        const far = placed.mesh.visible && away > FOLK_FAR;
+        placed.far.visible = far;
+        placed.far.position.z = placed.mesh.position.z;
+        placed.mesh.visible &&= !far;
+      }
     };
     for (const [id, npc] of this.npcs) {
       show(npc, id !== running || !isRacer(id));
     }
+    this.hosts.forEach((host, i) => {
+      show(host, true);
+      // (il se balance d'un pied sur l'autre)
+      host.mesh.rotation.y = Math.sin(now / 770 + i * 1.7) * 0.05;
+    });
     for (const [region, relay] of this.relays) {
       show(relay.stone, true);
       show(relay.crystal, openRelays.has(region));
@@ -629,7 +691,15 @@ export class HubThemeCourses {
     const theme = marks?.theme ?? null;
     const rival = this.rival;
     if (rival) {
-      const pose = theme?.rival ?? null;
+      // (le voleur de lanternes court à pied : lantern-thief.ts)
+      const stolen = running === THIEF_OF;
+      this.thief.update(
+        now,
+        kartX,
+        kartY,
+        stolen ? (theme?.rival ?? null) : null
+      );
+      const pose = stolen ? null : (theme?.rival ?? null);
       if (pose && running && this.rivalFor !== running) {
         this.rivalFor = running;
         const course = allThemes().find((t) => t.id === running);
@@ -642,7 +712,11 @@ export class HubThemeCourses {
                 entry?.giver.colors[0] ?? WHITE,
                 entry?.giver.colors[2] ?? NAVY,
               ] as const);
-        this.makeRival(colors[0], colors[1]);
+        this.makeRival(
+          colors[0],
+          colors[1],
+          entry?.family === "duel" ? speciesOf(running) : undefined
+        );
       }
       const shown = this.rival!;
       shown.visible = !!pose;
@@ -709,6 +783,10 @@ export function npcHead(entry: ThemeEntry): number {
  * bulle quand le kart approche, leurs répliques en français et en anglais
  */
 export function themeNpcs(): IslandNpc[] {
+  return [...givers(), ...standing().map(talking), THIEF_NPC];
+}
+
+function givers(): IslandNpc[] {
   return allThemes().flatMap((theme) => {
     const entry = entryOf(theme);
     if (!entry) {
@@ -730,3 +808,51 @@ export function themeNpcs(): IslandNpc[] {
     ];
   });
 }
+
+interface Standing {
+  id: string;
+  name: string;
+  nameEn: string;
+  spot: HostSpot;
+  colors: readonly [string, string, string];
+  species: FolkSpecies;
+  lines: readonly (readonly [string, string])[];
+}
+
+const lookOf = (
+  [tunic, tunicDark, hat]: readonly [string, string, string],
+  species?: FolkSpecies
+): VillagerLook => ({ tunic, tunicDark, hat, hatDark: tunicDark, species });
+
+/** Ceux qui se tiennent près d'un départ, et ceux qui attendent une livraison */
+function standing(): Standing[] {
+  return [
+    ...Object.entries(CHALLENGE_HOSTS).map(([id, host]) => ({
+      ...host,
+      id: `hote-${id}`,
+      lines: [host.line],
+    })),
+    ...Object.entries(RECEIVERS).map(([id, one]) => ({
+      ...one,
+      id: `attend-${id}`,
+    })),
+  ].flatMap((one) => {
+    const spot = HOST_SPOTS[one.id];
+    return spot ? [{ ...one, spot }] : [];
+  });
+}
+
+const talking = ({ id, name, nameEn, spot, lines }: Standing): IslandNpc => {
+  const [fx, fy] = forwardOf(spot[2]);
+  return {
+    id,
+    name,
+    nameEn,
+    x: spot[0],
+    y: spot[1],
+    head: VILLAGER.top * NPC_SCALE,
+    view: [spot[0] + fx * 30, spot[1] + fy * 30],
+    lines: lines.map(([fr]) => fr),
+    linesEn: lines.map(([, en]) => en),
+  };
+};

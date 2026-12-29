@@ -15,6 +15,8 @@ import {
   formatValue,
   timed,
 } from "../../../engine/hub/challenges/challenge-catalog";
+import { endingOf } from "../../../engine/hub/challenges/challenge-hosts";
+import { courseIdOf, isRematch } from "../../../engine/hub/challenges/rematch";
 import { FULL } from "../../../engine/hub/prelude/fair-catalog";
 import { FairService } from "../../../engine/hub/prelude/fair.service";
 import { IconComponent } from "../../../menu/ui/icon.component";
@@ -67,6 +69,23 @@ export class ChallengeResultComponent {
   );
 
   readonly result = input.required<ChallengeResult>();
+
+  /** Le mot de la fin de l'habitant du défi (challenge-hosts.ts) */
+  readonly word = computed(() => {
+    const { challenge, medal } = this.result();
+    // (un champion : battu à partir de l'argent ; sa revanche : l'or)
+    const rematch = isRematch(challenge);
+    const won = medal >= (rematch ? 3 : challenge.kind === "duel" ? 2 : 1);
+    const giver = challenge.theme?.entry.giver;
+    const ending = endingOf(courseIdOf(challenge), won, giver);
+    if (!ending) {
+      return null;
+    }
+    const k = this.i18n.language() === "en" ? 1 : 0;
+    const crowned =
+      rematch && won ? (k ? giver?.crownedEn : giver?.crowned) : undefined;
+    return { name: ending.name[k], text: crowned ?? ending.text[k] };
+  });
 
   readonly name = computed(() =>
     this.i18n.language() === "en"

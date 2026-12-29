@@ -7,6 +7,7 @@ import type { IslandNpc } from "../island";
 import { forwardOf } from "../challenges/challenge-courses";
 import { VILLAGE_FOLK, VillageFolk, alongLoop } from "./village-folk";
 import { HAMLET_FOLK } from "./hamlet-folk";
+import { speciesOf } from "./folk-species";
 import { ZONE_FOLK } from "./zone-folk";
 import { ZONE_MERCHANTS } from "./zone-merchants";
 
@@ -37,10 +38,14 @@ type HeightAt = (x: number, y: number) => number;
 
 /** Montrés en deçà de (px du kart) */
 const SEEN = 1800;
+/** Au-delà : leur modèle de loin (la silhouette) */
+export const FOLK_FAR = 380;
 
 interface Folk {
   folk: VillageFolk;
   mesh: Mesh;
+  /** Sa silhouette, à sa place, quand il est loin */
+  far: Mesh;
   /** Son cap de départ (rad, le devant +y du modèle tourné) */
   turn: number;
   /** Le sol sous lui lu (un fixe : une fois chargé) */
@@ -94,7 +99,9 @@ export class HubVillage {
   ) {
     const talkers = villageNpcs();
     this.folks = ISLAND_FOLK.map((folk, i) => {
-      const mesh = this.mesh((b) => villagerModel(b, folk.look));
+      const look = { ...folk.look, species: speciesOf(folk.id) };
+      const mesh = this.mesh((b) => villagerModel(b, look));
+      const far = this.mesh((b) => villagerModel(b, look, true));
       const turn = turnOf(folk.rotation);
       mesh.scale.setScalar(folk.scale);
       // (le cap, puis le corps penché dans son propre sens : la jardinière)
@@ -104,6 +111,7 @@ export class HubVillage {
       return {
         folk,
         mesh,
+        far,
         turn,
         placed: false,
         phase: i * 731,
@@ -142,6 +150,23 @@ export class HubVillage {
 
   /** Une image : les habitants près du kart montrés, leurs gestes, les promeneurs */
   update(now: number, kartX: number, kartY: number) {
+    this.move(now, kartX, kartY);
+    // (de loin : la silhouette, à la même place)
+    for (const { mesh, far } of this.folks) {
+      const away =
+        mesh.visible &&
+        Math.hypot(mesh.position.x - kartX, mesh.position.y + kartY) > FOLK_FAR;
+      far.visible = away;
+      if (away) {
+        mesh.visible = false;
+        far.position.copy(mesh.position);
+        far.rotation.copy(mesh.rotation);
+        far.scale.copy(mesh.scale);
+      }
+    }
+  }
+
+  private move(now: number, kartX: number, kartY: number) {
     const check = this.frame++ % 20 === 0;
     for (const one of this.folks) {
       const { folk, mesh } = one;

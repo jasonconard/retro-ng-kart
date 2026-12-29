@@ -1,4 +1,5 @@
 import { SOUP_STEAM } from "./soup-steam";
+import { type FolkSpecies, folkModel } from "./village/folk-models";
 import {
   BufferAttribute,
   BufferGeometry,
@@ -35900,6 +35901,8 @@ export interface VillagerLook {
   tunicDark: string;
   hat: string;
   hatDark: string;
+  /** Son peuple (village/folk-models.ts) ; absent : le vieux villageois */
+  species?: FolkSpecies;
 }
 
 const BRUMAIRE_LOOK: VillagerLook = {
@@ -35913,8 +35916,16 @@ const BRUMAIRE_LOOK: VillagerLook = {
  * A villager in other colours (the challenges' givers, theme-table.ts: Brumaire's
  * model, hub-challenge-courses.ts), his front +y, in model units (VILLAGER.top high)
  */
-export function villagerModel(b: LowPolyBuilder, look: VillagerLook) {
-  villager(b, false, look);
+export function villagerModel(
+  b: LowPolyBuilder,
+  look: VillagerLook,
+  far = false
+) {
+  if (look.species) {
+    folkModel(b, look.species, look, far);
+  } else {
+    villager(b, far, look);
+  }
 }
 const VILLAGER_STAFF = "#7a5230";
 const VILLAGER_EYE = "#2a2030";
