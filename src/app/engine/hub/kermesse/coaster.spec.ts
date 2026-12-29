@@ -1,5 +1,6 @@
 import type { BufferGeometry } from "three";
 import type { Racer } from "../../models/racer";
+import { SPLIT_VARIANTS, propModel } from "../hub-props";
 import type { Island } from "../island";
 import { cragAt } from "../progression/climber";
 import { propsAround, readIsland } from "../tiny/island-bench";
@@ -48,6 +49,73 @@ const racer = () =>
     angle: 0,
     speed: 0,
   }) as unknown as Racer;
+
+/** Un modèle, tranche par tranche (unités du modèle) : jusqu'où il s'étend */
+const SLICE = 3;
+const slices = new Map<string, number[]>();
+function slicesOf(type: string, hue: number): number[] {
+  const key = `${type} ${hue}`;
+  let list = slices.get(key);
+  if (!list) {
+    list = [];
+    const split = SPLIT_VARIANTS[type]?.includes(hue);
+    const model = propModel(type, false, split ? hue : undefined);
+    const at = model?.getAttribute("position");
+    const index = model?.index;
+    const count = at ? (index?.count ?? at.count) : 0;
+    const corner = (k: number) => {
+      const i = index ? index.getX(k) : k;
+      return [at!.getX(i), at!.getY(i), at!.getZ(i)];
+    };
+    for (let k = 0; k < count; k += 3) {
+      const [a, b, c] = [corner(k), corner(k + 1), corner(k + 2)];
+      for (let u = 0; u <= 12; u++) {
+        for (let v = 0; v <= 12 - u; v++) {
+          const [x, y, z] = a.map(
+            (one, j) => one + ((b[j] - one) * u + (c[j] - one) * v) / 12
+          );
+          const n = Math.max(0, Math.floor(z / SLICE));
+          list[n] = Math.max(list[n] ?? 0, Math.hypot(x, y));
+        }
+      }
+    }
+    slices.set(key, list);
+  }
+  return list;
+}
+
+/** Les décors posés près d'un point, et leur largeur entre deux hauteurs */
+function standing(island: Island, x: number, y: number, r: number) {
+  const size = island.info.region * island.info.cell;
+  const regions = [-r, r].flatMap((i) =>
+    [-r, r].map((j) =>
+      island.region(Math.floor((x + i) / size), Math.floor((y + j) / size))
+    )
+  );
+  return [...new Set(regions)]
+    .flatMap((one) => one?.props ?? [])
+    .filter((one) => Math.hypot(one.x - x, one.y - y) < r)
+    .map((one) => ({
+      key: one,
+      x: one.x,
+      y: one.y,
+      type: island.info.propTypes[one.type],
+      wide: (from: number, to: number) => {
+        const list = slicesOf(island.info.propTypes[one.type], one.hue ?? 0);
+        const k = one.scale;
+        let most = 0;
+        const last = Math.floor(to / k / SLICE);
+        for (
+          let n = Math.max(0, Math.floor(from / k / SLICE));
+          n <= last;
+          n++
+        ) {
+          most = Math.max(most, list[n] ?? 0);
+        }
+        return to < 0 ? 0 : most * k;
+      },
+    }));
+}
 
 describe("le Grand Tour", () => {
   let island: Island;
@@ -117,6 +185,27 @@ describe("le Grand Tour", () => {
       }
     }
     expect([...new Set(low)]).toEqual([]);
+  });
+
+  it("ne traverse aucun décor posé : aiguilles, pins, buissons", () => {
+    // (le kart penché : 9 px de côté, 5 de large ; sa tête à 16)
+    const [side, under, over] = [14, 4, 16];
+    const hits: string[] = [];
+    const seen = new Set<unknown>();
+    for (const one of RAIL) {
+      for (const prop of standing(island, one.x, one.y, 70)) {
+        const gap = Math.hypot(prop.x - one.x, prop.y - one.y);
+        const base = island.heightAt(prop.x, prop.y);
+        const wide = prop.wide(one.h - under - base, one.h + over - base);
+        if (wide > 0 && gap < wide + side && !seen.has(prop.key)) {
+          seen.add(prop.key);
+          hits.push(
+            `${prop.type} (${prop.x}, ${prop.y}) : ${Math.round(gap)} < ${Math.round(wide + side)}`
+          );
+        }
+      }
+    }
+    expect(hits).toEqual([]);
   });
 
   it("aucun poteau sur une voie ni dans l'arène, et assez de poteaux", () => {
