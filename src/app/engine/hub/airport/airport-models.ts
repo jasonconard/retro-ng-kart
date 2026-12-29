@@ -390,7 +390,6 @@ export function radarModel(): BufferGeometry {
       const p = (n: number, z: number): Vec => [n * 4, -((n / 3) ** 2) * 4, z];
       const quad = [p(k, 5), p(k + 1, 5), p(k + 1, 12), p(k, 12)];
       face(b, quad, [0, 9, 8], ORANGE[(k + 4) % 2]);
-      face(b, quad, [0, -30, 8], WHITE[0]);
     }
     bar(b, [0, 0, 7], [0, 6, 8.5], 0.4, METAL[0]);
   });
@@ -480,12 +479,17 @@ export function hangarModel(far = false): BufferGeometry {
     const sill = 46;
     for (const u of [2, long - 2]) {
       const edge = Math.sqrt(1 - (sill / high) ** 2) * half;
-      const rim = Array.from({ length: 11 }, (_, k): Vec => {
-        const v = -edge + (2 * edge * k) / 10;
-        return at(u, v, k % 10 ? hangarTop(v) : sill);
-      });
-      face(b, rim, at(long / 2, 0, sill + 10), WHITE[1]);
-      face(b, rim, at(u < 9 ? -90 : long + 90, 0, sill + 10), SHADE);
+      // (deux faces écartées : au même endroit, elles clignoteraient)
+      for (const [w, color] of [
+        [u, WHITE[1]],
+        [u < 9 ? u + 2 : u - 2, SHADE],
+      ] as const) {
+        const rim = Array.from({ length: 11 }, (_, k): Vec => {
+          const v = -edge + (2 * edge * k) / 10;
+          return at(w, v, k % 10 ? hangarTop(v) - 0.4 : sill);
+        });
+        face(b, rim, at(long / 2, 0, sill + 10), color);
+      }
     }
     const sign: Frame = (u, v, z) => at(long + v, u, z);
     write(b, sign, "BAGAGES", [0, 0.6, 52], 13, 1, ORANGE[1]);
@@ -697,11 +701,11 @@ export function marksModel(): BufferGeometry {
       [from + 26, 1],
       [to - 26, -1],
     ]) {
-      for (let k = 0; k < 8; k++) {
-        const u = x - 35 + k * 9.2 + (k > 3 ? 1.4 : 0);
+      for (let k = 0; k < 12; k++) {
+        const u = x - 71 + k * 12 + (k > 5 ? 3 : 0);
         flat(
           u,
-          u + 4.6,
+          u + 7,
           Math.min(end, end + way * 44),
           Math.max(end, end + way * 44),
           PAINT
@@ -710,8 +714,8 @@ export function marksModel(): BufferGeometry {
       for (const s of [-1, 1]) {
         const mark = end + way * 150;
         flat(
-          x + s * 20 - 5,
-          x + s * 20 + 5,
+          x + s * 38 - 9,
+          x + s * 38 + 9,
           Math.min(mark, mark + way * 56),
           Math.max(mark, mark + way * 56),
           PAINT
@@ -800,7 +804,7 @@ export const RUNWAY_LAMPS: readonly (readonly [number, number])[] = [
 ].flatMap((s) =>
   Array.from(
     { length: 16 },
-    (_, k) => [RUNWAY.x + s * 54, 12_660 + k * 120] as const
+    (_, k) => [RUNWAY.x + s * (RUNWAY.half + 9), 12_700 + k * 115] as const
   )
 );
 

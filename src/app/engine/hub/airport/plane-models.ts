@@ -3,6 +3,8 @@ import type { LowPolyBuilder, Vec } from "../../world/lowpoly";
 import { TAU, bar, face } from "../kermesse/kermesse-parts";
 import { lowPoly } from "../progression/climb-models";
 import {
+  DOOR,
+  gearOf,
   PLANE_SIZES,
   type ParkedPlane,
   type PlaneKind,
@@ -251,13 +253,8 @@ function engines(b: LowPolyBuilder, plane: ParkedPlane, sides: number) {
 
 /** Trois jambes, leurs roues */
 function gear(b: LowPolyBuilder, kind: PlaneKind) {
-  const { long, r, axis } = PLANE_SIZES[kind];
-  const wheel = r * 0.34;
-  for (const [x, y] of [
-    [0, long * 0.36],
-    [-r * 0.9, long * 0.02],
-    [r * 0.9, long * 0.02],
-  ]) {
+  const { r, axis } = PLANE_SIZES[kind];
+  for (const [y, x, wheel] of gearOf(kind)) {
     bar(b, [x, y, wheel], [x * 0.7, y, axis - r * 0.6], r * 0.08, METAL[1]);
     b.prism(
       [x - wheel * 0.45, y, wheel],
@@ -272,6 +269,23 @@ function gear(b: LowPolyBuilder, kind: PlaneKind) {
   }
 }
 
+/** La porte, sur le flanc gauche, son cadre à la couleur de la compagnie */
+function door(b: LowPolyBuilder, plane: ParkedPlane) {
+  const { long, r, axis } = PLANE_SIZES[plane.kind];
+  const [y, core] = [long * DOOR, [0, long * DOOR, axis] as Vec];
+  for (const [out, half, z0, z1, color] of [
+    [0.99, 0.36, -0.52, 0.62, plane.color],
+    [1.02, 0.28, -0.46, 0.54, PANE],
+  ] as const) {
+    const at = (s: number, z: number): Vec => [
+      -out * r,
+      y + s * half * r,
+      axis + z * r,
+    ];
+    face(b, [at(-1, z0), at(1, z0), at(1, z1), at(-1, z1)], core, color);
+  }
+}
+
 export function planeModel(plane: ParkedPlane, far = false): BufferGeometry {
   return lowPoly((b) => {
     hull(b, plane, far ? 8 : 16);
@@ -280,6 +294,7 @@ export function planeModel(plane: ParkedPlane, far = false): BufferGeometry {
     if (!far) {
       windows(b, plane.kind);
       gear(b, plane.kind);
+      door(b, plane);
     }
   });
 }

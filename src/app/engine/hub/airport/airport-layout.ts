@@ -27,7 +27,7 @@ export function landAt(x: number, y: number): number {
 export const inAirport = (x: number, y: number, h: number) =>
   h < 260 && landAt(x, y) > 0;
 
-export const RUNWAY = { x: 430, half: 45, from: 12_640, to: 14_480 } as const;
+export const RUNWAY = { x: 430, half: 85, from: 12_680, to: 14_440 } as const;
 
 // ---- L'aérogare : un croissant, coupé en son milieu par la route ----
 
@@ -150,9 +150,9 @@ export const PLANES: readonly ParkedPlane[] = [
 export const PLANE_SIZES: Readonly<
   Record<PlaneKind, { long: number; r: number; axis: number; span: number }>
 > = {
-  tour: { long: 200, r: 17, axis: 27, span: 216 },
-  helices: { long: 104, r: 9.5, axis: 20, span: 116 },
-  jet: { long: 118, r: 8.5, axis: 20, span: 100 },
+  tour: { long: 200, r: 17, axis: 31, span: 216 },
+  helices: { long: 104, r: 9.5, axis: 23, span: 116 },
+  jet: { long: 118, r: 8.5, axis: 22, span: 100 },
 };
 
 // ---- Ce qui est garé, posé, planté ----
@@ -172,14 +172,18 @@ export const TUGS: readonly Parked[] = [
   { x: 700, y: 14_060, turn: WEST },
   { x: 868, y: 13_420, turn: 0 },
 ];
-export const STAIRS: readonly Parked[] = [
-  { x: 752, y: 13_222, turn: Math.PI },
-  { x: 744, y: 13_370, turn: Math.PI },
-];
+/** La porte d'un avion : sur son flanc gauche, à cette part de sa longueur */
+export const DOOR = 0.33;
+/** L'escalier monte vers sa porte : son haut touche le fuselage */
+export const STAIRS: readonly Parked[] = ["rouge", "bleu"].map((id) => {
+  const plane = PLANES.find((one) => one.id === id)!;
+  const { long, r } = PLANE_SIZES[plane.kind];
+  return { x: plane.x - long * DOOR, y: plane.y + r + 8, turn: 0 };
+});
 export const TANKER: Parked = { x: 668, y: 13_720, turn: 0.3 };
 /** Trois chariots derrière un tracteur, tous les tant de px */
 export const TRAIN = { cars: 3, step: 19 } as const;
-export const WINDSOCK = { x: 332, y: 13_420 } as const;
+export const WINDSOCK = { x: 306, y: 13_420 } as const;
 export const FLAGS: readonly (readonly [number, number])[] = [-1, 1].flatMap(
   (s) => [0, 1, 2].map((k) => [1184 + k * 22, HALL.y + s * 44] as const)
 );
@@ -193,6 +197,16 @@ export const spotOf = (
   x - Math.sin(turn) * u + Math.cos(turn) * v,
   y - Math.cos(turn) * u - Math.sin(turn) * v,
 ];
+
+/** Ses trois jambes : vers l'avant, vers la droite, le rayon de leur roue */
+export function gearOf(kind: PlaneKind): [number, number, number][] {
+  const { long, r } = PLANE_SIZES[kind];
+  return [
+    [long * 0.36, 0, r * 0.34],
+    [long * 0.02, -r * 0.9, r * 0.34],
+    [long * 0.02, r * 0.9, r * 0.34],
+  ];
+}
 
 // ---- Ce qui arrête le kart ----
 
@@ -246,9 +260,12 @@ export function airportCrags(): Crag[] {
       )
     );
   }
+  // (on roule sous les avions : seules leurs roues arrêtent)
   for (const plane of PLANES) {
-    const { long, r, axis } = PLANE_SIZES[plane.kind];
-    crags.push(box(plane, [-long * 0.4, long * 0.47], r * 0.85, axis + r));
+    for (const [u, v, r] of gearOf(plane.kind)) {
+      const [x, y] = spotOf(plane, u, v);
+      crags.push({ kind: "round", x, y, r, top: LEVEL + r * 2 });
+    }
   }
   for (const taxi of TAXIS) {
     crags.push(box(taxi, [-11, 11], 5.5, 11));
@@ -263,7 +280,7 @@ export function airportCrags(): Crag[] {
   return crags;
 }
 
-/** Le dessus de l'arche et du hangar : on s'y pose, on passe dessous */
+/** L'arche, le hangar, le dos des avions garés : on s'y pose, on passe dessous */
 export function airportRoofs(): IslandSurface[] {
   const grid = (
     [x0, x1]: readonly [number, number],
@@ -296,10 +313,20 @@ export function airportRoofs(): IslandSurface[] {
       8,
       (y) => LEVEL + hangarTop(y - HANGAR.y) + 3
     ),
+    // (le Grand Tour décolle : pas de toit fixe à sa place)
+    ...PLANES.filter((plane) => plane.kind !== "tour").map((plane) => {
+      const { long, r, axis } = PLANE_SIZES[plane.kind];
+      return grid(
+        [plane.x - long * 0.44, plane.x + long * 0.3],
+        [plane.y - r * 0.8, plane.y + r * 0.8],
+        r * 0.4,
+        () => LEVEL + axis + r
+      );
+    }),
   ];
 }
 
 /** La pelouse est tondue, sauf le long de l'eau */
 export const AIRPORT_GRASSLESS: readonly [number, number, number, number][] = [
-  [330, 12_610, 1190, 14_510],
+  [312, 12_590, 1190, 14_530],
 ];

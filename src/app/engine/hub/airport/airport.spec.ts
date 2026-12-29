@@ -13,10 +13,12 @@ import {
   PLANES,
   PLANE_SIZES,
   RUNWAY,
+  STAIRS,
   airportCrags,
   airportRoofs,
   inAirport,
   landAt,
+  spotOf,
 } from "./airport-layout";
 import {
   detailModel,
@@ -64,7 +66,7 @@ describe("l'aéroport", () => {
   it("laisse passer la route sous l'horloge, dans le hangar, et toute la piste", () => {
     expect(open([1230, HALL.y], [600, HALL.y])).toBe("libre");
     expect(open([1040, HANGAR.y], [620, HANGAR.y])).toBe("libre");
-    for (const off of [-36, 0, 36]) {
+    for (const off of [-74, 0, 74]) {
       expect(
         open([RUNWAY.x + off, RUNWAY.from], [RUNWAY.x + off, RUNWAY.to])
       ).toBe("libre");
@@ -94,8 +96,22 @@ describe("l'aéroport", () => {
           Math.hypot(plane.x - other.x, plane.y - other.y)
         ).toBeGreaterThan((reach.span + PLANE_SIZES[other.kind].span) / 2 - 12);
       }
-      // (un kart passe sous l'aile)
+      // (un kart passe sous l'aile, et sous le ventre entre ses roues)
       expect(reach.axis - reach.r * 0.35).toBeGreaterThan(16);
+      expect(reach.axis - reach.r).toBeGreaterThanOrEqual(13);
+      const [nx, ny] = spotOf(plane, reach.long * 0.2, 0);
+      expect(topAt(nx, ny)).toBe(LEVEL);
+    }
+  });
+
+  it("chaque escalier monte vers la porte de son avion, et la touche", () => {
+    for (const [k, id] of ["rouge", "bleu"].entries()) {
+      const plane = PLANES.find((one) => one.id === id)!;
+      const stairs = STAIRS[k];
+      const [, topY] = spotOf(stairs, 8, 0);
+      const [, footY] = spotOf(stairs, -15, 0);
+      expect(topY - plane.y).toBeCloseTo(PLANE_SIZES[plane.kind].r);
+      expect(footY).toBeGreaterThan(topY);
     }
   });
 
