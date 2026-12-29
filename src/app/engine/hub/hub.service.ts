@@ -702,6 +702,9 @@ import { EastCoast } from "./eastcoast/east-coast";
 import { Canopy } from "./canopy/canopy";
 import { canopyNpcs } from "./canopy/canopy-folk";
 import { canopyDecks, canopyGrassless } from "./canopy/canopy-layout";
+import { Airport } from "./airport/airport";
+import { airportNpcs } from "./airport/airport-folk";
+import { AIRPORT_GRASSLESS } from "./airport/airport-layout";
 import { Meteorite } from "./meteorite/meteorite";
 import { meteoriteNpcs } from "./meteorite/meteorite-folk";
 import { METEORITE_GRASSLESS } from "./meteorite/meteorite-layout";
@@ -3473,6 +3476,7 @@ export class HubService implements HubDebugHost {
     this.canopy.dispose();
     this.orrery.dispose();
     this.meteorite.dispose();
+    this.airport.dispose();
     this.dam.dispose();
     this.beach.dispose();
     this.frogs.dispose();
@@ -3908,6 +3912,7 @@ export class HubService implements HubDebugHost {
               ...canopyGrassless(),
               ...ORRERY_GRASSLESS,
               ...METEORITE_GRASSLESS,
+              ...AIRPORT_GRASSLESS,
               ...damGrassless(),
               ...beachGrassless(),
               ...frogsGrassless(),
@@ -4028,6 +4033,7 @@ export class HubService implements HubDebugHost {
       this.canopy.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.orrery.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.meteorite.build(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.airport.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.dam.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.beach.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.frogs.build(scene, farScene, far * LANDMARK_NEAR_REACH);
@@ -5414,6 +5420,8 @@ export class HubService implements HubDebugHost {
   private readonly orrery = new Orrery();
   /** Le Cratère de la météorite, au pied du volcan (meteorite/) */
   private readonly meteorite = new Meteorite();
+  /** L'aéroport de Retro City, sur son île (airport/) */
+  private readonly airport = new Airport();
   /** Le dîner de Barnabé Binocle (quests/quest.service.ts) */
   readonly soup = this.meteorite.soup;
 
@@ -8489,6 +8497,9 @@ export class HubService implements HubDebugHost {
           (this.meteorite.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.meteorite")
             : null) ??
+          (this.airport.inside(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.airport")
+            : null) ??
           (this.beach.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.beach")
             : null) ??
@@ -8878,6 +8889,7 @@ export class HubService implements HubDebugHost {
                 ...treasureNpcs(),
                 ...orreryNpcs(),
                 ...meteoriteNpcs(),
+                ...airportNpcs(),
                 ...forgeNpcs(),
               ]
             : []),
@@ -9171,6 +9183,13 @@ export class HubService implements HubDebugHost {
         x,
         y,
         this.player?.h ?? 0
+      );
+      this.airport.render(
+        Math.min(0.1, delta / 1000),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion,
+        this.clock.hour()
       );
       this.orrery.render(
         Math.min(0.1, delta / 1000),

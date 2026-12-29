@@ -90,7 +90,7 @@ RARES = [
      "fixed": [(4062, 2107, 120), (24563, 1914, 230), (13561, 19949, 0)]},
     # (là où aucune carte ne marque d'îlot)
     {"species": "tortue-ile", "wet": True,
-     "fixed": [(18800, 20800, 0), (1000, 20000, 270), (700, 14000, 270)]},
+     "fixed": [(18800, 20800, 0), (1000, 20000, 270), (700, 15900, 270)]},
     # (le bout du mât cassé de chaque épave)
     {"species": "perroquet-fantome", "wet": True,
      "fixed": [(2509, 16082, 12), (4851, 18408, 78), (26239, 17745, 123)]},

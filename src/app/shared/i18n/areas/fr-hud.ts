@@ -658,6 +658,7 @@ export const FR_HUD = {
   "hud.canopy.all": "Les sept cloches sonnent ensemble !",
   "hud.canopy.silent": "Les cloches se sont tues",
   "hud.place.meteorite": "Le Cratère de la météorite",
+  "hud.place.airport": "L'aéroport de Retro City",
   "hud.place.orrery": "Le Grand Planétaire du Bout du Monde",
   "hud.orrery.eyebrow": "La Grande Casserole",
   "hud.orrery.star": "Étoile {done} sur {all}, encore {left} s",

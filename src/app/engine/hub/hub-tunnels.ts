@@ -13,6 +13,7 @@ import { toriisDecks } from "./torii/torii-layout";
 import { cargoDecks } from "./eastcoast/cargo-layout";
 import { sandwormDecks } from "./sandworm/sandworm-layout";
 import { canopyDecks } from "./canopy/canopy-layout";
+import { airportRoofs } from "./airport/airport-layout";
 import { meteoriteRocks } from "./meteorite/meteorite-layout";
 import { orreryDecks } from "./orrery/orrery-layout";
 import { damDecks } from "./dam/dam-layout";
@@ -308,7 +309,9 @@ export class TunnelTerrain implements TerrainProvider {
               ...platforms,
               ...own.platforms,
               // (les rochers qui flottent : meteorite/meteorite-view.ts)
-              ...(island.info.id === "island1" ? meteoriteRocks() : []),
+              ...(island.info.id === "island1"
+                ? [...meteoriteRocks(), ...airportRoofs()]
+                : []),
             ],
             // (then the Kraken's pier, boss/kraken-cove.ts, the ghost ship's deck)
             [

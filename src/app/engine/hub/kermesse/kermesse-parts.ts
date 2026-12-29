@@ -229,7 +229,8 @@ export function plank(
   v: number,
   wide: number,
   color: string,
-  thick = 1
+  thick = 1,
+  bright = false
 ) {
   const long = Math.hypot(u1 - u0, z1 - z0) || 1;
   const [nu, nz] = [
@@ -248,7 +249,8 @@ export function plank(
       b,
       ring.map(([u, z]) => at(u, v + (s * thick) / 2, z)),
       core,
-      color
+      color,
+      bright
     );
   }
   for (let k = 0; k < 4; k++) {
@@ -262,7 +264,8 @@ export function plank(
         at(p[0], v + thick / 2, p[1]),
       ],
       core,
-      color
+      color,
+      bright
     );
   }
 }
@@ -289,6 +292,7 @@ export const STROKES: Readonly<Record<string, string>> = {
   U: "04 00 20 24",
   V: "04 10 24",
   X: "00 24|04 20",
+  Y: "10 12|04 12 24",
 };
 /** Écrit dans le plan (u, z) à `v`, centré, lu en regardant vers `-side` v */
 export function write(
@@ -299,7 +303,9 @@ export function write(
   tall: number,
   side: 1 | -1,
   color: string,
-  thick = tall * 0.17
+  thick = tall * 0.17,
+  /** Un néon */
+  bright = false
 ) {
   const step = tall / 4;
   const wide = step * 3.05;
@@ -316,7 +322,7 @@ export function write(
             [start + way * (n * wide + +a * step), z + +c * step] as const
         );
       for (let k = 1; k < spots.length; k++) {
-        plank(b, at, spots[k - 1], spots[k], v, thick, color, 0.8);
+        plank(b, at, spots[k - 1], spots[k], v, thick, color, 0.8, bright);
       }
     }
   }

@@ -7,14 +7,17 @@
  */
 import {
   Color,
+  Float32BufferAttribute,
   type InstancedMesh,
   Matrix4,
-  type Mesh,
-  type MeshBasicMaterial,
+  Mesh,
+  MeshBasicMaterial,
+  PlaneGeometry,
   Scene,
   Vector3,
 } from "three";
 import { AloftView } from "../../src/app/engine/hub/aloft/aloft-view";
+import { Airport } from "../../src/app/engine/hub/airport/airport";
 import { Beach } from "../../src/app/engine/hub/beach/beach";
 import { BrumevaseView } from "../../src/app/engine/hub/brumevase/brumevase-view";
 import { Canopy } from "../../src/app/engine/hub/canopy/canopy";
@@ -42,6 +45,21 @@ import { SandwormView } from "../../src/app/engine/hub/sandworm/sandworm-view";
 import { HubTiny } from "../../src/app/engine/hub/tiny/hub-tiny";
 import { HubToriis } from "../../src/app/engine/hub/torii/hub-toriis";
 
+/** Le pont de l'aéroport : au-dessus de l'eau, la carte ne peint pas la route */
+function airportBridge(): Mesh {
+  const strip = (half: number, z: number, color: string) => {
+    const shape = new PlaneGeometry(330, half * 2).toNonIndexed();
+    shape.translate(1412, -13_496, z);
+    const { r, g, b } = new Color(color);
+    const tints = Array.from({ length: 6 }, () => [r, g, b]).flat();
+    shape.setAttribute("color", new Float32BufferAttribute(tints, 3));
+    return new Mesh(shape, new MeshBasicMaterial({ vertexColors: true }));
+  };
+  const rim = strip(27, 18, "#e9dcc0");
+  rim.add(strip(21, 19, "#4b4552"));
+  return rim;
+}
+
 type Raise = (near: Scene, far: Scene) => unknown;
 type Ground = (x: number, y: number) => number;
 
@@ -68,6 +86,10 @@ const places = (ground: Ground, decks: Decks): Record<string, Raise> => ({
   canopee: (n, f) => new Canopy().build(n, f, REACH),
   planetaire: (n, f) => new Orrery().build(n, f, REACH),
   barrage: (n, f) => new Dam().build(n, f, REACH),
+  aeroport: (n, f) => {
+    new Airport().build(n, f, REACH);
+    n.add(airportBridge());
+  },
   plage: (n, f) => new Beach().build(n, f, REACH),
   grenouilles: (n, f) => new Frogs().build(n, f, REACH),
   "chapeau-bas": (n, f) => new HubTiny(mute()).show(n, f, REACH),

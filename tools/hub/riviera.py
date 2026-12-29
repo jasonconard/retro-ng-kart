@@ -388,7 +388,7 @@ def shore_image(base, out, layers):
     image = np.array(Image.open(os.path.join(base, "shore.png")))
     pad = 40
     x0, y0, x1, y1 = ZONE
-    X0, Y0 = (x0 - pad) // 2 * 2, (y0 - pad) // 2 * 2
+    X0, Y0 = max(0, (x0 - pad) // 2 * 2), max(0, (y0 - pad) // 2 * 2)
     flags = layers[1][Y0:y1 + pad, X0:x1 + pad]
     water = (flags & WATER) != 0
     d = np.where(water, ndimage.distance_transform_edt(water) - .5,

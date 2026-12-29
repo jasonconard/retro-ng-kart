@@ -36,6 +36,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
+from airport import land as airport_land
 from check_island import load
 from city_streets import CARRIAGE, DECAL_FADE as STREET_FADE
 
@@ -205,6 +206,9 @@ def check(base):
     bx0, by0 = x0, y0
     for k in base_roads:
         pts = np.array(info["roads"][k], float)
+        # (l'aéroport : son pont le relie à la ville, airport.py)
+        if (airport_land(pts[:, 0], pts[:, 1]) > 0).all():
+            continue
         seg = np.hypot(*np.diff(pts, axis=0).T)
         pi = np.clip((pts[:, 0] / cell).round().astype(int), 0, cols - 1)
         pj = np.clip((pts[:, 1] / cell).round().astype(int), 0, rows - 1)

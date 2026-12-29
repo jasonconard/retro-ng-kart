@@ -10,6 +10,7 @@ import { relayCrags } from "../relay/relay-layout";
 import { blackCrags } from "../eastcoast/black-layout";
 import { cargoCrags } from "../eastcoast/cargo-layout";
 import { canopyCrags } from "../canopy/canopy-layout";
+import { airportCrags } from "../airport/airport-layout";
 import { meteoriteCrags } from "../meteorite/meteorite-layout";
 import { orreryCrags } from "../orrery/orrery-layout";
 import { golfCrags } from "../golf/golf-layout";
@@ -63,6 +64,7 @@ const CANOPY = "hautebranche";
 const RELAY = "relais";
 const ORRERY = "planetaire";
 const METEORITE = "meteorite";
+const AIRPORT = "aeroport";
 const TREASURES = "tresors";
 const MUSEUM = "musee";
 
@@ -115,6 +117,7 @@ export class KartClimb {
     this.crags.set(RELAY, relayCrags());
     this.crags.set(ORRERY, orreryCrags());
     this.crags.set(METEORITE, meteoriteCrags());
+    this.crags.set(AIRPORT, airportCrags());
     this.crags.set(TREASURES, pillarCrags());
     this.crags.set(MUSEUM, [...museumCrags(), ...wingCrags()]);
   }
