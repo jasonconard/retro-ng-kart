@@ -144,6 +144,15 @@ describe("the island's ground in TSL (step 4)", () => {
         expect(fragment).toMatch(
           backend === "glsl" ? /textureGrad\s*\(/ : /textureSampleGrad\s*\(/
         );
+        if (mode === "road") {
+          // (ses bords jetés après la dernière lecture d'image : avant les sols
+          // peints, Safari y passe quatre fois plus de temps, hub-road.tsl.ts)
+          const main = fragment.slice(fragment.lastIndexOf("main("));
+          expect(main.match(/discard/g)).toHaveLength(1);
+          expect(main.indexOf("discard")).toBeGreaterThan(
+            main.lastIndexOf("uDecalPage")
+          );
+        }
         if (mode !== "road") {
           // (the canyon's bands, the sand's ripples: a pixel's width)
           expect(fragment).toMatch(/fwidth/);

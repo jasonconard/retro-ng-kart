@@ -113,7 +113,10 @@ function hash(cell: V2, seed: number): F {
  * La couleur d'une route : `earth` (la terre du biome, les sommets), `plain` (la
  * couleur d'une piste, gardée au revêtement 0), `verge` (le sol du biome), `fine`,
  * `mid`, `small` (trois bruits du sol, lus avant toute branche) ; `night` : 0 le jour,
- * 1 la nuit. Jette les pixels au-delà d'un bord irrégulier : le sol se voit dessous
+ * 1 la nuit. `gone` : 1 au-delà d'un bord irrégulier, où le sol se voit dessous. Ces
+ * pixels sont à jeter en tout dernier (`roadCut`) : un Discard suivi des lectures des
+ * sols peints (hub-ground.tsl.ts decalsLit) coûte quatre fois plus cher dans Safari
+ * (iPad et Mac, mesuré le 2026-12-30 : 66 ms sur 78 au départ de la Kermesse)
  */
 export function roadLook(
   plain: V3,
@@ -124,7 +127,7 @@ export function roadLook(
   mid: V4,
   small: V4,
   night: F
-): V3 {
+): { color: V3; gone: F } {
   const road = roadVarying();
   const across = road.x;
   const look = road.z;
@@ -141,6 +144,7 @@ export function roadLook(
   const pxD = max(fwidth(across), 0.001).toVar() as unknown as F;
   const pxS = max(fwidth(road.y), 0.001).toVar() as unknown as F;
   const out = vec3(plain).toVar() as unknown as V3;
+  const gone = float(0).toVar() as unknown as F;
   If(look.greaterThan(3.5), () => {
     out.assign(plankLook(plain, road.y as F, across as F, half));
   }).ElseIf(look.greaterThan(0.5), () => {
@@ -326,10 +330,16 @@ export function roadLook(
       smoothstep(0.6, 0.68, earth.y)
     );
     col.assign(mix(col, edge, pale.mul(NIGHT.rim)));
-    If(d.greaterThan(cut).and(bare.greaterThan(0.5)), () => {
-      Discard();
-    });
     out.assign(col);
+    // (au-delà de son bord : jeté plus tard, `gone`)
+    gone.assign(step(cut, d).mul(step(0.5, bare)));
   });
-  return out;
+  return { color: out, gone };
+}
+
+/** Jette les pixels au-delà du bord d'une route : après toute lecture d'image */
+export function roadCut(gone: F) {
+  If(gone.greaterThan(0.5), () => {
+    Discard();
+  });
 }

@@ -65,7 +65,7 @@ import { FAR_WATER } from "../hub-water";
 import { NO_BIOME } from "../island";
 import { GRAIN_ALONG } from "../../world/lowpoly";
 import { chainHubLit, flat, hubModel } from "./hub-lit.tsl";
-import { roadLook, roadSwept } from "./hub-road.tsl";
+import { roadCut, roadLook, roadSwept } from "./hub-road.tsl";
 import { styleWaterBands } from "./hub-style.tsl";
 import { hubUniforms } from "./hub-uniforms.tsl";
 import {
@@ -222,6 +222,27 @@ function passed(name: string, as: string, isFlat = false): F {
 
 /** litByHub's extension for a ground material: its look, then the decals */
 export function groundLit(mode: HubGroundMode): HubLitExtra {
+  if (mode === "road") {
+    // (les pixels hors de son bord, jetés après toute lecture d'image : roadLook)
+    let gone: F | null = null;
+    return chainHubLit(
+      {
+        albedo: (input) =>
+          groundAlbedo(mode, input, (cut) => {
+            gone = cut;
+          }),
+      },
+      decalsLit(),
+      {
+        light: ({ color }) => {
+          if (gone) {
+            roadCut(gone);
+          }
+          return color;
+        },
+      }
+    );
+  }
   return chainHubLit(
     { albedo: (input) => groundAlbedo(mode, input) },
     decalsLit()
@@ -291,7 +312,11 @@ function bareSlopes(
 }
 
 /** The ground's look (hub-ground.ts albedo(mode), joinGlsl) */
-function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
+function groundAlbedo(
+  mode: HubGroundMode,
+  input: HubLitAlbedoIn,
+  cut?: (gone: F) => void
+) {
   const { albedo, glow, world, biome } = input;
   const g = groundNodes();
   const slots = g.slots;
@@ -317,19 +342,18 @@ function groundAlbedo(mode: HubGroundMode, input: HubLitAlbedoIn) {
       .noise(rotate([0.6, -0.8, 0.8, 0.6], gP).mul(1 / 190))
       .toVar() as unknown as V4;
     const small = g.noise(gP.mul(1 / 83)).toVar() as unknown as V4;
-    return {
-      albedo: roadLook(
-        plain,
-        albedo,
-        g.color("uGroundBase", slot(biome)),
-        world,
-        fine,
-        gM,
-        small,
-        hubUniforms().light.uNight
-      ),
-      swept: roadSwept(),
-    };
+    const road = roadLook(
+      plain,
+      albedo,
+      g.color("uGroundBase", slot(biome)),
+      world,
+      fine,
+      gM,
+      small,
+      hubUniforms().light.uNight
+    );
+    cut?.(road.gone);
+    return { albedo: road.color, swept: roadSwept() };
   }
   const far = mode === "far";
   const terrain = mode === "terrain";
