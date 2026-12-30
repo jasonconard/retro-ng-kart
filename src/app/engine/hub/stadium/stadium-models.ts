@@ -564,8 +564,8 @@ export function yardModel(far = false): BufferGeometry {
     const { x0, y0, x1, y1 } = YARD;
     fence(x0, y1, x1, y1);
     fence(x1, y1, x1, y0);
-    fence(x1, y0, 6632, y0);
-    fence(6568, y0, x0, y0);
+    fence(x1, y0, 6722, y0);
+    fence(6658, y0, x0, y0);
     fence(x0, y0, x0, 10_112);
     fence(x0, 10_192, x0, y1);
     // Un tas de pneus
@@ -573,7 +573,7 @@ export function yardModel(far = false): BufferGeometry {
       const a = k * 2.4;
       const r = 3 + 17 * Math.sqrt(k / 26);
       const p = here(
-        6628 + Math.cos(a) * r,
+        6718 + Math.cos(a) * r,
         10_150 + Math.sin(a) * r,
         LEVEL + 12 * Math.max(0, 1 - r / 20)
       );

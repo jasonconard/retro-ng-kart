@@ -7,7 +7,7 @@ import type { Crag } from "../progression/climber";
  */
 
 export const STADIUM_ID = "stadium-arena";
-export const MID = { x: 5900, y: 10_150 } as const;
+export const MID = { x: 5870, y: 10_150 } as const;
 export const LEVEL = 60;
 /** Le mur de pneus ; le devant et le dos des gradins */
 export const WALL = 306;
@@ -31,7 +31,8 @@ export const MUD: readonly (readonly [number, number, number])[] = [
 export const STANDS = [
   { from: 22, to: 158, tiers: 7, roof: true },
   { from: 168, to: 246, tiers: 5, roof: false },
-  { from: 294, to: 338, tiers: 5, roof: false },
+  // (plus bas : le défi de dérapage de la ville passe derrière)
+  { from: 294, to: 338, tiers: 4, roof: false },
 ] as const;
 export const TIER = { deep: 14, high: 8 } as const;
 /** Les mâts d'éclairage */
@@ -87,38 +88,38 @@ export const inStadium = (x: number, y: number, h: number) =>
 
 // ---- La casse ----
 
-export const YARD = { x0: 6470, y0: 9990, x1: 6750, y1: 10_330 } as const;
+export const YARD = { x0: 6560, y0: 9990, x1: 6840, y1: 10_330 } as const;
 /** Les piles d'épaves : combien, tournées (rad, monde) */
 export const STACKS = [
-  { x: 6512, y: 10_212, cars: 4, turn: 0.1 },
-  { x: 6512, y: 10_246, cars: 3, turn: -0.12 },
-  { x: 6508, y: 10_284, cars: 5, turn: 0.05 },
-  { x: 6562, y: 10_300, cars: 4, turn: 0.2 },
-  { x: 6606, y: 10_304, cars: 2, turn: -0.15 },
-  { x: 6722, y: 10_190, cars: 3, turn: 1.5 },
-  { x: 6724, y: 10_232, cars: 5, turn: 1.62 },
-  { x: 6722, y: 10_276, cars: 4, turn: 1.5 },
-  { x: 6652, y: 10_020, cars: 3, turn: 0.3 },
-  { x: 6700, y: 10_018, cars: 5, turn: -0.1 },
+  { x: 6602, y: 10_212, cars: 4, turn: 0.1 },
+  { x: 6602, y: 10_246, cars: 3, turn: -0.12 },
+  { x: 6598, y: 10_284, cars: 5, turn: 0.05 },
+  { x: 6652, y: 10_300, cars: 4, turn: 0.2 },
+  { x: 6696, y: 10_304, cars: 2, turn: -0.15 },
+  { x: 6812, y: 10_190, cars: 3, turn: 1.5 },
+  { x: 6814, y: 10_232, cars: 5, turn: 1.62 },
+  { x: 6812, y: 10_276, cars: 4, turn: 1.5 },
+  { x: 6742, y: 10_020, cars: 3, turn: 0.3 },
+  { x: 6790, y: 10_018, cars: 5, turn: -0.1 },
 ] as const;
 export const CAR = { long: 30, wide: 15, high: 6.4 } as const;
-export const CRANE = { x: 6640, y: 10_236, high: 74, reach: 62 } as const;
+export const CRANE = { x: 6730, y: 10_236, high: 74, reach: 62 } as const;
 export const PRESS = {
-  x: 6700,
+  x: 6790,
   y: 10_096,
   long: 40,
   wide: 28,
   high: 34,
 } as const;
 export const HUT = {
-  x: 6510,
+  x: 6600,
   y: 10_044,
   long: 40,
   wide: 28,
   high: 22,
 } as const;
 /** La dépanneuse attend là, le nez vers le stade */
-export const TRUCK_HOME = { x: 6440, y: 10_150 } as const;
+export const TRUCK_HOME = { x: 6530, y: 10_150 } as const;
 /** Un pilier de chaque côté des deux portes */
 export const PORTAL = { half: 50, y: MID.y - 446, high: 58 } as const;
 
@@ -218,6 +219,6 @@ export const STADIUM_GRASSLESS: readonly [number, number, number, number][] = [
   [MID.x - 320, MID.y - 320, MID.x + 320, MID.y + 320],
   [MID.x - 440, MID.y - 180, MID.x + 440, MID.y + 180],
   [MID.x - 180, MID.y - 440, MID.x + 180, MID.y + 440],
-  [6330, 10_100, 6480, 10_200],
+  [6300, 10_100, 6570, 10_200],
   [YARD.x0 - 20, YARD.y0 - 20, YARD.x1 + 20, YARD.y1 + 20],
 ];

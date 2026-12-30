@@ -33,9 +33,9 @@ BASE = "bc85f5c7"
 CELL = 16
 WATER = 0x10
 #: y0, y1, x0, x1
-WINDOW = (9408, 10784, 5424, 6848)
+WINDOW = (9408, 10784, 5328, 6960)
 #: stadium-layout.ts : les mêmes nombres
-MID, LEVEL = (5900, 10150), 60.0
+MID, LEVEL = (5870, 10150), 60.0
 #: Le mur de pneus, le dos des gradins, le bas du talus
 WALL, BACK, FOOT = 306.0, 440.0, 520.0
 BANK, BANK_FROM = 14.0, 236.0
@@ -46,12 +46,12 @@ MOUNDS, MOUND_AT, MOUND_R, MOUND_H = (45, 135, 225, 315), 172.0, 54.0, 14.0
 MUD = [(0, 176, 27), (90, 168, 30), (180, 180, 28), (270, 172, 26), (68, 46, 22)]
 #: Les portes : une demi-largeur à plat, puis le talus
 GATE, GATE_EASE = 34.0, 40.0
-YARD = (6470, 9990, 6750, 10330)
-TRAILS = [[(5894, 9398), (5902, 9520), (5900, 9660), (5900, 9846)],
-          [(6206, 10150), (6330, 10150), (6400, 10150), (6500, 10160)],
-          [(6600, 10010), (6590, 9860), (6500, 9760), (6462, 9640)]]
+YARD = (6560, 9990, 6840, 10330)
+TRAILS = [[(5894, 9398), (5886, 9520), (5870, 9660), (5870, 9846)],
+          [(6176, 10150), (6330, 10150), (6440, 10150), (6590, 10160)],
+          [(6690, 10010), (6680, 9860), (6540, 9760), (6462, 9640)]]
 SITE = {"id": "stadium-arena", "name": "Stade de la Casse", "kind": "arena",
-        "x": 5900, "y": 9780, "h": LEVEL,
+        "x": 5870, "y": 9780, "h": LEVEL,
         # (hors des panneaux : ils comptent les lieux dans l'ordre)
         "unsigned": True, "ownArch": True}
 DOME = 303.0
@@ -92,10 +92,16 @@ def ground(info, layers):
     Y, X = np.mgrid[win].astype(float) * CELL
     unit = info["heightUnit"]
     heights, flags, biomes, _ = layers
-    assert (flags[win] & WATER == 0).all()
     was = heights[win] * unit
+    # (la tour de la ville, à l'ouest, garde son pied droit)
+    wet = flags[win] & WATER != 0
+    dry = ~wet & (was < LEVEL + 120)
     d = np.hypot(X - MID[0], Y - MID[1])
-    k = 1 - smooth((d - BACK) / (FOOT - BACK))
+    assert not wet[d < FOOT].any(), "de l'eau sous le stade"
+    # (au nord-est, le talus finit plus tôt : le défi de dérapage de la ville passe là)
+    a = np.degrees(np.arctan2(Y - MID[1], X - MID[0])) % 360
+    short = 44 * smooth((a - 285) / 12) * smooth((352 - a) / 12)
+    k = 1 - smooth((d - BACK + short) / (FOOT - BACK))
     new = was + (floor(X, Y) - was) * k
     # (la casse et les deux portes : à plat)
     a, b, c, e = YARD
@@ -103,13 +109,13 @@ def ground(info, layers):
     lane = np.minimum(kermesse.off(TRAILS[1], X, Y), kermesse.off(TRAILS[0][2:], X, Y))
     flat = np.maximum(1 - smooth(out / 90), 1 - smooth((lane - GATE) / 60)) * (d > WALL)
     new = new + (LEVEL - new) * flat
-    heights[win] = np.where(np.abs(new - was) > .05, np.round(new / unit), heights[win])
+    heights[win] = np.where((np.abs(new - was) > .05) & dry, np.round(new / unit), heights[win])
     names = [one["id"] for one in info["biomes"]]
     wave = 14 * np.sin(X * .043) * np.cos(Y * .037) + 8 * np.sin(X * .09 + Y * .07)
     dirt = d < WALL + 8
     dust = (d < BACK + 26 + wave) | (out < 30 + wave) | (lane < GATE + 10 + wave * .5)
     kind = np.where(dirt, names.index("redcanyon"), names.index("wasteland"))
-    biomes[win] = np.where(dirt | dust, kind, biomes[win])
+    biomes[win] = np.where((dirt | dust) & dry, kind, biomes[win])
 
 
 def lights():
@@ -118,8 +124,8 @@ def lights():
     out += [(*MID, white, .6, 10.0)]
     out += [(*at(a, 384), warm, .4, 4.2) for a in range(30, 160, 16)]
     out += [(*at(a, 384), warm, .4, 4.2) for a in range(172, 246, 16)]
-    out += [(5860, 9770, red, .7, 3.4), (5940, 9770, red, .7, 3.4)]
-    out += [(6560, 10060, warm, .7, 5.0), (6700, 10260, warm, .6, 5.0), (6500, 10160, warm, .5, 3.6)]
+    out += [(5830, 9770, red, .7, 3.4), (5910, 9770, red, .7, 3.4)]
+    out += [(6650, 10060, warm, .7, 5.0), (6790, 10260, warm, .6, 5.0), (6590, 10160, warm, .5, 3.6)]
     return out
 
 
@@ -188,7 +194,10 @@ def build(out=OUT):
             props[key] = [p for p in props[key] if not own(p)] + stay
     lines = [kermesse.curve(t) for t in TRAILS]
     keys = ("roads", "roadHalves", "roadStyles", "roadSurfaces", "roadTown")
-    mine = [k for k, road in enumerate(info["roads"]) if road not in lines]
+    # (ses chemins d'avant : ceux de sa fenêtre que l'île de départ n'a pas)
+    mine = [k for k, road in enumerate(info["roads"])
+            if road in was["roads"] or
+            not all(x0 - 32 < x < x1 and y0 - 32 < y < y1 for x, y in road)]
     for key in keys:
         info[key] = [info[key][k] for k in mine]
     for line in lines:
