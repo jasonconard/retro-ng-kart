@@ -11275,6 +11275,8 @@ export class HubService implements HubDebugHost {
     const driver = this.player?.driver ?? started.driver;
     const at = this.position() ?? started.at;
     this.stop();
+    // (perdue pendant le chargement : il vient d'échouer, l'écran d'erreur ôté)
+    this.error.set(null);
     this.loading.set(true);
     this.loadProgress.set({ value: 0, step: "Préparation du rendu" });
     const turn = this.startTurn;
