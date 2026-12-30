@@ -15,6 +15,17 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.79",
+    date: "2026-12-30",
+    notes: [
+      "Destruction : chaque choc fait voler des étincelles, et les plus violents arrachent des morceaux de tôle.",
+      "Destruction : plus tu arrives vite, plus le kart touché est poussé loin et dévié de sa route.",
+      "Destruction : vise les flancs, ils sont plus fragiles et le moteur prend aussi. Foncer de l'avant t'abîme deux fois moins.",
+      "Destruction : la fumée montre l'état des moteurs. Blanche, il est touché ; grise, il souffre ; noire, il va lâcher.",
+      "Arènes de l'île : tes adversaires ne restent plus coincés au pied des falaises.",
+    ],
+  },
+  {
     version: "0.1.78",
     date: "2026-12-30",
     notes: [
