@@ -119,6 +119,7 @@ import {
   cupShare,
 } from "../../engine/hub/cup/custom-cup";
 import { HubRaceHudComponent } from "./hub-race-hud/hub-race-hud.component";
+import { LoanCardComponent } from "./loan-card/loan-card.component";
 import { PowerCardComponent } from "./power-card/power-card.component";
 import { BossInviteComponent } from "./boss-invite/boss-invite.component";
 import { BossHudComponent } from "./boss-hud/boss-hud.component";
@@ -265,6 +266,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     HubRaceHudComponent,
     BossHudComponent,
     BossInviteComponent,
+    LoanCardComponent,
     PowerCardComponent,
     ScoresComponent,
     PowerSlotComponent,

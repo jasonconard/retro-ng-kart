@@ -20,7 +20,7 @@ export const POWER_CARD_TIME = 5000;
 const HOLD = 450;
 
 /** La touche de chaque pouvoir (clavier : app-key-cap en fait le bouton de manette) */
-const KEYS: Partial<Record<AbilityId, "Espace" | "E">> = {
+export const POWER_KEYS: Partial<Record<AbilityId, "Espace" | "E">> = {
   planeur: "Espace",
   "super-saut": "Espace",
   vol: "Espace",
@@ -51,7 +51,7 @@ export class PowerCardComponent implements OnDestroy {
   });
   readonly text = computed(() => `hud.power.${this.power()}` as HudKey);
   readonly how = computed(() => `hud.power.${this.power()}.how` as HudKey);
-  readonly key = computed(() => KEYS[this.power()] ?? null);
+  readonly key = computed(() => POWER_KEYS[this.power()] ?? null);
   readonly time = POWER_CARD_TIME;
 
   private readonly since = performance.now();

@@ -7134,7 +7134,7 @@ export class HubService implements HubDebugHost {
   /** La hauteur de la route devant le kart, le bas de la jauge (la Cité engloutie) */
   private readonly cityAim = { h: 0, low: CITY_LOW };
   /** Au fond, d'où la course est partie : on y revient (null : de l'île) */
-  private cityReturn: { u: number; v: number; way: number; up: number } | null =
+  private deepReturn: { u: number; v: number; way: number; up: number } | null =
     null;
 
   /** Dix fois par seconde : l'eau où il plonge, ce que la manette y fait */
@@ -7475,6 +7475,21 @@ export class HubService implements HubDebugHost {
     }
   }
 
+  /** Où il est au fond, pour l'y remettre après une course (null : pas au fond) */
+  private diveBack(player: Racer): HubService["deepReturn"] {
+    const { deep } = this;
+    if (!deep?.active) {
+      return null;
+    }
+    const { u, v } = deep.where(player);
+    return {
+      u,
+      v,
+      way: player.rotation,
+      up: Math.max(14, player.h - deep.heightAt(player.x, player.y)),
+    };
+  }
+
   /** Le kart plonge à sa place sur la grille de la Cité engloutie, l'île cachée */
   private diveToCity(
     deep: HubDeep,
@@ -7482,13 +7497,7 @@ export class HubService implements HubDebugHost {
     place: { x: number; y: number },
     course: HubRaceCourse
   ) {
-    const from = deep.active ? deep.where(player) : null;
-    this.cityReturn = from && {
-      u: from.u,
-      v: from.v,
-      way: player.rotation,
-      up: Math.max(14, player.h - deep.heightAt(player.x, player.y)),
-    };
+    this.deepReturn = this.diveBack(player);
     const start = course.heights?.at(-1) ?? player.h;
     deep.put(
       player,
@@ -12833,6 +12842,7 @@ export class HubService implements HubDebugHost {
       return false;
     }
     const back = this.raceReturn;
+    const dived = this.deepReturn;
     // (levé avant de ranger la course, comme retryRace)
     this.raceComing.set(true);
     this.clearRace();
@@ -12844,6 +12854,7 @@ export class HubService implements HubDebugHost {
     }
     if (started) {
       this.raceReturn = back;
+      this.deepReturn = dived;
     } else if (back && this.running) {
       await this.teleport(back.x, back.y, back.rotation);
     }
@@ -12856,6 +12867,43 @@ export class HubService implements HubDebugHost {
     this.weather?.snap();
     this.resolution.settle();
   }
+
+  /**
+   * D'où part le kart pour une course, là où elle le rendra : sa place, à sa hauteur ;
+   * porté (un manège, l'avion, l'aimant), tombé, ou en l'air au-dessus d'un endroit où
+   * l'on ne se pose pas : le dernier sol sûr
+   */
+  private raceBack(player: Racer): HubReturn | null {
+    const where = this.position();
+    if (!where) {
+      return null;
+    }
+    const carried =
+      this.kermesse.coaster.on ||
+      this.guide.tour.aboard ||
+      this.shoreCarry !== null ||
+      player.fallStart >= 0;
+    if (carried || (player.airborne && !this.landsAt(player))) {
+      return { ...this.safe };
+    }
+    return { ...where, h: player.h };
+  }
+
+  /** Le kart en l'air se poserait bien ici : ni mur, ni lave, ni eau sans flotter */
+  private landsAt(player: Racer): boolean {
+    const { x, y } = player;
+    const floats =
+      this.abilities.has("amphibie") || this.abilities.has("plongee");
+    return (
+      this.safeGround(x, y) &&
+      !this.racerService.blocked(player, x, y) &&
+      (!this.terrain?.isWater(x, y) ||
+        (floats && this.terrain.waterDepth(x, y) > 0))
+    );
+  }
+
+  /** En ligne, les capacités prêtées pour cette course que le joueur n'a pas (loan-card) */
+  readonly raceLoan = signal<readonly AbilityId[]>([]);
 
   /** Le plan d'une course de coupe à l'écran (son titre : la page) */
   readonly raceIntro = signal(false);
@@ -12918,6 +12966,8 @@ export class HubService implements HubDebugHost {
       this.raceStarting = false;
       return false;
     }
+    // (invité pendant qu'il plongeait : il y retourne après)
+    const dived = deep ? null : this.diveBack(player);
     if (!deep) {
       this.leaveDeep();
     }
@@ -13155,8 +13205,7 @@ export class HubService implements HubDebugHost {
       }
       // (its height too: back on the deck it was on, the Vaisseau alien's hangar in
       // the air, not on the ground under it)
-      const where = this.position();
-      const back = where ? { ...where, h: player.h } : null;
+      const back = this.raceBack(player);
       if (deep) {
         this.diveToCity(deep, player, place, course);
       }
@@ -13322,12 +13371,16 @@ export class HubService implements HubDebugHost {
       this.shoreCarry = null;
       player.sunk = 0;
       this.raceReturn = back;
+      if (!deep) {
+        this.deepReturn = dived;
+      }
       // (the abilities its course needs lent to all: the rule of the races together,
       // abilities.ts; the kart back where it was after it, whoever launched it)
       this.abilities.loan.start(
         back,
         COURSE_NEEDS[arena?.id ?? course?.id ?? ""] ?? []
       );
+      this.raceLoan.set(online ? this.abilities.loan.news : []);
       this.online = online;
       if (intro) {
         race.introduce(now, INTRO_TIME);
@@ -13681,14 +13734,18 @@ export class HubService implements HubDebugHost {
       dome?.dispose();
     }
     const player = this.player;
-    const dived = this.cityReturn;
-    if (this.deep?.active && player && this.running) {
-      this.cityReturn = null;
-      if (dived) {
-        this.deep.put(player, dived.u, dived.v, dived.way, dived.up);
-        this.hudAt = 0;
-        return;
+    const dived = this.deepReturn;
+    this.deepReturn = null;
+    if (this.deep && dived && player && this.running) {
+      const under = this.deep.active;
+      this.deep.put(player, dived.u, dived.v, dived.way, dived.up);
+      if (!under) {
+        this.enterDeep();
       }
+      this.hudAt = 0;
+      return;
+    }
+    if (this.deep?.active && player && this.running) {
       this.leaveDeep(back ?? undefined, back?.rotation);
     }
     if (player && back && this.running) {
@@ -13724,7 +13781,7 @@ export class HubService implements HubDebugHost {
     }
     const { course, rules } = race;
     const back = this.raceReturn;
-    const dived = this.cityReturn;
+    const dived = this.deepReturn;
     // (levé avant de ranger la course : l'île d'un ami parti disparaîtrait entre les deux)
     this.raceComing.set(true);
     this.clearRace();
@@ -13752,7 +13809,7 @@ export class HubService implements HubDebugHost {
     // (still back where the first one was launched from)
     if (started && back) {
       this.raceReturn = back;
-      this.cityReturn = dived;
+      this.deepReturn = dived;
     }
     return started;
   }
@@ -13969,6 +14026,7 @@ export class HubService implements HubDebugHost {
     this.raceInput = null;
     this.raceReturn = null;
     this.abilities.loan.finish();
+    this.raceLoan.set([]);
     this.drainArena();
     this.endWaves(race);
     this.raceHud.set(null);

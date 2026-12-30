@@ -251,6 +251,13 @@ export class RaceLoan {
     return back;
   }
 
+  /** Celles prêtées que le joueur n'a pas gagnées : ce qu'on lui annonce au départ */
+  get news(): AbilityId[] {
+    return [...this.abilities.lent].filter(
+      (id) => !this.abilities.owned.has(id)
+    );
+  }
+
   /** Un prêt en cours */
   get active(): boolean {
     return this.back !== null || this.abilities.lent.size > 0;

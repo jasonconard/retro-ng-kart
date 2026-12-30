@@ -131,6 +131,14 @@ describe("abilities", () => {
     expect(set.has("amphibie")).toBe(true);
   });
 
+  it("annonce le prêt à qui n'a pas la capacité, jamais à qui l'a", () => {
+    const loan = new RaceLoan(new AbilitySet(["amphibie"]));
+    loan.start(null, ["amphibie", "rapetisser"]);
+    expect(loan.news).toEqual(["rapetisser"]);
+    loan.finish();
+    expect(loan.news).toEqual([]);
+  });
+
   it("puts a guest back where it was before the race, wherever it raced", () => {
     // (the guest invited far from the race: its spot kept at the start, given back)
     const loan = new RaceLoan(new AbilitySet());

@@ -201,6 +201,7 @@ class FakeHub {
     return Promise.resolve(true);
   });
   raceIntro = signal(false);
+  raceLoan = signal<readonly string[]>([]);
   skipRaceIntro = vi.fn();
   /** An arena laid on the island (HubService.arenaCourse): its games played there */
   arenaCourse = vi.fn<(id: string) => object | null>(() => ({}));

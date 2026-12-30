@@ -206,6 +206,12 @@
         (roundEnded)="hub.endArenaRound()"
         (watchOther)="hub.watchArenaKart($event)"
       />
+      <!-- En ligne : ce que la course prête, dit jusqu'au départ -->
+      @if (race.waiting || race.countdown) {
+        @for (power of hub.raceLoan(); track power) {
+          <app-loan-card [power]="power" [touch]="showTouch()" />
+        }
+      }
     }
     <!-- Its objects and its slipstream: the races' own HUD (shared) -->
     @if (race.items && !hub.raceResult()) {
