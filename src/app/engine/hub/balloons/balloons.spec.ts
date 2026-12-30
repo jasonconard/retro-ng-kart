@@ -2,7 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { type BufferGeometry, Mesh, Scene } from "three";
 import type { Actions } from "../../ai/ai-driver";
 import { MoveAction, type Racer } from "../../models/racer";
-import { Difficulty } from "../../models/rules";
+import { ROAM_CLASS } from "../../models/rules";
 import { gridRacer } from "../../race/starting-grid";
 import { DriverService } from "../../services/driver.service";
 import type { RacerService } from "../../services/racer.service";
@@ -62,14 +62,7 @@ describe("le Camp des Montgolfières", () => {
     const crags = new CragGround();
     crags.set("camp", balloonCrags());
     terrain.crags = crags;
-    kart = gridRacer(
-      [],
-      Difficulty.cc100,
-      bench.drivers[0],
-      { x: 0, y: 0 },
-      0,
-      {}
-    );
+    kart = gridRacer([], ROAM_CLASS, bench.drivers[0], { x: 0, y: 0 }, 0, {});
     air = new HotAir();
     top = TestBed.inject(DriverService).getCarMaxSpeed(kart);
     play = null;
@@ -112,7 +105,7 @@ describe("le Camp des Montgolfières", () => {
     const steer = Math.abs(left) < 5 ? 0 : left > 0 ? -1 : 1;
     const far = gap(kart, to);
     const slow = stop && far < 16;
-    step(Math.abs(left) < 80 && !slow, steer);
+    step((Math.abs(left) < 80 && !slow) || !kart.airborne, steer);
   };
   const run = (rules: ThemeRules, drive: () => void, seconds: number) => {
     let time = 0;
@@ -174,6 +167,7 @@ describe("le Camp des Montgolfières", () => {
     put(start.x, start.y, rotation);
     const done = run(rules, () => toward(rules.state.aim!, kart.airborne), 120);
     console.log("saute-ballons", done?.value, rules.falls);
+    console.log("allure", top, rules.state.count, air.hops);
     expect(done).toBeDefined();
     expect(medalOf(challenge, done!.value)).toBe(3);
 
