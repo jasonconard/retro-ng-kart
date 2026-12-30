@@ -1,3 +1,4 @@
+import { CELESTINE_ID } from "../balloons/balloon-folk";
 import {
   CARNET_PLACES,
   CARNET_REGIONS,
@@ -84,12 +85,13 @@ describe("les petites quêtes : la table", () => {
       givers.delete(FORGES);
       expect(givers.size, id).toBe(1);
     }
-    // (et une au ciel, aux Jardins suspendus ; une au cratère de la météorite ; une à l'aéroport)
-    expect(QUESTS.length - GROUND_QUESTS.length).toBe(3);
+    // (et une au ciel, aux Jardins suspendus ; une au cratère de la météorite ; une à l'aéroport ; une aux montgolfières)
+    expect(QUESTS.length - GROUND_QUESTS.length).toBe(4);
     const sky = new Set(skyGardenNpcs().map(({ id }) => id));
     for (const giver of QUEST_GIVERS.filter(
       (id) =>
-        id !== FORGES && id !== BINOCLE.id && id !== ODETTE_ID && !sky.has(id)
+        ![FORGES, BINOCLE.id, ODETTE_ID, CELESTINE_ID].includes(id) &&
+        !sky.has(id)
     )) {
       const zones = QUESTS.filter((q) => q.giver === giver).map((q) => q.zone);
       const folk = ZONE_FOLK.find((f) => f.id === giver);

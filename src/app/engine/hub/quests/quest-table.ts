@@ -1020,7 +1020,7 @@ export const QUESTS: readonly Quest[] = [
     ],
     aside: [
       "Le maire en est à son deuxièmement. Il fait déjà plus chaud.",
-      "The mayor has reached his secondly. It's getting warmer already.",
+      "The mayor has reached his “secondly”. It's getting warmer.",
     ],
     catches: [
       [
@@ -1029,7 +1029,7 @@ export const QUESTS: readonly Quest[] = [
       ],
       [
         "La théière siffle. Il ne manque que le maire et son discours.",
-        "The teapot is whistling. All we need now is the mayor and his speech.",
+        "The teapot's whistling. Now for the mayor and his speech.",
       ],
     ],
     reward: COINS.find,

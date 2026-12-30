@@ -15,6 +15,8 @@ import { villageNpcs } from "../village/hub-village";
 import { themeNpcs } from "../challenges/hub-theme-courses";
 import { CASE_HOME, airportNpcs } from "../airport/airport-folk";
 import { Suitcase } from "../airport/suitcase";
+import { balloonNpcs } from "../balloons/balloon-folk";
+import { Sulker } from "../balloons/sulker";
 import { meteoriteNpcs } from "../meteorite/meteorite-folk";
 import { Soup } from "../meteorite/soup";
 import { STAR_CHALLENGES } from "../meteorite/star-catalog";
@@ -27,6 +29,7 @@ import {
   QUESTS,
   Quest,
   SUITCASE_QUEST,
+  SULKER_QUEST,
 } from "./quest-table";
 import { QUESTS_STORAGE_KEY, QuestService, REMARK_TIME } from "./quest.service";
 
@@ -39,6 +42,7 @@ const npcOf = (id: string): IslandNpc =>
     ...skyGardenNpcs(),
     ...meteoriteNpcs(),
     ...airportNpcs(),
+    ...balloonNpcs(),
   ].find((npc) => npc.id === id)!;
 
 describe("les petites quêtes : leur déroulé", () => {
@@ -61,6 +65,7 @@ describe("les petites quêtes : leur déroulé", () => {
     playQuest: vi.fn(),
     soup: new Soup({ x: 23_439, y: 2690, h: 34, turn: 0 }),
     suitcase: new Suitcase(CASE_HOME),
+    sulker: new Sulker(),
   };
   const medals = signal<Record<string, number>>({});
   const challenges = { run: signal<unknown>(null), award: vi.fn(), medals };
@@ -135,9 +140,13 @@ describe("les petites quêtes : leur déroulé", () => {
               hub.suitcase.move(1 / 60, 0, 0, 0, 0);
             }
           }
-          const { x, y, h } = rolls
-            ? hub.suitcase.at
-            : hub.soup.nearest(kart.x, kart.y)!;
+          const { x, y, h } = (
+            quest.id === SULKER_QUEST
+              ? hub.sulker.nearest()
+              : rolls
+                ? hub.suitcase.at
+                : hub.soup.nearest(kart.x, kart.y)
+          )!;
           // (dessous, sans sauter : rien)
           kart.h = h - 40;
           away(x, y);

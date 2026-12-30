@@ -13,6 +13,9 @@ import { BalloonsView } from "./balloons-view";
 import { HotAir, type HotAirEvent } from "./hot-air";
 import { Sulker } from "./sulker";
 
+/** À portée de personne */
+const AWAY = -1e5;
+
 /** Le Camp des Montgolfières, branché d'un bloc (HubService : des appels courts) */
 export class Balloons implements RideHost {
   readonly tour = new LoopRide(BALLOON_PLAN);
@@ -127,8 +130,7 @@ export class Balloons implements RideHost {
     const { hanging, open, left, at } = sulker;
     const riding = open && left === 0 && !hanging;
     const spot = hanging ? at : riding ? sulker.kart : MAYOR;
-    MAYOR_NPC.reach = riding ? 0.001 : 1;
-    MAYOR_NPC.x = spot.x;
+    MAYOR_NPC.x = riding ? AWAY : spot.x;
     MAYOR_NPC.y = spot.y;
     MAYOR_NPC.h = hanging ? Math.max(MAYOR.h, at.h - 35) : spot.h;
     view.play = this.play;
