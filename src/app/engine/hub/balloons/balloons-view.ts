@@ -270,8 +270,8 @@ export class BalloonsView extends ShoreView {
     );
     rope.visible = sulker.hanging && at.h > LEVEL + 30;
     rope.position.set(at.x - MID.x, MID.y - at.y, at.h + 1);
-    this.ware(this.chili, CHILI.x - 5, CHILI.y - 16, LEVEL + 7, 0, 3.6);
-    this.ware(this.teapot, TEAPOT.x, TEAPOT.y + 16, LEVEL + 8.2, 1, -3.6);
+    this.ware(this.chili, CHILI.x - 5, CHILI.y - 16, LEVEL + 7, 0, 3.4);
+    this.ware(this.teapot, TEAPOT.x, TEAPOT.y + 16, LEVEL + 8.2, 1, -3.4);
   }
 
   /** Une source : sur son étal, ou derrière le pilote, à gauche ou à droite */
@@ -300,7 +300,8 @@ export class BalloonsView extends ShoreView {
       kart.h + 4.4 + 0.3 * Math.abs(Math.sin(time * 9 + rank))
     );
     mesh.rotation.set(0.06 * Math.sin(time * 11 + rank), 0, a);
-    mesh.scale.setScalar(0.5);
+    // (petits : on doit voir la route)
+    mesh.scale.setScalar(0.26);
   }
 
   private people(time: number) {
@@ -332,6 +333,7 @@ export class BalloonsView extends ShoreView {
       const low = Math.max(MAYOR.h - 5, at.h - 26 - 9);
       mesh.position.set(at.x - MID.x, MID.y - at.y, low);
       const swing = 0.32 * Math.sin(time * 1.7);
+      mesh.scale.setScalar(1);
       mesh.rotation.set(swing, 0.2 * Math.sin(time * 1.1), time * 0.35);
       return true;
     }
@@ -345,7 +347,8 @@ export class BalloonsView extends ShoreView {
       MID.y - (kart.y - Math.cos(a) * 7),
       kart.h + 5
     );
-    // (il parle avec tout le corps)
+    // (il parle avec tout le corps ; à l'échelle du kart)
+    mesh.scale.setScalar(0.42);
     mesh.rotation.set(
       0.14 * Math.sin(time * 6.1),
       0.12 * Math.sin(time * 4.3),
