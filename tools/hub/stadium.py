@@ -51,7 +51,9 @@ TRAILS = [[(5894, 9398), (5902, 9520), (5900, 9660), (5900, 9846)],
           [(6206, 10150), (6330, 10150), (6400, 10150), (6500, 10160)],
           [(6600, 10010), (6590, 9860), (6500, 9760), (6462, 9640)]]
 SITE = {"id": "stadium-arena", "name": "Stade de la Casse", "kind": "arena",
-        "x": 5900, "y": 9780, "h": LEVEL}
+        "x": 5900, "y": 9780, "h": LEVEL,
+        # (hors des panneaux : ils comptent les lieux dans l'ordre)
+        "unsigned": True, "ownArch": True}
 DOME = 303.0
 
 
