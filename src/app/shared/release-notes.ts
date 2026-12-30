@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.80",
+    date: "2026-12-30",
+    notes: [
+      "En ligne : compose une coupe et joue-la avec tes amis, jusqu'à huit karts. Ouvre-la au stand de Barnabé Programme ou depuis l'onglet En ligne.",
+      "Coupe en ligne : tes amis te rejoignent d'où ils sont, voient la coupe se remplir et te proposent des circuits. C'est toi qui choisis.",
+      "Coupe en ligne : le classement s'affiche entre deux courses, et la suite part quand tout le monde est prêt. À la fin, un podium vous attend, juste pour le plaisir.",
+      "Coupe en ligne : si un ami s'en va, l'ordinateur conduit son kart. Il garde ses points et reprend sa place à la course suivante s'il revient.",
+      "En ligne : quand une course demande une capacité que tu n'as pas encore, elle t'est prêtée et une carte te l'annonce au départ. Après la course, tu retrouves l'endroit d'où tu es parti.",
+      "Course des vagues : les karts flottent sur la houle dès la grille de départ.",
+    ],
+  },
+  {
     version: "0.1.79",
     date: "2026-12-30",
     notes: [
