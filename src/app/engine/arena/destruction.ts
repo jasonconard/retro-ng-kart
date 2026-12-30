@@ -30,11 +30,16 @@ import {
   stateOf,
   tenth,
 } from "./arena-sync";
-import { Puffs } from "./fx";
+import { PuffKind, Puffs } from "./fx";
 import { SafeDome } from "./safe-dome";
+import { Sparks } from "./sparks";
 import {
   Blow,
+  EngineState,
+  Impact,
   ROUND_POINTS,
+  SHOVE_FADE,
+  SHOVE_MOST,
   SPIN_POINTS,
   WRECK_POINTS,
   WRECK_ZONES,
@@ -42,6 +47,7 @@ import {
   YAW_FADE,
   YAW_FREE,
   YAW_MOST,
+  engineState,
   gearSlips,
   heatUp,
   hitPoints,
@@ -80,9 +86,17 @@ const CREDIT_TIME = 15_000;
 const GAIN_TIME = 1600;
 /** La marche arrière d'ici, plus vive : foncer du coffre doit valoir le coup */
 const REVERSE = 0.72;
-/** La fumée d'un kart abîmé : une bouffée au plus toutes les (ms) */
-const SMOKE_SLOW = 520;
-const SMOKE_FAST = 170;
+/** La fumée, selon l'état du moteur : sa couleur, une bouffée toutes les (ms), sa taille */
+const SMOKE: Record<
+  Exclude<EngineState, 0>,
+  { kind: PuffKind; every: number; size: number }
+> = {
+  1: { kind: "snow", every: 420, size: 0.5 },
+  2: { kind: "smoke", every: 240, size: 0.7 },
+  3: { kind: "soot", every: 120, size: 0.95 },
+};
+/** Une épave est plus lourde à pousser */
+const WRECK_SHOVE = 0.55;
 const PHYSICS_STEP = 1000 / 60;
 /** L'émotion du public : ce qu'il en reste à chaque pas */
 const THRILL_FADE = 0.985;
@@ -163,6 +177,9 @@ interface Car {
   yaw: number;
   turned: number;
   spunBy: Car | null;
+  /** Poussé par un choc : ce qu'il glisse encore (px par pas) */
+  slideX: number;
+  slideY: number;
   /** En ligne : le numéro du dernier, comment il a commencé, quand */
   spinId: number;
   spinYaw: number;
@@ -210,6 +227,7 @@ export class DestructionMode implements ArenaMode {
   private readonly me: Car;
   private readonly dome: SafeDome;
   private readonly puffs: Puffs;
+  private readonly sparks: Sparks;
   /** Les chocs déjà comptés : une case par paire de karts */
   private readonly hitAt: Float64Array;
   private round = 1;
@@ -246,6 +264,8 @@ export class DestructionMode implements ArenaMode {
         yaw: 0,
         turned: 0,
         spunBy: null,
+        slideX: 0,
+        slideY: 0,
         spinId: 0,
         spinYaw: 0,
         spinAt: -Infinity,
@@ -274,6 +294,7 @@ export class DestructionMode implements ArenaMode {
     this.hitAt = new Float64Array(this.size ** 2).fill(-Infinity);
     this.dome = new SafeDome(host.scene, (x, y) => host.heightAt(x, y));
     this.puffs = new Puffs(host.scene);
+    this.sparks = new Sparks(host.scene);
   }
 
   /** Conduit ailleurs (en ligne) : ici, on ne le bouge pas */
@@ -315,6 +336,7 @@ export class DestructionMode implements ArenaMode {
     }
     for (const car of this.cars) {
       this.turn(car, now);
+      this.slide(car);
     }
     if (this.phase === "ready") {
       this.stay();
@@ -478,6 +500,7 @@ export class DestructionMode implements ArenaMode {
       Object.assign(car.wear, newWear());
       car.wreckedAt = -1;
       car.yaw = car.turned = 0;
+      car.slideX = car.slideY = 0;
       car.spunBy = car.hitBy = car.prey = car.runUp = null;
       car.hitAt = -Infinity;
       car.until = 0;
@@ -532,22 +555,78 @@ export class DestructionMode implements ArenaMode {
     if (this.host.follower || this.phase !== "fight" || !one || !two) {
       return;
     }
-    const pair =
-      Math.min(one.index, two.index) * this.size +
-      Math.max(one.index, two.index);
-    if (now - this.hitAt[pair] < HIT_AGAIN) {
-      return;
-    }
-    const impact = impactOf(a, b);
+    const impact = this.impact(one, two, now);
     if (!impact) {
       return;
     }
-    this.hitAt[pair] = now;
-    this.thrill = Math.max(this.thrill, Math.min(1, impact.force - 0.35));
     // (une épave ne rapporte plus rien, mais elle abîme encore)
     const live = one.wreckedAt < 0 && two.wreckedAt < 0;
     this.strike(one, two, impact.a, impact.force, live, now);
     this.strike(two, one, impact.b, impact.force, live, now);
+  }
+
+  /**
+   * Chez un invité, un choc vu d'ici : ses éclats, et son propre kart poussé. Les
+   * dégâts et les points, c'est l'hôte qui les dit
+   */
+  felt(a: Racer, b: Racer, now: number) {
+    const one = this.byRacer.get(a);
+    const two = this.byRacer.get(b);
+    if (this.phase === "fight" && one && two) {
+      this.impact(one, two, now);
+    }
+  }
+
+  /** Un nouveau choc de ces deux karts : ce qui se voit, qui glisse ; null : aucun */
+  private impact(one: Car, two: Car, now: number): Impact | null {
+    const pair =
+      Math.min(one.index, two.index) * this.size +
+      Math.max(one.index, two.index);
+    if (now - this.hitAt[pair] < HIT_AGAIN) {
+      return null;
+    }
+    const impact = impactOf(one.racer, two.racer);
+    if (!impact) {
+      return null;
+    }
+    this.hitAt[pair] = now;
+    const { force, a, b } = impact;
+    this.thrill = Math.max(this.thrill, Math.min(1, force - 0.35));
+    this.shove(one, a);
+    this.shove(two, b);
+    const x = (one.racer.x + two.racer.x) / 2;
+    const y = (one.racer.y + two.racer.y) / 2;
+    const ux = a.shoveX + b.shoveX;
+    const uy = a.shoveY + b.shoveY;
+    const long = Math.hypot(ux, uy) || 1;
+    const floor = this.host.heightAt(x, y);
+    this.sparks.burst(now, x, -y, floor, force, ux / long, -uy / long);
+    return impact;
+  }
+
+  private shove(car: Car, { shoveX, shoveY }: Blow) {
+    const heavy = car.wreckedAt < 0 ? 1 : WRECK_SHOVE;
+    car.slideX += shoveX * heavy;
+    car.slideY += shoveY * heavy;
+    // (plusieurs à la fois : pas plus loin qu'un seul gros choc)
+    const pace = Math.hypot(car.slideX, car.slideY);
+    if (pace > SHOVE_MOST) {
+      car.slideX *= SHOVE_MOST / pace;
+      car.slideY *= SHOVE_MOST / pace;
+    }
+  }
+
+  /** Un pas de sa glissade (chacun chez soi : l'hôte ne pousse pas le kart d'un invité) */
+  private slide(car: Car) {
+    if (car.slideX === 0 && car.slideY === 0) {
+      return;
+    }
+    this.host.push?.(car.racer, car.slideX, car.slideY);
+    car.slideX *= SHOVE_FADE;
+    car.slideY *= SHOVE_FADE;
+    if (Math.abs(car.slideX) + Math.abs(car.slideY) < 0.04) {
+      car.slideX = car.slideY = 0;
+    }
   }
 
   /** L'hôte : les chocs des invités, un peu avant de se toucher ici (REMOTE_REACH) */
@@ -1086,27 +1165,25 @@ export class DestructionMode implements ArenaMode {
 
   private smoke(car: Car, now: number) {
     const { wear, racer } = car;
-    const strength =
-      car.wreckedAt >= 0
-        ? 1
-        : Math.max(wear.heat, (wornOut(wear) - 0.3) * 0.9, wear.front - 0.55);
-    if (strength <= 0.05 || now < car.smokeAt || !racer.design?.obj?.visible) {
+    const state = car.wreckedAt >= 0 ? 3 : engineState(wear);
+    if (state === 0 || now < car.smokeAt || !racer.design?.obj?.visible) {
       return;
     }
-    car.smokeAt = now + SMOKE_SLOW + (SMOKE_FAST - SMOKE_SLOW) * strength;
+    const { kind, every, size } = SMOKE[state];
+    car.smokeAt = now + every;
     const burning = car.wreckedAt >= 0 && Math.random() < 0.35;
     const ahead = 3;
     const at = racer.design.obj.position;
     this.puffs.puff(
       now,
-      burning ? "fire" : "smoke",
+      burning ? "fire" : kind,
       [
         at.x + Math.sin(racer.angle) * ahead,
         at.y - Math.cos(racer.angle) * ahead,
         at.z + 4,
       ],
       [(Math.random() - 0.5) * 0.004, (Math.random() - 0.5) * 0.004, 0.011],
-      burning ? 0.8 : 0.45 + strength * 0.4,
+      burning ? 0.8 : size,
       burning ? -0.0008 : 0.0008,
       burning ? 450 : 900
     );
@@ -1127,6 +1204,7 @@ export class DestructionMode implements ArenaMode {
       );
     }
     this.puffs.render(now);
+    this.sparks.render(now);
   }
 
   minimapColor(racer: Racer): string | null {
@@ -1278,10 +1356,11 @@ export class DestructionMode implements ArenaMode {
     }
     this.dome.shift(waited);
     this.puffs.shift(waited);
+    this.sparks.shift(waited);
   }
 
   samples(): Object3D[] {
-    return this.puffs.samples();
+    return [this.sparks.sample(), ...this.puffs.samples()];
   }
 
   dispose() {
@@ -1291,6 +1370,7 @@ export class DestructionMode implements ArenaMode {
     }
     this.dome.dispose();
     this.puffs.dispose();
+    this.sparks.dispose();
   }
 }
 

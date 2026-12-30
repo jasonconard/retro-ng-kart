@@ -62,6 +62,8 @@ export interface ArenaHost {
    * arena's ring, as a kart wedged
    */
   rescue?(racer: Racer, now: number): void;
+  /** Un kart poussé de tant (px), jamais dans un mur (conduit ailleurs : rien) */
+  push?(racer: Racer, dx: number, dy: number): void;
   /** Le mode Destruction : un kart devient une épave (son bruit ; il reste en piste) */
   wrecked?(racer: Racer, now: number): void;
   /** ... un kart remis à neuf à sa place, arrêté (la manche suivante) */
@@ -152,6 +154,8 @@ export interface ArenaMode {
   render(now: number, camera: Camera): void;
   /** Two karts touched */
   contact?(a: Racer, b: Racer, now: number): void;
+  /** Online, a guest's side: two karts touched here (only shown, its own kart pushed) */
+  felt?(a: Racer, b: Racer, now: number): void;
   /** Its karts bumping are heard (Destruction: the races' own sound) */
   readonly bumps?: boolean;
   /** A kart's keys as the game lets them through (Destruction: a wreck, a spin) */

@@ -57,6 +57,7 @@ export function islandArenaHost(
     knockOut: (racer, now) => battle.knockOut(racer, now),
     spin: (racer, now) => deps.spin?.(racer, now) ?? false,
     wrecked: (racer, now) => deps.wrecked?.(racer, now),
+    push: (racer, dx, dy) => battle.push(racer, dx, dy),
     replace: (racer, place) => battle.replace(racer, place),
     sound: (kind) => deps.sound(kind),
     boost: (racer, amount, duration) => deps.boost(racer, amount, duration),

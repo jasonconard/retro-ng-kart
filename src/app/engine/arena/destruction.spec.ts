@@ -1,4 +1,4 @@
-import { Scene } from "three";
+import { type InstancedMesh, Scene } from "three";
 import { MoveAction, Racer } from "../models/racer";
 import { ArenaHost, ArenaSyncLink } from "./arena-mode";
 import { DestructionMode, ROUNDS } from "./destruction";
@@ -29,13 +29,15 @@ describe("Destruction : la partie", () => {
   let mode: DestructionMode;
   let now: number;
   let replaced: Racer[];
+  let scene: Scene;
 
   beforeEach(() => {
     racers = [kart("moi", 0, false), kart("a", 100), kart("b", 200)];
     replaced = [];
     now = 1000;
+    scene = new Scene();
     mode = new DestructionMode({
-      scene: new Scene(),
+      scene,
       racers,
       player: racers[0],
       active: () => racers,
@@ -44,6 +46,10 @@ describe("Destruction : la partie", () => {
       arena: { x: 0, y: 0, radius: 280 },
       sound: () => undefined,
       replace: (racer: Racer) => replaced.push(racer),
+      push: (racer: Racer, dx: number, dy: number) => {
+        racer.x += dx;
+        racer.y += dy;
+      },
     } as unknown as ArenaHost);
     mode.tick(now);
   });
@@ -98,6 +104,26 @@ describe("Destruction : la partie", () => {
     run(1500);
     expect(points(racers[0])).toBeGreaterThanOrEqual(hit + SPIN_POINTS[90]);
     expect(points(racers[1])).toBe(0);
+  });
+
+  it("un choc le fait glisser loin, celui qui fonce reste ; des éclats, puis plus rien", () => {
+    const [me, foe] = racers;
+    const sparks = scene.children.find(
+      (one) => (one as InstancedMesh).isInstancedMesh
+    )!;
+    mode.render(now);
+    expect(sparks.visible).toBe(false);
+    ram(me, foe);
+    mode.render(now + 50);
+    expect(sparks.visible).toBe(true);
+    const from = me.y;
+    run(1500);
+    expect(foe.y).toBeGreaterThan(40);
+    expect(foe.y).toBeLessThan(60);
+    expect(me.y).toBeCloseTo(from, 1);
+    run(1500);
+    mode.render(now);
+    expect(sparks.visible).toBe(false);
   });
 
   it("l'avant crevé, il chauffe, devient une épave et ne bouge plus", () => {

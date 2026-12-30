@@ -287,7 +287,9 @@ export class HubBattle extends HubRace {
         this.items?.contact(a, b, now);
         // (the bomb passed on, a kart contaminated, a carrier's flag dropped; a
         // guest's side: the host's word)
-        if (!this.follower) {
+        if (this.follower) {
+          this.game?.felt?.(a, b, now);
+        } else {
           this.game?.contact?.(a, b, now);
         }
       },

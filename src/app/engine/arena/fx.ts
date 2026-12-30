@@ -24,6 +24,8 @@ interface Puff {
 }
 
 const MAX_PUFFS = 220;
+/** (la neige : aussi la fumée blanche ; la suie : la noire) */
+export type PuffKind = "smoke" | "fire" | "slime" | "snow" | "soot";
 
 /**
  * Puffs of smoke, fire or slime (flat-shaded balls, world coordinates): moving
@@ -34,6 +36,7 @@ export class Puffs {
   private readonly fire: BufferGeometry;
   private readonly slime: BufferGeometry;
   private readonly snow: BufferGeometry;
+  private readonly soot: BufferGeometry;
   private readonly puffs: Puff[] = [];
 
   constructor(private readonly scene: Object3D) {
@@ -46,11 +49,12 @@ export class Puffs {
     this.fire = ball("#ffb040", true, 9);
     this.slime = ball("#4ac83a", false, 13);
     this.snow = ball("#f2f7fc", false, 17);
+    this.soot = ball("#242028", false, 21);
   }
 
   puff(
     now: number,
-    kind: "smoke" | "fire" | "slime" | "snow",
+    kind: PuffKind,
     position: [number, number, number],
     velocity: [number, number, number],
     size: number,
@@ -87,9 +91,7 @@ export class Puffs {
   }
 
   /** A puff's own material (fire: added light) */
-  private static material(
-    kind: "smoke" | "fire" | "slime" | "snow"
-  ): MeshBasicMaterial {
+  private static material(kind: PuffKind): MeshBasicMaterial {
     return new MeshBasicMaterial({
       vertexColors: true,
       transparent: true,
@@ -103,7 +105,7 @@ export class Puffs {
    * before the game (nothing compiled while it is played); not added to the scene
    */
   samples(): Mesh[] {
-    return (["smoke", "fire", "slime", "snow"] as const).map(
+    return (["smoke", "fire", "slime", "snow", "soot"] as const).map(
       (kind) => new Mesh(this[kind], Puffs.material(kind))
     );
   }
@@ -185,5 +187,6 @@ export class Puffs {
     this.fire.dispose();
     this.slime.dispose();
     this.snow.dispose();
+    this.soot.dispose();
   }
 }

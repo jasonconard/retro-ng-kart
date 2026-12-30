@@ -1,7 +1,10 @@
 import { Racer } from "../models/racer";
 import {
+  SHOVE_FADE,
+  SHOVE_MOST,
   SPIN_POINTS,
   YAW_FADE,
+  engineState,
   gearSlips,
   heatUp,
   hitPoints,
@@ -76,6 +79,47 @@ describe("Destruction : les règles d'un choc", () => {
     expect(back.b.wear).toBeCloseTo(front.b.wear);
   });
 
+  it("attaquer use peu l'avant ; le flanc touché, le moteur prend plus que celui qui fonce", () => {
+    const hit = impactOf(kart(0, 0, 0, TOP), kart(0, 7, Math.PI / 2, 0))!;
+    expect(hit.a.wear).toBeCloseTo(0.08);
+    expect(hit.b.wear).toBeCloseTo(0.4);
+    const [by, struck] = [newWear(), newWear()];
+    wearOut(by, hit.a.zone, hit.a.wear);
+    wearOut(struck, hit.b.zone, hit.b.wear);
+    expect(struck.front).toBeGreaterThan(by.front * 1.5);
+    // (de face, les deux trinquent)
+    const headOn = impactOf(kart(0, 0, 0, TOP), kart(0, 9, Math.PI, TOP))!;
+    expect(headOn.a.wear).toBeGreaterThan(hit.a.wear * 4);
+    expect(headOn.b.wear).toBeCloseTo(headOn.a.wear);
+  });
+
+  it("le kart touché est poussé dans le sens du choc, plus loin s'il est rapide ou léger", () => {
+    const far = (speed: number, weight = 3) => {
+      const struck = kart(0, 7, Math.PI / 2, 0);
+      struck.driver.stats.weight = weight;
+      const hit = impactOf(kart(0, 0, 0, speed), struck)!;
+      expect(hit.b.shoveY).toBeGreaterThan(0);
+      expect(Math.hypot(hit.a.shoveX, hit.a.shoveY)).toBeLessThan(0.01);
+      return Math.hypot(hit.b.shoveX, hit.b.shoveY) / (1 - SHOVE_FADE);
+    };
+    // (en px : trois à quatre longueurs de kart à pleine vitesse, une demie au ralenti)
+    expect(far(TOP)).toBeGreaterThan(43);
+    expect(far(TOP)).toBeLessThan(58);
+    expect(far(TOP * 0.3)).toBeLessThan(10);
+    expect(far(TOP, 1)).toBeGreaterThan(far(TOP, 5) * 1.2);
+    expect(far(TOP * 3)).toBeCloseTo(SHOVE_MOST / (1 - SHOVE_FADE));
+  });
+
+  it("la fumée dit l'état du moteur : aucune, blanche, grise, noire", () => {
+    const state = (front: number, heat = 0) =>
+      engineState({ ...newWear(), left: 1, front, heat });
+    expect([0, 0.2, 0.5, 0.95].map((front) => state(front))).toEqual([
+      0, 1, 2, 3,
+    ]);
+    expect(state(0.6, 0.5)).toBe(3);
+    expect(state(0, 0.1)).toBe(2);
+  });
+
   it("un frôlement ou deux karts qui s'éloignent ne comptent pas", () => {
     expect(impactOf(kart(0, 0, 0, 0.1), kart(0, 7, 0, 0))).toBeNull();
     expect(impactOf(kart(0, 0, Math.PI, 1), kart(0, 7, 0, 1))).toBeNull();
@@ -98,7 +142,11 @@ describe("Destruction : les règles d'un choc", () => {
     wearOut(wear, "left", 0.9);
     wearOut(wear, "left", 0.5);
     expect(wear.left).toBe(1);
-    expect(wear.front).toBeCloseTo(0.24);
+    // (un flanc : une part au moteur tout de suite, le reste une fois fini)
+    expect(wear.front).toBeCloseTo(0.35 + 0.24);
+    const back = newWear();
+    wearOut(back, "back", 0.9);
+    expect(back.front).toBe(0);
     wearOut(wear, "front", 1);
     heatUp(wear, 9000);
     expect(wear.heat).toBeCloseTo(1);

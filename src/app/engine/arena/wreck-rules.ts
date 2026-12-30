@@ -1,5 +1,6 @@
 import { Racer } from "../models/racer";
 import { hitCenter, hitRadius, kartMass } from "../race/kart-bumps";
+import { bumpTaken } from "../race/talents";
 import { MAX_SPEED_BASE } from "../services/driver.service";
 
 /**
@@ -33,19 +34,29 @@ export const FORCE_LEAST = 0.22;
 /** Ce qu'un choc à pleine vitesse (force 1) abîme, au plus par choc */
 const WEAR = 0.4;
 const WEAR_MOST = 0.5;
-/** Celui qui fonce encaisse moins que celui qu'il touche */
-const STRIKER_SPARED = 0.6;
-/** Le coffre encaisse : il s'abîme bien moins que l'avant */
+/** Celui qui fonce encaisse bien moins que celui qu'il touche */
+const STRIKER_SPARED = 0.8;
+/** Le coffre encaisse : il s'abîme bien moins que l'avant ou qu'un flanc */
 const ZONE_WEAR: Record<WreckZone, number> = {
   front: 1,
   back: 0.4,
-  left: 0.85,
-  right: 0.85,
+  left: 1,
+  right: 1,
 };
+/** Un flanc touché : cette part va tout de suite au moteur, juste derrière */
+const FLANK_ENGINE = 0.35;
 /** Une zone finie : le reste passe au moteur, pour cette part */
 const SPILL = 0.6;
 /** Le choc vient de face (de dos) au-dessus de ce cosinus, de côté en dessous */
 const END_ON = 0.62;
+
+/**
+ * Le kart touché glisse : sa vitesse (px par pas) à la force 1, au plus ; ce qu'il en
+ * reste à chaque pas. En tout vingt fois la première : trois à quatre longueurs de kart
+ */
+const SHOVE = 2.5;
+export const SHOVE_MOST = 3.4;
+export const SHOVE_FADE = 0.95;
 
 /** Le tête-à-queue : degrés par pas pour une force et un bras de levier de 1 */
 const YAW = 17;
@@ -76,6 +87,9 @@ export interface Blow {
   yaw: number;
   /** Sa part de l'élan (0..1) : celui qui fonce */
   share: number;
+  /** Où il est poussé : px par pas, sur la carte */
+  shoveX: number;
+  shoveY: number;
 }
 
 export interface Impact {
@@ -155,8 +169,22 @@ export function impactOf(a: Racer, b: Racer): Impact | null {
       force *
       lever(racer, tx, ty, fx, fy) *
       ((2 * kartMass(other)) / mass);
+    // (vers là où va l'élan, et loin du point touché : dévié, pas seulement repoussé)
+    const wx = fx - tx;
+    const wy = fy - ty;
+    const shove =
+      Math.min(
+        SHOVE_MOST,
+        SHOVE *
+          force ** 1.5 *
+          (1 - share) *
+          ((2 * kartMass(other)) / mass) *
+          bumpTaken(racer, kartMass(racer), other, kartMass(other))
+      ) / (Math.hypot(wx, wy) || 1);
     return {
       zone,
+      shoveX: wx * shove,
+      shoveY: wy * shove,
       wear: Math.min(
         WEAR_MOST,
         WEAR * force * ZONE_WEAR[zone] * (1 - STRIKER_SPARED * share)
@@ -189,13 +217,33 @@ export function spinTurn(degrees: number): SpinTurn | null {
   return turned >= 75 ? 90 : null;
 }
 
-/** Une zone abîmée ; finie, le reste passe au moteur (l'avant) */
+/**
+ * Une zone abîmée ; finie, le reste passe au moteur (l'avant). Un flanc le touche dès
+ * le premier choc
+ */
 export function wearOut(wear: Wear, zone: WreckZone, amount: number) {
-  const over = wear[zone] + amount - 1;
+  const over = Math.max(0, wear[zone] + amount - 1);
   wear[zone] = Math.min(1, wear[zone] + amount);
-  if (over > 0 && zone !== "front") {
-    wear.front = Math.min(1, wear.front + over * SPILL);
+  if (zone === "front") {
+    return;
   }
+  const flank = zone === "back" ? 0 : (amount - over) * FLANK_ENGINE;
+  wear.front = Math.min(1, wear.front + flank + over * SPILL);
+}
+
+/**
+ * L'état du moteur, pour sa fumée : 0 bon (aucune), 1 touché (blanche), 2 à moitié
+ * (grise), 3 il va lâcher (noire)
+ */
+export type EngineState = 0 | 1 | 2 | 3;
+export function engineState({ front, heat }: Wear): EngineState {
+  if (front >= 0.9 || heat >= 0.35) {
+    return 3;
+  }
+  if (front >= 0.45 || heat >= 0.08) {
+    return 2;
+  }
+  return front >= 0.1 || heat > 0 ? 1 : 0;
 }
 
 /** Un pas de `ms` : le radiateur percé chauffe, d'autant plus vite qu'il l'est */
