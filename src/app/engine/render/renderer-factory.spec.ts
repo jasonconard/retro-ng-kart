@@ -10,6 +10,7 @@ import {
   adaptPointsForWebGPU,
   colorManaged,
   createRenderer,
+  deviceBack,
   rendererLoaders,
   ThreeWebGPUModule,
 } from "./renderer-factory";
@@ -201,6 +202,47 @@ describe("createRenderer", () => {
       leave(false);
       expect(destroy).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe("deviceBack", () => {
+  const original = { ...rendererLoaders };
+
+  beforeEach(() => vi.useFakeTimers());
+
+  afterEach(() => {
+    vi.useRealTimers();
+    Object.assign(rendererLoaders, original);
+  });
+
+  /** Refusée `times` fois, puis donnée */
+  const refused = (times: number) => {
+    let asked = 0;
+    const device = vi.fn(async () => ++asked > times);
+    rendererLoaders.device = device;
+    return device;
+  };
+
+  it("asks again until the browser gives the device back", async () => {
+    const device = refused(3);
+    const back = deviceBack(8000);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await back).toBe(true);
+    expect(device).toHaveBeenCalledTimes(4);
+  });
+
+  it("gives up after its wait", async () => {
+    refused(Infinity);
+    const back = deviceBack(2000);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await back).toBe(false);
+  });
+
+  it("no WebGPU in this browser: no wait", async () => {
+    const device = vi.fn(async () => null);
+    rendererLoaders.device = device;
+    expect(await deviceBack(8000)).toBe(false);
+    expect(device).toHaveBeenCalledTimes(1);
   });
 });
 

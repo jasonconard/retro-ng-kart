@@ -323,6 +323,7 @@ import {
   adaptPointsForWebGPU,
   createRenderer,
   ThreeWebGPUModule,
+  deviceBack,
 } from "../render/renderer-factory";
 import {
   CompileOptions,
@@ -1173,6 +1174,8 @@ const PUSH_STEP = 4;
 const NOTICE_TIME = 8000;
 /** La carte graphique perdue : l'attente avant de reconstruire l'île (ms) */
 const LOST_WAIT = 600;
+/** Et au plus, tant que le navigateur refuse de la redonner (ms) */
+const LOST_PATIENCE = 8000;
 /** Reperdue avant ce temps (ms) : l'île passe en WebGL 2 */
 const LOST_AGAIN = 180_000;
 /** A race on the island: its ground loaded this far beyond its dome's box (px) */
@@ -11247,7 +11250,10 @@ export class HubService implements HubDebugHost {
     this.loadProgress.set({ value: 0, step: "Préparation du rendu" });
     const turn = this.startTurn;
     // (le temps pour le navigateur de rendre la mémoire)
-    setTimeout(() => {
+    setTimeout(async () => {
+      if (!this.deviceLost && this.settings.value.renderer !== "webgl2") {
+        await deviceBack(LOST_PATIENCE);
+      }
       if (turn !== this.startTurn) {
         return;
       }

@@ -76,7 +76,56 @@ export const rendererLoaders = {
       return false;
     }
   },
+  /**
+   * La carte graphique vraiment donnée (demandée puis rendue), null sans WebGPU dans
+   * ce navigateur
+   */
+  device: async (): Promise<boolean | null> => {
+    const gpu = (
+      globalThis.navigator as
+        | {
+            gpu?: {
+              requestAdapter(): Promise<{
+                requestDevice(): Promise<{ destroy(): void }>;
+              } | null>;
+            };
+          }
+        | undefined
+    )?.gpu;
+    if (!gpu) {
+      return null;
+    }
+    try {
+      const device = await (await gpu.requestAdapter())?.requestDevice();
+      device?.destroy();
+      return !!device;
+    } catch {
+      return false;
+    }
+  },
 };
+
+/** Entre deux demandes de la carte graphique perdue (ms) */
+const DEVICE_RETRY = 500;
+
+/**
+ * Après une perte, le navigateur peut refuser la carte graphique quelques secondes :
+ * redemandée jusqu'à `wait` ms (au-delà, le démarrage se fera en WebGL 2, bien plus
+ * long à charger)
+ */
+export async function deviceBack(wait: number): Promise<boolean> {
+  const until = performance.now() + wait;
+  for (;;) {
+    const back = await rendererLoaders.device();
+    if (back !== false) {
+      return back === true;
+    }
+    if (performance.now() >= until) {
+      return false;
+    }
+    await new Promise((resolve) => setTimeout(resolve, DEVICE_RETRY));
+  }
+}
 
 /** Whether this choice draws on the WebGL 2 backend (auto: no WebGPU adapter) */
 async function onWebGL2(options: RendererOptions): Promise<boolean> {
