@@ -19,6 +19,7 @@ import { villageNpcs } from "../village/hub-village";
 import { skyGardenNpcs } from "../sky-garden/sky-folk";
 import { Compass, ZONE_FOLK } from "../village/zone-folk";
 import { QUEST_FLIGHTS, QUEST_SPOTS } from "./quest-spots.data";
+import { ODETTE_ID, airportNpcs } from "../airport/airport-folk";
 import { BINOCLE, meteoriteNpcs } from "../meteorite/meteorite-folk";
 import { GROUND_QUESTS, QUESTS, QUEST_GIVERS, Quest } from "./quest-table";
 import { QUEST_FLEE } from "./quest.service";
@@ -48,6 +49,7 @@ const npcOf = (id: string) =>
     ...forgeNpcs(),
     ...skyGardenNpcs(),
     ...meteoriteNpcs(),
+    ...airportNpcs(),
   ].find((npc) => npc.id === id);
 const placeOf = (id: string) => CARNET_PLACES.find((place) => place.id === id);
 
@@ -82,11 +84,12 @@ describe("les petites quêtes : la table", () => {
       givers.delete(FORGES);
       expect(givers.size, id).toBe(1);
     }
-    // (et une au ciel, aux Jardins suspendus ; une au cratère de la météorite)
-    expect(QUESTS.length - GROUND_QUESTS.length).toBe(2);
+    // (et une au ciel, aux Jardins suspendus ; une au cratère de la météorite ; une à l'aéroport)
+    expect(QUESTS.length - GROUND_QUESTS.length).toBe(3);
     const sky = new Set(skyGardenNpcs().map(({ id }) => id));
     for (const giver of QUEST_GIVERS.filter(
-      (id) => id !== FORGES && id !== BINOCLE.id && !sky.has(id)
+      (id) =>
+        id !== FORGES && id !== BINOCLE.id && id !== ODETTE_ID && !sky.has(id)
     )) {
       const zones = QUESTS.filter((q) => q.giver === giver).map((q) => q.zone);
       const folk = ZONE_FOLK.find((f) => f.id === giver);
@@ -154,7 +157,7 @@ describe("les petites quêtes : la table", () => {
   });
 
   it("annonce le bon côté, et mène assez loin pour une balade", () => {
-    // (la soupe tourne autour de son cuisinier : meteorite.spec.ts)
+    // (la soupe : meteorite.spec.ts ; la valise : suitcase.spec.ts)
     for (const quest of QUESTS.filter(({ kind }) => kind !== "catch")) {
       const giver = npcOf(quest.giver)!;
       const [x, y] = goal(quest);

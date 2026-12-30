@@ -266,7 +266,11 @@
     <app-coaster-hud />
   }
   @if (hub.tourHud() && !pauseOpen()) {
-    <app-tour-hud [touch]="showTouch()" [pad]="padActive()" />
+    <app-tour-hud
+      [touch]="showTouch()"
+      [pad]="padActive()"
+      [class.low]="!!challenges.run()"
+    />
   }
   @if (hub.tiny.round() && !pauseOpen()) {
     <app-tiny-hud />

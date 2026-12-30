@@ -1045,6 +1045,36 @@ export const ENDINGS: Readonly<Record<string, Ending>> = {
       "The sky kept nearly all of it. What a miser!",
     ],
   },
+  "avion-decollage": {
+    win: [
+      "Tu l'as battu ! Il boude là-haut. Il ne m'a même pas attendu.",
+      "You beat it! It's sulking up there. It didn't even wait for me.",
+    ],
+    lose: [
+      "Trop tard, il est parti. Sans toi, sans moi, et avec mon sandwich.",
+      "Too late, it's gone. Without you, without me, and with my sandwich.",
+    ],
+  },
+  "bagages-couleur": {
+    win: [
+      "Tout est livré, et à la bonne couleur ! D'habitude, on tire au sort.",
+      "All delivered, and to the right colour! We usually draw lots.",
+    ],
+    lose: [
+      "Les avions sont partis en pyjama. Enfin, leurs passagers.",
+      "The planes left in their pyjamas. Well, their passengers did.",
+    ],
+  },
+  "atterrissage-precision": {
+    win: [
+      "Joli posé ! Le pigeon d'hier demande à revoir la note.",
+      "Lovely landing! Yesterday's pigeon wants a recount.",
+    ],
+    lose: [
+      "Ma règle fait vingt centimètres. J'en ai pour la nuit.",
+      "My ruler is twenty centimetres long. This will take all night.",
+    ],
+  },
   "escape-volcan": {
     win: [
       "En vie, avec toutes tes roues ! J'avais parié sur trois.",
@@ -1200,6 +1230,9 @@ export const ENDING_NAMES: Readonly<Record<string, readonly [string, string]>> =
     "ascension-ermitage": ["Gaston Piolet", "Gaston Piolet"],
     "ascension-cratere": ["Gontran Vertige", "Gontran Vertige"],
     "pluie-eclats": ["Zélie Passoire", "Zélie Passoire"],
+    "avion-decollage": ["Fernand Turbine", "Fernand Turbine"],
+    "bagages-couleur": ["Gaston Soute", "Gaston Hold"],
+    "atterrissage-precision": ["Bérangère Plumet", "Bérangère Plumet"],
   };
 
 /** Celui qui attend une livraison, à l'arrivée : c'est lui qui remercie */

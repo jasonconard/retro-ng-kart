@@ -38,6 +38,7 @@ const SETTLE = 450;
 /** A theme's failure (its rules' detail key) → the result's title */
 const FAIL_TITLES: Record<string, TextKey> = {
   "th.duel.tooLate": "th.fail.duel",
+  "th.takeoff.gone": "th.fail.takeoff",
   "th.chase.escaped": "th.fail.chase",
   "th.escape.caught": "th.fail.escape",
   "th.delivery.broken": "th.fail.delivery",
@@ -116,8 +117,10 @@ export class ChallengeResultComponent {
       case "collect":
       case "exam":
       case "shards":
+      case "landing":
         return "ch.points";
       case "duel":
+      case "takeoff":
         return "th.gapLabel";
       default:
         return "ch.time";

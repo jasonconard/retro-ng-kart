@@ -34,6 +34,9 @@ const KIND_ICONS: Record<Challenge["kind"], string> = {
   fair: "stamp",
   ascent: "mountain-snow",
   shards: "gem",
+  takeoff: "swords",
+  bags: "package",
+  landing: "crosshair",
 };
 
 /** Les attractions de la kermesse, chacune la sienne */

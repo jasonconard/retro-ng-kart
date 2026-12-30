@@ -1,4 +1,10 @@
-import { LEVEL, PLANES, RUNWAY, type PlaneKind } from "./airport-layout";
+import {
+  LEVEL,
+  PLANES,
+  RUNWAY,
+  TARGET,
+  type PlaneKind,
+} from "./airport-layout";
 
 /**
  * LES TRAJETS DES AVIONS : au sol, des lignes aux coins arrondis ; en l'air, une courbe
@@ -337,6 +343,21 @@ export const TOUR_ROUTE = route({
     [TOUR.x, TOUR.y],
   ],
 });
+
+/** L'atterrissage de précision : du nord droit vers la cible, puis au large */
+export const JUMP_ROUTE = route({
+  cruise: 190,
+  air: [
+    [TARGET.x, 11_900, 262],
+    [TARGET.x, 13_200, 262],
+    [TARGET.x, 14_700, 262],
+    [800, 16_300, 420],
+    [-900, 18_000, 640],
+  ],
+});
+/** Il apparaît là ; juste avant la cible, il est trop tard pour attendre encore */
+export const JUMP_FROM = 260;
+export const JUMP_BY = 2300;
 
 const away = (corners: readonly Corner[]): Route =>
   route({

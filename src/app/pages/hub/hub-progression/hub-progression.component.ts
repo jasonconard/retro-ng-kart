@@ -73,7 +73,7 @@ import {
 import { CarnetPictoComponent } from "../hub-carnet/carnet-picto.component";
 import { CarnetRareDrawingComponent } from "../hub-carnet/carnet-rare-drawing.component";
 import { QuestService } from "../../../engine/hub/quests/quest.service";
-import { QUESTS } from "../../../engine/hub/quests/quest-table";
+import { QUESTS, QUEST_REGIONS } from "../../../engine/hub/quests/quest-table";
 import { ChallengeTexts } from "./challenge-texts";
 import { ProgressionSheetComponent } from "./progression-sheet.component";
 
@@ -343,9 +343,9 @@ export class HubProgressionComponent {
   });
   /** Les petites quêtes de la zone (engine/hub/quests/) ; null : elle n'en a pas */
   readonly quests = computed(() => {
-    // (celle du cratère, au pied du volcan : avec les siennes)
+    // (celles du cratère et de l'aéroport : avec leur zone)
     const rows = QUESTS.filter(
-      ({ zone }) => (zone === "cratere" ? "volcan" : zone) === this.region()
+      ({ zone }) => (QUEST_REGIONS[zone] ?? zone) === this.region()
     ).map((quest) => {
       const done = this.questing.done().includes(quest.id);
       const active = this.questing.active()?.id === quest.id;

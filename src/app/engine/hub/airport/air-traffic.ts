@@ -110,6 +110,19 @@ export class Mover {
     return !!this.route && this.s >= this.route.length - 0.5;
   }
 
+  /** Mené par un défi : là où en est `one`, qui a le même trajet */
+  lead(one: Mover) {
+    this.prevS = this.route === one.route ? this.s : one.s;
+    this.prevHop = this.hop;
+    this.route = one.route;
+    this.gone = false;
+    this.s = one.s;
+    this.v = one.v;
+    this.hop = one.hop;
+    this.spin = one.spin;
+    this.route.at(this.s, this.pose);
+  }
+
   /** Un pas ; `room` : la place libre devant lui (px), `under` : quelqu'un sous son nez */
   tick(dt: number, room: number, under: boolean) {
     this.prevS = this.s;
@@ -154,6 +167,8 @@ export class AirTraffic {
   readonly all: readonly Mover[];
   /** Un défi a besoin d'eux à leur place */
   still = false;
+  /** Le rival d'un défi (air-rules.ts) : l'avion du même nom le suit */
+  led: Mover | null = null;
   private rest = 5;
   private next = 0;
   private readonly push = { dx: 0, dy: 0 };
@@ -164,6 +179,17 @@ export class AirTraffic {
     const find = (id: string) => this.all.find((one) => one.id === id)!;
     this.tour = find("tour");
     this.others = ROUNDS.map(({ id }) => find(id));
+  }
+
+  /** Un défi commence : tous à leur place, celui qui court à la sienne */
+  clear() {
+    this.still = true;
+    for (const one of this.others) {
+      one.park();
+    }
+    // (le premier de la ronde est celui qui court : il finit son vol tout seul)
+    this.next = 0;
+    this.rest = REST;
   }
 
   /** Un pas (s) ; `aboard` : le joueur est dans le Grand Tour */
@@ -188,6 +214,9 @@ export class AirTraffic {
   /** Vide et loin de tous les yeux : il rentre au plus court */
   private shorten(player: Spot, far: boolean) {
     const { tour } = this;
+    if (tour.route !== TOUR_ROUTE) {
+      return;
+    }
     const { x, y } = tour.pose;
     if (Math.hypot(x - player.x, y - player.y) < 5200) {
       return;
@@ -202,6 +231,10 @@ export class AirTraffic {
   private rounds(dt: number, player: Spot | null) {
     const mover = this.others[this.next];
     const round: Rounds = ROUNDS[this.next];
+    if (this.led) {
+      mover.lead(this.led);
+      return;
+    }
     if (mover.route) {
       if (mover.gone) {
         this.rest -= dt;

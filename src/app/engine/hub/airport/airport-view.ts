@@ -1,6 +1,8 @@
 import type { Mesh, Scene } from "three";
 import { type Glow, ShoreView } from "../eastcoast/shore-view";
 import { tinyMaterial } from "../tiny/tiny-village-view";
+import { AirGamesView } from "./air-games-view";
+import type { Suitcase } from "./suitcase";
 import { TALKERS, TRAVELLERS } from "./airport-folk";
 import {
   CLOCK,
@@ -67,7 +69,14 @@ export class AirportView extends ShoreView {
   private readonly sock: Mesh;
   private readonly folk: { mesh: Mesh; turn: number }[] = [];
 
-  constructor(scene: Scene, farScene: Scene, reach: number) {
+  readonly games: AirGamesView;
+
+  constructor(
+    scene: Scene,
+    farScene: Scene,
+    reach: number,
+    suitcase: Suitcase
+  ) {
     super(scene, farScene, reach, {
       name: "aeroport",
       ...MID,
@@ -113,6 +122,11 @@ export class AirportView extends ShoreView {
       this.small.add(mesh);
       this.folk.push({ mesh, turn: one.turn });
     }
+    this.games = new AirGamesView((model) => {
+      const mesh = this.mesh(model);
+      this.near.add(mesh);
+      return mesh;
+    }, suitcase);
     this.live();
   }
 
@@ -123,6 +137,7 @@ export class AirportView extends ShoreView {
 
   protected override live() {
     const { time } = this;
+    this.games.live(time);
     for (const { mesh, turns, side } of this.hands) {
       // (chaque cadran se lit de son côté : l'aiguille y tourne dans le bon sens)
       mesh.rotation.x = -side * this.hour * turns * Math.PI * 2;

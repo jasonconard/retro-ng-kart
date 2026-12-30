@@ -117,7 +117,7 @@ export class ChallengeHudComponent {
     }
     const challenge = run.challenge;
     // (a duel: its clock; its value, the gap, comes at the finish)
-    if (challenge.kind === "duel") {
+    if (challenge.kind === "duel" || challenge.kind === "takeoff") {
       return formatValue({ ...challenge, kind: "trial" }, run.elapsed);
     }
     return formatValue(
@@ -135,7 +135,7 @@ export class ChallengeHudComponent {
     }
     const challenge = run.challenge;
     // (a duel: against the champion, its line says how it goes)
-    if (challenge.kind === "duel") {
+    if (challenge.kind === "duel" || challenge.kind === "takeoff") {
       return null;
     }
     const clock = timed(challenge);

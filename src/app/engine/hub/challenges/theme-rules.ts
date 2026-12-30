@@ -2,6 +2,7 @@ import { TrialCourse, forwardOf, rotationOf } from "./challenge-courses";
 import { TrialProgress } from "./challenge-rules";
 import type { ThemeItem, ThemePad, ThemeRing } from "./theme-courses";
 import type { PowerAim } from "../../models/power";
+import type { AirPlay } from "../airport/air-rules";
 import type { StarPlay } from "../meteorite/star-rules";
 import type { ExamView } from "../school/exam-rules";
 import type { StartHud, StartResult } from "../../race/start-gauge";
@@ -86,6 +87,8 @@ export interface ThemeState {
   draft?: number;
   /** Un défi du cratère (meteorite/star-rules.ts) : ce qui tombe, ce qui est attrapé */
   star?: StarPlay;
+  /** Un défi de l'aéroport (airport/air-rules.ts) : son avion, ses valises, ses sauts */
+  air?: AirPlay;
 }
 
 /** Une image : un gain à montrer, ou la fin (sa valeur : null raté ; son détail) */

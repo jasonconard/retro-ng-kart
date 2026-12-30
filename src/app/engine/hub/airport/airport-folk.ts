@@ -22,6 +22,13 @@ const look = (
 const CREW = look("#2f6f9f", "#235578", "#f4efe2", "#d3cbb6", "gull");
 const PORTER = look("#c8453d", "#9c322c", "#f0bf3a", "#c6972a", "pelican");
 const MECHANIC = look("#e08a3c", "#b86c28", "#3c4658", "#2a3240");
+const LADY = look("#8a5db0", "#68458a", "#f7d774", "#cfae4c", "fox");
+const PILOT = look("#3c4a6b", "#2b3650", "#fbf7ec", "#d9d2c1", "penguin");
+const JUDGE = look("#df4a43", "#ab342f", "#fffdf5", "#d9d2c1", "gull");
+/** La voyageuse de la valise fugueuse, sur la place de l'horloge ; sa valise, rendue */
+export const ODETTE_ID = "odette-plumard";
+export const ODETTE = { x: 1130, y: 13_556, turn: -0.9 } as const;
+export const CASE_HOME = { x: 1150, y: 13_566, h: LEVEL, turn: 0.5 } as const;
 export const LOOKS: readonly VillagerLook[] = [
   look("#e27a92", "#b95a72", "#fff3d6", "#dccfae"),
   look("#4fa3a0", "#3a7e7c", "#f0c25a", "#c99b3b"),
@@ -50,6 +57,51 @@ export const TALKERS = [
       "Welcome to Retro City Airport! Departures ahead, arrivals too, delays everywhere.",
       "The road goes right through the terminal. The architect forgot the car park.",
       "Me, take a plane? I'm a gull. I've got my own wings, and shorter queues.",
+    ]
+  ),
+  talker(
+    ODETTE_ID,
+    { x: ODETTE.x, y: ODETTE.y, turn: ODETTE.turn, size: ADULT, look: LADY },
+    ["Odette Plumard, voyageuse", "Odette Plumard, traveller"],
+    [
+      "Je voyage toujours léger : une valise, trois poules. Enfin, d'habitude.",
+      "Elles m'ont fait visiter le tarmac. Très bien organisé, comme circuit.",
+      "Destination : là où la valise voudra bien aller.",
+    ],
+    [
+      "I always travel light: one suitcase, three hens. Well, usually.",
+      "They took me round the tarmac. A very well-run tour.",
+      "Destination: wherever the suitcase feels like going.",
+    ]
+  ),
+  talker(
+    "fernand-turbine",
+    { x: 714, y: 13_424, turn: 2, size: ADULT, look: PILOT },
+    ["Fernand Turbine, pilote pressé", "Fernand Turbine, pilot in a hurry"],
+    [
+      "Mon avion part toujours à l'heure. C'est moi qui suis en retard : regarde, il s'en va.",
+      "Il connaît le chemin. Moi, je lui fais confiance, il a plus d'heures de vol.",
+      "Bats-le jusqu'au bout de la piste, il sera vexé, et il m'attendra peut-être.",
+    ],
+    [
+      "My plane always leaves on time. I'm the late one: look, there it goes.",
+      "It knows the way. I trust it, it's got more flying hours than me.",
+      "Beat it to the end of the runway: it'll sulk, and maybe wait for me.",
+    ]
+  ),
+  talker(
+    "berangere-plumet",
+    { x: 1222, y: 14_322, turn: 1.9, size: CHILD, look: JUDGE },
+    ["Bérangère Plumet, juge de cible", "Bérangère Plumet, target judge"],
+    [
+      "Je note les atterrissages. Hier, un pigeon a eu cent points. Il s'en moquait.",
+      "Je mesure avec une règle d'écolier. Quand c'est loin, je mesure longtemps.",
+      "Vise le rouge du milieu. À côté, c'est de la pelouse, et la pelouse ne rapporte rien.",
+    ],
+    [
+      "I score the landings. Yesterday a pigeon got a hundred. It didn't care.",
+      "I measure with a school ruler. When it's far, I measure for ages.",
+      "Aim for the red in the middle. Next to it is grass, and grass scores nothing.",
     ]
   ),
   talker(

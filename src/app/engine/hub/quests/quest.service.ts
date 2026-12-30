@@ -19,6 +19,7 @@ import type { IslandNpc } from "../island";
 import { skyGardenNpcs } from "../sky-garden/sky-folk";
 import { NoticeService } from "../notices/notice.service";
 import { villageNpcs } from "../village/hub-village";
+import { airportNpcs } from "../airport/airport-folk";
 import { meteoriteNpcs } from "../meteorite/meteorite-folk";
 import { STAR_CHALLENGES } from "../meteorite/star-catalog";
 import type { QuestMarks } from "./hub-quests";
@@ -27,6 +28,7 @@ import {
   ALL_QUESTS_PAINT,
   CRATER_PAINT,
   CRATER_QUEST,
+  SUITCASE_QUEST,
   GROUND_QUESTS,
   QUESTS,
   QUEST_GIVERS,
@@ -256,6 +258,7 @@ export class QuestService {
       forgeNpcs().find((npc) => npc.id === id) ??
       skyGardenNpcs().find((npc) => npc.id === id) ??
       meteoriteNpcs().find((npc) => npc.id === id) ??
+      airportNpcs().find((npc) => npc.id === id) ??
       null
     );
   }
@@ -273,10 +276,15 @@ export class QuestService {
     }
     if (quest.kind === "catch") {
       const { x, y } = this.hub.kart() ?? { x: 0, y: 0 };
-      return this.hub.soup.nearest(x, y);
+      return this.preyOf(quest).nearest(x, y);
     }
     const spot = this.spotOf(quest);
     return spot ? { x: spot[0], y: spot[1] } : null;
+  }
+
+  /** Ce qu'une quête fait attraper : le dîner qui flotte, la valise qui fuit */
+  private preyOf(quest: Quest) {
+    return quest.id === SUITCASE_QUEST ? this.hub.suitcase : this.hub.soup;
   }
 
   /** Où est son objet (là où il s'est sauvé), où vit sa bête */
@@ -359,8 +367,10 @@ export class QuestService {
     this.saying = { npc, text: this.say(quest.thanks) };
     this.play(quest.thing && GIVEN[quest.thing]);
     if (quest.kind === "catch") {
-      this.hub.soup.give();
-      this.play(SOUP_OFF);
+      this.preyOf(quest).give();
+      if (quest.id !== SUITCASE_QUEST) {
+        this.play(SOUP_OFF);
+      }
     }
     const done = [...this.save().done, quest.id];
     this.save.set({ active: null, done });
@@ -439,8 +449,10 @@ export class QuestService {
     this.leave(kart.x, kart.y);
     this.meet(busy);
     const quest = this.active();
-    const { soup } = this.hub;
-    soup.sync(quest?.kind === "catch", this.got());
+    const { soup, suitcase } = this.hub;
+    const chased = quest?.id === SUITCASE_QUEST;
+    soup.sync(quest?.kind === "catch" && !chased, this.got());
+    suitcase.sync(chased, this.got(), this.done().includes(SUITCASE_QUEST));
     if (quest?.kind === "catch" && !busy && !this.got()) {
       this.catches(quest, kart);
     }
@@ -473,16 +485,16 @@ export class QuestService {
 
   /** Ce que le kart attrape en l'air ; tout pris : retour */
   private catches(quest: Quest, kart: { x: number; y: number; h: number }) {
-    const { soup } = this.hub;
-    if (soup.grab(kart.x, kart.y, kart.h) < 0) {
+    const prey = this.preyOf(quest);
+    if (prey.grab(kart.x, kart.y, kart.h) < 0) {
       return;
     }
-    this.play(CAUGHT);
-    if (soup.left === 0) {
+    this.play(quest.id === SUITCASE_QUEST ? FLEES_OFF : CAUGHT);
+    if (prey.left === 0) {
       this.reach(quest);
       return;
     }
-    const line = quest.catches?.at(-soup.left);
+    const line = quest.catches?.at(-prey.left);
     if (line) {
       this.tell(this.say(line));
     }

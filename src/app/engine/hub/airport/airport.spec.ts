@@ -120,7 +120,8 @@ describe("l'aéroport", () => {
       expect(topAt(x, y)).toBe(LEVEL);
       expect(landAt(x, y)).toBeGreaterThan(20);
       expect(Math.abs(y - HALL.y)).toBeGreaterThan(24);
-      expect(x < 1130).toBe(true);
+      // (jamais sur la route du bord de l'île)
+      expect(x < 1130 || y > HALL.y + 45).toBe(true);
     }
     for (const npc of airportNpcs()) {
       expect(npc.linesEn).toHaveLength(npc.lines.length);

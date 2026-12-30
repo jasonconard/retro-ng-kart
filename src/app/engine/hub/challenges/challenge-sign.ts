@@ -46,6 +46,9 @@ const BAND: Readonly<Partial<Record<ChallengeKind, string>>> = {
   rings: GOLD,
   ascent: "#8a5fd0",
   shards: "#8a5fd0",
+  takeoff: RED,
+  bags: GREEN,
+  landing: GREEN,
   night: "#5a4a9a",
 };
 
@@ -218,6 +221,36 @@ function symbol(kind: ChallengeKind, poly: Poly, box: Box) {
         2
       );
       poly(round(cx + 1.6, cy + 3, 1.5, 6), RED, 2);
+      break;
+    }
+    case "takeoff": {
+      // (un avion vu du dessus)
+      box(cx - 0.8, cy - 4.2, cx + 0.8, cy + 4.4, INK, 2);
+      box(cx - 4.6, cy - 0.4, cx + 4.6, cy + 1.4, INK, 3);
+      box(cx - 2, cy - 4, cx + 2, cy - 2.8, INK, 3);
+      break;
+    }
+    case "bags": {
+      box(cx - 4, cy - 3.6, cx + 4, cy + 2.4, RED, 2);
+      box(cx - 1.4, cy + 2.4, cx + 1.4, cy + 3.8, INK, 2);
+      box(cx - 2.6, cy - 3.6, cx - 1.6, cy + 2.4, GOLD, 3);
+      box(cx + 1.6, cy - 3.6, cx + 2.6, cy + 2.4, GOLD, 3);
+      break;
+    }
+    case "landing": {
+      // (une voile au-dessus de la cible)
+      poly(
+        [
+          [cx - 4.4, cy + 1.4],
+          [cx + 4.4, cy + 1.4],
+          [cx + 2.6, cy + 4.2],
+          [cx - 2.6, cy + 4.2],
+        ],
+        GOLD,
+        2
+      );
+      poly(round(cx, cy - 2.4, 2.2), RED, 2);
+      poly(round(cx, cy - 2.4, 1), BOARD, 3);
       break;
     }
     case "rings": {

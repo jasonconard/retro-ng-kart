@@ -3176,6 +3176,9 @@ export class HubService implements HubDebugHost {
       this.playGame("course-porte");
     }
     this.challengeMarks = marks;
+    if (this.airport.follow(marks?.theme?.air ?? null)) {
+      this.dropFromTour();
+    }
     const star = marks?.theme?.star ?? null;
     const shot = this.meteorite.follow(star);
     if (shot) {
@@ -3416,6 +3419,7 @@ export class HubService implements HubDebugHost {
     this.panoramaShot?.resolve();
     this.panoramaShot = null;
     this.challengeMarks = null;
+    this.airport.follow(null);
     this.meteorite.play = null;
     this.lavaView?.dispose();
     this.lavaView = null;
@@ -5439,6 +5443,7 @@ export class HubService implements HubDebugHost {
   readonly airport = new Airport();
   /** Le dîner de Barnabé Binocle (quests/quest.service.ts) */
   readonly soup = this.meteorite.soup;
+  readonly suitcase = this.airport.suitcase;
 
   /** La gravité faible du cratère : en balade seulement */
   private lightTick(player: Racer, actions: Actions) {
@@ -6162,6 +6167,36 @@ export class HubService implements HubDebugHost {
     this.tourNear.set(false);
     this.tourHud.set(tour.hud());
     return true;
+  }
+
+  /** L'atterrissage de précision : d'un coup dans l'avion, au-dessus de la cible */
+  private dropFromTour() {
+    const { player } = this;
+    if (!player || this.race) {
+      return;
+    }
+    this.letGo(player);
+    this.racerService.cancelDrift(player);
+    player.airborne = false;
+    player.vz = 0;
+    player.accelerationLevel = 0;
+    this.airport.tour.drop(player);
+    this.tourNear.set(false);
+    this.tourHud.set(this.airport.tour.hud());
+  }
+
+  private readonly drawn = { x: 0, y: 0, h: 0, rotation: 0 };
+  /** Le kart tel qu'il est à cette image, pour ce qu'il porte */
+  private drawnKart(x: number, y: number) {
+    const { player, drawn } = this;
+    if (!player) {
+      return null;
+    }
+    drawn.x = x;
+    drawn.y = y;
+    drawn.h = player.h;
+    drawn.rotation = player.rotation;
+    return drawn;
   }
 
   private leaveTour() {
@@ -9312,7 +9347,8 @@ export class HubService implements HubDebugHost {
         this.camera.position.x,
         -this.camera.position.y,
         this.camera.quaternion,
-        this.clock.hour()
+        this.clock.hour(),
+        this.drawnKart(x, y)
       );
       this.orrery.render(
         Math.min(0.1, delta / 1000),

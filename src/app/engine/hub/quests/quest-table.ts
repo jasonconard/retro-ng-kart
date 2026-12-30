@@ -11,7 +11,8 @@ import type { Compass } from "../village/zone-folk";
  * - `carry` : porter un colis à quelqu'un, qui donne la récompense ;
  * - `spot` : voir une bête de près, revenir le dire (trois bêtes rares, à leur heure) ;
  * - `visit` : aller voir un lieu, revenir raconter ;
- * - `catch` : attraper en l'air tout ce qui flotte (meteorite/soup.ts), le rapporter.
+ * - `catch` : attraper ce qui flotte (meteorite/soup.ts) ou ce qui fuit
+ *   (airport/suitcase.ts), le rapporter.
  *
  * Ce qu'on transporte se voit et fait des siennes, et une réplique tombe à mi-chemin (le
  * joueur : « y ajouter du gag ça peut être drôle »).
@@ -50,8 +51,8 @@ export interface Quest {
   /** Gardé dans la sauvegarde : ne change plus */
   id: string;
   kind: QuestKind;
-  /** (« ciel », « cratere » : hors du carnet des zones ; la peinture ne les demande pas) */
-  zone: CarnetRegionId | "ciel" | "cratere";
+  /** (hors du carnet des zones, APART : la peinture ne les demande pas) */
+  zone: CarnetRegionId | "ciel" | "cratere" | "aeroport";
   /** L'habitant qui la propose (son id de personnage : hub-talk.ts) */
   giver: string;
   name: Said;
@@ -960,17 +961,62 @@ export const QUESTS: readonly Quest[] = [
     ],
     reward: COINS.find,
   },
+  // ---- L'aéroport : Odette Plumard (airport/suitcase.ts) ----
+  {
+    id: "valise-fugueuse",
+    kind: "catch",
+    zone: "aeroport",
+    giver: "odette-plumard",
+    name: ["La valise fugueuse", "The runaway suitcase"],
+    ask: [
+      "Ma valise rose est partie sans moi ! Elle file entre les avions. Coince-la, et ne la secoue pas trop.",
+      "My pink suitcase left without me! It's dashing between the planes. Corner it, and don't shake it much.",
+    ],
+    wait: [
+      "Elle court vite, mais elle s'essouffle. Oui, ma valise s'essouffle. Pourquoi cette tête ?",
+      "It's fast, but it runs out of breath. Yes, my suitcase does. Why the funny look?",
+    ],
+    thanks: [
+      "Mes poules ! Je me disais bien qu'elle pédalait trop vite, pour une valise. Allez, tout le monde rentre !",
+      "My hens! I did think it was pedalling a bit fast for a suitcase. Come on, everybody back in!",
+    ],
+    aside: [
+      "La valise a gloussé. Une valise, ça glousse ?",
+      "The suitcase just clucked. Do suitcases cluck?",
+    ],
+    catches: [
+      [
+        "Touchée ! Elle repart. Tiens, une plume…",
+        "Got it! Off it goes. Oh, a feather…",
+      ],
+      [
+        "Encore ! Elle fatigue. Ça sent la basse-cour.",
+        "Again! It's tiring. Smells like a farmyard.",
+      ],
+    ],
+    reward: COINS.find,
+  },
 ];
 
 /** Celles du sol : la peinture ne demande pas de monter au ciel */
-export const GROUND_QUESTS = QUESTS.filter(
-  ({ zone }) => zone !== "ciel" && zone !== "cratere"
-);
+const APART: ReadonlySet<Quest["zone"]> = new Set([
+  "ciel",
+  "cratere",
+  "aeroport",
+]);
+export const GROUND_QUESTS = QUESTS.filter(({ zone }) => !APART.has(zone));
+
+/** Dans quelle zone du menu Progression montrer celles d'un lieu à part */
+export const QUEST_REGIONS: Readonly<Record<string, CarnetRegionId>> = {
+  cratere: "volcan",
+  aeroport: "ville",
+};
 
 /** Toutes les quêtes du sol faites : une peinture (menu/style-rewards.service.ts) */
 export const ALL_QUESTS_PAINT = "quetes-ile";
 
 /** Le cratère fini : sa quête, et une médaille à chacun de ses défis */
+export const SUITCASE_QUEST = "valise-fugueuse";
 export const CRATER_QUEST = "soupe-en-orbite";
 export const CRATER_PAINT = "meteorite";
 

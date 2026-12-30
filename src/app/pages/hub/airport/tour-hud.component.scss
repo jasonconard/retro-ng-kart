@@ -1,5 +1,16 @@
 @use "../../../../styles/rr" as *;
 
+// (un défi en cours : sous son compteur)
+:host(.low) {
+  margin-top: 126px;
+}
+
+@media (max-height: 520px) {
+  :host(.low) {
+    margin-top: 100px;
+  }
+}
+
 .round {
   position: relative;
   align-items: center;

@@ -1,7 +1,13 @@
 import type { Racer } from "../../models/racer";
 import type { Mover } from "./air-traffic";
 import { LEVEL, PLANES } from "./airport-layout";
-import { type PlanePose, TOUR_ROUTE } from "./flight-path";
+import {
+  JUMP_BY,
+  JUMP_FROM,
+  JUMP_ROUTE,
+  type PlanePose,
+  TOUR_ROUTE,
+} from "./flight-path";
 import { RAMP } from "./ramp";
 
 /**
@@ -87,6 +93,24 @@ export class GrandTour {
     this.from.rotation = racer.rotation;
   }
 
+  /** Un défi : d'un coup au bord de la rampe ouverte, au-dessus de la cible */
+  drop(racer: Racer) {
+    this.phase = "riding";
+    this.t = this.look = 0;
+    this.out = 1;
+    this.hidden = this.sailing = false;
+    this.jumped = true;
+    this.ramp = this.prevRamp = RAMP_FLY;
+    this.plane.start(JUMP_ROUTE);
+    this.plane.skip(JUMP_FROM);
+    this.plane.spin = 1;
+    this.hold(racer, this.plane.pose, EDGE);
+    racer.prevX = racer.x;
+    racer.prevY = racer.y;
+    racer.prevH = racer.h;
+    racer.prevRotation = racer.rotation;
+  }
+
   /** Emmené ailleurs : l'avion finit son tour sans lui */
   leave() {
     if (this.aboard && !this.plane.route) {
@@ -116,12 +140,19 @@ export class GrandTour {
 
   /** En l'air, assez haut, pas encore en descente vers la piste */
   private get open(): boolean {
-    const { s, pose } = this.plane;
+    const { s, pose, route } = this.plane;
+    if (route === JUMP_ROUTE) {
+      return true;
+    }
     return (
       s > TOUR_ROUTE.clear &&
       s < TOUR_ROUTE.approach + 300 &&
       pose.z > LEVEL + OPEN_ABOVE
     );
+  }
+
+  private get way(): number {
+    return this.plane.route === JUMP_ROUTE ? JUMP_BY : TOUR_ROUTE.length;
   }
 
   /** Là-haut : ni herbe ni ombres au sol à dessiner */
@@ -181,7 +212,9 @@ export class GrandTour {
     }
     this.hidden = this.out <= 0;
     this.hold(racer, plane.pose, INSIDE + (EDGE - INSIDE) * ease(this.out));
-    if (jump && !this.jumped && this.ready) {
+    // (un défi : trop loin de la cible, la rampe se lève et le fait glisser)
+    const tipped = plane.route === JUMP_ROUTE && plane.s > JUMP_BY;
+    if (tipped || (jump && !this.jumped && this.ready)) {
       this.phase = "idle";
       this.sailing = true;
       this.tilt.pitch = this.tilt.roll = 0;
@@ -195,7 +228,7 @@ export class GrandTour {
     return {
       open: this.ready,
       share: this.plane.route
-        ? Math.round((this.plane.s / TOUR_ROUTE.length) * 100) / 100
+        ? Math.round((this.plane.s / this.way) * 100) / 100
         : 0,
     };
   }
