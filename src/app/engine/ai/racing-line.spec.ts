@@ -1,4 +1,4 @@
-import { computeRacingLine } from "./racing-line";
+import { computeRacingLine, NavGrid } from "./racing-line";
 import { Checkpoint } from "../models/checkpoint";
 
 /**
@@ -63,5 +63,27 @@ describe("computeRacingLine", () => {
       line.clearance.reduce((sum, value) => sum + value, 0) /
       line.clearance.length;
     expect(average).toBeGreaterThan(10);
+  });
+});
+
+describe("NavGrid", () => {
+  // 20 x 20 cells of 5 px, a cliff across but for its last cells
+  const nav = NavGrid.fromCells(20, 20, (column, row) =>
+    column === 10 && row < 16 ? 0 : 1
+  );
+
+  it("goes round the cliff, its goal last", () => {
+    const way = nav.path({ x: 22, y: 22 }, { x: 82, y: 22 });
+    expect(way.at(-1)).toEqual({ x: 82, y: 22 });
+    expect(way.every((point) => !nav.blockedAt(point.x, point.y))).toBe(true);
+    expect(Math.max(...way.map((point) => point.y))).toBeGreaterThan(80);
+  });
+
+  it("a goal on the cliff: the open place next to it, never straight at it", () => {
+    const way = nav.path({ x: 22, y: 22 }, { x: 52, y: 22 });
+    const goal = way.at(-1)!;
+    expect(way.length).toBeGreaterThan(1);
+    expect(nav.blockedAt(goal.x, goal.y)).toBe(false);
+    expect(Math.hypot(goal.x - 52, goal.y - 22)).toBeLessThan(8);
   });
 });

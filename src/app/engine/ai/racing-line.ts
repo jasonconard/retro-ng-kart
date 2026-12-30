@@ -93,6 +93,8 @@ export type CellBlocked = (x: number, y: number, size: number) => boolean;
 /** Size of a path-finding cell (map pixels) */
 const CELL = 5;
 export const NAV_CELL = CELL;
+/** A goal on a wall: an open place looked for this many cells around */
+const OPEN_RINGS = 12;
 /** The more, the farther from the walls the line goes */
 const WALL_AVOIDANCE = 4;
 /**
@@ -247,13 +249,51 @@ export class NavGrid {
     return new NavGrid([], undefined, new Grid(cols, rows, ground));
   }
 
-  /** The points of the way (every few pixels), `to` last */
+  /**
+   * The points of the way (every few pixels), `to` last: on a wall or a cliff, the
+   * nearest open place instead (no way leads there: it would be straight at it)
+   */
   path(from: Point, to: Point): Point[] {
+    const goal = this.open(to);
     const cells = this.grid.findPath(
       this.grid.cellAt(from.x, from.y),
-      this.grid.cellAt(to.x, to.y)
+      this.grid.cellAt(goal.x, goal.y)
     );
-    return [...cells.slice(1, -1).map((cell) => this.grid.center(cell)), to];
+    return [...cells.slice(1, -1).map((cell) => this.grid.center(cell)), goal];
+  }
+
+  /** A wall or a cliff there */
+  blockedAt(x: number, y: number): boolean {
+    return this.grid.isWall(x, y);
+  }
+
+  /** The nearest open place, `point` itself when it is, or with none around */
+  private open(point: Point): Point {
+    if (!this.blockedAt(point.x, point.y)) {
+      return point;
+    }
+    for (let ring = 1; ring <= OPEN_RINGS; ring++) {
+      let best: Point | null = null;
+      let bestDist = Infinity;
+      for (let dx = -ring; dx <= ring; dx++) {
+        for (let dy = -ring; dy <= ring; dy++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) {
+            continue;
+          }
+          const x = point.x + dx * CELL;
+          const y = point.y + dy * CELL;
+          const dist = dx * dx + dy * dy;
+          if (dist < bestDist && !this.blockedAt(x, y)) {
+            best = { x, y };
+            bestDist = dist;
+          }
+        }
+      }
+      if (best) {
+        return best;
+      }
+    }
+    return point;
   }
 }
 

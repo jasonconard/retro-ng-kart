@@ -95,6 +95,8 @@ export const BATTLE_END_DELAY = 1500;
 export const CRAZY_BOX_RESPAWN = 1200;
 /** An AI's straight path: not up a slope steeper than this */
 const AI_MAX_CLIMB = 0.8;
+/** Going up a cliff, from this much between two checks (px) */
+const CLIFF_RISE = 1;
 /** Ground under this value is a wall */
 const WALL = 0.05;
 const levelsApart = (a: Racer, b: Racer) => Math.abs(a.h - b.h) > LEVELS_APART;
@@ -967,6 +969,13 @@ export class HubBattle extends HubRace {
       return false;
     }
     const rise = this.host.heightAt(b.x, b.y) - this.host.heightAt(a.x, a.y);
+    // (up a cliff aslant: no way either, however gentle it looks along the path)
+    if (
+      rise > CLIFF_RISE &&
+      this.nav.blockedAt(b.x - this.origin.x, b.y - this.origin.y)
+    ) {
+      return false;
+    }
     return rise / (Math.hypot(b.x - a.x, b.y - a.y) || 1) < AI_MAX_CLIMB;
   }
 }

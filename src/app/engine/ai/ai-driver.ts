@@ -459,10 +459,14 @@ export function driveTowards(
   const diff = normalizeAngle(targetAngle - racer.rotation);
 
   if (ai.recoverTicks > 0) {
-    // Stuck against a wall: back up turning the other way
+    // Stuck against a wall: back up turning the other way, to go round it. The target
+    // behind (the arenas): turning to it, else it undoes its half-turn and never leaves
+    const behind = tightTurns && Math.abs(diff) > 90;
     ai.recoverTicks--;
     actions[MoveAction.go_backward] = true;
-    actions[diff > 0 ? MoveAction.turn_right : MoveAction.turn_left] = true;
+    actions[
+      diff > 0 === behind ? MoveAction.turn_left : MoveAction.turn_right
+    ] = true;
     return actions;
   }
 

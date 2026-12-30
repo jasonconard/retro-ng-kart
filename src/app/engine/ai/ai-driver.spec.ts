@@ -1,4 +1,4 @@
-import { getAiActions, normalizeAngle } from "./ai-driver";
+import { driveTowards, getAiActions, normalizeAngle } from "./ai-driver";
 import { RacingLine } from "./racing-line";
 import { MoveAction, Racer } from "../models/racer";
 
@@ -48,6 +48,25 @@ describe("getAiActions", () => {
       getAiActions(racer, line, 2);
     }
     expect(getAiActions(racer, line, 2)[MoveAction.go_backward]).toBe(true);
+  });
+});
+
+describe("driveTowards", () => {
+  /** Backing up, heading north (0): the target at (x, y) from it */
+  const backing = (x: number, y: number) => {
+    const racer = aiRacer(0, 0);
+    racer.ai!.recoverTicks = 10;
+    return driveTowards(racer, { x: racer.x + x, y: racer.y + y }, 1, true);
+  };
+
+  it("backs up turning to a target behind it", () => {
+    expect(backing(30, -60)[MoveAction.turn_left]).toBe(true);
+    expect(backing(-30, -60)[MoveAction.turn_right]).toBe(true);
+  });
+
+  it("backs up turning away from a target ahead, round what blocks it", () => {
+    expect(backing(30, 60)[MoveAction.turn_right]).toBe(true);
+    expect(backing(-30, 60)[MoveAction.turn_left]).toBe(true);
   });
 });
 
