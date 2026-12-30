@@ -300,7 +300,9 @@ export const EN: Record<TextKey, string> = {
   "ch.desc.roots":
     "One lap of the lagoon: pass each tree on the arrow's side, once by the marsh, once by the water.",
   "th.wicks.how": "Brush past a lantern to light it",
-  "th.wicks.line": "More! Any order you like",
+  "th.wicks.line": "Lit: {n}/{total} · any order you like",
+  "th.wicks.lit": "Lantern {n}/{total}",
+  "th.airboat.lap": "Lap {n}/{total}",
   "th.wicks.done": "The whole bayou is lit",
   "th.airboat.how": "Three laps, stay on the bank",
   "th.airboat.ahead": "You're ahead: hold on!",

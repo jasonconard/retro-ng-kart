@@ -146,6 +146,12 @@ describe("le Bayou aux lanternes", () => {
     const crags = bayouCrags();
     const free = [...BAYOU_FOLK, ...WICKS, BOARD];
     const starts = BAYOU_CHALLENGES.map(({ start }) => start);
+    // (deux propositions au même endroit : la même touche pour les deux)
+    for (const [k, start] of starts.entries()) {
+      for (const other of [BOARD, ...starts.slice(k + 1)]) {
+        expect(gap(start, other)).toBeGreaterThan(160);
+      }
+    }
     for (const { x, y } of [...free, ...starts]) {
       expect(crags.some((one) => !Number.isNaN(cragAt(one, x, y)))).toBe(false);
     }

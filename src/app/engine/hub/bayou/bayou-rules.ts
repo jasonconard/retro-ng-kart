@@ -84,9 +84,12 @@ export class WickRules implements ThemeRules {
         lit[k] = true;
         shown.caught++;
         state.count = [shown.caught, WICKS.length];
-        state.line = { key: "th.wicks.line" };
+        state.line = {
+          key: "th.wicks.line",
+          params: { n: shown.caught, total: WICKS.length },
+        };
         gain = {
-          key: "th.gate",
+          key: "th.wicks.lit",
           params: { n: shown.caught, total: WICKS.length },
           points: 0,
         };
@@ -192,7 +195,11 @@ export class AirboatRules implements ThemeRules {
     if (lap > shown.caught) {
       shown.caught = lap;
       return {
-        gain: { key: "th.gate", params: { n: lap, total: LAPS }, points: 0 },
+        gain: {
+          key: "th.airboat.lap",
+          params: { n: lap, total: LAPS },
+          points: 0,
+        },
       };
     }
     return {};

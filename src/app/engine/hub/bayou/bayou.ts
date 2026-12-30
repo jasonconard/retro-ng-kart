@@ -16,7 +16,7 @@ const FACE = 8.6;
 const mouth = {
   x: GEDEON.x - Math.sin(GEDEON.turn) * FACE,
   y: GEDEON.y - Math.cos(GEDEON.turn) * FACE,
-  h: LEVEL + 9,
+  h: LEVEL + 5.2,
   turn: GEDEON.turn,
 };
 

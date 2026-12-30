@@ -86,7 +86,7 @@ export const CHALLENGE_SIGNS: Readonly<
   "duel-sud": [6037.9, 15865.5, 65.5],
   "route-toit-neon": [5548.8, 16603.8, 71.4],
   "allumeur-lanternes": [13887.8, 16308.1, 19.9],
-  "course-hydroglisseur": [13893.2, 16967.8, 18.8],
+  "course-hydroglisseur": [13588.4, 16841, 19.8],
   "slalom-racines": [14181.7, 16659.7, 19.2],
   "trial-cote": [1845.3, 6681.4, 3.2],
   "drift-cote": [2131.8, 7286.2, 12.5],

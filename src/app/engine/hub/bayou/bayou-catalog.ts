@@ -22,7 +22,7 @@ const base = {
 } as const;
 
 /** Le départ de la course et du slalom : l'angle, puis dans le sens des aiguilles */
-export const RACE_FROM = 80;
+export const RACE_FROM = 140;
 export const SLALOM_FROM = 1;
 
 export const BAYOU_CHALLENGES: readonly Challenge[] = [

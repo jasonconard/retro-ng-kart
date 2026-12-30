@@ -124,7 +124,7 @@ export class Denture {
       const a = (rotation * Math.PI) / 180;
       at.x = x - Math.sin(a) * 4;
       at.y = y - Math.cos(a) * 4;
-      at.h = h + 6;
+      at.h = h + 5;
       at.turn = a + Math.PI;
       this.beat += dt * 9;
       this.speed = 0;

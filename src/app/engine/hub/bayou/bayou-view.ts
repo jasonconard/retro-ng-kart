@@ -317,8 +317,8 @@ export class BayouView extends ShoreView {
       hop =
         show >= 0 && show < LEAP ? 9 * Math.sin((show / LEAP) * Math.PI) : 0;
       open = 0.05 + 0.03 * Math.sin(time * 2);
-      const wide = 0.7 + 0.75 * grin;
-      teeth.scale.set(wide * 1.25, 0.8, wide);
+      const wide = 0.6 + 0.6 * grin;
+      teeth.scale.set(wide * 1.15, 0.8, wide * 0.5);
       const turn = show >= LEAP ? 0.7 * Math.sin(show * 1.4) : 0;
       teeth.rotation.set(0, 0, at.turn + turn);
       const [dx, dy] = [at.x - MOUTH.x, MOUTH.y - at.y];
@@ -332,7 +332,8 @@ export class BayouView extends ShoreView {
       const jump = Math.abs(Math.sin(beat));
       hop = denture.left > 0 ? jump * (denture.tired ? 2 : 7) : 0;
       open = 0.12 + 0.6 * jump;
-      teeth.scale.setScalar(denture.left > 0 ? 1.5 : 0.8);
+      // (porté : petit, on doit voir la route)
+      teeth.scale.setScalar(denture.left > 0 ? 1.5 : 0.36);
       teeth.rotation.set(0.12 * Math.cos(beat * 2), 0, at.turn);
       teeth.position.set(at.x - MID.x, MID.y - at.y, at.h + 1 + hop);
     }

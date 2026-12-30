@@ -304,7 +304,9 @@ export const FR = {
   "ch.desc.roots":
     "Un tour de lagune : passe chaque arbre du côté de la flèche, une fois par les marais, une fois par l'eau.",
   "th.wicks.how": "Frôle une lanterne pour l'allumer",
-  "th.wicks.line": "Encore ! L'ordre est libre",
+  "th.wicks.line": "Allumées : {n}/{total} · l'ordre est libre",
+  "th.wicks.lit": "Lanterne {n}/{total}",
+  "th.airboat.lap": "Tour {n}/{total}",
   "th.wicks.done": "Tout le bayou est allumé",
   "th.airboat.how": "Trois tours, sans quitter la berge",
   "th.airboat.ahead": "Tu es devant : tiens bon !",
