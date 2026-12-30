@@ -354,7 +354,6 @@ export class BalloonsView extends ShoreView {
       0.12 * Math.sin(time * 4.3),
       a + 0.5 * Math.sin(time * 1.3)
     );
-    mesh.scale.setScalar(0.62);
     return true;
   }
 
