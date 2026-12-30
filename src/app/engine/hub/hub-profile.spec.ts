@@ -7,6 +7,8 @@ import {
   hubProfile,
   qualityLevel,
   withDistances,
+  lowMemoryKnown,
+  rememberLowMemory,
 } from "./hub-profile";
 
 const device = (
@@ -286,5 +288,18 @@ describe("les pilotes selon le profil", () => {
     expect(pilots("desktop", "profile")).toBe("full");
     expect(pilots("phone", "near")).toBe("mini");
     expect(pilots("desktop", "near")).toBe("eco");
+  });
+});
+
+describe("the graphics card lost for want of memory", () => {
+  afterEach(() => localStorage.clear());
+
+  it("remembered on a tablet only", () => {
+    expect(lowMemoryKnown()).toBe(false);
+    rememberLowMemory("desktop");
+    rememberLowMemory("phone");
+    expect(lowMemoryKnown()).toBe(false);
+    rememberLowMemory("tablet");
+    expect(lowMemoryKnown()).toBe(true);
   });
 });

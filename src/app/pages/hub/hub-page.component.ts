@@ -223,6 +223,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
   "Textures du sol": "island.load.textures",
   "L'île n'a pas pu être chargée.": "island.load.error",
   "Rendu WebGPU perdu : l'île repasse en WebGL 2": "island.load.webgpuLost",
+  "Rendu perdu : l'île a été rechargée": "island.load.rendererLost",
 };
 
 @Component({

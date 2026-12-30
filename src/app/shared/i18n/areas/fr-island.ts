@@ -192,6 +192,7 @@ export const FR_ISLAND = {
   "island.load.materials": "Préparation des matériaux · {n}",
   "island.load.error": "L'île n'a pas pu être chargée.",
   "island.load.webgpuLost": "Rendu WebGPU perdu : l'île repasse en WebGL 2",
+  "island.load.rendererLost": "Rendu perdu : l'île a été rechargée",
   "island.view.chase": "Vue normale",
   "island.view.close": "Vue proche",
   "island.view.first": "Vue pilote",

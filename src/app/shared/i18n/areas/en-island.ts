@@ -190,6 +190,7 @@ export const EN_ISLAND: Record<keyof typeof FR_ISLAND, string> = {
   "island.load.error": "The island couldn't be loaded.",
   "island.load.webgpuLost":
     "WebGPU rendering lost: the island goes back to WebGL 2",
+  "island.load.rendererLost": "Graphics lost: the island was reloaded",
   "island.view.chase": "Normal view",
   "island.view.close": "Close view",
   "island.view.first": "Driver view",

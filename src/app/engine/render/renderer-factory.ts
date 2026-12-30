@@ -88,6 +88,54 @@ async function onWebGL2(options: RendererOptions): Promise<boolean> {
 }
 
 /**
+ * La carte graphique reprise par Safari (iPad : au chargement, faute de mémoire) a pour
+ * raison « destroyed », comme notre propre `dispose` : three la passe sous silence.
+ * Dite ici quand ce n'est pas nous qui l'avons rendue. La page quittée ou rechargée :
+ * sa mémoire rendue aussitôt, sinon la partie suivante se charge à côté de l'ancienne
+ */
+function watchDestroyed(renderer: ThreeWebGPU.WebGPURenderer) {
+  const device = (
+    renderer.backend as {
+      device?: {
+        lost?: Promise<{ reason?: string; message?: string }>;
+        destroy?: () => void;
+      } | null;
+    }
+  ).device;
+  if (!device?.lost) {
+    return;
+  }
+  let released = false;
+  const leave = (event: PageTransitionEvent) => {
+    // (gardée par le navigateur pour un retour en arrière : rien rendu)
+    if (!event.persisted) {
+      released = true;
+      device.destroy?.();
+    }
+  };
+  globalThis.addEventListener?.("pagehide", leave);
+  const dispose = renderer.dispose.bind(renderer);
+  renderer.dispose = () => {
+    released = true;
+    globalThis.removeEventListener?.("pagehide", leave);
+    return dispose();
+  };
+  void device.lost.then((info) => {
+    if (released || info.reason !== "destroyed") {
+      return;
+    }
+    // (plus rien à dessiner : three s'arrête, sans erreur à chaque image)
+    (renderer as unknown as { _isDeviceLost: boolean })._isDeviceLost = true;
+    renderer.onDeviceLost({
+      api: "WebGPU",
+      message: info.message || "destroyed",
+      reason: "destroyed",
+      originalEvent: info,
+    });
+  });
+}
+
+/**
  * A WebGPURenderer for a choice, initialised (ready to draw). WebGPU failing to
  * start: made again on the WebGL 2 backend.
  */
@@ -117,6 +165,7 @@ export async function createRenderer(
       renderer.dispose();
       throw error;
     }
+    watchDestroyed(renderer);
     return renderer;
   };
   let renderer: ThreeWebGPU.WebGPURenderer;

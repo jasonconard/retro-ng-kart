@@ -171,6 +171,9 @@ import {
   hubProfile,
   withDistances,
   qualityLevel,
+  LOW_MEMORY_DECALS,
+  lowMemoryKnown,
+  rememberLowMemory,
 } from "./hub-profile";
 import { disposeHubMaterials, setHubMaterials } from "./hub-materials";
 import { HUB_WEATHERS } from "./weather/hub-weather-catalog";
@@ -1168,6 +1171,10 @@ const MIN_BELT_LIGHT = 0.35;
 const PUSH_STEP = 4;
 /** How long the renderer's notice shows (ms: its fading's, the page's styles) */
 const NOTICE_TIME = 8000;
+/** La carte graphique perdue : l'attente avant de reconstruire l'île (ms) */
+const LOST_WAIT = 600;
+/** Reperdue avant ce temps (ms) : l'île passe en WebGL 2 */
+const LOST_AGAIN = 180_000;
 /** A race on the island: its ground loaded this far beyond its dome's box (px) */
 const RACE_GROUND_MARGIN = 700;
 /** A race's volcano: its smoke and fire puffs at most at once (a phone's budget) */
@@ -1403,8 +1410,16 @@ export class HubService implements HubDebugHost {
   private nodeFrames = 0;
   /** three/webgpu, loaded with the renderer (its points drawn as sprites) */
   private webgpu: ThreeWebGPUModule | null = null;
-  /** WebGPU's device lost once: the island on the WebGL 2 backend until reloaded */
+  /** WebGPU's device lost twice in a row: the WebGL 2 backend until reloaded */
   private deviceLost = false;
+  /** Quand la carte graphique a été perdue la dernière fois (ms) */
+  private lostAt = -Infinity;
+  /** La carte graphique déjà perdue : des sols peints plus légers */
+  private lowMemory = lowMemoryKnown();
+  /** Le démarrage en cours : un plus récent arrête l'ancien */
+  private startTurn = 0;
+  /** Le pilote et l'endroit du dernier démarrage (la carte perdue avant le kart) */
+  private started: { driver: Driver; at?: HubReturn | null } | null = null;
   /** The scene's shaders compiling (the loading screen waits) */
   private compiling: Promise<unknown> | null = null;
   /**
@@ -1866,6 +1881,9 @@ export class HubService implements HubDebugHost {
   /** Builds the hub in the container and starts driving (the driver chosen) */
   async start(container: HTMLElement, driver: Driver, at?: HubReturn | null) {
     this.stop();
+    const turn = this.startTurn;
+    const left = () => !this.running || turn !== this.startTurn;
+    this.started = { driver, at };
     this.running = true;
     this.paused = false;
     this.silent = false;
@@ -1893,8 +1911,8 @@ export class HubService implements HubDebugHost {
         this.deviceLost
       );
       setHubNodes(null);
-      await this.prepareNodeRenderer(plan, container);
-      if (!this.running) {
+      await this.prepareNodeRenderer(plan, left);
+      if (left()) {
         return;
       }
       this.loadStep(0.15, "Lecture de l'île");
@@ -1907,7 +1925,7 @@ export class HubService implements HubDebugHost {
           }
         }
       }
-      if (!this.running) {
+      if (left()) {
         return;
       }
       this.island = island;
@@ -1920,7 +1938,9 @@ export class HubService implements HubDebugHost {
         ISLAND,
         island.info.decals,
         island.info.decalPages,
-        this.profile.decalScale
+        this.lowMemory
+          ? Math.min(this.profile.decalScale, LOW_MEMORY_DECALS)
+          : this.profile.decalScale
       );
       setHubGlow(
         ISLAND,
@@ -2011,13 +2031,13 @@ export class HubService implements HubDebugHost {
         : (this.prelude?.spawn ?? island.info.spawn);
       this.loadStep(0.45, "Le sol autour du kart");
       await island.ensureAround(spawn.x, spawn.y, 2200);
-      if (!this.running) {
+      if (left()) {
         return;
       }
       this.loadStep(0.6, "Construction du décor");
       // (a frame for the bar: the scene is built in one go)
       await nextPaint();
-      if (!this.running) {
+      if (left()) {
         return;
       }
       // (the challenges' jumps' ramps: grounds the kart drives up, launched off
@@ -2386,12 +2406,12 @@ export class HubService implements HubDebugHost {
           error: reject,
         })
       );
-      if (!this.running) {
+      if (left()) {
         return;
       }
       this.loadStep(0.82, "Les environs");
       await nextPaint();
-      if (!this.running) {
+      if (left()) {
         return;
       }
       // The nearest chunks built before the first frame
@@ -2403,7 +2423,7 @@ export class HubService implements HubDebugHost {
       // Every prop type's shader compiled now, not when it first comes near
       this.loadStep(0.88, "Textures du sol");
       await kartModel.catch(() => false);
-      if (!this.running) {
+      if (left()) {
         return;
       }
       // (the kart's lights in the scene before compiling: a light added later changes
@@ -2421,7 +2441,7 @@ export class HubService implements HubDebugHost {
       for (const page of await decalPages) {
         this.renderer.initTexture(page);
       }
-      if (!this.running) {
+      if (left()) {
         return;
       }
       // (one triangle of each of the ground's meshes, a road's ribbon among them,
@@ -2465,7 +2485,7 @@ export class HubService implements HubDebugHost {
         }
         deepSamples?.removeFromParent();
       }
-      if (!this.running) {
+      if (left()) {
         return;
       }
       this.perf.step("Miroir des découvertes");
@@ -2507,6 +2527,9 @@ export class HubService implements HubDebugHost {
         void this.showDebugView(view.name);
       }
     } catch (error) {
+      if (left()) {
+        return;
+      }
       console.error(error);
       this.error.set("L'île n'a pas pu être chargée.");
       this.loading.set(false);
@@ -3346,6 +3369,7 @@ export class HubService implements HubDebugHost {
   }
 
   stop() {
+    this.startTurn++;
     this.sizeWatch?.disconnect();
     this.sizeWatch = null;
     if (this.debugView) {
@@ -11147,7 +11171,7 @@ export class HubService implements HubDebugHost {
    * and the island's TSL materials installed (three/webgpu and hub/tsl loaded on
    * demand)
    */
-  private async prepareNodeRenderer(plan: HubNodePlan, container: HTMLElement) {
+  private async prepareNodeRenderer(plan: HubNodePlan, left: () => boolean) {
     const [{ renderer, used, webgpu }, tsl] = await Promise.all([
       createRenderer({
         choice: plan.choice,
@@ -11161,11 +11185,11 @@ export class HubService implements HubDebugHost {
         // (the GPU's time: only for the debug's measures, hubDebug.perf)
         trackTimestamp:
           globalThis.sessionStorage?.getItem(HUB_PERF_KEY) === "1",
-        onDeviceLost: () => this.fallBackToWebGL(renderer),
+        onDeviceLost: () => this.restartRenderer(renderer),
       }),
       import("./tsl"),
     ]);
-    if (!this.running || this.container !== container) {
+    if (left()) {
       renderer.dispose();
       return;
     }
@@ -11196,21 +11220,47 @@ export class HubService implements HubDebugHost {
   }
 
   /**
-   * WebGPU's device lost (a driver's reset, the GPU taken away): the island built
-   * again on the WebGL 2 backend where the kart was, a discreet word said; kept until
-   * the page is reloaded
+   * WebGPU's device lost (a driver's reset, the GPU taken away, while loading too):
+   * the island built again where the kart was, a discreet word said. On WebGPU again
+   * the first time (Safari takes it back for want of memory, then gives it anew); lost
+   * again soon after: on the WebGL 2 backend, until the page is reloaded
    */
-  private fallBackToWebGL(lost: unknown) {
-    if (!this.running || this.renderer !== lost || !this.container) {
+  private restartRenderer(lost: unknown) {
+    const { container, started } = this;
+    if (
+      !this.running ||
+      !container ||
+      !started ||
+      (this.renderer !== lost && this.nodeRenderer !== lost)
+    ) {
       return;
     }
-    this.deviceLost = true;
-    this.rendererNotice.set("Rendu WebGPU perdu : l'île repasse en WebGL 2");
-    setTimeout(() => this.rendererNotice.set(null), NOTICE_TIME);
-    const driver = this.player?.driver;
-    if (driver) {
-      void this.start(this.container, driver, this.position());
-    }
+    const now = performance.now();
+    this.deviceLost ||= now - this.lostAt < LOST_AGAIN;
+    this.lostAt = now;
+    this.lowMemory = true;
+    rememberLowMemory(this.profile.id);
+    const driver = this.player?.driver ?? started.driver;
+    const at = this.position() ?? started.at;
+    this.stop();
+    this.loading.set(true);
+    this.loadProgress.set({ value: 0, step: "Préparation du rendu" });
+    const turn = this.startTurn;
+    // (le temps pour le navigateur de rendre la mémoire)
+    setTimeout(() => {
+      if (turn !== this.startTurn) {
+        return;
+      }
+      this.rendererNotice.set(
+        this.deviceLost
+          ? "Rendu WebGPU perdu : l'île repasse en WebGL 2"
+          : "Rendu perdu : l'île a été rechargée"
+      );
+      // (lu une fois l'île revenue : le chargement dure plus que lui)
+      void this.start(container, driver, at).then(() =>
+        setTimeout(() => this.rendererNotice.set(null), NOTICE_TIME)
+      );
+    }, LOST_WAIT);
   }
 
   /**

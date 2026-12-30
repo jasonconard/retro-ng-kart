@@ -630,3 +630,33 @@ export function qualityLevel(profile: HubProfileId, lowered: boolean): string {
   const level = PROFILE_QUALITY[profile] - (lowered ? 1 : 0);
   return QUALITY_LEVELS[Math.max(0, level)];
 }
+
+/** La carte graphique d'une tablette déjà reprise par le navigateur : retenu ici */
+const LOW_MEMORY_KEY = "retro-ng-kart.low-graphics-memory";
+/** Les sols peints au plus à cette part de leurs texels, faute de mémoire */
+export const LOW_MEMORY_DECALS = 0.5;
+
+/** Cet appareil a-t-il déjà perdu sa carte graphique (rememberLowMemory) */
+export function lowMemoryKnown(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(LOW_MEMORY_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * La carte graphique perdue sur une tablette (Safari la reprend, faute de mémoire) :
+ * les prochains chargements prennent 170 Mo de moins. Ailleurs, rien de retenu : le
+ * téléphone les a déjà en moins, un ordinateur la perd pour d'autres raisons
+ */
+export function rememberLowMemory(profile: HubProfileId) {
+  if (profile !== "tablet") {
+    return;
+  }
+  try {
+    globalThis.localStorage?.setItem(LOW_MEMORY_KEY, "1");
+  } catch {
+    // (pas de stockage : la partie en cours seulement)
+  }
+}

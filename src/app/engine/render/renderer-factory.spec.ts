@@ -21,8 +21,13 @@ class FakeWebGPURenderer {
     isWebGPUBackend: true,
   };
   static fail = false;
+  /** La carte graphique du prochain rendu, sa perte */
+  static device: { lost: Promise<unknown>; destroy: () => void } | null = null;
   static made: FakeWebGPURenderer[] = [];
-  readonly backend = FakeWebGPURenderer.backend;
+  readonly backend = {
+    ...FakeWebGPURenderer.backend,
+    device: FakeWebGPURenderer.device,
+  };
   onDeviceLost: (info: { api: string; message: string }) => void = () =>
     undefined;
   readonly dispose = vi.fn();
@@ -45,6 +50,7 @@ describe("createRenderer", () => {
     adapter = true;
     FakeWebGPURenderer.backend = { isWebGPUBackend: true };
     FakeWebGPURenderer.fail = false;
+    FakeWebGPURenderer.device = null;
     FakeWebGPURenderer.made = [];
     rendererUsed.set(null);
     rendererLoaders.adapter = vi.fn(async () => adapter);
@@ -129,6 +135,72 @@ describe("createRenderer", () => {
       message: "gone",
     });
     expect(lost).toHaveBeenCalledWith("gone");
+  });
+
+  describe("the device destroyed (Safari's reason, silenced by three)", () => {
+    let lose: (info: { reason: string; message: string }) => void;
+    let destroy: ReturnType<typeof vi.fn<() => void>>;
+    const settle = () => new Promise((resolve) => setTimeout(resolve));
+    const leave = (persisted: boolean) =>
+      window.dispatchEvent(Object.assign(new Event("pagehide"), { persisted }));
+
+    beforeEach(() => {
+      destroy = vi.fn<() => void>();
+      FakeWebGPURenderer.device = {
+        lost: new Promise((resolve) => (lose = resolve)),
+        destroy,
+      };
+    });
+
+    it("by the browser: passed on, the renderer drawing no more", async () => {
+      const lost = vi.fn();
+      const { renderer } = await createRenderer({
+        choice: "webgpu",
+        onDeviceLost: lost,
+      });
+      lose({ reason: "destroyed", message: "" });
+      await settle();
+      expect(lost).toHaveBeenCalledTimes(1);
+      expect(renderer).toMatchObject({ _isDeviceLost: true });
+    });
+
+    it("by our own dispose: nothing said", async () => {
+      const lost = vi.fn();
+      const { renderer } = await createRenderer({
+        choice: "webgpu",
+        onDeviceLost: lost,
+      });
+      renderer.dispose();
+      lose({ reason: "destroyed", message: "" });
+      await settle();
+      expect(lost).not.toHaveBeenCalled();
+    });
+
+    it("another reason: left to three, not said twice", async () => {
+      const lost = vi.fn();
+      await createRenderer({ choice: "webgpu", onDeviceLost: lost });
+      lose({ reason: "unknown", message: "gone" });
+      await settle();
+      expect(lost).not.toHaveBeenCalled();
+    });
+
+    it("the page left: its memory given back, not when kept for a return", async () => {
+      const lost = vi.fn();
+      const { renderer } = await createRenderer({
+        choice: "webgpu",
+        onDeviceLost: lost,
+      });
+      leave(true);
+      expect(destroy).not.toHaveBeenCalled();
+      leave(false);
+      expect(destroy).toHaveBeenCalledTimes(1);
+      lose({ reason: "destroyed", message: "" });
+      await settle();
+      expect(lost).not.toHaveBeenCalled();
+      renderer.dispose();
+      leave(false);
+      expect(destroy).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
