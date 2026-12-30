@@ -6,7 +6,9 @@
     [timeLeft]="hud().battle?.timeLeft ?? null"
     [items]="hud().items"
     [markers]="markers()"
+    [touch]="touch()"
     (roundEnded)="roundEnded.emit()"
+    (watchOther)="watchOther.emit($event)"
   />
 } @else {
   <!-- Top centre: the lap and the time -->

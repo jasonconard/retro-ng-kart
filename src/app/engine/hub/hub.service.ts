@@ -11679,6 +11679,14 @@ export class HubService implements HubDebugHost {
     }
   }
 
+  /** Le joueur hors course suit un autre kart : le précédent (-1), le suivant (1) */
+  watchArenaKart(step: -1 | 1) {
+    const race = this.race;
+    if (race instanceof HubBattle) {
+      race.game?.watchOther?.(step, this.raceClock(performance.now()));
+    }
+  }
+
   /** La caméra derrière le kart que le jeu d'arène suit (faux : celle du joueur) */
   private spectate(alpha: number, delta: number, frame: number): boolean {
     const race = this.race;

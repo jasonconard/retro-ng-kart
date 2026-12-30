@@ -74,6 +74,7 @@ export function islandArenaHost(
     get follower() {
       return battle.follower;
     },
+    remote: (racer) => battle.remotes.has(racer),
     ...(battle.order ? { order: battle.order } : {}),
   };
 }

@@ -1036,10 +1036,23 @@ $white: #f2f6fa;
   align-items: center;
   gap: 8px;
 
+  // (upright on a phone: over the page's touch buttons)
+  @media #{$portrait} {
+    bottom: calc(var(--safe-bottom, 0px) + 122px);
+  }
+
+  .watched {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: calc(100% - 24px);
+  }
+
   .watching {
     display: flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
     padding: 4px 12px;
     border-radius: 12px;
     background: $panel;
@@ -1047,22 +1060,55 @@ $white: #f2f6fa;
     font-weight: 800;
   }
 
+  .watching-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   button {
     display: flex;
     align-items: center;
+    justify-content: center;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+
+  .other {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 2px solid $line;
+    border-radius: 14px;
+    background: $panel;
+    font-size: 24px;
+    color: $white;
+
+    &:active {
+      background: rgba(53, 214, 255, 0.3);
+    }
+  }
+
+  .end-round {
     gap: 8px;
     min-height: 44px;
     padding: 8px 20px;
-    border: 0;
     border-radius: 6px 16px 6px 16px;
     background: $gold-news;
-    font: inherit;
     font-size: 15px;
     font-weight: 900;
     font-style: italic;
     text-transform: uppercase;
     color: $rr-ink;
-    cursor: pointer;
-    pointer-events: auto;
   }
+}
+
+:host(.touch) .spectate .other {
+  min-width: 68px;
+  min-height: 60px;
+  font-size: 34px;
 }

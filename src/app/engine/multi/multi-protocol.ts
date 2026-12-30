@@ -80,9 +80,12 @@ import { ArenaFacts } from "../models/raceResult";
  *    `byPotion`).
  * 14: the host's built islands (`isle`: one island's text, in pieces, sent again when
  *     it changes: multi-isles.ts); a race on one of them (its id: hub/archipel/plot.ts).
+ * 15: the Destruction together (an arena's game): its state (the rounds, each kart's
+ *     wear, wreck, spin and points), its facts in the scores (`rounds`, `spins`,
+ *     `wrecks`).
  */
 
-export const PROTOCOL = 14;
+export const PROTOCOL = 15;
 
 /**
  * What a player looks like: the driver and the garage's parts (ids). An id this version
@@ -620,6 +623,7 @@ const ARENA_GAMES = new Set<ArenaGame>([
   "zone",
   "flag",
   "paint",
+  "destruction",
 ]);
 /** An arena game's time limit at most (ms) */
 const ARENA_DURATION_MAX = 30 * 60_000;
@@ -701,6 +705,9 @@ const FACT_NUMBERS = [
   "captures",
   "share",
   "painted",
+  "rounds",
+  "spins",
+  "wrecks",
 ] as const;
 const FACT_FLAGS = ["exploded", "patientZero", "byPotion"] as const;
 

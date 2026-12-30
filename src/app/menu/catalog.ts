@@ -469,8 +469,6 @@ export interface ArenaGameInfo {
   settings: string[];
   /** Item boxes in the arena */
   items: boolean;
-  /** Played alone only, not with an online party yet */
-  solo?: boolean;
   /** Sa cylindrée (sans elle : 100cc) */
   difficulty?: Difficulty;
   /** Its kind (the game choice's eyebrow) */
@@ -608,7 +606,6 @@ export const ARENA_GAMES: ArenaGameInfo[] = [
       "Trois manches, sans objets. Chaque choc rapporte, un adversaire en tête-à-queue bien plus. L'avant crevé, le moteur chauffe jusqu'à l'abandon : fonce en marche arrière pour l'épargner.",
     settings: ["rivals"],
     items: false,
-    solo: true,
     difficulty: Difficulty.cc200,
     kind: "Chocs",
     rules: [

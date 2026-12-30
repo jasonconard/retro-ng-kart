@@ -49,7 +49,7 @@ const END_ON = 0.62;
 
 /** Le tête-à-queue : degrés par pas pour une force et un bras de levier de 1 */
 const YAW = 17;
-const YAW_MOST = 24;
+export const YAW_MOST = 24;
 /** Ce qu'il en reste à chaque pas */
 export const YAW_FADE = 0.94;
 /** Plus lent (degrés par pas) : le pilote a de nouveau son volant */

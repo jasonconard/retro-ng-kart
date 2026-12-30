@@ -7,7 +7,12 @@ import { ArenaGame, Difficulty, GameMode, Rules } from "../../models/rules";
 import { createAi, gridRacer } from "../../race/starting-grid";
 import { AudioService } from "../../services/audio.service";
 import { RacerService } from "../../services/racer.service";
-import { BombHud, PaintHud, ZoneHud } from "../../arena/arena-hud";
+import {
+  BombHud,
+  DestructionHud,
+  PaintHud,
+  ZoneHud,
+} from "../../arena/arena-hud";
 import { TEAM_COLORS } from "../../arena/arena-mode";
 import { PaintMode } from "../../arena/paint";
 import { KartBuffer } from "../../multi/kart-buffer";
@@ -949,6 +954,125 @@ describe("Arena games together (online)", () => {
         guest.battle.result!.standings.map((row) => row.facts?.painted)
       ).toEqual(laid);
     }
+  });
+
+  it("Destruction: the host's hits, a spin and a wreck on a guest's own kart, a round's start on every side, the same scores", async () => {
+    const { host, guests } = await party("destruction", 2, 0);
+    start();
+    const guest = guests[0];
+    const hud = (s: Side) =>
+      s.battle.hud(time).battle?.game as unknown as DestructionHud;
+    const cars = (s: Side) =>
+      (
+        s.battle.game as unknown as {
+          cars: {
+            racer: Racer;
+            start: { x: number; y: number };
+            wear: { heat: number; front: number };
+          }[];
+        }
+      ).cars;
+    const carOf = (s: Side, id: string) =>
+      cars(s).find((car) => car.racer === s.kart(id))!;
+    expect(cars(host)).toHaveLength(8);
+    // The guest's kart sent spinning by the host: it turns on its own side
+    const mode = host.battle.game as unknown as {
+      strike(...args: unknown[]): void;
+    };
+    const ai = host.battle.racers.find((racer) => racer.ai) as Racer;
+    const theirs = carOf(host, guest.id);
+    const by = cars(host).find((car) => car.racer === ai);
+    const { rotation } = guest.battle.player;
+    mode.strike(
+      theirs,
+      by,
+      { zone: "left", wear: 0.3, yaw: 14, share: 0 },
+      1,
+      true,
+      time
+    );
+    run(3);
+    expect(Math.abs(guest.battle.player.rotation - rotation)).toBeGreaterThan(
+      10
+    );
+    run(60);
+    expect(hud(guest).wear.left).toBeGreaterThanOrEqual(0.3);
+    // ... seen turned by the others too
+    expect(
+      Math.cos(
+        ((guests[1].kart(guest.id).rotation - guest.battle.player.rotation) *
+          Math.PI) /
+          180
+      )
+    ).toBeGreaterThan(0.9);
+    // Everyone wrecked but one AI: the round over, the wrecks still there
+    for (const car of cars(host)) {
+      if (car.racer !== ai) {
+        car.wear.heat = 1;
+      }
+    }
+    run(10);
+    for (const s of sides) {
+      expect(hud(s), s.id).toMatchObject({
+        wrecked: true,
+        phase: "end",
+        left: 1,
+        skip: false,
+      });
+      expect(s.battle.active).toHaveLength(8);
+    }
+    place(guest.battle.player, RING_CENTRE, RING_CENTRE - 150);
+    run(Math.ceil(5000 / STEP));
+    // The next round: every kart at its start, on every side, as new
+    for (const s of sides) {
+      expect(hud(s), s.id).toMatchObject({ round: 2, phase: "ready", left: 8 });
+      for (const car of cars(s)) {
+        expect(
+          Math.hypot(car.racer.x - car.start.x, car.racer.y - car.start.y),
+          `${s.id} ${car.racer.name}`
+        ).toBeLessThan(2);
+      }
+    }
+    // To the end: the guests' phones never decide it, the same scores for all
+    for (let round = 2; round <= 3; round++) {
+      run(60 * 20, () => sides.every((s) => hud(s).phase === "fight"));
+      for (const car of cars(host)) {
+        if (car.racer !== ai) {
+          car.wear.heat = 1;
+        }
+      }
+      run(60 * 20, () => sides.every((s) => hud(s).phase === "end"));
+    }
+    finish();
+    sameResults();
+    const winner = host.battle.result!.standings.find(
+      (row) => row.name === ai.name
+    );
+    for (const s of sides) {
+      expect(
+        s.battle.result!.standings.find((row) => row.name === ai.name)?.facts
+      ).toEqual(winner?.facts);
+    }
+    expect(winner?.facts?.rounds).toBe(3);
+  });
+
+  it("Destruction: a guest gone in the middle: its kart the host's AI's, no round without end", async () => {
+    // (a clock old enough to be put back 75 s, below)
+    time = 100_000;
+    const { host, guests } = await party("destruction", 1, 0);
+    start();
+    (guests[0].session as GuestSession).setPresence("island");
+    network.flush();
+    run(30);
+    const kart = host.kart(guests[0].id);
+    expect(kart.ai).not.toBeNull();
+    const round = () =>
+      (host.battle.hud(time).battle?.game as unknown as DestructionHud).round;
+    // (75 s later: the zone closed, every engine left heats up)
+    (host.battle.game as unknown as { since: number }).since -= 75_000;
+    run(60 * 32, () => round() === 2);
+    expect(round()).toBe(2);
+    expect(host.battle.racers).toContain(kart);
   });
 
   it("a guest lost: the host's AI drives its kart, the game goes on, the others see it move", async () => {

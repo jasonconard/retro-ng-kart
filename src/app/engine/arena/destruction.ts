@@ -3,6 +3,7 @@ import type { Actions } from "../ai/ai-driver";
 import { normalizeAngle } from "../ai/ai-driver";
 import { Point } from "../models/point";
 import { MoveAction, Racer } from "../models/racer";
+import { ISLAND_KART_SIZE, hitCenter, hitRadius } from "../race/kart-bumps";
 import {
   ArenaHudKart,
   ArenaMarker,
@@ -16,9 +17,19 @@ import {
   ArenaHost,
   ArenaMode,
   ArenaOutcome,
+  ArenaSyncLink,
   MinimapMarker,
   randomPoint,
+  startOf,
 } from "./arena-mode";
+import {
+  isNumber,
+  readKart,
+  sentKart,
+  sentTime,
+  stateOf,
+  tenth,
+} from "./arena-sync";
 import { Puffs } from "./fx";
 import { SafeDome } from "./safe-dome";
 import {
@@ -30,6 +41,7 @@ import {
   Wear,
   YAW_FADE,
   YAW_FREE,
+  YAW_MOST,
   gearSlips,
   heatUp,
   hitPoints,
@@ -57,6 +69,8 @@ const ROUND_END = 4000;
 const ROUND_READY = 3000;
 /** Le joueur hors course : l'épave regardée un instant, puis les survivants (ms) */
 const WRECK_WATCHED = 1800;
+/** Le kart suivi casse : son épave regardée un instant, puis le suivant (ms) */
+const NEXT_WATCHED = 900;
 
 /** Deux mêmes karts : leur prochain choc compté après (ms) */
 const HIT_AGAIN = 450;
@@ -83,11 +97,62 @@ const REVERSE_FROM = 0.5;
 const REVERSE_RANGE = 120;
 const AIM_MOST = 45;
 
-type Phase = "ready" | "fight" | "end";
+/**
+ * En ligne, chez l'hôte : le kart d'un invité y est vu un peu en retard, et déjà
+ * repoussé chez lui quand il touche. À moins de tant (px) de l'autre, il le touche
+ */
+const REMOTE_REACH = 5;
+/** ... pas la peine de mesurer plus loin (px), ni d'un étage à l'autre */
+const REMOTE_FAR = 40;
+const REMOTE_LEVELS = 10;
+/** Un tête-à-queue est redit aux invités pendant ce temps (ms) */
+const SPIN_TOLD = 600;
+/** Une épave apprise plus tard : posée là, sans son explosion (ms) */
+const WRECK_NEWS = 2000;
+
+const PHASES = ["ready", "fight", "end"] as const;
+type Phase = (typeof PHASES)[number];
+
+const GAINS: readonly unknown[] = [
+  "hit",
+  90,
+  180,
+  360,
+  "wreck",
+  "round",
+] satisfies DestructionGain["kind"][];
+
+/** Un kart tel que l'hôte le dit : ses dégâts en millièmes, ses temps en ms du jeu */
+type SentCar = [
+  id: string,
+  front: number,
+  back: number,
+  left: number,
+  right: number,
+  heat: number,
+  wreckedAt: number | null,
+  points: number,
+  rounds: number,
+  spins: number,
+  wrecks: number,
+  best: number,
+  hitBy: string | null,
+  /** Son dernier tête-à-queue, tout juste donné : son numéro, ses degrés par pas */
+  spin: [number, number] | null,
+  /** Ce qu'il vient de gagner (un joueur) */
+  gain: [number, DestructionGain["kind"], number] | null,
+];
+const SENT_CAR = 15;
+/** Un nombre reçu qui ne peut pas être négatif */
+const isCount = (value: unknown): value is number =>
+  isNumber(value) && value >= 0;
+const thousandth = (value: number) => Math.round(value * 1000);
 
 /** Un kart du mode : ses dégâts de la manche, ses points de la partie */
 interface Car {
   racer: Racer;
+  /** Sa case dans les chocs déjà comptés */
+  index: number;
   start: { x: number; y: number; h: number; rotation: number };
   wear: Wear;
   /** Épave depuis (-1 : roule), sa place dans la manche */
@@ -96,6 +161,10 @@ interface Car {
   yaw: number;
   turned: number;
   spunBy: Car | null;
+  /** En ligne : le numéro du dernier, comment il a commencé, quand */
+  spinId: number;
+  spinYaw: number;
+  spinAt: number;
   /** Le dernier à l'avoir touché */
   hitBy: Car | null;
   hitAt: number;
@@ -105,6 +174,10 @@ interface Car {
   spins: number;
   wrecks: number;
   best: number;
+  /** Ce qu'il vient de gagner, montré à son joueur */
+  gain: DestructionGain | null;
+  gainAt: number;
+  gains: number;
   /** L'adversaire : sa proie, ou l'endroit d'où reprendre de l'élan */
   prey: Car | null;
   runUp: Point | null;
@@ -113,17 +186,24 @@ interface Car {
 }
 
 /**
- * Le mode Destruction (solo) : trois manches de chocs, sans objets. Chaque choc
+ * Le mode Destruction : trois manches de chocs, sans objets. Chaque choc
  * rapporte selon sa force et abîme les deux karts là où ils se touchent ; un adversaire
  * parti en tête-à-queue rapporte bien plus. L'avant crevé chauffe jusqu'à l'abandon :
  * le kart reste là, une épave que les autres poussent. Le dernier qui roule gagne la
  * manche et son bonus ; aux points, la partie. Cinquante secondes passées, la zone se
  * resserre. Les règles d'un choc : wreck-rules.ts.
+ *
+ * En ligne, l'hôte décide de tout (chocs, dégâts, épaves, points, manches) et le dit
+ * (`snapshot`) ; un invité suit (`follow`). Chacun ne bouge que les karts qu'il conduit
+ * (l'hôte : le sien et les adversaires) : l'hôte dit « tu pars en tête-à-queue », et
+ * c'est chez l'invité que son kart tourne, tire de travers, cale, revient à sa place.
  */
 export class DestructionMode implements ArenaMode {
   /** Ses chocs s'entendent (HubBattle : le bruit des courses) */
   readonly bumps = true;
+  /** Dans l'ordre de la grille : le même chez tous */
   private readonly cars: Car[];
+  private readonly size: number;
   private readonly byRacer = new Map<Racer, Car>();
   private readonly me: Car;
   private readonly dome: SafeDome;
@@ -138,17 +218,19 @@ export class DestructionMode implements ArenaMode {
   private winner: Car | null = null;
   private finished = false;
   private watching: Racer | null = null;
-  private gain: DestructionGain | null = null;
-  private gainAt = -Infinity;
-  private gains = 0;
-  private lastWreck: string | null = null;
+  private lastWreck: Racer | null = null;
   private pressed = true;
+  /** Le volant au dernier pas (-1 à gauche, 1 à droite) : un appui, un kart */
+  private leaned = 0;
+  /** L'hôte : quelque chose que les invités doivent savoir tout de suite */
+  private told = false;
 
   constructor(private readonly host: ArenaHost) {
     this.radius = host.arena.radius;
-    this.cars = host.racers.map((racer) => {
+    this.cars = (host.order ?? host.racers).map((racer, index) => {
       const car: Car = {
         racer,
+        index,
         start: {
           x: racer.x,
           y: racer.y,
@@ -160,6 +242,9 @@ export class DestructionMode implements ArenaMode {
         yaw: 0,
         turned: 0,
         spunBy: null,
+        spinId: 0,
+        spinYaw: 0,
+        spinAt: -Infinity,
         hitBy: null,
         hitAt: -Infinity,
         smokeAt: 0,
@@ -168,6 +253,9 @@ export class DestructionMode implements ArenaMode {
         spins: 0,
         wrecks: 0,
         best: 0,
+        gain: null,
+        gainAt: -Infinity,
+        gains: 0,
         prey: null,
         runUp: null,
         until: 0,
@@ -178,9 +266,15 @@ export class DestructionMode implements ArenaMode {
       return car;
     });
     this.me = this.byRacer.get(host.player) ?? this.cars[0];
-    this.hitAt = new Float64Array(this.cars.length ** 2).fill(-Infinity);
+    this.size = this.cars.length;
+    this.hitAt = new Float64Array(this.size ** 2).fill(-Infinity);
     this.dome = new SafeDome(host.scene, (x, y) => host.heightAt(x, y));
     this.puffs = new Puffs(host.scene);
+  }
+
+  /** Conduit ailleurs (en ligne) : ici, on ne le bouge pas */
+  private remote(car: Car): boolean {
+    return this.host.remote?.(car.racer) ?? false;
   }
 
   // ---- Les manches ----
@@ -199,10 +293,15 @@ export class DestructionMode implements ArenaMode {
     if (this.since < 0) {
       this.since = now;
     }
+    if (this.host.racers.length < this.cars.length) {
+      this.leave();
+    }
+    const follower = !!this.host.follower;
     const clock = this.clock(now);
     if (this.phase === "ready" && clock >= ROUND_READY) {
-      this.setPhase("fight", now);
-    } else if (this.phase === "end" && clock >= ROUND_END) {
+      // (un invité part à l'heure de l'hôte, sans attendre qu'il le dise)
+      this.setPhase("fight", follower ? this.since + ROUND_READY : now);
+    } else if (this.phase === "end" && clock >= ROUND_END && !follower) {
       if (this.round >= ROUNDS) {
         this.finished = true;
       } else {
@@ -212,8 +311,14 @@ export class DestructionMode implements ArenaMode {
     for (const car of this.cars) {
       this.turn(car, now);
     }
-    if (this.phase === "fight") {
-      this.fight(now);
+    if (this.phase === "ready") {
+      this.stay();
+    } else if (this.phase === "fight") {
+      this.closeIn(now);
+      if (!follower) {
+        this.remoteContacts(now);
+        this.fight(now);
+      }
     }
     for (const car of this.cars) {
       car.racer.paint = wornPace(car.wear);
@@ -221,12 +326,49 @@ export class DestructionMode implements ArenaMode {
     }
   }
 
-  /** La manche : la zone, les moteurs qui chauffent, les épaves, le dernier qui roule */
+  /** Les karts en place : personne n'en pousse un autre avant le départ */
+  private stay() {
+    for (const car of this.cars) {
+      if (!this.remote(car)) {
+        car.racer.x = car.start.x;
+        car.racer.y = car.start.y;
+        car.racer.knockX = car.racer.knockY = 0;
+      }
+    }
+  }
+
+  /** Le rayon de la zone, au temps de la manche (le même chez tous) */
+  private closeIn(now: number) {
+    const { arena } = this.host;
+    const t = (this.clock(now) - CLOSING_AT) / CLOSING_TIME;
+    this.radius =
+      arena.radius - (arena.radius - LAST_RADIUS) * Math.min(1, Math.max(0, t));
+  }
+
+  /** Des karts partis pour de bon (la partie en ligne finie) : le jeu sans eux */
+  private leave() {
+    for (let i = this.cars.length - 1; i >= 0; i--) {
+      const gone = this.cars[i];
+      if (this.host.racers.includes(gone.racer)) {
+        continue;
+      }
+      this.cars.splice(i, 1);
+      this.byRacer.delete(gone.racer);
+      for (const car of this.cars) {
+        car.prey = car.prey === gone ? null : car.prey;
+        car.hitBy = car.hitBy === gone ? null : car.hitBy;
+        car.spunBy = car.spunBy === gone ? null : car.spunBy;
+      }
+      if (this.watching === gone.racer) {
+        this.watching = null;
+      }
+    }
+  }
+
+  /** La manche : les moteurs qui chauffent, les épaves, le dernier qui roule */
   private fight(now: number) {
     const clock = this.clock(now);
-    const { arena } = this.host;
-    const t = Math.min(1, Math.max(0, (clock - CLOSING_AT) / CLOSING_TIME));
-    this.radius = arena.radius - (arena.radius - LAST_RADIUS) * t;
+    const closing = clock > CLOSING_AT;
     const closed = clock > CLOSING_AT + CLOSING_TIME;
     let left = 0;
     let last: Car | null = null;
@@ -235,7 +377,7 @@ export class DestructionMode implements ArenaMode {
         continue;
       }
       heatUp(car.wear, PHYSICS_STEP);
-      if (t > 0 && this.outside(car.racer)) {
+      if (closing && this.outside(car.racer)) {
         car.wear.heat += PHYSICS_STEP / OUTSIDE_TIME;
       }
       if (closed) {
@@ -263,15 +405,20 @@ export class DestructionMode implements ArenaMode {
     car.wear.heat = 1;
     car.wreckedAt = now;
     car.prey = car.runUp = null;
-    const { x, y } = car.racer;
-    this.puffs.blast(now, x, y, this.host.heightAt(x, y), "fire", 1.5);
-    this.host.wrecked?.(car.racer, now);
-    this.lastWreck = car.racer.name;
+    this.showWreck(car, now);
+    this.lastWreck = car.racer;
+    this.told = true;
     const by = car.hitBy;
     if (by && now - car.hitAt < CREDIT_TIME) {
       by.wrecks++;
       this.score(by, "wreck", WRECK_POINTS, now);
     }
+  }
+
+  private showWreck(car: Car, now: number) {
+    const { x, y } = car.racer;
+    this.puffs.blast(now, x, y, this.host.heightAt(x, y), "fire", 1.5);
+    this.host.wrecked?.(car.racer, now);
   }
 
   private endRound(winner: Car | null, now: number) {
@@ -286,11 +433,21 @@ export class DestructionMode implements ArenaMode {
       this.host.sound(winner === this.me ? "good" : "bad");
     }
     this.setPhase("end", now);
+    this.told = true;
   }
 
-  /** Tous neufs, à leur place de départ, un nouveau décompte */
   private nextRound(now: number) {
-    this.round++;
+    this.renew(this.round + 1, true, now);
+    this.setPhase("ready", now);
+    this.told = true;
+  }
+
+  /**
+   * Une autre manche : tous neufs, ceux conduits ici à leur place de départ (`placed` ;
+   * les autres s'y remettent chez eux)
+   */
+  private renew(round: number, placed: boolean, now: number) {
+    this.round = round;
     this.winner = null;
     this.watching = null;
     this.lastWreck = null;
@@ -304,9 +461,10 @@ export class DestructionMode implements ArenaMode {
       car.hitAt = -Infinity;
       car.until = 0;
       car.reversing = false;
-      this.host.replace?.(car.racer, car.start, now);
+      if (placed && !this.remote(car)) {
+        this.host.replace?.(car.racer, car.start, now);
+      }
     }
-    this.setPhase("ready", now);
   }
 
   /** Le joueur hors course ne veut pas attendre : le moins abîmé gagne la manche */
@@ -327,12 +485,22 @@ export class DestructionMode implements ArenaMode {
     return wornOut(car.wear) + car.wear.heat;
   }
 
+  /** Seulement s'il ne reste que des karts de l'ordinateur ; en ligne, chez l'hôte */
   private skippable(now: number): boolean {
-    return (
-      this.phase === "fight" &&
-      this.me.wreckedAt >= 0 &&
-      now - this.me.wreckedAt > WRECK_WATCHED
-    );
+    if (
+      this.host.follower ||
+      this.phase !== "fight" ||
+      this.me.wreckedAt < 0 ||
+      now - this.me.wreckedAt <= WRECK_WATCHED
+    ) {
+      return false;
+    }
+    for (const car of this.cars) {
+      if (car.wreckedAt < 0 && !car.racer.ai) {
+        return false;
+      }
+    }
+    return true;
   }
 
   // ---- Les chocs ----
@@ -340,11 +508,12 @@ export class DestructionMode implements ArenaMode {
   contact(a: Racer, b: Racer, now: number) {
     const one = this.byRacer.get(a);
     const two = this.byRacer.get(b);
-    if (this.phase !== "fight" || !one || !two) {
+    if (this.host.follower || this.phase !== "fight" || !one || !two) {
       return;
     }
-    const i = this.cars.indexOf(one) * this.cars.length;
-    const pair = i + this.cars.indexOf(two);
+    const pair =
+      Math.min(one.index, two.index) * this.size +
+      Math.max(one.index, two.index);
     if (now - this.hitAt[pair] < HIT_AGAIN) {
       return;
     }
@@ -357,6 +526,29 @@ export class DestructionMode implements ArenaMode {
     const live = one.wreckedAt < 0 && two.wreckedAt < 0;
     this.strike(one, two, impact.a, impact.force, live, now);
     this.strike(two, one, impact.b, impact.force, live, now);
+  }
+
+  /** L'hôte : les chocs des invités, un peu avant de se toucher ici (REMOTE_REACH) */
+  private remoteContacts(now: number) {
+    if (!this.host.remote) {
+      return;
+    }
+    const { cars } = this;
+    for (let i = 0; i < cars.length; i++) {
+      for (let j = i + 1; j < cars.length; j++) {
+        const a = cars[i].racer;
+        const b = cars[j].racer;
+        if (
+          Math.abs(a.x - b.x) < REMOTE_FAR &&
+          Math.abs(a.y - b.y) < REMOTE_FAR &&
+          Math.abs(a.h - b.h) < REMOTE_LEVELS &&
+          (this.remote(cars[i]) || this.remote(cars[j])) &&
+          nearlyTouch(a, b)
+        ) {
+          this.contact(a, b, now);
+        }
+      }
+    }
   }
 
   private strike(
@@ -383,23 +575,37 @@ export class DestructionMode implements ArenaMode {
       }
     }
     if (Math.abs(blow.yaw) > YAW_FREE) {
-      if (car.yaw === 0) {
-        car.turned = 0;
-        car.spunBy = null;
-      }
-      car.yaw = blow.yaw;
+      this.spinOut(car, blow.yaw);
       if (live && 1 - blow.share > 0.15) {
         car.spunBy = other;
       }
-      car.racer.accelerationLevel *= 0.6;
+      car.spinId++;
+      car.spinYaw = blow.yaw;
+      car.spinAt = now;
+      this.told = true;
     }
   }
 
-  /** Un pas de son tête-à-queue, et sa direction faussée */
+  private spinOut(car: Car, yaw: number) {
+    if (car.yaw === 0) {
+      car.turned = 0;
+      car.spunBy = null;
+    }
+    car.yaw = yaw;
+    car.racer.accelerationLevel *= 0.6;
+  }
+
+  /**
+   * Un pas de son tête-à-queue, et sa direction faussée. Conduit ailleurs, il tourne
+   * là-bas : l'hôte ne compte ici que les degrés, pour les points
+   */
   private turn(car: Car, now: number) {
     const { racer } = car;
+    const remote = this.remote(car);
     if (car.yaw !== 0) {
-      racer.rotation = (racer.rotation + car.yaw + 360) % 360;
+      if (!remote) {
+        racer.rotation = (racer.rotation + car.yaw + 360) % 360;
+      }
       car.turned += car.yaw;
       car.yaw *= YAW_FADE;
       if (Math.abs(car.yaw) < 0.4) {
@@ -407,7 +613,7 @@ export class DestructionMode implements ArenaMode {
       }
       return;
     }
-    const pull = this.holds(racer) ? 0 : wornPull(car.wear);
+    const pull = remote || this.holds(racer) ? 0 : wornPull(car.wear);
     if (pull !== 0 && racer.accelerationLevel > 0) {
       const pace = Math.min(1, racer.accelerationLevel / 200);
       racer.rotation = (racer.rotation + pull * pace + 360) % 360;
@@ -433,21 +639,18 @@ export class DestructionMode implements ArenaMode {
     now: number
   ) {
     car.points += points;
-    if (car !== this.me) {
-      return;
-    }
     // (un petit choc ne cache pas le tête-à-queue qui vient d'être gagné)
     if (
       kind === "hit" &&
-      this.gain &&
-      this.gain.kind !== "hit" &&
-      now - this.gainAt < GAIN_TIME
+      car.gain &&
+      car.gain.kind !== "hit" &&
+      now - car.gainAt < GAIN_TIME
     ) {
       return;
     }
-    this.gain = { id: ++this.gains, kind, points };
-    this.gainAt = now;
-    if (kind !== "hit") {
+    car.gain = { id: ++car.gains, kind, points };
+    car.gainAt = now;
+    if (kind !== "hit" && car === this.me) {
       this.host.sound("good");
     }
   }
@@ -473,6 +676,16 @@ export class DestructionMode implements ArenaMode {
         this.skip(now);
       }
       this.pressed = press;
+      // (hors course, le volant change de kart suivi)
+      const lean = actions[MoveAction.turn_left]
+        ? -1
+        : actions[MoveAction.turn_right]
+          ? 1
+          : 0;
+      if (lean !== 0 && lean !== this.leaned) {
+        this.watchOther(lean, now);
+      }
+      this.leaned = lean;
     }
     if (this.holds(racer)) {
       return IDLE;
@@ -485,7 +698,7 @@ export class DestructionMode implements ArenaMode {
     if (Math.abs(car.yaw) > YAW_FREE) {
       return IDLE;
     }
-    if (gearSlips(car.wear, now + this.cars.indexOf(car) * 700)) {
+    if (gearSlips(car.wear, now + car.index * 700)) {
       return {
         ...asked,
         [MoveAction.go_forward]: false,
@@ -584,7 +797,12 @@ export class DestructionMode implements ArenaMode {
         70 * wornOut(other.wear) +
         Math.random() * 60;
       for (const hunter of this.cars) {
-        if (hunter !== car && hunter.wreckedAt < 0 && hunter.prey === other) {
+        if (
+          hunter !== car &&
+          hunter.racer.ai &&
+          hunter.wreckedAt < 0 &&
+          hunter.prey === other
+        ) {
           score += CROWDED;
         }
       }
@@ -626,13 +844,16 @@ export class DestructionMode implements ArenaMode {
       return (this.watching = null);
     }
     const seen = this.watching && this.byRacer.get(this.watching);
-    if (seen && (seen.wreckedAt < 0 || now - seen.wreckedAt < 900)) {
+    if (seen && (seen.wreckedAt < 0 || now - seen.wreckedAt < NEXT_WATCHED)) {
       return this.watching;
     }
-    // (d'abord celui qui l'a mis hors course, puis le mieux placé)
+    // (d'abord celui qui l'a mis hors course, sinon le mieux placé ; lui aussi en
+    // épave : le suivant)
     let next: Car | null = null;
     const by = this.me.hitBy;
-    if (!seen && by && by.wreckedAt < 0) {
+    if (seen) {
+      next = this.nextDriving(seen, 1);
+    } else if (by && by.wreckedAt < 0) {
       next = by;
     } else {
       for (const car of this.cars) {
@@ -642,6 +863,200 @@ export class DestructionMode implements ArenaMode {
       }
     }
     return (this.watching = next?.racer ?? this.watching);
+  }
+
+  /** Le joueur hors course choisit le kart suivi : le précédent (-1), le suivant (1) */
+  watchOther(step: -1 | 1, now: number) {
+    const seen = this.watched(now);
+    const from = seen && this.byRacer.get(seen);
+    const next = from && this.nextDriving(from, step);
+    if (next) {
+      this.watching = next.racer;
+    }
+  }
+
+  /** Le premier qui roule encore après lui, dans l'ordre de la grille (null : aucun) */
+  private nextDriving(from: Car, step: -1 | 1): Car | null {
+    const { cars } = this;
+    const at = cars.indexOf(from);
+    for (let i = 1; i < cars.length; i++) {
+      const car = cars[(at + i * step + cars.length * i) % cars.length];
+      if (car.wreckedAt < 0) {
+        return car;
+      }
+    }
+    return null;
+  }
+
+  // ---- En ligne ----
+
+  /** L'hôte : un tête-à-queue, une épave, une manche : dit sans attendre */
+  news(): boolean {
+    const { told } = this;
+    this.told = false;
+    return told;
+  }
+
+  snapshot(link: ArenaSyncLink, now: number): unknown {
+    const start = startOf(this.host, now);
+    const cars: SentCar[] = [];
+    for (const car of this.cars) {
+      const id = link.id(car.racer);
+      if (!id) {
+        continue;
+      }
+      const { wear, gain } = car;
+      cars.push([
+        id,
+        thousandth(wear.front),
+        thousandth(wear.back),
+        thousandth(wear.left),
+        thousandth(wear.right),
+        thousandth(wear.heat),
+        car.wreckedAt < 0 ? null : sentTime(car.wreckedAt, start),
+        car.points,
+        car.rounds,
+        car.spins,
+        car.wrecks,
+        car.best,
+        sentKart(link, car.hitBy?.racer),
+        now - car.spinAt < SPIN_TOLD ? [car.spinId, tenth(car.spinYaw)] : null,
+        gain && !car.racer.ai && now - car.gainAt < GAIN_TIME
+          ? [gain.id, gain.kind, gain.points]
+          : null,
+      ]);
+    }
+    return {
+      r: this.round,
+      p: this.phase,
+      s: this.since < 0 ? 0 : sentTime(this.since, start),
+      w: sentKart(link, this.winner?.racer),
+      l: sentKart(link, this.lastWreck),
+      k: cars,
+    };
+  }
+
+  follow(value: unknown, link: ArenaSyncLink, now: number) {
+    const state = stateOf(value);
+    const round = state?.["r"];
+    const phase = PHASES.find((one) => one === state?.["p"]);
+    const since = state?.["s"];
+    const cars = state?.["k"];
+    if (
+      !state ||
+      !phase ||
+      !isNumber(round) ||
+      !Number.isInteger(round) ||
+      round < this.round ||
+      round > ROUNDS ||
+      !isCount(since) ||
+      !Array.isArray(cars)
+    ) {
+      return;
+    }
+    const start = startOf(this.host, now);
+    if (round > this.round) {
+      // (revenu en pleine manche : là où l'ordinateur a laissé son kart)
+      this.renew(round, phase === "ready", now);
+    }
+    const ended = phase === "end" && this.phase !== "end";
+    // (une horloge un peu en avance sur l'autre : jamais dans le futur)
+    this.setPhase(phase, Math.min(now, start + since));
+    if (phase === "ready" && this.clock(now) >= ROUND_READY) {
+      this.setPhase("fight", this.since + ROUND_READY);
+    }
+    for (const entry of cars as unknown[]) {
+      this.followCar(entry, link, start, now);
+    }
+    const winner = readKart(link, state["w"]);
+    this.winner =
+      (phase === "end" && winner && this.byRacer.get(winner)) || null;
+    this.lastWreck = readKart(link, state["l"]);
+    if (ended && this.winner) {
+      this.host.sound(this.winner === this.me ? "good" : "bad");
+    }
+  }
+
+  /** Un kart tel que l'hôte le dit (cassé : laissé tel qu'il est) */
+  private followCar(
+    entry: unknown,
+    link: ArenaSyncLink,
+    start: number,
+    now: number
+  ) {
+    if (!Array.isArray(entry) || entry.length !== SENT_CAR) {
+      return;
+    }
+    const sent = entry as unknown[];
+    const racer = readKart(link, sent[0]);
+    const car = racer && this.byRacer.get(racer);
+    const out = sent[6];
+    if (
+      !car ||
+      !sent.slice(1, 6).every(isCount) ||
+      !(out === null || isNumber(out)) ||
+      !sent.slice(7, 12).every(isCount)
+    ) {
+      return;
+    }
+    const [, front, back, left, right, heat, , points, rounds, spins, wrecks] =
+      sent as SentCar;
+    const { wear } = car;
+    wear.front = Math.min(1, front / 1000);
+    wear.back = Math.min(1, back / 1000);
+    wear.left = Math.min(1, left / 1000);
+    wear.right = Math.min(1, right / 1000);
+    wear.heat = Math.min(1, heat / 1000);
+    car.points = points;
+    car.rounds = rounds;
+    car.spins = spins;
+    car.wrecks = wrecks;
+    car.best = sent[11] as number;
+    const by = readKart(link, sent[12]);
+    car.hitBy = (by && this.byRacer.get(by)) ?? null;
+    const drove = car.wreckedAt < 0;
+    car.wreckedAt = isNumber(out)
+      ? Math.max(0, Math.min(now, start + out))
+      : -1;
+    if (drove && car.wreckedAt >= 0 && now - car.wreckedAt < WRECK_NEWS) {
+      this.showWreck(car, now);
+    }
+    this.followSpin(car, sent[13]);
+    this.followGain(car, sent[14], now);
+  }
+
+  /** Son propre kart mis en tête-à-queue par l'hôte : il tourne ici, tout de suite */
+  private followSpin(car: Car, value: unknown) {
+    if (!Array.isArray(value) || !value.every(isNumber) || value.length !== 2) {
+      return;
+    }
+    const [id, yaw] = value as [number, number];
+    if (id !== car.spinId && !this.remote(car)) {
+      this.spinOut(car, Math.max(-YAW_MOST, Math.min(YAW_MOST, yaw)));
+    }
+    car.spinId = id;
+  }
+
+  private followGain(car: Car, value: unknown, now: number) {
+    if (car !== this.me || !Array.isArray(value) || value.length !== 3) {
+      return;
+    }
+    const [id, kind, points] = value as unknown[];
+    if (
+      !isNumber(id) ||
+      id === car.gains ||
+      !GAINS.includes(kind) ||
+      !isCount(points)
+    ) {
+      return;
+    }
+    car.gains = id;
+    car.gain = { id, kind: kind as DestructionGain["kind"], points };
+    car.gainAt = now;
+    // (la manche gagnée a déjà le sien)
+    if (kind !== "hit" && kind !== "round") {
+      this.host.sound("good");
+    }
   }
 
   // ---- Ce qui se voit ----
@@ -732,6 +1147,7 @@ export class DestructionMode implements ArenaMode {
       wear[zone] = Math.round(me.wear[zone] * 20) / 20;
     }
     const watched = this.watched(now);
+    const left = this.cars.filter((car) => car.wreckedAt < 0).length;
     return {
       game: "destruction",
       round: this.round,
@@ -750,15 +1166,16 @@ export class DestructionMode implements ArenaMode {
         me.wreckedAt < 0 &&
         this.radius < this.host.arena.radius - 0.5 &&
         this.outside(me.racer),
-      left: this.cars.filter((car) => car.wreckedAt < 0).length,
+      left,
       points: me.points,
       wear,
       heat: Math.round(me.wear.heat * 20) / 20,
       wrecked: me.wreckedAt >= 0,
-      lastWreck: this.lastWreck,
-      gain: now - this.gainAt < GAIN_TIME ? this.gain : null,
+      lastWreck: this.lastWreck?.name ?? null,
+      gain: now - me.gainAt < GAIN_TIME ? me.gain : null,
       winner: this.phase === "end" && this.winner ? who(this.winner) : null,
       watched: watched?.name ?? null,
+      others: watched !== null && left > 1,
       skip: this.skippable(now),
       scores: this.ranking().map((car) => ({
         ...who(car),
@@ -828,13 +1245,14 @@ export class DestructionMode implements ArenaMode {
         car.wreckedAt += waited;
       }
       car.hitAt += waited;
+      car.spinAt += waited;
+      car.gainAt += waited;
       car.smokeAt += waited;
       car.until += waited;
     }
     for (let i = 0; i < this.hitAt.length; i++) {
       this.hitAt[i] += waited;
     }
-    this.gainAt += waited;
     this.dome.shift(waited);
     this.puffs.shift(waited);
   }
@@ -851,6 +1269,23 @@ export class DestructionMode implements ArenaMode {
     this.dome.dispose();
     this.puffs.dispose();
   }
+}
+
+/** Deux karts qui se touchent, à REMOTE_REACH près (comme bumpKarts les mesure) */
+function nearlyTouch(a: Racer, b: Racer): boolean {
+  const from = hitCenter(a);
+  const to = hitCenter(b);
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dist = Math.hypot(dx, dy);
+  return (
+    dist > 0 &&
+    dist <
+      REMOTE_REACH +
+        ISLAND_KART_SIZE *
+          (hitRadius(a, dx, dy, dist) * (a.size ?? 1) +
+            hitRadius(b, dx, dy, dist) * (b.size ?? 1))
+  );
 }
 
 /** Les mains en l'air */

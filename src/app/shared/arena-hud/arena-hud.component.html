@@ -332,18 +332,55 @@
         </div>
       }
     }
-    @if (wreck.skip) {
+    @if (wreck.watched; as name) {
+      <!-- Hors course : le kart suivi, le précédent, le suivant -->
       <div class="spectate">
-        @if (wreck.watched; as name) {
+        <div class="watched">
+          @if (wreck.others) {
+            <button
+              class="other"
+              type="button"
+              [attr.aria-label]="'hud.arena.watchPrevious' | t"
+              (click)="watchOther.emit(-1)"
+            >
+              @if (touch() || pad()) {
+                <app-icon name="chevron-left" />
+              } @else {
+                <app-key-cap key="←" />
+              }
+            </button>
+          }
           <span class="watching"
-            ><app-icon name="eye" />{{
+            ><app-icon name="eye" /><span class="watching-name">{{
               "hud.arena.watching" | t: { name: name }
-            }}</span
-          >
+            }}</span>
+            @if (wreck.others && pad()) {
+              <app-pad-button glyph="cross" />
+            }
+          </span>
+          @if (wreck.others) {
+            <button
+              class="other"
+              type="button"
+              [attr.aria-label]="'hud.arena.watchNext' | t"
+              (click)="watchOther.emit(1)"
+            >
+              @if (touch() || pad()) {
+                <app-icon name="chevron-right" />
+              } @else {
+                <app-key-cap key="→" />
+              }
+            </button>
+          }
+        </div>
+        @if (wreck.skip) {
+          <button class="end-round" type="button" (click)="roundEnded.emit()">
+            <app-icon name="skip-forward" />{{ "hud.arena.endRound" | t }}
+            @if (!touch() || pad()) {
+              <app-key-cap key="F" />
+            }
+          </button>
         }
-        <button type="button" (click)="roundEnded.emit()">
-          <app-icon name="skip-forward" />{{ "hud.arena.endRound" | t }}
-        </button>
       </div>
     }
   }

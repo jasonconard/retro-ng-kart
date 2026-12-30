@@ -6,7 +6,6 @@ import {
   afterNextRender,
   afterRenderEffect,
   computed,
-  effect,
   inject,
   input,
   output,
@@ -108,17 +107,12 @@ export class HubArenaChoiceComponent implements OnDestroy {
   readonly place = input("");
   /** An online party's guest: the game proposed to its host (its name), not played */
   readonly proposeTo = input<string | null>(null);
-  /** En groupe : sans les jeux qui se jouent seul (Destruction, pour l'instant) */
-  readonly together = input(false);
   readonly launched = output<void>();
   readonly closed = output<void>();
 
-  private readonly games = computed(() =>
-    ARENA_GAMES.filter((game) => !(this.together() && game.solo))
-  );
   /** The games, their texts in the player's language */
   readonly shownGames = computed(() =>
-    this.games().map((game) => arenaGameTexts(game, this.i18n.language()))
+    ARENA_GAMES.map((game) => arenaGameTexts(game, this.i18n.language()))
   );
   /** The game chosen, its texts in the player's language */
   readonly game = computed(() =>
@@ -202,11 +196,6 @@ export class HubArenaChoiceComponent implements OnDestroy {
 
   constructor() {
     this.sfx.setOverlay(true);
-    effect(() => {
-      if (this.together() && this.state.arenaGameInfo().solo) {
-        this.state.arenaGame.set("battle");
-      }
-    });
     afterNextRender(() =>
       this.host.nativeElement
         .querySelector<HTMLElement>(".arena-choice")
@@ -336,7 +325,7 @@ export class HubArenaChoiceComponent implements OnDestroy {
       case "ArrowDown": {
         event.preventDefault();
         const step = event.key === "ArrowDown" ? 1 : -1;
-        const games = this.games();
+        const games = ARENA_GAMES;
         const count = games.length;
         const at = games.findIndex((game) => game.id === this.game().id);
         this.select(games[(at + step + count) % count]);

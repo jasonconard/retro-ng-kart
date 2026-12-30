@@ -46,6 +46,15 @@ describe("KartBuffer", () => {
     );
   });
 
+  it("puts a kart moved elsewhere there at once, not flying across the map", () => {
+    const buffer = new KartBuffer();
+    buffer.push(state(0, 0), 0);
+    buffer.push(state(66, 400), 66);
+    expect(sample(buffer, INTERP_DELAY + 40).x).toBe(0);
+    expect(sample(buffer, INTERP_DELAY + 66).x).toBe(400);
+    expect(sample(buffer, INTERP_DELAY + 160).x).toBe(400);
+  });
+
   it("drops late states, follows a sender started again", () => {
     const buffer = new KartBuffer();
     buffer.push(state(100, 10), 100);

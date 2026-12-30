@@ -163,6 +163,8 @@ export const FR_HUD = {
   "hud.arena.heat": "Moteur {n} %",
   "hud.arena.wear": "État de ton kart",
   "hud.arena.watching": "Tu suis {name}",
+  "hud.arena.watchPrevious": "Suivre le kart précédent",
+  "hud.arena.watchNext": "Suivre le kart suivant",
   "hud.arena.endRound": "Terminer la manche",
   "hud.arena.gain.hit": "Choc",
   "hud.arena.gain.90": "Quart de tour",

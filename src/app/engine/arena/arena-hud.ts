@@ -132,8 +132,10 @@ export interface DestructionHud {
   lastWreck: string | null;
   gain: DestructionGain | null;
   winner: ArenaHudKart | null;
-  /** Hors course : le kart que la caméra suit, la manche peut être terminée */
+  /** Hors course : le kart que la caméra suit, s'il y en a d'autres à suivre */
   watched: string | null;
+  others: boolean;
+  /** La manche peut être terminée (il ne reste que des karts de l'ordinateur) */
   skip: boolean;
   /** Tous aux points, le premier d'abord */
   scores: (ArenaHudKart & { points: number; out: boolean })[];

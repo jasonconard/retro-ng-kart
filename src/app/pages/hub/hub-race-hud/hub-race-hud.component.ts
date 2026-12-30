@@ -67,6 +67,8 @@ export class HubRaceHudComponent {
   readonly markers = input<ArenaMarker[]>([]);
   /** Destruction : le joueur hors course termine la manche */
   readonly roundEnded = output<void>();
+  /** ... il suit un autre kart : le précédent (-1), le suivant (1) */
+  readonly watchOther = output<-1 | 1>();
   /**
    * The arena HUD (a battle's hearts' arc, another game's marks' layer: placed by
    * the hub)

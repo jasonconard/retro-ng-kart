@@ -21,6 +21,11 @@ import {
   seconds,
 } from "../../engine/arena/arena-hud";
 import { IconComponent } from "../../menu/ui/icon.component";
+import { GamepadService } from "../../engine/services/gamepad.service";
+import {
+  KeyCapComponent,
+  PadButtonComponent,
+} from "../pad-key/pad-key.component";
 import { HeartsArcComponent } from "../hearts-arc/hearts-arc.component";
 import { I18nService, TranslatePipe } from "../i18n/i18n.service";
 import type { HudTr } from "../i18n/areas/hud-text";
@@ -79,15 +84,24 @@ function podium<T extends ArenaHudKart>(rows: T[]): (T & { rank: number })[] {
   selector: "app-arena-hud",
   templateUrl: "./arena-hud.component.html",
   styleUrls: ["./arena-hud.component.scss"],
-  imports: [IconComponent, HeartsArcComponent, TranslatePipe],
+  imports: [
+    IconComponent,
+    HeartsArcComponent,
+    KeyCapComponent,
+    PadButtonComponent,
+    TranslatePipe,
+  ],
   host: {
     "[class]": "'game-' + (state()?.game ?? 'none')",
     "[class.items]": "items()",
+    "[class.touch]": "touch()",
     "[class.target]": "edges() !== null",
   },
 })
 export class ArenaHudComponent {
   private readonly i18n = inject(I18nService);
+  /** Une manette en main : ses boutons montrés */
+  readonly pad = inject(GamepadService).active;
   /** The announcements' texts in the player's language */
   private readonly tr: HudTr = (key, params) => this.i18n.t(key, params);
 
@@ -98,9 +112,13 @@ export class ArenaHudComponent {
   readonly markers = input<ArenaMarker[]>([]);
   /** The game has objects: the column under the object's box */
   readonly items = input(false);
+  /** A touch screen (no keys shown) */
+  readonly touch = input(false);
 
   /** Destruction : le joueur hors course termine la manche */
   readonly roundEnded = output<void>();
+  /** ... il suit un autre kart : le précédent (-1), le suivant (1) */
+  readonly watchOther = output<-1 | 1>();
 
   readonly marks = viewChild<ElementRef<HTMLElement>>("marks");
   /** A Bataille's hearts' arc (the shared component's host), null: none */
