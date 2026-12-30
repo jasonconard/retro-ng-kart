@@ -328,7 +328,7 @@ describe("les petites quêtes : leur déroulé", () => {
   });
 
   it("le dentier claque de près, Boudu soupire, la valise claque ses fermoirs", () => {
-    const clock = vi.spyOn(performance, "now");
+    const clock = vi.spyOn(performance, "now").mockReturnValue(1000);
     let now = 1000;
     const listen = (seconds: number, at: [number, number]) => {
       hub.playQuest.mockClear();
