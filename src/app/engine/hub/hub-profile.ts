@@ -433,13 +433,6 @@ const VERY_SLOW_SHARE = 0.75;
 /** Slow windows in a row before going down (4 s: a passing slowdown ignored) */
 const SLOW_WINDOWS = 2;
 /**
- * Only a little slow (over 45 frames a second at 60): more of them (8 s). A heavy place
- * driven through, not the resolution's fault (the iPad at the fair: 0.88 held 58, a
- * passing 50 brought it to 0.75 for nothing)
- */
-const MILD_SHARE = 45 / 54;
-const MILD_WINDOWS = 4;
-/**
  * Fast windows without a slow one before a step up is earned (1 min), and before one
  * back to a resolution once found too much (5 min)
  */
@@ -579,11 +572,7 @@ export class AdaptiveResolution {
     }
     this.fast = 0;
     this.slow++;
-    const mild = fps >= this.slowFps * MILD_SHARE;
-    if (
-      this.slow < (mild ? MILD_WINDOWS : SLOW_WINDOWS) &&
-      fps >= this.slowFps * VERY_SLOW_SHARE
-    ) {
+    if (this.slow < SLOW_WINDOWS && fps >= this.slowFps * VERY_SLOW_SHARE) {
       return null;
     }
     this.slow = 0;

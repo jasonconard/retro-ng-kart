@@ -139,17 +139,6 @@ describe("La résolution adaptative", () => {
     expect(resolution.ratio).toBeLessThan(1.5);
   });
 
-  it("a little slow: down after eight seconds only", () => {
-    const resolution = new AdaptiveResolution(1.5, 0.75);
-    run(resolution, 16, 6000);
-    // (a heavy place driven through at 50 a second)
-    expect(run(resolution, 20, 6000)).toBe(0);
-    run(resolution, 16, 2000);
-    expect(run(resolution, 20, 6000)).toBe(0);
-    // (it lasts)
-    expect(run(resolution, 20, 6000)).toBe(1);
-  });
-
   it("waits after a pause, a teleport, a hidden tab", () => {
     const resolution = new AdaptiveResolution(1.5, 0.75);
     run(resolution, 16, 6000);
