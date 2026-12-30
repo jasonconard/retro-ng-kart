@@ -15,7 +15,7 @@ const look = (
 export const STADIUM_FOLK = [
   {
     id: "paulette-strapontin",
-    x: 5956,
+    x: 5926,
     y: 9742,
     turn: 0.5,
     look: look("#c8453d", "#9c322c", "#f0bf3a", "#c6972a", "hen"),
@@ -34,7 +34,7 @@ export const STADIUM_FOLK = [
   },
   {
     id: "marcel-crochet",
-    x: 6420,
+    x: 6510,
     y: 10_114,
     turn: 1.2,
     look: look("#e08a3c", "#b86c28", "#3c4658", "#2a3240", "bear"),
@@ -53,7 +53,7 @@ export const STADIUM_FOLK = [
   },
   {
     id: "ginette-tole",
-    x: 6556,
+    x: 6646,
     y: 10_070,
     turn: -0.8,
     look: look("#6f7f8c", "#54616c", "#d8453a", "#a8332a", "hedgehog"),
