@@ -70,7 +70,7 @@ export const QUEST_FLEE = 62;
 export const REMARK_TIME = 7000;
 const HALFWAY = 0.55;
 /** Le dentier qui claque, le ballon qui soupire : leur portée (px) */
-const CLACK_REACH = 300;
+const CLACK_REACH = 420;
 const SIGH_REACH = 260;
 
 export interface QuestSave {
