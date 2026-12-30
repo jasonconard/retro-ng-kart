@@ -4,6 +4,7 @@ import { HALL, toMap } from "../forges/foundry-layout";
 import { GORGE_STEAM, LAVA_WORKS, USINE } from "../hub-props";
 import type { Island } from "../island";
 import { GameShot, GameSoundId, gameSound } from "./game-sounds";
+import { RideNoises, rideLoops } from "./ride-sounds";
 import { SITE_CALLS, siteAhead, siteAway } from "./site-sounds";
 
 /** Un décor qui s'entend : son type, ses variantes (bits de sa teinte), sa portée (px) */
@@ -186,6 +187,8 @@ export interface PlaceView {
   belt?: boolean;
   /** La lave de Lava Works monte bientôt (l'alarme, une fois) */
   lavaWarn?: boolean;
+  /** L'avion, le bateau, la valise (ride-sounds.ts) */
+  rides?: RideNoises;
 }
 
 /** Le cratère de Lava Works : son alarme s'entend dedans */
@@ -272,6 +275,9 @@ export class PlaceSounds {
     }
     for (const place of PLACE_BOXES) {
       loud(this.targets, place.id, boxShare(place, x, y));
+    }
+    if (view.rides) {
+      rideLoops(view.rides, x, y, (id, share) => loud(this.targets, id, share));
     }
     if (view.belt) {
       loud(this.targets, "lava-tapis", 1);

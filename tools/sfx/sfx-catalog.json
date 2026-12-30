@@ -9461,5 +9461,419 @@
       }
     ],
     "integration": "en jeu : assets/sfx/jeu/cratere-lieu.mp3 (choisi par le joueur le 2026-12-29)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-air-helice",
+    "name": "L'avion à hélice en vol",
+    "text": "(tools/sfx/game-sounds.py 13, version a)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 789390,
+        "title": "Airplane Propeller Loop",
+        "author": "modusmogulus",
+        "url": "https://freesound.org/s/789390/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/air-helice.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-air-decolle",
+    "name": "L'avion décolle",
+    "text": "(tools/sfx/game-sounds.py 13, version a)",
+    "duration": 4.98,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 502671,
+        "title": "Turbo Commander 690 Takeoff L to R",
+        "author": "highflyer500",
+        "url": "https://freesound.org/s/502671/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/air-decolle.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-air-valise",
+    "name": "La valise fugueuse roule",
+    "text": "(tools/sfx/game-sounds.py 13, version c)",
+    "duration": 3.0,
+    "loop": true,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 423709,
+        "title": "Rolling suitcase 6",
+        "author": "Aurelon",
+        "url": "https://freesound.org/s/423709/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/air-valise.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-air-attrape",
+    "name": "On attrape la valise",
+    "text": "(tools/sfx/game-sounds.py 13, version c)",
+    "duration": 0.86,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 434783,
+        "title": "Luggage Drop 3.wav",
+        "author": "stephenbist",
+        "url": "https://freesound.org/s/434783/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/air-attrape.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-air-annonce",
+    "name": "Le carillon des annonces",
+    "text": "(tools/sfx/game-sounds.py 13, version c)",
+    "duration": 2.67,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 493697,
+        "title": "BongBingBung.wav",
+        "author": "stib",
+        "url": "https://freesound.org/s/493697/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/air-annonce.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-stade-public",
+    "name": "Le public s'enflamme",
+    "text": "(tools/sfx/game-sounds.py 13, version c)",
+    "duration": 3.13,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 400590,
+        "title": "Small crowd cheering",
+        "author": "misjoc",
+        "url": "https://freesound.org/s/400590/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/stade-public.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-stade-boue",
+    "name": "Dans une flaque de boue",
+    "text": "(tools/sfx/game-sounds.py 13, version a)",
+    "duration": 0.37,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 445109,
+        "title": "Mud Splat",
+        "author": "Breviceps",
+        "url": "https://freesound.org/s/445109/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/stade-boue.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-stade-treuil",
+    "name": "La dépanneuse remorque un kart",
+    "text": "(tools/sfx/game-sounds.py 13, version a)",
+    "duration": 2.86,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 454148,
+        "title": "ratchet pulley winch pull metal plastic junk slide rattle.flac",
+        "author": "kyles",
+        "url": "https://freesound.org/s/454148/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/stade-treuil.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-stade-casse",
+    "name": "La casse, à côté",
+    "text": "(tools/sfx/game-sounds.py 13, version a)",
+    "duration": 2.83,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 378670,
+        "title": "Falling scrap metal",
+        "author": "13FPanská_Tolar_David",
+        "url": "https://freesound.org/s/378670/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/stade-casse.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ballon-bruleur",
+    "name": "Un coup de brûleur",
+    "text": "(tools/sfx/game-sounds.py 13, version a)",
+    "duration": 2.38,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 243763,
+        "title": "gas vuur dakwerken gasbrander luchtballon.wav",
+        "author": "NickPeeters",
+        "url": "https://freesound.org/s/243763/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ballon-bruleur.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ballon-rebond",
+    "name": "Le kart rebondit sur un ballon",
+    "text": "(tools/sfx/game-sounds.py 13, version b)",
+    "duration": 0.64,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 878410,
+        "title": "Balloon hit",
+        "author": "debbicar",
+        "url": "https://freesound.org/s/878410/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ballon-rebond.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ballon-boude",
+    "name": "Le ballon qui boude",
+    "text": "(tools/sfx/game-sounds.py 13, version a)",
+    "duration": 2.11,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 326756,
+        "title": "balloon deflate",
+        "author": "hareball101",
+        "url": "https://freesound.org/s/326756/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ballon-boude.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ballon-voile",
+    "name": "La voile s'ouvre",
+    "text": "(tools/sfx/game-sounds.py 13, version b)",
+    "duration": 0.91,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 620310,
+        "title": "Parachute Opening 2 Options",
+        "author": "2create",
+        "url": "https://freesound.org/s/620310/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ballon-voile.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-bayou-lanterne",
+    "name": "Une lanterne s'allume",
+    "text": "(tools/sfx/game-sounds.py 13, version b)",
+    "duration": 0.36,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 386385,
+        "title": "Torch - Ignite flame on soft",
+        "author": "ldezem",
+        "url": "https://freesound.org/s/386385/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/bayou-lanterne.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-bayou-helice",
+    "name": "Le bateau à hélice",
+    "text": "(tools/sfx/game-sounds.py 13, version c)",
+    "duration": 4.0,
+    "loop": true,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 431477,
+        "title": "LawnMower_Idle_Close",
+        "author": "KieranKeegan",
+        "url": "https://freesound.org/s/431477/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/bayou-helice.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-bayou-dentier",
+    "name": "Le dentier claque et se sauve",
+    "text": "(tools/sfx/game-sounds.py 13, version a)",
+    "duration": 1.69,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 517676,
+        "title": "Chattering Teeth",
+        "author": "danlucaz",
+        "url": "https://freesound.org/s/517676/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/bayou-dentier.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-bayou-croc",
+    "name": "On touche le dentier",
+    "text": "(tools/sfx/game-sounds.py 13, version b)",
+    "duration": 0.21,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 353067,
+        "title": "Bite (Cartoon Style)",
+        "author": "Jofae",
+        "url": "https://freesound.org/s/353067/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/bayou-croc.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-bayou-lieu",
+    "name": "Le bayou, la nuit",
+    "text": "(tools/sfx/game-sounds.py 13, version a)",
+    "duration": 3.94,
+    "loop": false,
+    "round": 13,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Freesound",
+        "id": 587294,
+        "title": "bamboo wind chimes.wav",
+        "author": "laffik",
+        "url": "https://freesound.org/s/587294/",
+        "licence": "CC0",
+        "taken": "2026-12-30"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/bayou-lieu.mp3 (choisi par le joueur le 2026-12-30)"
   }
 ]

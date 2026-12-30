@@ -27,6 +27,11 @@ export const MUD: readonly (readonly [number, number, number])[] = [
   [270, 172, 26],
   [68, 46, 22],
 ];
+/** Les mêmes sur la carte : (x, y, rayon) */
+export const MUD_SPOTS = MUD.map(([degrees, away, r]) => {
+  const a = (degrees * Math.PI) / 180;
+  return [MID.x + Math.cos(a) * away, MID.y + Math.sin(a) * away, r] as const;
+});
 /** Les gradins : de l'angle, à l'angle, combien de rangs */
 export const STANDS = [
   { from: 22, to: 158, tiers: 7, roof: true },

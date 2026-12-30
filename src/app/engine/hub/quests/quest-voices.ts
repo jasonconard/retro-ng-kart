@@ -1,5 +1,6 @@
 import { ANIMAL_CALLS } from "../animal-sounds";
 import { GameSoundId, gameSound } from "../sounds/game-sounds";
+import { DENTURE_QUEST, SULKER_QUEST, SUITCASE_QUEST } from "./quest-table";
 import type { QuestThing } from "./quest-table";
 
 /**
@@ -50,6 +51,24 @@ export const FLEES_OFF = once("kart-saut", 1.35);
 /** Le dîner de Barnabé : attrapé en l'air ; rendu, il repart avec lui */
 export const CAUGHT = once("cratere-diner");
 export const SOUP_OFF = once("cratere-soupe");
+/** Une bête à attraper se laisse toucher : ce qu'elle fait entendre ; la dernière fois */
+export const TOUCHED: Partial<Record<string, QuestVoice>> = {
+  [SUITCASE_QUEST]: FLEES_OFF,
+  [DENTURE_QUEST]: once("bayou-croc"),
+};
+export const TAKEN: Partial<Record<string, QuestVoice>> = {
+  [SUITCASE_QUEST]: once("air-attrape"),
+};
+/** Rendue : Boudu se regonfle d'un coup ; le dentier rentre dans la bouche */
+export const RETURNED: Partial<Record<string, QuestVoice>> = {
+  [SULKER_QUEST]: once("ballon-bruleur", 1.1),
+  [DENTURE_QUEST]: once("bayou-croc", 0.9),
+};
+/** Boudu se dégonfle : la quête prise, puis de temps en temps à côté de lui */
+export const SIGHS = of(game("ballon-boude"), 1, [0.94, 1.06], [12, 20]);
+/** Le dentier claque tant qu'il court */
+export const CLACKS = of(game("bayou-dentier"), 1, [0.94, 1.08], [2, 3]);
+
 export const FOUND: Partial<Record<QuestThing, QuestVoice>> = {
   sheep: once("kart-bouee-gonfle"),
 };

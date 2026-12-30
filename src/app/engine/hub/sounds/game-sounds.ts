@@ -285,6 +285,25 @@ export const GAME_SOUNDS = {
   "cratere-dore": 0.4,
   "cratere-casse": 0.2,
   "cratere-lieu": 0.18,
+  // L'aéroport (l'hélice : deux minutes de vol, donc douce), le stade, les ballons, le bayou
+  "air-helice": 0.2,
+  "air-decolle": 0.4,
+  "air-valise": 0.3,
+  "air-attrape": 0.45,
+  "air-annonce": 0.22,
+  "stade-public": 0.34,
+  "stade-boue": 0.36,
+  "stade-treuil": 0.32,
+  "stade-casse": 0.2,
+  "ballon-bruleur": 0.26,
+  "ballon-rebond": 0.32,
+  "ballon-boude": 0.36,
+  "ballon-voile": 0.42,
+  "bayou-lanterne": 0.38,
+  "bayou-helice": 0.26,
+  "bayou-dentier": 0.32,
+  "bayou-croc": 0.45,
+  "bayou-lieu": 0.2,
 } satisfies Record<string, number | null>;
 
 export type GameSoundId = keyof typeof GAME_SOUNDS;

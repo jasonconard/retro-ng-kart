@@ -327,6 +327,56 @@ describe("les petites quêtes : leur déroulé", () => {
     clock.mockRestore();
   });
 
+  it("le dentier claque de près, Boudu soupire, la valise claque ses fermoirs", () => {
+    const clock = vi.spyOn(performance, "now");
+    let now = 1000;
+    const listen = (seconds: number, at: [number, number]) => {
+      hub.playQuest.mockClear();
+      for (let t = 0; t < seconds; t++) {
+        clock.mockReturnValue((now += 1000));
+        away(...at);
+      }
+      return hub.playQuest.mock.calls.map(([sound]) => sound);
+    };
+    const start = (id: string) => {
+      kart.h = -500;
+      near(questOf(id).giver);
+      quests.accept();
+      away();
+    };
+    start(DENTURE_QUEST);
+    const { x, y } = hub.denture.at;
+    const close = listen(30, [x + 40, y]);
+    expect(close.length).toBeGreaterThan(7);
+    expect(close.every((s) => s.url.includes("bayou-dentier"))).toBe(true);
+    const farther = listen(30, [x + 160, y]);
+    expect(farther[0].volume).toBeLessThan(close[0].volume / 2);
+    expect(listen(30, [x + 900, y])).toEqual([]);
+    start(SULKER_QUEST);
+    const boudu = hub.sulker.at;
+    const sighs = listen(60, [boudu.x + 40, boudu.y]);
+    expect(sighs.length).toBeGreaterThanOrEqual(2);
+    expect(sighs.length).toBeLessThanOrEqual(6);
+    expect(sighs.every((s) => s.url.includes("ballon-boude"))).toBe(true);
+    start(SUITCASE_QUEST);
+    hub.playQuest.mockClear();
+    for (let k = 0; k < 3; k++) {
+      for (let n = 0; n < 120; n++) {
+        hub.suitcase.move(1 / 60, 0, 0, 0, 0);
+      }
+      kart.h = hub.suitcase.at.h;
+      away(hub.suitcase.at.x, hub.suitcase.at.y);
+    }
+    const urls = hub.playQuest.mock.calls.map(([sound]) => sound.url);
+    expect(urls.map((url) => url.includes("air-attrape"))).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    kart.h = 0;
+    clock.mockRestore();
+  });
+
   it("plus tard : plus rien tant qu'on reste ; laisser tomber : elle se reprend", () => {
     const giver = "indice-campagne";
     near(giver);

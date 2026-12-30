@@ -17,6 +17,7 @@ import { TALK_FAR } from "../hub-talk";
 import { HubService } from "../hub.service";
 import type { IslandNpc } from "../island";
 import { skyGardenNpcs } from "../sky-garden/sky-folk";
+import { heardAt } from "../animal-sounds";
 import { NoticeService } from "../notices/notice.service";
 import { villageNpcs } from "../village/hub-village";
 import { airportNpcs } from "../airport/airport-folk";
@@ -42,9 +43,14 @@ import {
 } from "./quest-table";
 import {
   CAUGHT,
+  CLACKS,
   FLEES_OFF,
   FOUND,
+  RETURNED,
+  SIGHS,
   SOUP_OFF,
+  TAKEN,
+  TOUCHED,
   GIVEN,
   QuestCries,
   QuestVoice,
@@ -63,6 +69,9 @@ export const QUEST_FLEE = 62;
 /** Une réplique reste affichée (ms) ; elle tombe à cette part du chemin du retour */
 export const REMARK_TIME = 7000;
 const HALFWAY = 0.55;
+/** Le dentier qui claque, le ballon qui soupire : leur portée (px) */
+const CLACK_REACH = 300;
+const SIGH_REACH = 260;
 
 export interface QuestSave {
   /** La quête en cours ; `got` : objet retrouvé, bête vue, lieu atteint, colis à bord */
@@ -384,9 +393,10 @@ export class QuestService {
     this.play(quest.thing && GIVEN[quest.thing]);
     if (quest.kind === "catch") {
       this.preyOf(quest).give();
-      if (this.preyOf(quest) !== this.hub.suitcase) {
+      if (this.preyOf(quest) === this.hub.soup) {
         this.play(SOUP_OFF);
       }
+      this.play(RETURNED[quest.id]);
     }
     const done = [...this.save().done, quest.id];
     this.save.set({ active: null, done });
@@ -510,7 +520,8 @@ export class QuestService {
     if (prey.grab(kart.x, kart.y, kart.h) < 0) {
       return;
     }
-    this.play(quest.id === SUITCASE_QUEST ? FLEES_OFF : CAUGHT);
+    const last = prey.left === 0 ? TAKEN[quest.id] : undefined;
+    this.play(last ?? TOUCHED[quest.id] ?? CAUGHT);
     if (prey.left === 0) {
       this.reach(quest);
       return;
@@ -537,8 +548,14 @@ export class QuestService {
           ? SULKS[thing]
           : undefined;
     }
+    let share = 1;
+    const prey = quest?.kind === "catch" && !got ? this.murmur(quest) : null;
+    if (prey) {
+      ({ voice, share } = prey);
+    }
     const cry = this.cries.update(now / 1000, voice ?? null);
-    if (cry) {
+    if (cry && share > 0.02) {
+      cry.volume *= share;
       this.hub.playQuest(cry);
     }
     const { way } = this;
@@ -555,6 +572,25 @@ export class QuestService {
       way.said = true;
       this.tell(this.say(quest.aside));
     }
+  }
+
+  /** Ce qu'on entend de ce qu'on cherche à attraper, plus fort de près ; null : rien */
+  private murmur(quest: Quest): { voice: QuestVoice; share: number } | null {
+    const kart = this.hub.kart();
+    const { denture, sulker } = this.hub;
+    const clacks = quest.id === DENTURE_QUEST;
+    if (!kart || (!clacks && quest.id !== SULKER_QUEST)) {
+      return null;
+    }
+    const { at } = clacks ? denture : sulker;
+    const away = Math.hypot(at.x - kart.x, at.y - kart.y);
+    if (!clacks) {
+      const share = heardAt(away, SIGH_REACH);
+      return share > 0.02 ? { voice: SIGHS, share } : null;
+    }
+    // (essoufflé, il se tait)
+    const share = denture.tired ? 0 : heardAt(away, CLACK_REACH);
+    return { voice: CLACKS, share };
   }
 
   private tell(text: string) {

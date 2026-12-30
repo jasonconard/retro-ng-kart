@@ -1,5 +1,5 @@
 """
-Les bruitages gardés par le joueur (game-sounds-keep.json : « b », « 2b » à « 12b » pour les
+Les bruitages gardés par le joueur (game-sounds-keep.json : « b », « 2b » à « 13b » pour les
 pages suivantes) : leurs fichiers dans le jeu (src/assets/sfx/jeu/, mp3) et leurs sources au
 registre (sfx-catalog.json). Un choix déjà en place n'est pas refait. Une musique calculée
 par le jeu lui-même (« made » : neon-music.mjs) n'a que sa ligne au registre, sans fichier.
@@ -20,13 +20,13 @@ CATALOG = HERE / "sfx-catalog.json"
 def drafts(page):
     return HERE / ("out/" + {"-5": "roi-champignon", "-6": "titan-lave", "-7": "colosse-capitaine",
                                "-8": "dj-neon", "-9": "moissonneuse",
-                               "-10": "carpe-celeste", "-11": "sons-lieux", "-12": "cratere"}.get(page, f"jeu{page}"))
+                               "-10": "carpe-celeste", "-11": "sons-lieux", "-12": "cratere", "-13": "quatre-lieux"}.get(page, f"jeu{page}"))
 
 
 def main():
     TO.mkdir(parents=True, exist_ok=True)
     pages = {}
-    for page in ("", "-2", "-3", "-4", "-5", "-6", "-7", "-8", "-9", "-10", "-11", "-12"):
+    for page in ("", "-2", "-3", "-4", "-5", "-6", "-7", "-8", "-9", "-10", "-11", "-12", "-13"):
         path = HERE / f"game-sounds{page}.json"
         register = drafts(page) / "registre.json"
         if path.exists() and register.exists():

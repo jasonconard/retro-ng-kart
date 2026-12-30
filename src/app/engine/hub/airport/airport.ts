@@ -1,14 +1,20 @@
+import { heardAt } from "../animal-sounds";
 import type { RideHost } from "../rides/ride";
+import type { GameShot } from "../sounds/game-sounds";
 import type { PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
 import type { AirPlay } from "./air-rules";
-import { AirTraffic, type Spot } from "./air-traffic";
+import { AirTraffic, type Mover, type Spot } from "./air-traffic";
 import { CASE_HOME } from "./airport-folk";
 import { inAirport } from "./airport-layout";
 import { AirportView } from "./airport-view";
+import { JUMP_ROUTE } from "./flight-path";
 import { GrandTour } from "./grand-tour";
 import { PlanesView } from "./planes-view";
 import { Suitcase } from "./suitcase";
 import { TourCamera } from "./tour-camera";
+
+/** Un décollage s'entend d'aussi loin (px) */
+const ROAR = 1700;
 
 /** L'aéroport de Retro City, branché d'un bloc (HubService : des appels courts) */
 export class Airport implements RideHost {
@@ -19,6 +25,12 @@ export class Airport implements RideHost {
   /** Un défi de l'aéroport en cours ; null : aucun */
   private play: AirPlay | null = null;
   private flight = 0;
+  /** Ceux qui volent, du Grand Tour aux autres : leur décollage s'entend une fois */
+  private readonly flyers: readonly Mover[] = [
+    this.traffic.tour,
+    ...this.traffic.others,
+  ];
+  private readonly aloft = this.flyers.map(() => false);
   private readonly camera = new TourCamera();
   private view: AirportView | null = null;
   private planes: PlanesView | null = null;
@@ -48,12 +60,39 @@ export class Airport implements RideHost {
     return this.on && inAirport(x, y, h);
   }
 
-  /** Un pas (s) : les avions, la rampe */
-  tick(dt: number, player: Spot) {
-    if (this.on) {
-      this.traffic.tick(dt, player, this.tour.aboard);
-      this.tour.rampTick(dt);
+  /** Un pas (s) : les avions, la rampe ; le décollage à faire entendre */
+  tick(dt: number, player: Spot): GameShot | null {
+    if (!this.on) {
+      return null;
     }
+    this.traffic.tick(dt, player, this.tour.aboard);
+    this.tour.rampTick(dt);
+    return this.takeOff(player);
+  }
+
+  /** Un avion quitte la piste (pas celui qu'un défi met d'un coup en l'air, ni un retour) */
+  takeOff(player: Spot): GameShot | null {
+    let shot: GameShot | null = null;
+    for (const [k, plane] of this.flyers.entries()) {
+      const up = !!plane.route && !plane.gone && !plane.grounded;
+      if (up && !this.aloft[k] && this.climbs(plane)) {
+        const { x, y } = plane.pose;
+        const mine = this.tour.aboard && plane === this.traffic.tour;
+        const volume = mine
+          ? 1
+          : heardAt(Math.hypot(x - player.x, y - player.y), ROAR);
+        if (volume > 0.02) {
+          shot = { id: "air-decolle", volume };
+        }
+      }
+      this.aloft[k] = up;
+    }
+    return shot;
+  }
+
+  /** Il vient de la piste : il y a roulé avant (un retour commence en l'air) */
+  private climbs({ route, s }: Mover): boolean {
+    return !!route && route !== JUMP_ROUTE && route.hold >= 0 && s > route.hold;
   }
 
   /** Le défi tel qu'il est maintenant (null : fini) ; vrai : le kart part en avion */

@@ -5,7 +5,8 @@ import { RideCamera } from "../rides/ride-camera";
 import type { GameShot } from "../sounds/game-sounds";
 import { noteRate } from "../sounds/site-sounds";
 import { GEDEON } from "./bayou-folk";
-import { LEVEL, MID, inBayou } from "./bayou-layout";
+import { RACE_FROM } from "./bayou-catalog";
+import { CHANNEL, LEVEL, MID, inBayou, polar } from "./bayou-layout";
 import type { BayouPlay } from "./bayou-rules";
 import { BayouView } from "./bayou-view";
 import { BOAT_PLAN, BOAT_SHOT } from "./boat-ride";
@@ -53,8 +54,13 @@ export class Bayou implements RideHost {
     const now = play ?? this.play;
     let shot: GameShot | null = null;
     if (now && now.caught > this.heard) {
-      const rate = noteRate("cratere-passage", (now.caught - 1) % 8);
-      shot = { id: "cratere-passage", rate };
+      shot = now.lit
+        ? // (seize fois de suite : jamais deux fois pareil)
+          { id: "bayou-lanterne", rate: 0.94 + 0.04 * ((now.caught - 1) % 4) }
+        : {
+            id: "cratere-passage",
+            rate: noteRate("cratere-passage", (now.caught - 1) % 8),
+          };
     } else if (now && now.missed > this.missed) {
       shot = { id: "cratere-casse" };
     }
@@ -62,6 +68,16 @@ export class Bayou implements RideHost {
     this.missed = play?.missed ?? 0;
     this.play = play;
     return shot;
+  }
+
+  /** L'hydroglisseur en course (son moteur) ; null : à quai */
+  rival(): { x: number; y: number } | null {
+    const gone = this.play?.boat ?? -1;
+    if (gone < 0) {
+      return null;
+    }
+    const [x, y] = polar(RACE_FROM + (gone * 180) / Math.PI, CHANNEL);
+    return { x, y };
   }
 
   tick(dt: number) {

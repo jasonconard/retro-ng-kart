@@ -132,7 +132,12 @@ import { HubRareFox } from "./hub-rare-fox";
 import { RareAnimal } from "./rare/rare-animal";
 import { createRareAnimals } from "./rare/rare-animals";
 import { rareSound, rareSoundFiles } from "./rare/rare-sounds";
-import { GameSoundId, gameSound, readySounds } from "./sounds/game-sounds";
+import {
+  GameShot,
+  GameSoundId,
+  gameSound,
+  readySounds,
+} from "./sounds/game-sounds";
 import { Ground, RoadLooks, groundUnder } from "./sounds/ground-sounds";
 import { KartSounds } from "./sounds/kart-sounds";
 import { PlaceSounds, indoors } from "./sounds/place-sounds";
@@ -3080,6 +3085,13 @@ export class HubService implements HubDebugHost {
     }
   }
 
+  /** Ce qu'un lieu fait entendre à ce pas (null : rien) */
+  private playShot(shot: GameShot | null) {
+    if (shot) {
+      this.playGame(shot.id, shot.volume, shot.rate);
+    }
+  }
+
   /** Le « 3, 2, 1 » d'un défi : le même son qu'au départ d'une course */
   countIn() {
     this.playGame("course-depart");
@@ -4272,8 +4284,11 @@ export class HubService implements HubDebugHost {
     this.shrinkTick(player);
     this.diveTick(player);
     this.water?.tick(1 / 60);
-    this.airport.tick(PHYSICS_STEP / 1000, player);
-    this.balloons.tick(PHYSICS_STEP / 1000);
+    this.playShot(this.airport.tick(PHYSICS_STEP / 1000, player));
+    this.playShot(this.balloons.tick(PHYSICS_STEP / 1000));
+    if (this.stadium.splash(PHYSICS_STEP / 1000, player)) {
+      this.playGame("stade-boue", 1, 0.92 + Math.random() * 0.16);
+    }
     this.bayou.tick(PHYSICS_STEP / 1000);
     if (this.terrain?.islets) {
       this.terrain.islets.time += PHYSICS_STEP;
@@ -7795,7 +7810,10 @@ export class HubService implements HubDebugHost {
       through: !!this.race || this.aloft.race.running,
     });
     if (event) {
-      this.playGame(GLIDE_SOUNDS[event]);
+      const balloon = lent && this.guide === this.balloons;
+      this.playGame(
+        balloon && event === "opened" ? "ballon-voile" : GLIDE_SOUNDS[event]
+      );
     }
     if (this.glider.hovering) {
       this.aloft.hover();
@@ -8076,7 +8094,7 @@ export class HubService implements HubDebugHost {
     if (racer === this.player) {
       this.meteorite.lift(racer);
       if (this.balloons.lift(racer, this.mayHotAir(racer))) {
-        this.playGame("cratere-pose", 1, 1.05 + Math.random() * 0.12);
+        this.playGame("ballon-rebond", 1, 0.94 + Math.random() * 0.12);
       }
     }
     const fell = racer.airborne ? racer.vz : 0;
@@ -9435,13 +9453,16 @@ export class HubService implements HubDebugHost {
         y,
         this.player?.h ?? 0
       );
-      this.stadium.render(
+      const crowd = this.stadium.render(
         this.paused ? 0 : Math.min(0.1, delta / 1000),
         this.derby(),
         this.camera.position.x,
         -this.camera.position.y,
         this.camera.quaternion
       );
+      if (crowd) {
+        this.playGame(crowd);
+      }
       this.airport.render(
         this.paused ? 0 : Math.min(0.1, delta / 1000),
         alpha,
@@ -10387,6 +10408,7 @@ export class HubService implements HubDebugHost {
         cars: this.traffic?.sim.vehicles ?? [],
         belt: (player?.belt ?? 1) !== 1,
         lavaWarn: this.lavaNow(performance.now())?.phase === "warn",
+        rides: this,
       },
       dt
     );

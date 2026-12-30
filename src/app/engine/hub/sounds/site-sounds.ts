@@ -1,8 +1,12 @@
+import { HALL } from "../airport/airport-layout";
+import { MID as CAMP } from "../balloons/balloons-layout";
+import { MID as LAGOON } from "../bayou/bayou-layout";
 import { WHEEL } from "../fair/fair-layout";
 import { MAESTRO } from "../frogs/frogs-layout";
 import { OWL } from "../canopy/canopy-layout";
 import { LIGHTHOUSE } from "../eastcoast/black-layout";
 import { MID } from "../meteorite/meteorite-layout";
+import { YARD } from "../stadium/stadium-layout";
 import { WAY } from "../torii/torii-layout";
 import type { GameSoundId } from "./game-sounds";
 
@@ -71,6 +75,26 @@ export const SITE_CALLS: readonly SiteCall[] = [
     every: EVERY,
   },
   { id: "cratere-lieu", spots: [[MID.x, MID.y]], reach: 640, every: EVERY },
+  // (l'aérogare est longue : trois haut-parleurs)
+  {
+    id: "air-annonce",
+    spots: [-250, 0, 250].map((v) => [HALL.x, HALL.y + v] as const),
+    reach: 340,
+    every: EVERY,
+  },
+  {
+    id: "stade-casse",
+    spots: [[(YARD.x0 + YARD.x1) / 2, (YARD.y0 + YARD.y1) / 2]],
+    reach: 480,
+    every: EVERY,
+  },
+  {
+    id: "ballon-bruleur",
+    spots: [[CAMP.x, CAMP.y]],
+    reach: 560,
+    every: EVERY,
+  },
+  { id: "bayou-lieu", spots: [[LAGOON.x, LAGOON.y]], reach: 560, every: EVERY },
 ];
 
 /** Ses sons se chargent quand le kart approche d'autant de plus que sa portée (px) */

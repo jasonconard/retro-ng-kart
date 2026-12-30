@@ -16,6 +16,10 @@ import { Sulker } from "./sulker";
 /** À portée de personne */
 const AWAY = -1e5;
 
+/** Le brûleur : tant qu'on monte aussi vite (px/s), un coup tous les tant (s) */
+const RISING = 6;
+const BURN_EVERY = 8;
+
 /** Le Camp des Montgolfières, branché d'un bloc (HubService : des appels courts) */
 export class Balloons implements RideHost {
   readonly tour = new LoopRide(BALLOON_PLAN);
@@ -25,6 +29,7 @@ export class Balloons implements RideHost {
   /** Un défi du camp en cours ; null : aucun */
   play: BalloonPlay | null = null;
   private heard = 0;
+  private burn = 0;
   private readonly camera = new RideCamera(BALLOON_SHOT);
   private view: BalloonsView | null = null;
 
@@ -72,11 +77,23 @@ export class Balloons implements RideHost {
     return shot;
   }
 
-  /** Un pas (s) : la promenade */
-  tick(dt: number) {
-    if (this.on) {
-      this.tour.roll(dt);
+  /** Un pas (s) : la promenade ; un coup de brûleur quand elle monte */
+  tick(dt: number): GameShot | null {
+    if (!this.on) {
+      return null;
     }
+    const { tour } = this;
+    const from = tour.pose.z;
+    tour.roll(dt);
+    this.burn = Math.max(0, this.burn - dt);
+    if (tour.phase !== "riding" || this.burn > 0) {
+      return null;
+    }
+    if (tour.pose.z - from < RISING * dt) {
+      return null;
+    }
+    this.burn = BURN_EVERY;
+    return { id: "ballon-bruleur" };
   }
 
   /** Avant les pédales ; loin du camp : rien */

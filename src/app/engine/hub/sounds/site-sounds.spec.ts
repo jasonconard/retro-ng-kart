@@ -93,7 +93,8 @@ describe("les sons des lieux", () => {
     for (let t = 0; t < 5; t++) {
       sounds.update(EMPTY, view(x + 900, y), 1);
     }
-    expect(sounds.arriving).toEqual(["foire"]);
+    // (le camp des ballons est voisin)
+    expect(sounds.arriving).toEqual(["foire", "ballon"]);
     expect(readySounds("foire")).toHaveLength(4);
   });
 
