@@ -16,7 +16,8 @@ la huitième (DJ Néon et sa moto) : `8`, dans tools/sfx/out/dj-neon/ ; sa musiq
 la neuvième (la Moissonneuse) : `9`, dans tools/sfx/out/moissonneuse/ ;
 la dixième (la Carpe céleste) : `10`, dans tools/sfx/out/carpe-celeste/ ;
 la onzième (cinq lieux de l'île ; `tune` : l'air que joue le son, en demi-tons) : `11`, dans
-tools/sfx/out/sons-lieux/ ; la douzième (le Cratère de la météorite) : `12`, dans tools/sfx/out/cratere/.
+tools/sfx/out/sons-lieux/ ; la douzième (le Cratère de la météorite) : `12`, dans tools/sfx/out/cratere/ ;
+la treizième (l'aéroport, le stade, les montgolfières, le bayou) : `13`, dans tools/sfx/out/quatre-lieux/.
 Brouillons et registre : tools/sfx/out/jeu/, jeu-2/, jeu-3/ et jeu-4/ (hors de git).
 """
 import importlib.util
@@ -37,9 +38,9 @@ spec.loader.exec_module(rv)
 # (SFX_ENV : le dossier qui contient .env.freesound, si ce n'est pas celui-ci)
 rv.ROOT = Path(os.environ.get("SFX_ENV", rv.ROOT))
 fs, RATE, RAW = rv.fs, rv.RATE, rv.RAW
-PAGE = f"-{sys.argv[1]}" if sys.argv[1:2] in (["2"], ["3"], ["4"], ["5"], ["6"], ["7"], ["8"], ["9"], ["10"], ["11"], ["12"]) else ""
+PAGE = f"-{sys.argv[1]}" if sys.argv[1:2] in (["2"], ["3"], ["4"], ["5"], ["6"], ["7"], ["8"], ["9"], ["10"], ["11"], ["12"], ["13"]) else ""
 OUT = HERE / ("out/" + {"-5": "roi-champignon", "-6": "titan-lave", "-7": "colosse-capitaine", "-8": "dj-neon", "-9": "moissonneuse",
-                        "-10": "carpe-celeste", "-11": "sons-lieux", "-12": "cratere"}.get(PAGE, f"jeu{PAGE}"))
+                        "-10": "carpe-celeste", "-11": "sons-lieux", "-12": "cratere", "-13": "quatre-lieux"}.get(PAGE, f"jeu{PAGE}"))
 SOUNDS = json.loads((HERE / f"game-sounds{PAGE}.json").read_text())
 
 
@@ -203,7 +204,7 @@ def finish(x, file, loop):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     RAW.mkdir(parents=True, exist_ok=True)
-    only = set(sys.argv[1:]) - {"2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"}
+    only = set(sys.argv[1:]) - {"2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"}
     sounds = [s for g in SOUNDS for s in g["sounds"]
               if "made" not in s and (not only or s["id"] in only)]
     every = [one for s in sounds for layers in s["versions"] for one in layers]

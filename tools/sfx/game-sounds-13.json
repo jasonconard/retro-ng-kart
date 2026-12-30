@@ -1,0 +1,509 @@
+[
+ {
+  "group": "L'aéroport de Retro City",
+  "sounds": [
+   {
+    "id": "air-helice",
+    "name": "L'avion à hélice en vol",
+    "when": "Pendant le Grand Tour : doux, il dure deux minutes",
+    "versions": [
+     [
+      {
+       "fs": 789390,
+       "even": true,
+       "fx": "lowpass=f=2600"
+      }
+     ],
+     [
+      {
+       "fs": 737571,
+       "even": true,
+       "fx": "lowpass=f=2200"
+      }
+     ],
+     [
+      {
+       "fs": 325844,
+       "even": true,
+       "fx": "lowpass=f=2400"
+      }
+     ]
+    ],
+    "loop": 4
+   },
+   {
+    "id": "air-decolle",
+    "name": "L'avion décolle",
+    "when": "Quand il quitte la piste, puis il s'éloigne",
+    "versions": [
+     [
+      {
+       "fs": 502671,
+       "long": 5.0,
+       "fx": "lowpass=f=4000"
+      }
+     ],
+     [
+      {
+       "fs": 502670,
+       "long": 5.0,
+       "fx": "lowpass=f=4000"
+      }
+     ],
+     [
+      {
+       "fs": 251971,
+       "long": 5.0,
+       "fx": "lowpass=f=4000"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "air-valise",
+    "name": "La valise fugueuse roule",
+    "when": "Tant qu'elle se sauve, plus fort de près",
+    "versions": [
+     [
+      {
+       "fs": 423705,
+       "even": true
+      }
+     ],
+     [
+      {
+       "fs": 423702,
+       "even": true
+      }
+     ],
+     [
+      {
+       "fs": 423709,
+       "even": true
+      }
+     ]
+    ],
+    "loop": 3
+   },
+   {
+    "id": "air-attrape",
+    "name": "On attrape la valise",
+    "when": "Ses fermoirs claquent",
+    "versions": [
+     [
+      {
+       "fs": 85699,
+       "long": 1.0
+      }
+     ],
+     [
+      {
+       "fs": 352364,
+       "long": 1.2
+      }
+     ],
+     [
+      {
+       "fs": 434783,
+       "long": 1.0
+      }
+     ]
+    ]
+   },
+   {
+    "id": "air-annonce",
+    "name": "Le carillon des annonces",
+    "when": "Dans l'aérogare, toutes les 20 à 40 s : la signature du lieu",
+    "versions": [
+     [
+      {
+       "fs": 879805,
+       "long": 3.5
+      }
+     ],
+     [
+      {
+       "fs": 749213,
+       "long": 2.9
+      }
+     ],
+     [
+      {
+       "fs": 493697,
+       "long": 4.0
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Le Stade de la Casse",
+  "sounds": [
+   {
+    "id": "stade-public",
+    "name": "Le public s'enflamme",
+    "when": "Un beau choc, ou un kart hors service",
+    "versions": [
+     [
+      {
+       "fs": 333405,
+       "long": 3.2
+      }
+     ],
+     [
+      {
+       "fs": 715224,
+       "long": 3.2
+      }
+     ],
+     [
+      {
+       "fs": 400590,
+       "long": 3.2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "stade-boue",
+    "name": "Dans une flaque de boue",
+    "when": "Le kart entre dedans",
+    "versions": [
+     [
+      {
+       "fs": 445109,
+       "long": 0.5,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 447928,
+       "long": 0.7
+      }
+     ],
+     [
+      {
+       "fs": 445117,
+       "long": 0.6,
+       "pitch": -4
+      }
+     ]
+    ]
+   },
+   {
+    "id": "stade-treuil",
+    "name": "La dépanneuse remorque un kart",
+    "when": "Entre deux manches",
+    "versions": [
+     [
+      {
+       "fs": 454148,
+       "long": 3.0
+      }
+     ],
+     [
+      {
+       "fs": 386171,
+       "long": 2.8
+      }
+     ],
+     [
+      {
+       "fs": 340634,
+       "long": 3.0,
+       "fx": "lowpass=f=3500"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "stade-casse",
+    "name": "La casse, à côté",
+    "when": "De la tôle qui tombe, au loin, de temps en temps : la signature du lieu",
+    "versions": [
+     [
+      {
+       "fs": 378670,
+       "long": 3.0,
+       "fx": "lowpass=f=2600"
+      }
+     ],
+     [
+      {
+       "fs": 70887,
+       "long": 1.9,
+       "pitch": -3,
+       "fx": "lowpass=f=2600"
+      }
+     ],
+     [
+      {
+       "fs": 359134,
+       "long": 2.4,
+       "pitch": -2,
+       "fx": "lowpass=f=2600"
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Le Camp des Montgolfières",
+  "sounds": [
+   {
+    "id": "ballon-bruleur",
+    "name": "Un coup de brûleur",
+    "when": "En promenade quand le ballon monte ; de loin, la signature du camp",
+    "versions": [
+     [
+      {
+       "fs": 243763,
+       "long": 2.4,
+       "fx": "lowpass=f=4500"
+      }
+     ],
+     [
+      {
+       "fs": 260554,
+       "long": 2.4,
+       "pitch": -3,
+       "fx": "lowpass=f=3500"
+      }
+     ],
+     [
+      {
+       "fs": 176724,
+       "long": 2.4,
+       "pitch": -4,
+       "fx": "lowpass=f=3500"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ballon-rebond",
+    "name": "Le kart rebondit sur un ballon",
+    "when": "Saute-ballons : souvent, donc court et rond",
+    "versions": [
+     [
+      {
+       "fs": 634620,
+       "long": 0.6,
+       "pitch": -2
+      }
+     ],
+     [
+      {
+       "fs": 878410,
+       "long": 0.7,
+       "pitch": -4
+      }
+     ],
+     [
+      {
+       "fs": 383240,
+       "long": 0.6,
+       "pitch": -6,
+       "fx": "lowpass=f=3500"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ballon-boude",
+    "name": "Le ballon qui boude",
+    "when": "Il se dégonfle un peu et s'en va",
+    "versions": [
+     [
+      {
+       "fs": 326756,
+       "long": 2.2,
+       "pitch": -2
+      }
+     ],
+     [
+      {
+       "fs": 217351,
+       "long": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 82123,
+       "long": 2.2,
+       "pitch": -3,
+       "fx": "lowpass=f=4500"
+      }
+     ]
+    ]
+   },
+   {
+    "id": "ballon-voile",
+    "name": "La voile s'ouvre",
+    "when": "Quand on saute du ballon",
+    "versions": [
+     [
+      {
+       "fs": 393056,
+       "long": 1.4
+      }
+     ],
+     [
+      {
+       "fs": 620310,
+       "long": 1.6
+      }
+     ],
+     [
+      {
+       "fs": 244982,
+       "long": 0.9,
+       "pitch": -4
+      }
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "group": "Le Bayou aux lanternes",
+  "sounds": [
+   {
+    "id": "bayou-lanterne",
+    "name": "Une lanterne s'allume",
+    "when": "Seize fois par défi : court et chaud",
+    "versions": [
+     [
+      {
+       "fs": 398448,
+       "long": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 386385,
+       "long": 0.8
+      }
+     ],
+     [
+      {
+       "fs": 256791,
+       "long": 1.0,
+       "pitch": -2
+      }
+     ]
+    ]
+   },
+   {
+    "id": "bayou-helice",
+    "name": "Le bateau à hélice",
+    "when": "En promenade, et l'hydroglisseur de la course",
+    "versions": [
+     [
+      {
+       "fs": 818272,
+       "even": true,
+       "fx": "lowpass=f=2400"
+      }
+     ],
+     [
+      {
+       "fs": 609616,
+       "even": true,
+       "fx": "lowpass=f=2400"
+      }
+     ],
+     [
+      {
+       "fs": 431477,
+       "even": true,
+       "fx": "lowpass=f=2000"
+      }
+     ]
+    ],
+    "loop": 4
+   },
+   {
+    "id": "bayou-dentier",
+    "name": "Le dentier claque et se sauve",
+    "when": "Tant qu'il court, plus fort de près",
+    "versions": [
+     [
+      {
+       "fs": 517676,
+       "long": 1.8
+      }
+     ],
+     [
+      {
+       "fs": 841350,
+       "long": 2.0,
+       "pitch": -3
+      }
+     ],
+     [
+      {
+       "fs": 118816,
+       "long": 2.0
+      }
+     ]
+    ]
+   },
+   {
+    "id": "bayou-croc",
+    "name": "On touche le dentier",
+    "when": "Un dernier claquement",
+    "versions": [
+     [
+      {
+       "fs": 691909,
+       "long": 0.3
+      }
+     ],
+     [
+      {
+       "fs": 353067,
+       "long": 0.4
+      }
+     ],
+     [
+      {
+       "fs": 443328,
+       "long": 0.3,
+       "pitch": -5
+      }
+     ]
+    ]
+   },
+   {
+    "id": "bayou-lieu",
+    "name": "Le bayou, la nuit",
+    "when": "De temps en temps : la signature du lieu",
+    "versions": [
+     [
+      {
+       "fs": 587294,
+       "long": 4.0
+      }
+     ],
+     [
+      {
+       "fs": 708025,
+       "long": 4.0
+      }
+     ],
+     [
+      {
+       "fs": 53259,
+       "long": 3.0,
+       "pitch": -2
+      }
+     ]
+    ]
+   }
+  ]
+ }
+]
