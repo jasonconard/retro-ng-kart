@@ -327,5 +327,9 @@ export const EN_ONLINE: Record<keyof typeof FR_ONLINE, string> = {
   "online.cup.toast.next": "You're in from the next race",
   "online.cup.toast.left": "{name} left the cup: the computer takes their kart",
   "online.cup.toast.closed": "{host} stopped the cup",
+  "online.cup.small": "Online · {detail}",
+  "online.cup.smallGuest": "{host} chooses · {detail}",
+  "online.cup.waitShort": "Waiting",
+  "online.cup.quitSure": "Press again to leave",
   "online.toast.thenCup": "the cup is over, back to the island",
 };

@@ -22,6 +22,7 @@ import { CircuitService } from "../../engine/services/circuit.service";
 import { Difficulty, GameMode, Rules } from "../../engine/models/rules";
 import { BossService } from "../../engine/hub/boss/boss.service";
 import { HubRaceHud } from "../../engine/hub/race/hub-race";
+import { CUP_SETTINGS } from "../../engine/hub/cup/custom-cup";
 import { RaceResult } from "../../engine/models/raceResult";
 import { CUP_HOSTS, CUP_ORGANISER } from "../../engine/hub/cup/cup-hosts";
 import type { CustomCupService } from "../../engine/hub/cup/custom-cup.service";
@@ -976,6 +977,71 @@ describe("HubPageComponent: the pause menu", () => {
       page.startHere();
       await settled();
       expect(hub.startRace.mock.calls[1][0]).toBe("harbour");
+    });
+
+    it("la coupe d'un ami : invitation, salon, classement, puis l'île, sans rien gagner", async () => {
+      const page = fixture.componentInstance;
+      const multi = TestBed.inject(MultiService);
+      const sent: unknown[] = [];
+      const row = (id: string, name: string, points: number) => ({
+        id,
+        name,
+        driver: "loki",
+        points,
+        gained: points,
+        status: "wait" as const,
+      });
+      const view = {
+        phase: "compose" as const,
+        name: "Coupe du Radis",
+        races: ["soup-forest", "harbour"],
+        settings: { ...CUP_SETTINGS },
+        ais: 0,
+        members: ["h"],
+        asks: {},
+        done: 0,
+        rows: [] as ReturnType<typeof row>[],
+        left: 0,
+      };
+      const told = async (change: object) => {
+        multi.cup.received("h", { t: "cup", c: { ...view, ...change } });
+        await fixture.whenStable();
+      };
+      Object.assign(multi, {
+        guest: {
+          id: "p1",
+          sendRace: (message: unknown) => sent.push(message),
+          setPresence: vi.fn(),
+        },
+      });
+      multi.role.set("guest");
+      multi.hostName.set("Jay");
+      await told({});
+      expect(element.querySelector("app-cup-call")).not.toBeNull();
+      element.querySelector<HTMLButtonElement>("app-cup-call .yes")!.click();
+      expect(sent).toEqual([{ t: "cup-do", a: "join" }]);
+      const members = ["h", "p1"];
+      await told({ members });
+      expect(element.querySelector("app-cup-call")).toBeNull();
+      expect(element.querySelector("app-cup-composer")).not.toBeNull();
+      const rows = [row("p1", "Lou", 15), row("h", "Jay", 12)];
+      await told({ members, rows, done: 1, phase: "board", left: 20_000 });
+      expect(element.querySelector("app-cup-composer")).toBeNull();
+      expect(element.querySelector("app-cup-table")?.textContent).toContain(
+        "15 pts"
+      );
+      // (sous le classement, pas de pause)
+      page.openPause();
+      expect(page.pauseOpen()).toBe(false);
+      await told({ members, rows, done: 2, phase: "final" });
+      expect(element.querySelector("app-cup-table")).not.toBeNull();
+      expect(page.cups.run()).toBeNull();
+      expect(page.cups.board()).toBeNull();
+      page.leaveCup();
+      await fixture.whenStable();
+      expect(sent.at(-1)).toEqual({ t: "cup-do", a: "leave" });
+      expect(element.querySelector("app-cup-table")).toBeNull();
+      multi.role.set("none");
     });
 
     it("la coupe à composer : chez l'organisateur, ses règles à chaque course", async () => {

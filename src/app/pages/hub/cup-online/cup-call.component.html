@@ -1,0 +1,28 @@
+<section class="call" role="alertdialog" aria-labelledby="cup-call-title">
+  <header>
+    <img class="face" [src]="portrait()" alt="" />
+    <div class="texts">
+      <span class="eyebrow">{{
+        "online.cup.call" | t: { host: hostName() }
+      }}</span>
+      <b id="cup-call-title">{{ cup()?.name }}</b>
+      <span class="line">{{ line() }}</span>
+    </div>
+  </header>
+  @if (photos().length > 0) {
+    <div class="photos" aria-hidden="true">
+      @for (photo of photos(); track $index) {
+        <img [src]="photo" alt="" />
+      }
+    </div>
+  }
+  <div class="actions">
+    <button class="yes" type="button" data-sfx="confirm" (click)="yes()">
+      <app-icon name="flag" />{{ "online.call.yes" | t }}
+    </button>
+    <button class="no" type="button" data-sfx="back" (click)="no()">
+      {{ "online.call.stay" | t }}
+    </button>
+  </div>
+  <p>{{ "online.cup.callNote" | t }}</p>
+</section>

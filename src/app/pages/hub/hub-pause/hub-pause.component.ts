@@ -199,6 +199,8 @@ export class HubPauseComponent implements OnDestroy {
   readonly joinCode = input<string | null>(null);
   readonly resumed = output<void>();
   readonly quit = output<void>();
+  /** La coupe entre amis (l'onglet En ligne) */
+  readonly cup = output<void>();
   /** Vers son île de l'archipel */
   readonly archipel = output<void>();
 

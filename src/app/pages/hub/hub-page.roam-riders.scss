@@ -903,7 +903,16 @@ $top-radius: 12px;
   > .hud,
   > .minimap,
   > .map-chip,
+  > .party-chip,
+  > .site,
   > .speedometer {
+    display: none;
+  }
+}
+// (le classement d'une coupe en ligne : il dit déjà qui est parti)
+.hub.cup-table {
+  > .multi-toasts,
+  > app-hub-talk {
     display: none;
   }
 }

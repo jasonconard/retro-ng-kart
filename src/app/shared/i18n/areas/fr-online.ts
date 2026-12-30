@@ -329,5 +329,9 @@ export const FR_ONLINE = {
   "online.cup.toast.left":
     "{name} quitte la coupe : l'ordinateur prend son kart",
   "online.cup.toast.closed": "{host} a arrêté la coupe",
+  "online.cup.small": "En ligne · {detail}",
+  "online.cup.smallGuest": "{host} choisit · {detail}",
+  "online.cup.waitShort": "Attente",
+  "online.cup.quitSure": "Appuie encore pour quitter",
   "online.toast.thenCup": "fin de la coupe, retour sur l'île",
 } as const;

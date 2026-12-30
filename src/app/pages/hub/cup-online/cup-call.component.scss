@@ -1,0 +1,158 @@
+@use "../../../../styles/rr" as *;
+
+// L'invitation à une coupe : en haut, au milieu, le kart roule encore dessous
+
+:host {
+  --u: clamp(0.72px, min(100vw / 1920, 100dvh / 1080), 1.4px);
+
+  position: absolute;
+  top: calc(var(--safe-top, 0px) + 75 * var(--u));
+  left: 50%;
+  z-index: 23;
+  width: min(calc(640 * var(--u)), 100% - 24px);
+  transform: translateX(-50%);
+  color: $rr-text;
+  font-family: $rr-font;
+  text-shadow: none;
+}
+
+:host(.over) {
+  z-index: 41;
+}
+
+@function u($n) {
+  @return calc(#{$n} * var(--u));
+}
+
+@function text($n) {
+  @return max(12px, calc(#{$n} * var(--u)));
+}
+
+.call {
+  display: flex;
+  flex-direction: column;
+  gap: u(16);
+  padding: u(20) u(22);
+  border: 3px solid $rr-gold;
+  border-radius: u(4) u(22) u(4) u(22);
+  background: rgba(8, 18, 29, 0.94);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.4);
+  animation: call-in 0.2s ease-out;
+}
+
+@keyframes call-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: u(16);
+}
+
+.face {
+  flex: none;
+  width: u(66);
+  height: u(66);
+  border: 2px solid $rr-gold;
+  border-radius: 50%;
+  background: $rr-bg-2;
+}
+
+.texts {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  b {
+    @include rr-display(#{text(30)});
+    overflow: hidden;
+    padding-right: 0.1em;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.eyebrow {
+  @include rr-eyebrow;
+  color: $rr-gold;
+  font-size: text(13);
+}
+
+.line {
+  color: $rr-text-2;
+  font-size: text(15);
+  font-weight: 600;
+}
+
+.photos {
+  display: flex;
+  gap: u(8);
+
+  img {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 24%;
+    height: u(66);
+    border-radius: u(6);
+    object-fit: cover;
+  }
+}
+
+.actions {
+  display: flex;
+  gap: u(12);
+}
+
+button {
+  flex: 1;
+  min-height: max(44px, #{u(54)});
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+  }
+}
+
+.yes {
+  @include rr-button-gold;
+  gap: u(10);
+  border-radius: u(4) u(14) u(4) u(14);
+  font-size: text(18);
+}
+
+.no {
+  @include rr-button-dark;
+  border-radius: u(4) u(14) u(4) u(14);
+  background: $rr-bg;
+  font-size: text(16);
+  font-style: normal;
+  font-weight: 800;
+  text-transform: none;
+}
+
+p {
+  margin: 0;
+  color: $rr-text-2;
+  font-size: text(14);
+  font-weight: 600;
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  :host {
+    --u: 0.82px;
+    top: calc(var(--safe-top, 0px) + 48px);
+  }
+  .call {
+    gap: 8px;
+    padding: 12px 16px;
+  }
+  .photos img {
+    height: 48px;
+  }
+}

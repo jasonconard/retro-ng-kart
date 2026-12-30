@@ -131,7 +131,8 @@ img {
   gap: u(8);
   min-width: 0;
 
-  input {
+  input,
+  b {
     @include rr-display(#{text(30)});
     @include rr-gold-text;
     min-width: 0;
@@ -144,6 +145,8 @@ img {
     caret-color: $rr-gold;
     // (sa largeur : celle du nom, sinon l'attribut size)
     field-sizing: content;
+    overflow: hidden;
+    white-space: nowrap;
 
     &:focus {
       outline: 2px solid $rr-cyan;
@@ -682,13 +685,13 @@ img {
   }
   .hints,
   .mine .head,
-  .settings > .eyebrow {
+  .settings .head {
     display: none;
   }
   .bar {
     gap: u(12);
   }
-  .name input {
+  .name :is(input, b) {
     font-size: text(25);
   }
   .tool {
@@ -806,7 +809,7 @@ img {
       display: inline;
     }
   }
-  .name input {
+  .name :is(input, b) {
     font-size: 18px;
   }
   .pane,
@@ -1118,5 +1121,392 @@ img {
     min-height: 0;
     border-left-width: 4px;
     gap: 2px;
+  }
+}
+
+// ---- En ligne : les joueurs à la place des coupes gardées ----
+
+.face {
+  flex: none;
+  width: u(54);
+  height: u(54);
+  border: 2px solid #4be38b;
+  border-radius: 50%;
+  background: $rr-bg-2;
+
+  .host > &,
+  &.host {
+    border-color: $rr-gold;
+  }
+  .asks > &,
+  .ask > & {
+    border-color: $rr-cyan;
+  }
+}
+
+.party {
+  display: flex;
+  grid-area: cups;
+  gap: u(16);
+
+  li {
+    display: flex;
+    flex: 411 1 0;
+    align-items: center;
+    gap: u(14);
+    min-width: 0;
+    padding: 0 u(16);
+    border: 1.5px solid $rr-line-2;
+    border-radius: u(4) u(14) u(4) u(14);
+    background: $rr-panel-grad;
+  }
+  .role {
+    flex: none;
+    color: #4be38b;
+    font-size: max(16px, #{u(22)});
+  }
+  .host .role {
+    color: $rr-gold;
+  }
+  .asks {
+    flex-grow: 641;
+    border-color: $rr-cyan;
+
+    small {
+      color: $rr-cyan;
+      font-weight: 800;
+    }
+  }
+  .free {
+    flex-grow: 302;
+    justify-content: center;
+    gap: u(10);
+    border-color: $rr-line;
+    background: rgba(11, 22, 34, 0.67);
+    color: $rr-text-3;
+    font-size: text(15);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
+.shot {
+  flex: none;
+  width: u(84);
+  height: u(52);
+  border-radius: u(8);
+}
+
+.take {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: u(8);
+  min-height: max(34px, #{u(45)});
+  padding: 0 u(16);
+  border-radius: u(4) u(14) u(4) u(14);
+  background: $rr-cyan;
+  color: $rr-ink;
+  font-size: text(16);
+  font-weight: 900;
+
+  &[aria-disabled="true"] {
+    filter: grayscale(0.7) brightness(0.65);
+  }
+}
+
+.dismiss {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: max(34px, #{u(45)});
+  height: max(34px, #{u(45)});
+  border: 1.5px solid $rr-line;
+  border-radius: u(4) u(14) u(4) u(14);
+  background: $dark;
+  color: $rr-text-2;
+  font-size: max(16px, #{u(18)});
+}
+
+.decides {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: u(8);
+  font-size: text(16);
+  font-weight: 700;
+
+  app-icon {
+    color: $rr-cyan;
+  }
+}
+
+.crew {
+  display: none;
+}
+
+.track.off {
+  opacity: 0.45;
+
+  .times {
+    background: rgba(8, 18, 29, 0.9);
+    color: $rr-text-2;
+  }
+}
+
+.track.asked {
+  border-color: $rr-gold;
+  box-shadow: inset 0 0 0 0.5px $rr-gold;
+
+  b {
+    background: $chosen;
+    color: $rr-gold;
+  }
+}
+
+.mine .off .race {
+  opacity: 0.45;
+}
+
+.mine .fresh {
+  border-color: $rr-cyan;
+}
+
+:host(.guest) {
+  .race,
+  .choice button {
+    cursor: default;
+  }
+  .choice button {
+    border-color: transparent;
+    box-shadow: none;
+
+    &:not(.on) {
+      opacity: 0.35;
+    }
+  }
+}
+
+.waits {
+  background: $dark;
+  border: 1.5px solid $rr-line;
+  box-shadow: none;
+  color: $rr-text-2;
+}
+
+@media (min-width: 1400px) {
+  :host(.online) {
+    .mine-tool {
+      display: inline-flex;
+    }
+    .cups {
+      display: none;
+    }
+  }
+  // (« Mes coupes » : à la place des circuits)
+  :host(.online[data-view="cups"]) {
+    .cups {
+      display: grid;
+      grid-area: tracks;
+      grid-template-columns: minmax(0, 1fr);
+      grid-auto-rows: u(96);
+      align-content: start;
+    }
+    .cups .erase {
+      display: grid;
+    }
+    .tracks {
+      display: none;
+    }
+  }
+}
+
+@media #{$middle} {
+  :host(.online) {
+    grid-template:
+      "bar bar" #{u(80)}
+      "cups cups" #{u(72)}
+      "tracks switch" auto
+      "tracks mine" minmax(0, 1fr)
+      "tracks run" auto /
+      minmax(0, 1fr) min(#{u(390)}, 38vw);
+    row-gap: u(14);
+
+    .pane {
+      grid-row: 3 / 6;
+    }
+    .cups {
+      grid-area: tracks;
+    }
+    .mine,
+    .settings {
+      margin: calc(-1 * #{u(5)}) 0;
+    }
+  }
+  .party {
+    gap: u(10);
+
+    li {
+      gap: u(10);
+      padding: 0 u(10);
+    }
+    .face {
+      width: u(44);
+      height: u(44);
+    }
+  }
+  .shot {
+    display: none;
+  }
+}
+
+@media #{$phone} {
+  .party {
+    display: none;
+  }
+  .crew {
+    display: flex;
+    grid-area: crew;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+  }
+  .faces {
+    display: flex;
+    flex: none;
+    gap: 2px;
+  }
+  .crew .face {
+    width: 34px;
+    height: 34px;
+  }
+  .ask {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 44px;
+    padding: 0 4px 0 6px;
+    border: 1.5px solid $rr-cyan;
+    border-radius: 4px 12px 4px 12px;
+    background: $rr-panel-grad;
+
+    .face {
+      width: 32px;
+      height: 32px;
+    }
+    .texts {
+      min-width: 74px;
+    }
+    small {
+      color: $rr-cyan;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    b {
+      font-size: 14px;
+    }
+    .role {
+      width: 32px;
+      color: $rr-cyan;
+      font-size: 18px;
+      text-align: center;
+    }
+    .take {
+      width: 44px;
+      min-height: 36px;
+      padding: 0;
+      border-radius: 10px;
+      font-size: 20px;
+    }
+    .dismiss {
+      width: 40px;
+      height: 40px;
+      border: 0;
+      background: none;
+    }
+  }
+  .waiting {
+    color: $rr-text-2;
+  }
+  :host(.online) {
+    gap: 0;
+
+    .mine,
+    .settings {
+      margin: 0;
+    }
+
+    .small {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+@media #{$portrait} {
+  :host(.online) {
+    grid-template:
+      "bar" calc(64px + var(--safe-top))
+      "crew" 62px
+      "tracks" minmax(0, 1fr)
+      "mine" 82px
+      "run" auto
+      "tabs" calc(64px + var(--safe-bottom)) /
+      minmax(0, 1fr);
+  }
+  :host(.online[data-view="settings"]),
+  :host(.online[data-view="cups"]) {
+    grid-template:
+      "bar" calc(64px + var(--safe-top))
+      "crew" 62px
+      "tracks" minmax(0, 1fr)
+      "run" auto
+      "tabs" calc(64px + var(--safe-bottom)) /
+      minmax(0, 1fr);
+  }
+  :host(.online) .tracks {
+    padding-top: 0;
+  }
+  .crew {
+    padding: 0 12px;
+  }
+  .waiting {
+    display: none;
+  }
+}
+
+@media #{$landscape} {
+  :host(.online) {
+    grid-template:
+      "tabs bar crew" 60px
+      "tabs tracks tracks" minmax(0, 1fr)
+      "tabs run run" auto
+      "tabs mine mine" 80px /
+      calc(76px + var(--safe-left)) minmax(0, 1fr) auto;
+
+    .bar {
+      padding-right: 8px;
+    }
+    .keep {
+      display: none;
+    }
+  }
+  :host(.online[data-view="settings"]),
+  :host(.online[data-view="cups"]) {
+    grid-template:
+      "tabs bar crew" 60px
+      "tabs tracks tracks" minmax(0, 1fr)
+      "tabs run run" auto /
+      calc(76px + var(--safe-left)) minmax(0, 1fr) auto;
+  }
+  .crew {
+    padding-right: max(16px, var(--safe-right));
+  }
+  :host(.guest) .tab {
+    flex: 0 0 64px;
   }
 }

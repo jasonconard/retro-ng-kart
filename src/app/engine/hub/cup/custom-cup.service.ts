@@ -127,10 +127,10 @@ export class CustomCupService {
   }
 
   /** « Au hasard » : autant de courses qu'avant (quatre au moins), un nom si elle est neuve */
-  shuffle() {
+  shuffle(fits?: (id: string) => boolean) {
     const fresh = !this.saved().slots[this.at()];
     this.edit(({ name, races }) => ({
-      races: drawRaces(Math.max(4, races.length)),
+      races: drawRaces(Math.max(4, races.length), Math.random, fits),
       name: fresh ? this.newName() : name,
     }));
   }

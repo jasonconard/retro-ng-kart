@@ -221,9 +221,10 @@ export function drawName(
 /** Des circuits tirés au sort, tous différents */
 export function drawRaces(
   count: number,
-  random: () => number = Math.random
+  random: () => number = Math.random,
+  fits: (id: string) => boolean = () => true
 ): string[] {
-  const left = CUP_TRACKS.map(({ id }) => id);
+  const left = CUP_TRACKS.map(({ id }) => id).filter(fits);
   return Array.from(
     { length: Math.min(count, left.length) },
     () => left.splice(Math.floor(random() * left.length), 1)[0]

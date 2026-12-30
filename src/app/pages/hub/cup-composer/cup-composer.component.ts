@@ -7,10 +7,12 @@ import {
   OnDestroy,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from "@angular/core";
 import {
@@ -20,14 +22,20 @@ import {
   CUP_RIVALS,
   CUP_TRACKS,
   CUP_WEATHERS,
+  CupSettings,
   CustomCup,
   MAX_RACES,
+  MIN_RACES,
   cupLaps,
   customCoins,
   trackName,
   trackPhoto,
 } from "../../../engine/hub/cup/custom-cup";
 import { CustomCupService } from "../../../engine/hub/cup/custom-cup.service";
+import { pilotLook, portraitUrl } from "../../../engine/kart3d/kart3d-looks";
+import { CUP_KARTS, isOnlineTrack } from "../../../engine/multi/multi-cup";
+import { MAX_PLAYERS } from "../../../engine/multi/multi-config";
+import { MultiService } from "../../../engine/multi/multi.service";
 import { ControlsService } from "../../../engine/services/controls.service";
 import { GamepadService, PAD } from "../../../engine/services/gamepad.service";
 import { DIFFICULTIES } from "../../../menu/catalog";
@@ -68,6 +76,9 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
  * circuits, la coupe dans l'ordre, ses réglages, les cinq coupes gardées. Un grand écran
  * montre tout ; une tablette, un pliant, un téléphone le montrent par onglets. Les
  * touches viennent de la page (onKey), la manette envoie les mêmes.
+ *
+ * En ligne (`online`, « 19 · Coupe en ligne ») : l'hôte compose, ses amis voient la coupe
+ * se remplir et proposent un circuit ; les joueurs à la place des coupes gardées.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -80,6 +91,8 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
     "aria-modal": "true",
     "aria-labelledby": "cup-composer-name",
     "[attr.data-view]": "view()",
+    "[class.online]": "online()",
+    "[class.guest]": "guest()",
     "(document:pointermove)": "onDrag($event)",
     "(document:pointerup)": "drop()",
     "(document:pointercancel)": "drop()",
@@ -89,6 +102,7 @@ export class CupComposerComponent implements OnDestroy {
   readonly customs = inject(CustomCupService);
   private readonly sfx = inject(MenuSfxService);
   private readonly i18n = inject(I18nService);
+  private readonly multi = inject(MultiService);
   private readonly pad = inject(GamepadService);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -101,6 +115,8 @@ export class CupComposerComponent implements OnDestroy {
 
   /** Une coupe en cours, que celle-ci remplacerait */
   readonly instead = input<string | null>(null);
+  /** La coupe d'une partie en ligne */
+  readonly online = input(false);
   readonly launched = output<CustomCup>();
   readonly closed = output<void>();
 
@@ -115,7 +131,87 @@ export class CupComposerComponent implements OnDestroy {
 
   readonly nameLength = CUP_NAME_LENGTH;
   readonly max = MAX_RACES;
-  readonly cup = this.customs.cup;
+  /** Un ami : il regarde, et propose */
+  readonly guest = computed(
+    () => this.online() && this.multi.role() === "guest"
+  );
+  readonly hostName = computed(() => this.multi.hostName());
+  /** Les karts de l'ordinateur voulus par l'hôte (moins, si la place manque) */
+  private readonly ais = signal(CUP_KARTS);
+  /** Celle que l'on compose ; un ami : celle de l'hôte */
+  readonly cup = computed<{
+    name: string;
+    races: string[];
+    settings: CupSettings;
+  } | null>(() => (this.guest() ? this.multi.cup.view() : this.customs.cup()));
+  readonly full = computed(() => this.count() >= MAX_RACES);
+  /** Les courses qui se courront */
+  private readonly playable = computed(() =>
+    (this.cup()?.races ?? []).filter((id) => this.fits(id))
+  );
+  private readonly members = computed(
+    () => this.multi.cup.view()?.members ?? []
+  );
+  /** Elle peut partir ; en ligne : avec un ami au moins */
+  readonly ready = computed(
+    () =>
+      this.playable().length >= MIN_RACES &&
+      (!this.online() || (!this.guest() && this.members().length > 1))
+  );
+  /** Ce qui manque pour partir, ou ce qu'elle rapporte */
+  readonly note = computed<TextKey>(() => {
+    if (this.playable().length < MIN_RACES && !this.guest()) {
+      return "cup.own.two";
+    }
+    if (!this.online()) {
+      return "cup.own.coins";
+    }
+    return this.ready() || this.guest() ? "online.cup.fun" : "online.cup.alone";
+  });
+
+  /** Les joueurs de la coupe, ce que chacun propose */
+  readonly crew = computed(() => {
+    const view = this.online() ? this.multi.cup.view() : null;
+    const players = this.multi.players();
+    return (view?.members ?? []).flatMap((id) => {
+      const player = players.find((one) => one.id === id);
+      if (!player) {
+        return [];
+      }
+      const ask = view?.asks[id];
+      return [
+        {
+          id,
+          name: player.name,
+          me: player.me,
+          host: player.host,
+          portrait: portraitUrl(player.look.driver),
+          color: pilotLook(player.look.driver).color,
+          ask: ask && { name: this.trackName(ask), photo: trackPhoto(ask) },
+        },
+      ];
+    });
+  });
+  /** Un téléphone n'en montre qu'une (chez un ami : la sienne d'abord) */
+  readonly asking = computed(() => {
+    const asks = this.crew().filter((one) => one.ask);
+    return asks.find((one) => one.me) ?? asks[0] ?? null;
+  });
+  readonly free = computed(() =>
+    Array.from({ length: Math.max(0, MAX_PLAYERS - this.crew().length) })
+  );
+  readonly code = computed(() => {
+    const code = this.multi.code();
+    return `${code.slice(0, 3)}-${code.slice(3)}`;
+  });
+  /** Ce que ce joueur propose */
+  private readonly mine = computed(
+    () => this.multi.cup.view()?.asks[this.multi.myId()] ?? null
+  );
+
+  private fits(id: string): boolean {
+    return !this.online() || isOnlineTrack(id);
+  }
 
   private trackName(id: string): string {
     return circuitName(id, trackName(id), this.i18n.language());
@@ -128,6 +224,8 @@ export class CupComposerComponent implements OnDestroy {
       name: this.trackName(track.id),
       photo: trackPhoto(track.id),
       times: races.filter((id) => id === track.id).length,
+      off: !this.fits(track.id),
+      asked: this.guest() && this.mine() === track.id,
     }));
   });
   /** Les huit places de la coupe (null : à remplir) */
@@ -140,6 +238,7 @@ export class CupComposerComponent implements OnDestroy {
             name: this.trackName(id),
             photo: trackPhoto(id),
             laps: cupLaps(id, cup!.settings.length),
+            off: !this.fits(id),
           }
         : null;
     });
@@ -162,6 +261,15 @@ export class CupComposerComponent implements OnDestroy {
   readonly detail = computed(() => {
     const cup = this.cup();
     return cup ? this.short(cup) : "";
+  });
+  readonly small = computed(() => {
+    const detail = this.detail();
+    if (!this.online()) {
+      return `${detail} · +${this.coins()}`;
+    }
+    return this.guest()
+      ? this.i18n.t("online.cup.smallGuest", { host: this.hostName(), detail })
+      : this.i18n.t("online.cup.small", { detail });
   });
   readonly coins = computed(() => {
     const cup = this.cup();
@@ -194,15 +302,17 @@ export class CupComposerComponent implements OnDestroy {
           pick: () => customs.set({ length }),
         })),
       },
-      {
-        id: "rivals",
-        label: "cup.own.rivals",
-        options: CUP_RIVALS.map((opponents) => ({
-          text: String(opponents),
-          on: settings.opponents === opponents,
-          pick: () => customs.set({ opponents }),
-        })),
-      },
+      this.online()
+        ? this.aisChoice()
+        : {
+            id: "rivals",
+            label: "cup.own.rivals",
+            options: CUP_RIVALS.map((opponents) => ({
+              text: String(opponents),
+              on: settings.opponents === opponents,
+              pick: () => customs.set({ opponents }),
+            })),
+          },
       {
         id: "hour",
         label: "cup.own.hour",
@@ -240,13 +350,43 @@ export class CupComposerComponent implements OnDestroy {
     ];
   });
 
+  /** En ligne : les karts de l'ordinateur, tant qu'il reste de la place */
+  private aisChoice(): Choice {
+    const room = CUP_KARTS - Math.max(1, this.members().length);
+    const ais = this.guest()
+      ? (this.multi.cup.view()?.ais ?? 0)
+      : Math.min(this.ais(), room);
+    return {
+      id: "ais",
+      label: "online.cup.ais",
+      options: Array.from({ length: room + 1 }, (_, count) => ({
+        text: String(count),
+        on: ais === count,
+        pick: () => this.ais.set(count === room ? CUP_KARTS : count),
+      })),
+    };
+  }
+
+  /** L'hôte : ce qu'il change part tout de suite chez ses amis */
+  private share() {
+    const cup = this.online() && !this.guest() ? this.customs.cup() : null;
+    const ais = this.ais();
+    if (cup) {
+      const { name, races, settings } = cup;
+      untracked(() => this.multi.cup.compose({ name, races, settings, ais }));
+    }
+  }
+
   constructor() {
     this.sfx.setOverlay(true);
     this.customs.open();
+    effect(() => this.share());
     afterNextRender(() => this.enter("tracks"));
     const sub = this.pad.pressed$.subscribe(({ button, driving }) => {
       if (!driving && button === PAD.X) {
         this.removeFocused();
+      } else if (!driving && button === PAD.LB && this.online()) {
+        this.take();
       }
     });
     inject(DestroyRef).onDestroy(() => sub.unsubscribe());
@@ -266,7 +406,18 @@ export class CupComposerComponent implements OnDestroy {
 
   // ---- Les gestes ----
 
+  /** Un ami : il propose ce circuit, ou retire sa proposition */
   add(id: string) {
+    if (!this.fits(id)) {
+      this.sfx.play("back");
+      return;
+    }
+    if (this.guest()) {
+      const asked = this.mine() === id;
+      this.multi.cup.ask(asked ? null : id);
+      this.sfx.play(asked ? "back" : "confirm");
+      return;
+    }
     this.sfx.play(this.customs.add(id) ? "confirm" : "back");
     // (la bande d'un téléphone suit la dernière course)
     this.later(() => {
@@ -275,8 +426,36 @@ export class CupComposerComponent implements OnDestroy {
     });
   }
 
+  /** L'hôte prend la proposition d'un ami (la première, sans `id`) */
+  take(id = this.asking()?.id) {
+    const course = id && this.multi.cup.view()?.asks[id];
+    if (this.guest() || !id || !course) {
+      return;
+    }
+    if (this.full()) {
+      this.sfx.play("back");
+      return;
+    }
+    this.add(course);
+    this.dismiss(id);
+  }
+
+  /** L'hôte l'écarte ; un ami retire la sienne */
+  dismiss(id: string) {
+    if (this.guest()) {
+      this.multi.cup.ask(null);
+    } else {
+      this.multi.cup.dismiss(id);
+    }
+    this.later(() => {
+      if (!this.host.nativeElement.contains(document.activeElement)) {
+        this.enter(this.view());
+      }
+    });
+  }
+
   pick(at: number) {
-    if (!this.dragging) {
+    if (!this.dragging && !this.guest()) {
       this.held.set(false);
       this.picked.set(at);
     }
@@ -284,7 +463,7 @@ export class CupComposerComponent implements OnDestroy {
 
   /** (tenue, une course déplacée reprend le focus : elle reste en main) */
   onFocus(at: number) {
-    if (!this.held()) {
+    if (!this.held() && !this.guest()) {
       this.picked.set(at);
     }
   }
@@ -321,7 +500,7 @@ export class CupComposerComponent implements OnDestroy {
 
   shuffle() {
     this.picked.set(-1);
-    this.customs.shuffle();
+    this.customs.shuffle((id) => this.fits(id));
   }
 
   rename(input: HTMLInputElement) {
@@ -343,7 +522,7 @@ export class CupComposerComponent implements OnDestroy {
 
   /** Courir la coupe l'enregistre */
   go() {
-    const cup = this.customs.ready() ? this.customs.save() : null;
+    const cup = this.ready() ? this.customs.save() : null;
     if (cup) {
       this.launched.emit(cup);
     } else {
@@ -355,7 +534,7 @@ export class CupComposerComponent implements OnDestroy {
 
   /** `strip` : la bande d'un téléphone, où seule la course choisie se déplace */
   grab(event: PointerEvent, at: number, strip = false) {
-    if (event.button !== 0 || (strip && this.picked() !== at)) {
+    if (this.guest() || event.button !== 0 || (strip && this.picked() !== at)) {
       return;
     }
     this.picked.set(at);
@@ -446,6 +625,10 @@ export class CupComposerComponent implements OnDestroy {
         }
         case "Tab": {
           event.preventDefault();
+          // (LB prend la proposition d'un ami)
+          if (event.shiftKey && this.online() && this.padActive()) {
+            break;
+          }
           this.turn(event.shiftKey ? -1 : 1);
 
           break;
@@ -458,7 +641,12 @@ export class CupComposerComponent implements OnDestroy {
           break;
         }
         default:
-          if (event.key.toLowerCase() === "c" && !event.repeat) {
+          if (event.repeat || this.guest()) {
+            break;
+          }
+          if (event.key.toLowerCase() === "p" && this.online()) {
+            this.take();
+          } else if (event.key.toLowerCase() === "c") {
             const at = this.focusedRace();
             if (at >= 0) {
               this.picked.set(at);
@@ -470,7 +658,7 @@ export class CupComposerComponent implements OnDestroy {
 
   private removeFocused() {
     const at = this.focusedRace();
-    if (at >= 0) {
+    if (at >= 0 && !this.guest()) {
       this.remove(at);
     }
   }
@@ -532,7 +720,10 @@ export class CupComposerComponent implements OnDestroy {
     let at = part ? PARTS.indexOf(part) : -1;
     do {
       at = (at + by + PARTS.length) % PARTS.length;
-    } while (PARTS[at] === "mine" && this.count() === 0);
+    } while (
+      (PARTS[at] === "mine" && this.count() === 0) ||
+      (PARTS[at] === "cups" && this.guest())
+    );
     this.sfx.play("move");
     this.enter(PARTS[at]);
   }

@@ -346,6 +346,24 @@
               </li>
             }
           </ul>
+          <button
+            class="cup-card"
+            type="button"
+            data-nav
+            data-sfx="confirm"
+            (click)="cup.emit()"
+          >
+            <app-icon name="trophy" />
+            <span>
+              <b>{{ "online.cup.card" | t }}</b>
+              <small>{{
+                (multi.others().length > 0
+                  ? "online.cup.cardText"
+                  : "online.cup.cardAlone"
+                ) | t
+              }}</small>
+            </span>
+          </button>
           <p class="side-note">
             <app-multi-icon name="info" />{{ "online.host.sideNote" | t }}
           </p>
@@ -555,6 +573,26 @@
                 </li>
               }
             </ul>
+            @if (multi.cup.open()) {
+              <button
+                class="cup-card"
+                type="button"
+                data-nav
+                data-sfx="confirm"
+                (click)="cup.emit()"
+              >
+                <app-icon name="trophy" />
+                <span>
+                  <b>{{ "online.cup.joinCard" | t }}</b>
+                  <small>{{
+                    (multi.cup.view()?.phase === "compose"
+                      ? "online.cup.joinCompose"
+                      : "online.cup.joinRace"
+                    ) | t: { host: multi.hostName() }
+                  }}</small>
+                </span>
+              </button>
+            }
             <div class="info-row">
               <app-multi-icon name="sun" /><b>{{ "online.clockWeather" | t }}</b
               ><span class="spacer"></span

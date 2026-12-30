@@ -110,6 +110,10 @@ import { HubRaceChoiceComponent } from "./hub-race-choice/hub-race-choice.compon
 import { CupComposerComponent } from "./cup-composer/cup-composer.component";
 import { CupBoardComponent } from "./cup/cup-board.component";
 import { CupVeilComponent } from "./cup/cup-veil.component";
+import { CupCallComponent } from "./cup-online/cup-call.component";
+import { CupTableComponent } from "./cup-online/cup-table.component";
+import { CustomCupService } from "../../engine/hub/cup/custom-cup.service";
+import { CUP_KARTS, CupPhase } from "../../engine/multi/multi-cup";
 import { cupOfHost } from "../../engine/hub/cup/cup-hosts";
 import { CupService } from "../../engine/hub/cup/cup.service";
 import {
@@ -166,6 +170,8 @@ const ARENA_AI_SKILL = 0.92;
 const VIEW_LABEL_TIME = 1400;
 /** L'écran entre deux courses d'une coupe, plein avant que la course soit rangée (ms) */
 const CUP_VEIL = 300;
+/** Les scores d'une course de coupe en ligne, avant son classement (ms) */
+const CUP_SCORES = 5000;
 
 /** Sizes of the touch buttons (the settings) */
 const BUTTON_SCALE = { small: 0.85, normal: 1, large: 1.25 } as const;
@@ -261,6 +267,8 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     HubArenaChoiceComponent,
     HubRaceChoiceComponent,
     CupBoardComponent,
+    CupCallComponent,
+    CupTableComponent,
     CupComposerComponent,
     CupVeilComponent,
     HubRaceHudComponent,
@@ -481,8 +489,9 @@ export class HubPageComponent implements OnDestroy {
 
   readonly cups = inject(CupService);
   /**
-   * Tout près d'un commissaire : sa coupe (jamais en ligne), avant la course du circuit
-   * dont il garde le départ (son cercle est petit, l'entrée large)
+   * Tout près d'un commissaire : sa coupe, avant la course du circuit dont il garde le
+   * départ (son cercle est petit, l'entrée large). En ligne : celle à composer
+   * seulement, pour l'hôte
    */
   readonly atCup = computed(() => {
     const cup = cupOfHost(this.hub.cupHost());
@@ -492,12 +501,14 @@ export class HubPageComponent implements OnDestroy {
       this.challenges.nearby() ||
       this.challenges.run() ||
       this.pauseOpen() ||
-      this.multi.active() ||
+      (this.multi.active() &&
+        (this.multi.role() !== "host" || cup !== CUSTOM_CUP)) ||
       this.cupVeil()
     ) {
       return null;
     }
-    const run = this.cups.run();
+    // (en ligne : une coupe neuve, celle courue seul attend)
+    const run = this.multi.active() ? null : this.cups.run();
     return {
       id: cup,
       own: cup === CUSTOM_CUP,
@@ -531,6 +542,25 @@ export class HubPageComponent implements OnDestroy {
     total: number;
   } | null>(null);
   readonly cupLoading = signal(false);
+  // ---- La coupe en ligne (engine/multi/multi-cup-party.ts) ----
+
+  private readonly customs = inject(CustomCupService);
+  /** Son salon : l'hôte compose, ses amis regardent et proposent, l'île arrêtée */
+  readonly cupLobby = computed(() => this.multi.cup.phase() === "compose");
+  private cupLobbyWas = false;
+  private readonly cupCallView = viewChild(CupCallComponent);
+  /** L'hôte invite à sa coupe : la carte, sur l'île seulement */
+  readonly cupCalling = computed(
+    () =>
+      this.multi.cup.invited() &&
+      !this.hub.raceHud() &&
+      this.multi.reconnectUntil() === null
+  );
+  /** Son classement à l'écran : les scores lus, ou un moment après */
+  readonly cupTable = signal(false);
+  private cupTableTimer = 0;
+  /** Les scores sont là depuis (performance.now ; 0 : pas encore) */
+  private scoresAt = 0;
   /** Les scores lus : le classement de la coupe à leur place */
   readonly cupBoardOpen = signal(false);
   readonly cupNext = computed(() => this.courseName(this.cups.next()));
@@ -601,7 +631,8 @@ export class HubPageComponent implements OnDestroy {
       !!this.arenaChoice() ||
       !!this.raceChoice() ||
       !!this.cupChoice() ||
-      this.composing()
+      this.composing() ||
+      this.cupLobby()
   );
   /** The pilots' tags' layer (a race, a battle on the island): placed by the hub */
   private readonly tagsView = viewChild(PilotTagsComponent);
@@ -633,6 +664,7 @@ export class HubPageComponent implements OnDestroy {
   /** A race called (an invitation unanswered, a proposal): Enter / A says yes */
   readonly calling = computed(
     () =>
+      this.cupCalling() ||
       this.multi.invitation()?.mine === null ||
       (this.multi.proposal() !== null && !this.multi.invitation())
   );
@@ -688,6 +720,9 @@ export class HubPageComponent implements OnDestroy {
   } | null>(null);
   /** The race run together: its results' note on the host (the others still racing) */
   readonly stillRacing = computed(() => {
+    if (this.inCup()) {
+      return this.cupStill();
+    }
     if (!this.hub.raceResult() || this.multi.role() !== "host") {
       return null;
     }
@@ -698,7 +733,31 @@ export class HubPageComponent implements OnDestroy {
       .map((p) => p.name);
     return names.length > 0 ? names.join(", ") : null;
   });
+  /** La course de la coupe en ligne, courue ou qui se prépare */
+  readonly inCup = computed(
+    () => !!this.multi.raceSetup()?.settings.cup && this.hub.onlineRacing()
+  );
+  /** Qui le classement de la coupe attend encore */
+  private cupStill(): string | null {
+    if (!this.hub.raceResult()) {
+      return null;
+    }
+    // (leurs arrivées ne sont pas des signaux : relues avec le bandeau de la course)
+    this.hub.raceHud();
+    const here = new Set(this.multi.others().map((one) => one.id));
+    const names = (this.multi.raceSetup()?.grid ?? [])
+      .filter(({ id, ai }) => {
+        const finish = this.multi.progressOf(id)?.[1] ?? -1;
+        return !ai && here.has(id) && finish < 0;
+      })
+      .map((slot) => slot.name);
+    return names.length > 0
+      ? this.i18n.t("online.cup.still", { names: names.join(", ") })
+      : this.i18n.t("online.cup.soon");
+  }
   private togetherStarting = false;
+  /** La course en ligne lancée ici */
+  private together: RaceSetup | null = null;
   /** In a race on the island (« race »), an arena's game (« arena »), none: null */
   private readonly playing = computed<Presence | null>(() => {
     const race = this.hub.raceHud();
@@ -812,6 +871,13 @@ export class HubPageComponent implements OnDestroy {
     if (!this.hub.onlineRacing()) {
       return this.i18n.t("island.pause.giveUpSolo");
     }
+    if (this.inCup()) {
+      return this.i18n.t(
+        this.multi.role() === "host"
+          ? "online.cup.giveUpHost"
+          : "online.cup.giveUp"
+      );
+    }
     return this.multi.role() === "host"
       ? this.i18n.t("island.pause.giveUpHost")
       : this.i18n.t("race.together");
@@ -901,6 +967,15 @@ export class HubPageComponent implements OnDestroy {
     }
   }
 
+  /** « Oui » à ce qu'un ami propose : sa coupe, sa course */
+  private answerCall() {
+    if (this.cupCalling()) {
+      this.cupCallView()?.yes();
+    } else {
+      this.callView()?.yes();
+    }
+  }
+
   /** The keys: to the pause menu while it is open, else the island's ones */
   onKey(event: KeyboardEvent) {
     if (this.newPower()) {
@@ -916,7 +991,7 @@ export class HubPageComponent implements OnDestroy {
         !(event.target as Element | null)?.closest?.("button, input")
       ) {
         event.preventDefault();
-        this.callView()?.yes();
+        this.answerCall();
         return;
       }
       (
@@ -929,6 +1004,10 @@ export class HubPageComponent implements OnDestroy {
     // (the host's lobby: its keys)
     if (this.lobbyOpen()) {
       this.lobbyView()?.onKey(event);
+      return;
+    }
+    // (le classement de la coupe en ligne prend ses touches lui-même)
+    if (this.cupTable()) {
       return;
     }
     // (a race's results: their own keys, Escape back to the island)
@@ -949,7 +1028,7 @@ export class HubPageComponent implements OnDestroy {
       }
       return;
     }
-    if (this.composing()) {
+    if (this.composing() || this.cupLobby()) {
       this.composer()?.onKey(event);
       return;
     }
@@ -979,7 +1058,7 @@ export class HubPageComponent implements OnDestroy {
       this.back();
     } else if (event.key === "Enter" && this.calling()) {
       // (a race called: yes)
-      this.callView()?.yes();
+      this.answerCall();
     } else if (event.key === "Enter" && this.dock()) {
       void this.board();
     } else if (event.key === "Enter" && this.onArchipel()) {
@@ -1052,6 +1131,17 @@ export class HubPageComponent implements OnDestroy {
         }
         const hud = this.hub.raceHud();
         const times = result.lapTimes;
+        // (une coupe en ligne : pour le plaisir, rien n'est gagné ni gardé)
+        if (this.inCup()) {
+          this.raceScores.set({
+            course: hud?.name ?? "",
+            laps: hud?.laps ?? times.length,
+            coins: 0,
+            records: null,
+            next: null,
+          });
+          return;
+        }
         // (une piste construite : ses temps, ni pièces ni médailles ; celle d'un ami :
         // ses temps non plus, les siens sont rangés sous le même nom)
         const own = !!hud && isPlot(hud.id);
@@ -1128,7 +1218,9 @@ export class HubPageComponent implements OnDestroy {
     // The challenges: their clock while the island shows, stopped under the pause
     this.challenges.attach();
     this.quests.attach();
-    effect(() => this.challenges.frozen.set(this.pauseOpen()));
+    effect(() =>
+      this.challenges.frozen.set(this.pauseOpen() || this.cupLobby())
+    );
     // (le résultat d'un défi : plus personne au volant, au clavier non plus)
     effect(() => {
       this.hub.handsOff = !!this.challenges.result();
@@ -1144,6 +1236,7 @@ export class HubPageComponent implements OnDestroy {
         this.pauseOpen() ||
           !!this.newPower() ||
           !!this.challenges.result() ||
+          this.cupTable() ||
           !!this.hub.raceResult()
       )
     );
@@ -1171,6 +1264,7 @@ export class HubPageComponent implements OnDestroy {
         this.archipel.building() ||
         !!this.newPower() ||
         !!this.challenges.result() ||
+        this.cupTable() ||
         !!this.hub.raceResult();
       this.pad.setOverlay("hub", open);
       // (the menus' sounds there too: the island's route is not a menu's)
@@ -1246,7 +1340,7 @@ export class HubPageComponent implements OnDestroy {
     effect(() => {
       const setup = this.multi.raceSetup();
       untracked(() => {
-        if (setup && !this.hub.onlineRacing()) {
+        if (setup && (!this.hub.onlineRacing() || setup !== this.together)) {
           void this.startTogether(setup);
         } else if (
           !setup &&
@@ -1261,6 +1355,25 @@ export class HubPageComponent implements OnDestroy {
           }
         }
       });
+    });
+    // Le salon d'une coupe en ligne : l'île s'arrête dessous, repart quand il se ferme
+    effect(() => {
+      const open = this.cupLobby();
+      untracked(() => {
+        if (open && !this.cupLobbyWas) {
+          this.settleForCup();
+          this.hub.setPaused(true, true);
+        } else if (!open && this.cupLobbyWas && !this.multi.raceSetup()) {
+          this.hub.setPaused(this.pauseOpen(), true);
+        }
+        this.cupLobbyWas = open;
+      });
+    });
+    // Son classement : après les scores, ou tout de suite sans eux
+    effect(() => {
+      const phase = this.multi.cup.phase();
+      const result = !!this.hub.raceResult();
+      untracked(() => this.showCupTable(phase, result));
     });
     // The host's lobby closed (called off): the island drives again
     effect(() => {
@@ -1394,13 +1507,18 @@ export class HubPageComponent implements OnDestroy {
       // (ses écrans prennent leurs boutons eux-mêmes ; un ami propose une course :
       // Select, A y pose une pièce)
       if (button === PAD.SELECT && this.calling()) {
-        this.callView()?.yes();
+        this.answerCall();
       }
       return;
     }
-    if (this.hub.raceResult()) {
+    if (this.hub.raceResult() || this.cupTable()) {
       // (its buttons are the pad's; Start: back to the island)
-      if (button === PAD.START && !this.cups.racing()) {
+      if (
+        button === PAD.START &&
+        !this.cups.racing() &&
+        !this.inCup() &&
+        !this.cupTable()
+      ) {
         this.leaveRace();
       }
       return;
@@ -1452,7 +1570,7 @@ export class HubPageComponent implements OnDestroy {
       // while the object's button is held, the right stick aiming it)
       this.emotesView()?.toggle();
     } else if (button === PAD.A && this.calling() && !this.pauseOpen()) {
-      this.callView()?.yes();
+      this.answerCall();
     } else if (
       button === PAD.A &&
       driving &&
@@ -1708,6 +1826,9 @@ export class HubPageComponent implements OnDestroy {
   }
 
   closeRace() {
+    if (this.cupLobby()) {
+      return;
+    }
     if (this.raceChoice() || this.cupChoice() || this.composing()) {
       this.raceChoice.set(null);
       this.cupChoice.set(null);
@@ -1810,6 +1931,10 @@ export class HubPageComponent implements OnDestroy {
       void this.cupRace();
       return;
     }
+    if (this.multi.active()) {
+      this.openCupTogether();
+      return;
+    }
     if (here.own) {
       this.composing.set(true);
       this.hub.setPaused(true, true);
@@ -1846,6 +1971,88 @@ export class HubPageComponent implements OnDestroy {
     if (this.cups.startCustom(cup)) {
       void this.cupRace();
     }
+  }
+
+  // ---- La coupe en ligne ----
+
+  /** L'hôte ouvre son salon (au stand, à l'onglet En ligne) ; un ami y entre */
+  openCupTogether() {
+    if (this.multi.role() === "guest") {
+      this.multi.cup.join();
+      if (this.pauseOpen()) {
+        this.resume();
+      }
+      return;
+    }
+    this.customs.open();
+    const cup = this.customs.cup();
+    if (
+      !cup ||
+      this.hub.racing() ||
+      this.launching ||
+      this.multi.lobby() ||
+      !this.multi.cup.start(
+        {
+          name: cup.name,
+          races: cup.races,
+          settings: cup.settings,
+          ais: CUP_KARTS,
+        },
+        (count, drivers) => this.hub.pickAis(count, drivers)
+      )
+    ) {
+      this.sfx.play("back");
+    }
+  }
+
+  launchCupTogether() {
+    if (!this.multi.cup.launch()) {
+      this.sfx.play("back");
+    }
+  }
+
+  /** La coupe quittée (l'hôte : pour tous) : l'île */
+  leaveCup() {
+    this.multi.cup.leave();
+    this.sfx.play("back");
+  }
+
+  /** Rien d'autre à l'écran que la coupe */
+  private settleForCup() {
+    clearTimeout(this.teleportTimer);
+    this.teleporting.set(false);
+    this.arenaChoice.set(null);
+    this.raceChoice.set(null);
+    this.cupChoice.set(null);
+    this.composing.set(false);
+    this.archipel.close();
+    if (this.pauseOpen()) {
+      this.resume();
+    }
+  }
+
+  private showCupTable(phase: CupPhase | null, result: boolean) {
+    this.scoresAt = result ? this.scoresAt || performance.now() : 0;
+    clearTimeout(this.cupTableTimer);
+    if (phase === null || phase === "compose") {
+      this.cupTable.set(false);
+      return;
+    }
+    // (une course : celui d'avant reste jusqu'à ce que le voile le couvre)
+    if (phase === "race" || this.cupTable()) {
+      return;
+    }
+    const wait = this.scoresAt + CUP_SCORES - performance.now();
+    if (result && wait > 0 && phase !== "stopped") {
+      this.cupTableTimer = window.setTimeout(() => this.openCupTable(), wait);
+    } else {
+      this.openCupTable();
+    }
+  }
+
+  private openCupTable() {
+    this.settleForCup();
+    this.cupTable.set(true);
   }
 
   /**
@@ -1901,6 +2108,15 @@ export class HubPageComponent implements OnDestroy {
 
   /** Les scores lus : le classement de la coupe, ou l'île */
   closeScores() {
+    if (this.inCup()) {
+      // (le classement n'est pas encore là : on attend les autres)
+      const phase = this.multi.cup.phase();
+      if (phase === "board" || phase === "final") {
+        clearTimeout(this.cupTableTimer);
+        this.openCupTable();
+      }
+      return;
+    }
     if (this.cups.board()) {
       this.cupBoardOpen.set(true);
     } else {
@@ -2212,6 +2428,10 @@ export class HubPageComponent implements OnDestroy {
       return;
     }
     this.togetherStarting = true;
+    this.together = setup;
+    // (une coupe : la course suivante part de celle d'avant, sans revoir l'île)
+    const cup = setup.settings.cup ? this.multi.cup.view() : null;
+    const goesOn = !!cup && this.hub.onlineRacing();
     clearTimeout(this.teleportTimer);
     this.teleporting.set(false);
     this.arenaChoice.set(null);
@@ -2220,7 +2440,21 @@ export class HubPageComponent implements OnDestroy {
     if (this.pauseOpen()) {
       this.resume();
     }
-    if (this.hub.racing()) {
+    if (cup) {
+      this.cupTitle.set(cup.name);
+      this.cupVeil.set({
+        cup: cup.name,
+        name: this.courseName(setup.course),
+        n: cup.done + 1,
+        total: cup.races.length,
+      });
+      this.cupLoading.set(true);
+      this.hub.setPaused(true, true);
+      // (l'écran plein avant que rien ne bouge dessous)
+      await new Promise((done) => setTimeout(done, CUP_VEIL));
+      this.cupTable.set(false);
+    }
+    if (this.hub.racing() && !goesOn) {
       this.hub.endRace();
     }
     // (l'île de l'hôte telle qu'elle est maintenant)
@@ -2251,11 +2485,21 @@ export class HubPageComponent implements OnDestroy {
           laps: setup.settings.laps,
           items: setup.settings.items,
           opponents: setup.grid.length - 1,
+          ...(setup.settings.sky ? { sky: setup.settings.sky } : {}),
         };
     const started = arena
       ? await this.hub.startBattle(setup.course, rules, together)
-      : await this.hub.startRace(setup.course, rules, together);
+      : goesOn && this.hub.racing()
+        ? await this.hub.nextRace(setup.course, rules, together)
+        : await this.hub.startRace(setup.course, rules, together);
     this.togetherStarting = false;
+    this.cupLoading.set(false);
+    // (la coupe déjà plus loin : cette course-ci n'est plus à courir)
+    const now = this.multi.raceSetup();
+    if (cup && now && now !== setup) {
+      void this.startTogether(now);
+      return;
+    }
     if (!started) {
       this.multi.leaveRace();
       this.sfx.play("back");
@@ -2403,6 +2647,7 @@ export class HubPageComponent implements OnDestroy {
       this.archipel.building() ||
       this.choosing() ||
       // (les scores d'une course finie : rien à mettre en pause, ni à recommencer)
+      this.cupTable() ||
       !!this.hub.raceResult()
     ) {
       return;

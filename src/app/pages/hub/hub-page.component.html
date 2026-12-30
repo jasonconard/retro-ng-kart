@@ -1,7 +1,8 @@
 <div
   class="hub"
   [class.touch]="isTouchScreen"
-  [class.scores]="!!raceScores() && !!hub.raceResult()"
+  [class.scores]="(!!raceScores() && !!hub.raceResult()) || cupTable()"
+  [class.cup-table]="cupTable()"
   [class.pad]="padActive()"
   [class.buttons-left]="buttonsLeft()"
   [class.map-off]="!showMinimap()"
@@ -391,7 +392,10 @@
     @if (canEmote() && !pauseOpen()) {
       <app-hub-emotes [keys]="!isTouchScreen && !padActive()" />
     }
-    @if (
+    @if (cupCalling() && !pauseOpen()) {
+      <!-- L'hôte prépare une coupe (« 19 · Coupe en ligne ») -->
+      <app-cup-call [class.over]="archipel.building()" />
+    } @else if (
       (multi.invitation() || multi.proposal()) &&
       !pauseOpen() &&
       !lobbyOpen() &&
@@ -1007,6 +1011,7 @@
         [joinCode]="multiCode()"
         (resumed)="resume()"
         (quit)="quitToTitle()"
+        (cup)="openCupTogether()"
         (archipel)="openArchipelHome()"
       />
     }
@@ -1021,7 +1026,9 @@
       (click)="hub.skipRaceIntro()"
     />
   }
-  @if (cupBoardOpen() && cups.board(); as board) {
+  @if (cupTable()) {
+    <app-cup-table (left)="leaveCup()" />
+  } @else if (cupBoardOpen() && cups.board(); as board) {
     <app-cup-board
       [board]="board"
       [cup]="cupTitle()"
@@ -1046,7 +1053,11 @@
       >
         @if (stillRacing(); as names) {
           <p class="scores-note" role="status">
-            {{ "island.scores.stillRacing" | t: { names: names } }}
+            {{
+              inCup()
+                ? names
+                : ("island.scores.stillRacing" | t: { names: names })
+            }}
           </p>
         }
       </app-scores>
@@ -1077,7 +1088,13 @@
       (closed)="closeRace()"
     />
   }
-  @if (composing()) {
+  @if (cupLobby()) {
+    <app-cup-composer
+      [online]="true"
+      (launched)="launchCupTogether()"
+      (closed)="leaveCup()"
+    />
+  } @else if (composing()) {
     <app-cup-composer
       [instead]="runningCup()"
       (launched)="launchOwnCup($event)"

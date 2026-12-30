@@ -37,6 +37,8 @@ export class CupParty {
   readonly view = this.shown.asReadonly();
   /** Ce joueur est dans la coupe */
   readonly inside = signal(false);
+  /** L'id de ce joueur dans la coupe (gardé quand la partie est finie) */
+  me = "";
   /** Entre deux courses : la suivante part au plus tard là (performance.now, ms) */
   readonly until = signal(0);
   private readonly refused = signal(false);
@@ -319,6 +321,7 @@ export class CupParty {
     if (this.wish === member) {
       this.wish = null;
     }
+    this.me = this.link.myId();
     this.shown.set(view);
     this.inside.set(this.wish ?? member);
     if (view.phase === "board") {

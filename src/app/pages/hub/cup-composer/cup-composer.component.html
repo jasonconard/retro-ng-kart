@@ -13,138 +13,279 @@
   </button>
   <div class="title">
     <span class="eyebrow">
-      <span class="wide">{{ "cup.own" | t }}</span>
-      <span class="small">{{ detail() }} · +{{ coins() }}</span>
+      <span class="wide">{{
+        guest()
+          ? ("online.cup.eyebrowGuest" | t: { host: hostName() })
+          : ((online() ? "online.cup.eyebrowHost" : "cup.own") | t)
+      }}</span>
+      <span class="small">{{ small() }}</span>
     </span>
-    <span class="name">
-      <input
-        id="cup-composer-name"
-        spellcheck="false"
-        autocomplete="off"
-        [attr.maxlength]="nameLength"
-        [attr.aria-label]="'cup.own.name' | t"
-        [size]="cup()?.name?.length || 1"
-        [value]="cup()?.name ?? ''"
-        (change)="rename(nameInput)"
-        #nameInput
-      />
-      <button
-        class="pencil"
-        type="button"
-        data-nav
-        [attr.aria-label]="'cup.own.name' | t"
-        (click)="editName()"
-        #pencil
+    @if (guest()) {
+      <span class="name"
+        ><b id="cup-composer-name">{{ cup()?.name }}</b></span
       >
-        <app-icon name="pencil" />
-      </button>
-    </span>
+    } @else {
+      <span class="name">
+        <input
+          id="cup-composer-name"
+          spellcheck="false"
+          autocomplete="off"
+          [attr.maxlength]="nameLength"
+          [attr.aria-label]="'cup.own.name' | t"
+          [size]="cup()?.name?.length || 1"
+          [value]="cup()?.name ?? ''"
+          (change)="rename(nameInput)"
+          #nameInput
+        />
+        <button
+          class="pencil"
+          type="button"
+          data-nav
+          [attr.aria-label]="'cup.own.name' | t"
+          (click)="editName()"
+          #pencil
+        >
+          <app-icon name="pencil" />
+        </button>
+      </span>
+    }
   </div>
-  <button
-    class="tool mine-tool"
-    type="button"
-    data-sfx="move"
-    data-nav
-    [class.on]="view() === 'cups'"
-    [attr.aria-pressed]="view() === 'cups'"
-    (click)="view.set(view() === 'cups' ? 'tracks' : 'cups')"
-  >
-    <app-icon name="folder-open" />
-    <span
-      >{{ "cup.own.mine" | t }} {{ customs.count() }}/{{ slots().length }}</span
+  @if (!guest()) {
+    <button
+      class="tool mine-tool"
+      type="button"
+      data-sfx="move"
+      data-nav
+      [class.on]="view() === 'cups'"
+      [attr.aria-pressed]="view() === 'cups'"
+      (click)="view.set(view() === 'cups' ? 'tracks' : 'cups')"
     >
-  </button>
-  <button
-    class="tool random"
-    type="button"
-    data-sfx="confirm"
-    data-nav
-    [attr.aria-label]="'cup.own.random' | t"
-    (click)="shuffle()"
-  >
-    <app-icon name="dices" /><span>{{ "cup.own.random" | t }}</span>
-  </button>
-  <button
-    class="tool keep"
-    type="button"
-    data-sfx="confirm"
-    data-nav
-    [class.done]="!customs.dirty()"
-    [attr.aria-disabled]="!customs.dirty()"
-    [attr.aria-label]="(customs.dirty() ? 'cup.own.save' : 'cup.own.saved') | t"
-    (click)="save()"
-  >
-    <app-icon [name]="customs.dirty() || count() === 0 ? 'save' : 'check'" />
-    <span>{{
-      (customs.dirty() || count() === 0 ? "cup.own.save" : "cup.own.saved") | t
-    }}</span>
-  </button>
+      <app-icon name="folder-open" />
+      <span
+        >{{ "cup.own.mine" | t }} {{ customs.count() }}/{{
+          slots().length
+        }}</span
+      >
+    </button>
+    <button
+      class="tool random"
+      type="button"
+      data-sfx="confirm"
+      data-nav
+      [attr.aria-label]="'cup.own.random' | t"
+      (click)="shuffle()"
+    >
+      <app-icon name="dices" /><span>{{ "cup.own.random" | t }}</span>
+    </button>
+    <button
+      class="tool keep"
+      type="button"
+      data-sfx="confirm"
+      data-nav
+      [class.done]="!customs.dirty()"
+      [attr.aria-disabled]="!customs.dirty()"
+      [attr.aria-label]="
+        (customs.dirty() ? 'cup.own.save' : 'cup.own.saved') | t
+      "
+      (click)="save()"
+    >
+      <app-icon [name]="customs.dirty() || count() === 0 ? 'save' : 'check'" />
+      <span>{{
+        (customs.dirty() || count() === 0 ? "cup.own.save" : "cup.own.saved")
+          | t
+      }}</span>
+    </button>
+  }
 </header>
 
-<ul class="cups" data-part="cups" [attr.aria-label]="'cup.own.mine' | t">
-  @for (slot of slots(); track slot.at) {
-    <li [class.on]="slot.on" [class.free]="!slot.cup">
-      <button
-        class="slot"
-        type="button"
-        data-sfx="move"
-        data-nav
-        [attr.aria-current]="slot.on"
-        (click)="select(slot.at)"
-      >
-        @if (slot.cup; as cup) {
-          <span class="photos" aria-hidden="true">
-            @for (photo of cup.photos; track $index) {
-              <img [src]="photo" alt="" />
-            }
-          </span>
-          <span class="texts">
-            <b>{{ cup.name }}</b>
-            <small>{{ cup.detail }}</small>
-          </span>
-          <span
-            class="best"
-            [class.gold]="cup.medal === 1"
-            [class.silver]="cup.medal === 2"
-            [class.bronze]="cup.medal === 3"
-            [attr.aria-label]="
-              cup.place ? ('cup.own.place' | t: { place: cup.place }) : null
-            "
-            >{{ cup.place || (slot.on ? "" : "—") }}</span
-          >
-        } @else {
-          <app-icon name="plus" />{{ "cup.own.new" | t }}
-        }
-      </button>
-      @if (slot.cup; as cup) {
-        <button
-          class="erase"
-          type="button"
-          data-sfx="back"
-          data-nav
-          [class.sure]="sure() === slot.at"
-          [attr.aria-label]="'cup.own.erase' | t: { name: cup.name }"
-          (click)="erase(slot.at)"
-          (blur)="sure.set(-1)"
-        >
-          @if (sure() === slot.at) {
-            {{ "cup.own.eraseSure" | t }}
+@if (online()) {
+  <!-- « 19 · Coupe en ligne » : les joueurs, ce qu'ils proposent -->
+  <ul class="party" [attr.aria-label]="'online.players' | t">
+    @for (one of crew(); track one.id) {
+      <li [class.asks]="one.ask" [class.host]="one.host">
+        <img class="face" [src]="one.portrait" alt="" />
+        <span class="texts">
+          <b>{{
+            one.me ? ("online.cup.me" | t: { name: one.name }) : one.name
+          }}</b>
+          <small>{{
+            one.ask
+              ? ((one.me ? "online.cup.youAsk" : "online.cup.asks")
+                | t: { name: one.ask.name })
+              : ((one.host ? "online.cup.host" : "online.cup.watches") | t)
+          }}</small>
+        </span>
+        @if (one.ask; as ask) {
+          <img class="shot" [src]="ask.photo" alt="" />
+          @if (!guest()) {
+            <button
+              class="take"
+              type="button"
+              data-sfx="none"
+              data-nav
+              [attr.aria-label]="'online.cup.addLabel' | t: { name: ask.name }"
+              [attr.aria-disabled]="full()"
+              (click)="take(one.id)"
+            >
+              <app-icon name="plus" />{{ "online.cup.add" | t }}
+            </button>
           } @else {
-            <app-icon name="trash-2" />
+            <span class="decides"
+              ><app-icon name="hourglass" />{{
+                "online.cup.decides" | t: { host: hostName() }
+              }}</span
+            >
+          }
+          @if (!guest() || one.me) {
+            <button
+              class="dismiss"
+              type="button"
+              data-sfx="back"
+              data-nav
+              [attr.aria-label]="
+                (one.me ? 'online.cup.unask' : 'online.cup.dismiss')
+                  | t: { name: one.name }
+              "
+              (click)="dismiss(one.id)"
+            >
+              <app-icon name="x" />
+            </button>
+          }
+        } @else {
+          <app-icon class="role" [name]="one.host ? 'crown' : 'eye'" />
+        }
+      </li>
+    }
+    @for (slot of free(); track $index) {
+      <li class="free">
+        <app-icon name="user-plus" />{{
+          "online.cup.free" | t: { code: code() }
+        }}
+      </li>
+    }
+  </ul>
+  <div class="crew">
+    <span class="faces" aria-hidden="true">
+      @for (one of crew(); track one.id) {
+        <img class="face" [class.host]="one.host" [src]="one.portrait" alt="" />
+      }
+    </span>
+    @if (asking(); as one) {
+      <div class="ask">
+        <img class="face" [src]="one.portrait" alt="" />
+        <span class="texts">
+          <small>{{
+            one.me
+              ? ("online.cup.youAsk" | t: { name: "" })
+              : ("online.cup.asksShort" | t: { name: one.name })
+          }}</small>
+          <b>{{ one.ask?.name }}</b>
+        </span>
+        @if (!guest()) {
+          <button
+            class="take"
+            type="button"
+            data-sfx="none"
+            data-nav
+            [attr.aria-label]="
+              'online.cup.addLabel' | t: { name: one.ask?.name ?? '' }
+            "
+            [attr.aria-disabled]="full()"
+            (click)="take(one.id)"
+          >
+            <app-icon name="plus" />
+          </button>
+        } @else {
+          <app-icon class="role" name="hourglass" />
+        }
+        @if (!guest() || one.me) {
+          <button
+            class="dismiss"
+            type="button"
+            data-sfx="back"
+            data-nav
+            [attr.aria-label]="
+              (one.me ? 'online.cup.unask' : 'online.cup.dismiss')
+                | t: { name: one.name }
+            "
+            (click)="dismiss(one.id)"
+          >
+            <app-icon name="x" />
+          </button>
+        }
+      </div>
+    }
+  </div>
+}
+
+@if (!guest()) {
+  <ul class="cups" data-part="cups" [attr.aria-label]="'cup.own.mine' | t">
+    @for (slot of slots(); track slot.at) {
+      <li [class.on]="slot.on" [class.free]="!slot.cup">
+        <button
+          class="slot"
+          type="button"
+          data-sfx="move"
+          data-nav
+          [attr.aria-current]="slot.on"
+          (click)="select(slot.at)"
+        >
+          @if (slot.cup; as cup) {
+            <span class="photos" aria-hidden="true">
+              @for (photo of cup.photos; track $index) {
+                <img [src]="photo" alt="" />
+              }
+            </span>
+            <span class="texts">
+              <b>{{ cup.name }}</b>
+              <small>{{ cup.detail }}</small>
+            </span>
+            <span
+              class="best"
+              [class.gold]="cup.medal === 1"
+              [class.silver]="cup.medal === 2"
+              [class.bronze]="cup.medal === 3"
+              [attr.aria-label]="
+                cup.place ? ('cup.own.place' | t: { place: cup.place }) : null
+              "
+              >{{ cup.place || (slot.on ? "" : "—") }}</span
+            >
+          } @else {
+            <app-icon name="plus" />{{ "cup.own.new" | t }}
           }
         </button>
-      }
-    </li>
-  }
-</ul>
+        @if (slot.cup; as cup) {
+          <button
+            class="erase"
+            type="button"
+            data-sfx="back"
+            data-nav
+            [class.sure]="sure() === slot.at"
+            [attr.aria-label]="'cup.own.erase' | t: { name: cup.name }"
+            (click)="erase(slot.at)"
+            (blur)="sure.set(-1)"
+          >
+            @if (sure() === slot.at) {
+              {{ "cup.own.eraseSure" | t }}
+            } @else {
+              <app-icon name="trash-2" />
+            }
+          </button>
+        }
+      </li>
+    }
+  </ul>
+}
 
 <section class="tracks" data-part="tracks">
   <div class="head">
     <span class="eyebrow"
       >{{ "cup.own.tracks" | t }} · {{ tracks().length }}</span
     >
-    <small [class.full]="customs.full()">{{
-      (customs.full() ? "cup.own.full" : "cup.own.tracksHint") | t
+    <small [class.full]="full() && !guest()">{{
+      guest()
+        ? ("online.cup.tracksHint" | t: { host: hostName() })
+        : ((full() ? "cup.own.full" : "cup.own.tracksHint") | t)
     }}</small>
   </div>
   <div class="grid">
@@ -155,12 +296,18 @@
         data-sfx="none"
         data-nav
         [class.in]="track.times > 0"
-        [attr.aria-disabled]="customs.full()"
+        [class.off]="track.off"
+        [class.asked]="track.asked"
+        [attr.aria-disabled]="track.off || (full() && !guest())"
         (click)="add(track.id)"
       >
         <img [src]="track.photo" alt="" />
         <b>{{ track.name }}</b>
-        @if (track.times > 0) {
+        @if (track.off) {
+          <span class="times">{{ "online.cup.offline" | t }}</span>
+        } @else if (track.asked) {
+          <span class="times">{{ "online.cup.asked" | t }}</span>
+        } @else if (track.times > 0) {
           <span class="times">{{
             track.times > 1 ? "× " + track.times : "✓"
           }}</span>
@@ -180,7 +327,7 @@
     [class.on]="view() !== 'settings'"
     (click)="view.set('tracks')"
   >
-    {{ "cup.own.races" | t }} · {{ count() }}
+    {{ (guest() ? "online.cup.races" : "cup.own.races") | t }} · {{ count() }}
   </button>
   <button
     type="button"
@@ -195,7 +342,9 @@
 
 <section class="mine" data-part="mine">
   <div class="head">
-    <span class="eyebrow">{{ "cup.own.races" | t }}</span>
+    <span class="eyebrow">{{
+      (guest() ? "online.cup.races" : "cup.own.races") | t
+    }}</span>
     <small>{{
       (count() === 1 ? "cup.own.countOne" : "cup.own.count")
         | t: { n: count(), total: max }
@@ -206,6 +355,8 @@
       <li
         [class.free]="!place"
         [class.next]="$index === count()"
+        [class.off]="place?.off"
+        [class.fresh]="guest() && $index === count() - 1"
         [class.on]="!!place && picked() === $index"
         [class.held]="held() && picked() === $index"
         [attr.data-race]="place ? $index : null"
@@ -225,30 +376,38 @@
             <span class="texts">
               <b>{{ place.name }}</b>
               <small>{{
-                (place.laps === 1 ? "cup.own.lap" : "cup.own.laps")
-                  | t: { n: place.laps }
+                place.off
+                  ? ("online.cup.offline" | t)
+                  : ((place.laps === 1 ? "cup.own.lap" : "cup.own.laps")
+                    | t: { n: place.laps })
               }}</small>
             </span>
           </button>
-          <span
-            class="grip"
-            [attr.title]="'cup.own.move' | t: { name: place.name }"
-            (pointerdown)="grab($event, $index)"
-          >
-            <app-icon name="grip-vertical" />
-          </span>
-          <button
-            class="remove"
-            type="button"
-            tabindex="-1"
-            data-sfx="none"
-            [attr.aria-label]="'cup.own.remove' | t: { name: place.name }"
-            (click)="remove($index)"
-          >
-            <app-icon name="x" />
-          </button>
+          @if (!guest()) {
+            <span
+              class="grip"
+              [attr.title]="'cup.own.move' | t: { name: place.name }"
+              (pointerdown)="grab($event, $index)"
+            >
+              <app-icon name="grip-vertical" />
+            </span>
+            <button
+              class="remove"
+              type="button"
+              tabindex="-1"
+              data-sfx="none"
+              [attr.aria-label]="'cup.own.remove' | t: { name: place.name }"
+              (click)="remove($index)"
+            >
+              <app-icon name="x" />
+            </button>
+          }
         } @else if ($index === count()) {
-          <span class="hint">{{ "cup.own.empty" | t }}</span>
+          <span class="hint">{{
+            guest()
+              ? ("online.cup.choosing" | t: { host: hostName() })
+              : ("cup.own.empty" | t)
+          }}</span>
         }
       </li>
     }
@@ -256,7 +415,12 @@
 </section>
 
 <section class="settings" data-part="settings">
-  <span class="eyebrow">{{ "cup.own.settings" | t }}</span>
+  <div class="head">
+    <span class="eyebrow">{{ "cup.own.settings" | t }}</span>
+    @if (guest()) {
+      <small>{{ "online.cup.chosenBy" | t: { host: hostName() } }}</small>
+    }
+  </div>
   @for (choice of choices(); track choice.id) {
     <div class="choice">
       <span>{{ choice.label | t }}</span>
@@ -265,11 +429,12 @@
           <button
             type="button"
             role="radio"
-            data-sfx="move"
+            [attr.data-sfx]="guest() ? 'none' : 'move'"
+            [attr.aria-disabled]="guest() || null"
             data-nav
             [class.on]="option.on"
             [attr.aria-checked]="option.on"
-            (click)="option.pick()"
+            (click)="guest() || option.pick()"
           >
             {{ option.key ? (option.key | t) : option.text }}
           </button>
@@ -284,34 +449,52 @@
     <p class="instead">{{ "cup.instead" | t: { name: name } }}</p>
   }
   <p class="coins">
-    <span>{{ (customs.ready() ? "cup.own.coins" : "cup.own.two") | t }}</span>
-    @if (customs.ready()) {
+    <span>{{ note() | t }}</span>
+    @if (ready() && !online()) {
       <b><app-icon name="coins" />+{{ coins() }}</b>
     }
   </p>
-  <button
-    class="go"
-    type="button"
-    data-sfx="none"
-    data-nav
-    [attr.aria-disabled]="!customs.ready()"
-    (click)="go()"
-  >
-    <app-icon name="flag" />{{ "cup.own.go" | t }}
-  </button>
+  @if (guest()) {
+    <p class="go waits">
+      <app-icon name="hourglass" />{{
+        "online.cup.wait" | t: { host: hostName() }
+      }}
+    </p>
+  } @else {
+    <button
+      class="go"
+      type="button"
+      data-sfx="none"
+      data-nav
+      [attr.aria-disabled]="!ready()"
+      (click)="go()"
+    >
+      <app-icon name="flag" />{{
+        (online() ? "online.cup.go" : "cup.own.go") | t
+      }}
+    </button>
+  }
 </div>
 
 <nav class="tabs">
-  <button
-    class="tab start"
-    type="button"
-    data-sfx="none"
-    data-nav
-    [attr.aria-disabled]="!customs.ready()"
-    (click)="go()"
-  >
-    <app-icon name="flag" />{{ "cup.own.goShort" | t }}
-  </button>
+  @if (guest()) {
+    <span class="tab waiting"
+      ><app-icon name="hourglass" />{{ "online.cup.waitShort" | t }}</span
+    >
+  } @else {
+    <button
+      class="tab start"
+      type="button"
+      data-sfx="none"
+      data-nav
+      [attr.aria-disabled]="!ready()"
+      (click)="go()"
+    >
+      <app-icon name="flag" />{{
+        (online() ? "online.cup.goShort" : "cup.own.goShort") | t
+      }}
+    </button>
+  }
   <button
     class="tab"
     type="button"
@@ -332,25 +515,27 @@
   >
     <app-icon name="sliders-horizontal" />{{ "cup.own.settings" | t }}
   </button>
-  <button
-    class="tab"
-    type="button"
-    data-sfx="move"
-    data-nav
-    [class.on]="view() === 'cups'"
-    (click)="view.set('cups')"
-  >
-    <app-icon name="folder-open" />{{ "cup.own.mine" | t }}
-  </button>
-  <button
-    class="tab side"
-    type="button"
-    data-sfx="confirm"
-    data-nav
-    (click)="shuffle()"
-  >
-    <app-icon name="dices" />{{ "cup.own.randomShort" | t }}
-  </button>
+  @if (!guest()) {
+    <button
+      class="tab"
+      type="button"
+      data-sfx="move"
+      data-nav
+      [class.on]="view() === 'cups'"
+      (click)="view.set('cups')"
+    >
+      <app-icon name="folder-open" />{{ "cup.own.mine" | t }}
+    </button>
+    <button
+      class="tab side"
+      type="button"
+      data-sfx="confirm"
+      data-nav
+      (click)="shuffle()"
+    >
+      <app-icon name="dices" />{{ "cup.own.randomShort" | t }}
+    </button>
+  }
   <button
     class="tab side"
     type="button"
@@ -365,16 +550,46 @@
 @if (!touch) {
   <div class="hints" aria-hidden="true">
     @if (padActive()) {
-      <span><app-pad-button glyph="A" />{{ "cup.own.key.add" | t }}</span>
-      <span><app-pad-button glyph="X" />{{ "cup.own.key.remove" | t }}</span>
-      <span><app-pad-button glyph="Y" />{{ "cup.own.key.move" | t }}</span>
+      <span
+        ><app-pad-button glyph="A" />{{
+          (guest()
+            ? "online.cup.key.ask"
+            : online()
+              ? "online.cup.add"
+              : "cup.own.key.add"
+          ) | t
+        }}</span
+      >
+      @if (!guest()) {
+        <span><app-pad-button glyph="X" />{{ "cup.own.key.remove" | t }}</span>
+        <span><app-pad-button glyph="Y" />{{ "cup.own.key.move" | t }}</span>
+      }
       <span><app-pad-button glyph="RB" />{{ "cup.own.key.next" | t }}</span>
+      @if (online() && !guest()) {
+        <span
+          ><app-pad-button glyph="LB" />{{ "online.cup.key.take" | t }}</span
+        >
+      }
       <span><app-pad-button glyph="B" />{{ "cup.own.back" | t }}</span>
     } @else {
-      <span><app-key-cap key="Entrée" />{{ "cup.own.key.add" | t }}</span>
-      <span><app-key-cap key="Suppr" />{{ "cup.own.key.remove" | t }}</span>
-      <span><app-key-cap key="C" />{{ "cup.own.key.move" | t }}</span>
+      <span
+        ><app-key-cap key="Entrée" />{{
+          (guest()
+            ? "online.cup.key.ask"
+            : online()
+              ? "online.cup.add"
+              : "cup.own.key.add"
+          ) | t
+        }}</span
+      >
+      @if (!guest()) {
+        <span><app-key-cap key="Suppr" />{{ "cup.own.key.remove" | t }}</span>
+        <span><app-key-cap key="C" />{{ "cup.own.key.move" | t }}</span>
+      }
       <span><app-key-cap key="Tab" />{{ "cup.own.key.next" | t }}</span>
+      @if (online() && !guest()) {
+        <span><app-key-cap key="P" />{{ "online.cup.key.take" | t }}</span>
+      }
       <span><app-key-cap key="Échap" />{{ "cup.own.back" | t }}</span>
     }
   </div>

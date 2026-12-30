@@ -1,0 +1,252 @@
+@use "../../../../styles/rr" as *;
+
+// Ce que le classement d'une coupe en ligne a de plus que les scores
+
+@function k($px) {
+  @return calc(var(--k) * #{$px});
+}
+
+.sc-eyebrow {
+  text-transform: uppercase;
+}
+
+.heading {
+  max-width: 48vw;
+}
+
+.title {
+  white-space: nowrap;
+}
+
+.blur {
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(6px);
+}
+
+.panel-title {
+  text-transform: uppercase;
+}
+
+.row {
+  &.ai .name {
+    color: $rr-text-2;
+  }
+  .time,
+  &.me .time {
+    width: k(20px);
+    color: #4be38b;
+    text-align: right;
+  }
+  &:not(.me) .gap {
+    color: $rr-text;
+  }
+  .status {
+    flex: none;
+    width: k(11px);
+    height: k(11px);
+    color: $rr-text-2;
+
+    &.check {
+      color: #4be38b;
+    }
+    &.monitor {
+      color: $rr-cyan;
+    }
+    &.log-out {
+      color: $rr-red;
+    }
+  }
+}
+
+.next {
+  display: flex;
+  align-items: center;
+  gap: k(6px);
+  padding: k(6px) k(8px);
+  border-radius: k(8px);
+  background: rgba(255, 255, 255, 0.05);
+
+  img {
+    flex: none;
+    width: k(64px);
+    height: k(40px);
+    border-radius: k(4px);
+    object-fit: cover;
+  }
+}
+
+.next-texts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  small {
+    color: $rr-text-2;
+    font-size: k(10px);
+    font-weight: 700;
+  }
+  b {
+    overflow: hidden;
+    padding-right: 0.1em;
+    font-size: k(13px);
+    font-style: italic;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.count {
+  display: grid;
+  flex: none;
+  box-sizing: border-box;
+  place-items: center;
+  width: k(42px);
+  height: k(42px);
+  border: k(2px) solid $rr-gold;
+  border-radius: 50%;
+  color: $rr-gold;
+  font-size: k(16px);
+  font-style: italic;
+  font-weight: 900;
+}
+
+.fun {
+  display: flex;
+  align-items: center;
+  gap: k(6px);
+  margin: 0;
+  padding: k(6px) k(8px);
+  border-radius: k(8px);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: k(10px);
+  font-weight: 700;
+  line-height: 1.3;
+
+  app-icon {
+    flex: none;
+    width: k(13px);
+    height: k(13px);
+    color: $rr-cyan;
+  }
+}
+
+.btn.sure {
+  border-color: $rr-red;
+  color: $rr-red;
+}
+
+// ---- Le podium ----
+
+.podium {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  gap: k(4px);
+  pointer-events: none;
+
+  &.wide {
+    bottom: var(--band);
+    left: calc(99px + (var(--k) - 1) * 532px);
+  }
+  &.upright {
+    display: none;
+  }
+}
+
+.stair {
+  --c: #{$rr-gold};
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: k(4px);
+  width: k(90px);
+  animation: stair-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both;
+
+  &.silver {
+    --c: #c9d6e2;
+  }
+  &.bronze {
+    --c: #e0915a;
+  }
+
+  img {
+    box-sizing: border-box;
+    width: k(55px);
+    height: k(55px);
+    border: k(2.5px) solid var(--c);
+    border-radius: 50%;
+    background: $rr-bg-2;
+  }
+  &.gold img {
+    width: k(67px);
+    height: k(67px);
+  }
+  div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    height: k(94px);
+    padding: 0 k(4px);
+    border: k(1.5px) solid var(--c);
+    border-bottom: 0;
+    border-radius: k(4px) k(12px) 0 0;
+    background: $rr-bg;
+  }
+  &.gold div {
+    height: k(125px);
+  }
+  &.bronze div {
+    height: k(71px);
+  }
+  b {
+    overflow: hidden;
+    max-width: 100%;
+    padding-right: 0.1em;
+    font-size: k(12px);
+    font-style: italic;
+    font-weight: 900;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .number {
+    color: var(--c);
+    font-size: k(26px);
+    line-height: 1.2;
+  }
+  small {
+    color: $rr-text-2;
+    font-size: k(10px);
+    font-weight: 700;
+  }
+  &.bronze small {
+    display: none;
+  }
+}
+
+@keyframes stair-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@media (orientation: portrait) and (max-width: 760px) {
+  .heading {
+    max-width: none;
+  }
+  .podium.wide {
+    display: none;
+  }
+  .podium.upright {
+    bottom: calc(100% + 8px);
+    left: 50%;
+    display: flex;
+    transform: translateX(-50%);
+  }
+}

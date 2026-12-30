@@ -30,6 +30,7 @@ import { AppUpdateService } from "../../../shared/services/app-update.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
 import { KeyCapComponent } from "../../../shared/pad-key/pad-key.component";
 import { DriverCellComponent } from "../../../menu/ui/driver-cell/driver-cell.component";
+import { IconComponent } from "../../../menu/ui/icon.component";
 import { MultiIconComponent } from "./multi-icon.component";
 import { StaggerDirective } from "../../../shared/motion/stagger.directive";
 import { I18nService, TranslatePipe } from "../../../shared/i18n/i18n.service";
@@ -83,6 +84,7 @@ function newer(a: string, b: string): boolean {
   templateUrl: "./hub-multi.component.html",
   styleUrls: ["./hub-multi.component.scss", "./hub-multi.screens.scss"],
   imports: [
+    IconComponent,
     MultiIconComponent,
     KeyCapComponent,
     DriverCellComponent,
@@ -109,6 +111,8 @@ export class HubMultiComponent implements OnDestroy {
   readonly embedded = input(false);
   /** Back to the island (the game goes on) */
   readonly ride = output<void>();
+  /** La coupe entre amis : l'hôte l'ouvre, un ami la rejoint */
+  readonly cup = output<void>();
 
   readonly nameMax = NAME_MAX;
   readonly maxPlayers = MAX_PLAYERS;

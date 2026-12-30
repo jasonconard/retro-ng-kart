@@ -1,0 +1,169 @@
+@if (phase() === "final") {
+  <div class="blur" aria-hidden="true"></div>
+}
+<div class="band top" aria-hidden="true"></div>
+<div class="band bottom" aria-hidden="true"></div>
+
+<header class="heading">
+  <span class="sc-eyebrow">{{ eyebrow() }}</span>
+  @if (won()) {
+    <h2 class="title">{{ "online.cup.won" | t }}</h2>
+  } @else if (mine()) {
+    <h2 class="place">
+      <span class="rank">{{ rank() }}</span>
+      <span class="total">/ {{ rows().length }}</span>
+    </h2>
+  }
+  <p class="summary">{{ summary() }}</p>
+</header>
+
+<ng-template #podium>
+  @for (stair of stairs(); track stair.id) {
+    <div class="stair" [class]="stair.medal">
+      <img [src]="stair.portrait" alt="" />
+      <div>
+        <b class="number">{{ stair.place }}</b>
+        <b>{{ stair.name }}</b>
+        <small>{{ stair.points }} pts</small>
+      </div>
+    </div>
+  }
+</ng-template>
+<div class="podium wide" aria-hidden="true">
+  <ng-container [ngTemplateOutlet]="podium" />
+</div>
+
+<section class="sc-panel" [attr.aria-label]="'online.cup.title' | t">
+  <div class="podium upright" aria-hidden="true">
+    <ng-container [ngTemplateOutlet]="podium" />
+  </div>
+  <div class="panel-head">
+    <span class="panel-title">{{ "online.cup.title" | t }}</span>
+    <span class="panel-info">{{ info() }}</span>
+  </div>
+  <ol class="rows">
+    @for (row of rows(); track row.id) {
+      <li
+        class="row"
+        [class.me]="row.me"
+        [class.ai]="row.status === 'ai'"
+        [class]="row.medal"
+        [style.--d.ms]="row.delay"
+      >
+        <span class="pos">{{ row.place }}</span>
+        <i class="stroke" [style.background]="row.color"></i>
+        <img
+          class="face"
+          [src]="row.portrait"
+          alt=""
+          [style.border-color]="row.color"
+        />
+        <span class="name">{{ row.label }}</span>
+        @if (row.icon) {
+          <app-icon class="status" [class]="row.icon" [name]="row.icon" />
+        }
+        <span class="time">+{{ row.gained }}</span>
+        <b class="gap">{{ row.points }} pts</b>
+      </li>
+    }
+  </ol>
+  @if (next(); as next) {
+    <div class="next">
+      <img [src]="next.photo" alt="" />
+      <span class="next-texts">
+        <small>{{ "online.cup.next" | t }}</small>
+        <b>{{ next.name }}</b>
+      </span>
+      <span class="count" aria-hidden="true">{{ seconds() }}</span>
+    </div>
+  } @else {
+    <p class="fun">
+      @if (phase() === "stopped") {
+        <app-icon name="info" />{{
+          "online.cup.noHost" | t: { host: hostName() }
+        }}
+      } @else {
+        <app-icon name="users" />{{ "online.cup.justFun" | t }}
+      }
+    </p>
+  }
+  <div class="actions">
+    <button
+      type="button"
+      class="btn gold"
+      data-sfx="confirm"
+      [disabled]="main() === 'ready' && readied()"
+      (click)="act(main())"
+    >
+      @switch (main()) {
+        @case ("ready") {
+          <app-icon name="check" />{{
+            (readied() ? "online.cup.readied" : "online.cup.ready") | t
+          }}
+        }
+        @case ("again") {
+          <app-icon name="trophy" />{{ "online.cup.again" | t }}
+        }
+        @default {
+          <app-icon name="chevron-right" />{{ "online.cup.home" | t }}
+        }
+      }
+    </button>
+    @if (leaves()) {
+      <button
+        type="button"
+        class="btn"
+        data-sfx="back"
+        [class.sure]="sure()"
+        (click)="act('leave')"
+      >
+        <app-icon [name]="main() === 'again' ? 'chevron-right' : 'log-out'" />{{
+          (main() === "again"
+            ? "online.cup.home"
+            : sure()
+              ? "online.cup.quitSure"
+              : "online.cup.quit"
+          ) | t
+        }}
+      </button>
+    }
+  </div>
+  @if (!touch) {
+    <div class="hints in-panel" aria-hidden="true">
+      <ng-container [ngTemplateOutlet]="hints" />
+    </div>
+  }
+</section>
+
+<ng-template #hints>
+  <span class="hint">
+    @if (padActive()) {
+      <app-pad-button glyph="A" />
+    } @else {
+      <app-key-cap key="Entrée" />
+    }
+    {{
+      (main() === "ready"
+        ? "online.cup.ready"
+        : main() === "again"
+          ? "online.cup.again"
+          : "online.cup.home"
+      ) | t
+    }}
+  </span>
+  @if (leaves()) {
+    <span class="hint">
+      @if (padActive()) {
+        <app-pad-button glyph="B" />
+      } @else {
+        <app-key-cap key="Échap" />
+      }
+      {{ (main() === "again" ? "online.cup.home" : "online.cup.quit") | t }}
+    </span>
+  }
+</ng-template>
+@if (!touch) {
+  <div class="hints in-band" aria-hidden="true">
+    <ng-container [ngTemplateOutlet]="hints" />
+  </div>
+}
