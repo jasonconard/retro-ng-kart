@@ -45,7 +45,7 @@ export const BAYOU_CHALLENGES: readonly Challenge[] = [
     nameEn: "Beat the Airboat",
     start: start(RACE_FROM, LANE + 18, "Gaspard Hélice"),
     rotation: 360 - RACE_FROM,
-    medals: [0, -1.5, -2.5],
+    medals: [0, -3, -7],
     bayou: "airboat",
   },
   {

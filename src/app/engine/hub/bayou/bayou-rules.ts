@@ -136,7 +136,7 @@ class Around {
 export const LAPS = 3;
 const WAY = LAPS * Math.PI * 2;
 /** Son allure (px/s) sur la lagune ; il démarre doucement (s) */
-export const BOAT_PACE = 98;
+export const BOAT_PACE = 80;
 const START = 1.6;
 const boatAt = (t: number) =>
   (BOAT_PACE / CHANNEL) * (t < START ? (t * t) / (2 * START) : t - START / 2);

@@ -317,7 +317,7 @@ describe("le Bayou aux lanternes", () => {
     expect(gap(denture.at, GEDEON)).toBeLessThan(12);
   });
 
-  it("la promenade : sur l'eau ou au ras de la berge, sans à-coup, et retour au ponton", () => {
+  it("la promenade : toujours sur l'eau, sans à-coup, et retour au ponton", () => {
     const { tour } = new Bayou();
     put(BOARD.x, BOARD.y, BOARD.rotation);
     expect(tour.near(BOARD.x, BOARD.y, LEVEL)).toBe(true);
@@ -336,6 +336,18 @@ describe("le Bayou aux lanternes", () => {
       turn = Math.max(turn, Math.abs(by));
       const low = z - island.heightAt(x, y);
       const spot = `${Math.round(x / 20) * 20},${Math.round(y / 20) * 20}`;
+      const dry = [0, 90, 180, 270].some(
+        (a) =>
+          !(
+            island.waterDepth(
+              x + 14 * Math.cos((a * Math.PI) / 180),
+              y + 14 * Math.sin((a * Math.PI) / 180)
+            ) > 0
+          )
+      );
+      if (dry) {
+        bad.add(`${spot} à terre`);
+      }
       if (low < -0.6 || low > 5) {
         bad.add(`${spot} hauteur ${low.toFixed(0)}`);
       }

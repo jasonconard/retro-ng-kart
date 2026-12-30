@@ -45,7 +45,10 @@ import { HubVillage } from "../village/hub-village";
 import { GUARDIAN_HOPS, HOP_LAUNCH } from "../prelude/prelude-ramps";
 
 /**
- * Les parcours des défis dessinés sur l'île (challenge-courses.ts), toujours là :
+ * Les parcours des défis dessinés sur l'île (challenge-courses.ts). Les portes, l'arrivée,
+ * les cibles et les anneaux : pendant leur défi seulement (demande du joueur, 2026-12-30 :
+ * partout sur l'île, elles faisaient brouillon). Les tremplins, où l'on roule, et le
+ * panneau du départ : toujours là.
  *
  * - drift : chaque porte, deux cônes rayés orange et blanc et un trait au sol ;
  * - saut : le tremplin de planches (bande jaune et noire au bord) et ses trois cibles
@@ -54,8 +57,8 @@ import { GUARDIAN_HOPS, HOP_LAUNCH } from "../prelude/prelude-ramps";
  *   damier.
  *
  * - au départ de chacun, son panneau (challenge-sign.ts), dans le même maillage ;
- * - itinéraire : les portes d'un contre-la-montre, montrées pendant ce défi seulement,
- *   et ses flèches au sol (hub-route-arrows.ts).
+ * - itinéraire : les portes d'un contre-la-montre et ses flèches au sol
+ *   (hub-route-arrows.ts).
  *
  * Pendant un défi : une flèche dorée qui flotte au-dessus de la porte à passer, et le
  * fantôme du meilleur temps (un kart de lumière cyan, translucide).
@@ -135,7 +138,7 @@ interface CourseMesh {
   /** Un point du parcours : son sol chargé, le maillage refait (une fois) */
   probe: [number, number];
   draped: boolean;
-  /** Montré pendant son défi seulement (un itinéraire : ses portes sur les routes) */
+  /** Montré pendant son défi seulement (ses portes, ses cibles) ; sinon, toujours là */
   running: boolean;
   build: (heightAt: HeightAt) => LowPolyBuilder;
   mesh: Mesh | null;
@@ -202,51 +205,51 @@ export class HubChallengeCourses {
     });
     for (const [region, courses] of Object.entries(DRAWN_COURSES)) {
       if (courses?.drift) {
-        this.add(`drift-${region}`, courses.drift.gates, (b, h) =>
+        this.marks(`drift-${region}`, courses.drift.gates, (b, h) =>
           driftGates(b, courses.drift!, h)
         );
       }
       if (courses?.jump) {
         const jump = courses.jump;
-        this.add(
-          `jump-${region}`,
-          [jump.ramp.a, jump.ramp.b, ...jump.targets].map((p) => ({
-            x: p instanceof Array ? p[0] : p.x,
-            y: p instanceof Array ? p[1] : p.y,
-          })),
-          (b, h) => jumpCourse(b, jump, h)
+        // (un saut sans cible : au plus loin)
+        const spots = [...feet([jump.ramp]), ...jump.targets];
+        this.marks(`jump-${region}`, spots, (b, h) =>
+          drawTargets(b, jump.targets, h)
+        );
+        this.add(`rampe-jump-${region}`, feet([jump.ramp]), (b, h) =>
+          drawRamp(b, jump.ramp, h)
         );
       }
       if (courses?.trial) {
         const trial = courses.trial;
-        this.add(`trial-${region}`, [...trial.gates, trial.finish], (b, h) =>
+        this.marks(`trial-${region}`, [...trial.gates, trial.finish], (b, h) =>
           trialGates(b, trial, h)
         );
       }
     }
     // Les petits tremplins de l'arène du Gardien (prelude-ramps.ts) : un maillage
-    this.add(
-      "guardian-hops",
-      GUARDIAN_HOPS.flatMap((ramp) => [
-        { x: ramp.a[0], y: ramp.a[1] },
-        { x: ramp.b[0], y: ramp.b[1] },
-      ]),
-      (b, h) => {
-        for (const ramp of GUARDIAN_HOPS) {
-          drawRamp(b, ramp, h);
-        }
+    this.add("guardian-hops", feet(GUARDIAN_HOPS), (b, h) => {
+      for (const ramp of GUARDIAN_HOPS) {
+        drawRamp(b, ramp, h);
       }
-    );
+    });
     // Les défis thématiques : leurs portes, lanternes, tremplins, anneaux, cibles
     for (const theme of allThemes()) {
-      this.add(theme.id, themePoints(theme), (b, h) => drawTheme(b, theme, h));
+      this.marks(theme.id, themePoints(theme), (b, h) =>
+        drawTheme(b, theme, h)
+      );
+      const ramps = theme.ramps ?? [];
+      if (ramps.length > 0) {
+        this.add(`rampe-${theme.id}`, feet(ramps), (b, h) => {
+          for (const ramp of ramps) {
+            drawRamp(b, ramp, h);
+          }
+        });
+      }
     }
     for (const route of ROUTE_COURSES) {
-      this.add(
-        route.id,
-        [...route.gates, route.finish],
-        (b, h) => trialGates(b, route, h),
-        true
+      this.marks(route.id, [...route.gates, route.finish], (b, h) =>
+        trialGates(b, route, h)
       );
     }
     // (leurs bosses et leurs grands tremplins, toujours là aussi : on roule dessus)
@@ -260,22 +263,10 @@ export class HubChallengeCourses {
         );
       }
     }
-    // (leur panneau, lui, toujours là)
-    for (const { id } of [...ROUTE_COURSES, ...CLIMB_RUNS]) {
-      const sign = CHALLENGE_SIGNS[id];
-      if (sign) {
-        this.add(`panneau-${id}`, [{ x: sign[0], y: sign[1] }], (b, h) =>
-          signOf(b, id, h)
-        );
-      }
-    }
     // (une ascension : ses portes sur les replats de la montagne, à leurs hauteurs)
     for (const run of CLIMB_RUNS) {
-      this.add(
-        run.id,
-        [...run.gates, run.finish],
-        (b) => trialGates(b, run, () => Number.NaN),
-        true
+      this.marks(run.id, [...run.gates, run.finish], (b) =>
+        trialGates(b, run, () => Number.NaN)
       );
     }
     this.routeArrows = new HubRouteArrows(this.root, heightAt, loaded);
@@ -323,6 +314,21 @@ export class HubChallengeCourses {
     return [this.root];
   }
 
+  /** Ce qui ne se voit que pendant le défi `id` ; son panneau, lui, toujours là */
+  private marks(
+    id: string,
+    points: readonly { x: number; y: number }[],
+    draw: (b: LowPolyBuilder, h: HeightAt) => void
+  ) {
+    this.add(id, points, draw, true);
+    const sign = CHALLENGE_SIGNS[id];
+    if (sign) {
+      this.add(`panneau-${id}`, [{ x: sign[0], y: sign[1] }], (b, h) =>
+        signOf(b, id, h)
+      );
+    }
+  }
+
   private add(
     id: string,
     points: readonly { x: number; y: number }[],
@@ -344,9 +350,6 @@ export class HubChallengeCourses {
         const b = new LowPolyBuilder(() => 0, Math.round(x + y));
         b.albedo = true;
         draw(b, heightAt);
-        if (!running) {
-          signOf(b, id, heightAt);
-        }
         return b;
       },
     });
@@ -413,15 +416,15 @@ export class HubChallengeCourses {
   ) {
     const check = this.frame++ % 30 === 0;
     for (const course of this.courses) {
+      const played = !!marks && courseIdOf(marks.challenge) === course.id;
       const near =
-        (!course.running &&
-          Math.hypot(course.x - kartX, course.y - kartY) < SEEN) ||
-        (!!marks && courseIdOf(marks.challenge) === course.id);
+        played || Math.hypot(course.x - kartX, course.y - kartY) < SEEN;
+      // (posé sur le relief dès qu'on passe près, même caché : prêt au départ du défi)
       if (near && !course.draped && check && this.loaded(...course.probe)) {
         this.refresh(course, true);
       }
       if (course.mesh) {
-        course.mesh.visible = near;
+        course.mesh.visible = course.running ? played : near;
       }
     }
     this.routeArrows.update(kartX, kartY, marks);
@@ -691,10 +694,10 @@ export function bar(
   b.tri(lo(p), q, p, color, true, color === CYAN || color === GOLD);
 }
 
-function jumpCourse(b: LowPolyBuilder, course: JumpCourse, h: HeightAt) {
-  drawRamp(b, course.ramp, h);
-  drawTargets(b, course.targets, h);
-}
+/** Les deux bouts de chaque tremplin (son milieu, le sol à sonder) */
+const feet = (
+  ramps: readonly { a: readonly number[]; b: readonly number[] }[]
+) => ramps.flatMap(({ a, b }) => [a, b].map(([x, y]) => ({ x, y })));
 
 /** Un tremplin de planches, son bord rayé jaune et noir */
 export function drawRamp(

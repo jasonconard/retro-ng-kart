@@ -25,7 +25,6 @@ import { HOST_SPOTS, type HostSpot } from "./challenge-hosts.data";
 import { LanternThief, THIEF_NPC, THIEF_OF } from "./lantern-thief";
 import { CourseGate, forwardOf, gatePosts } from "./challenge-courses";
 import {
-  drawRamp,
   drawTargets,
   gateFrame,
   groundLine,
@@ -121,7 +120,7 @@ const LOOT_COLORS: Record<ThemeLoot, [string, string]> = {
   crystal: ["#9af4ff", "#d0a0ff"],
 };
 
-/** Le dessin d'un parcours thématique (en coordonnées de la carte, z absolu) */
+/** Ce qui se voit pendant le défi, tremplins à part (en coordonnées de la carte, z absolu) */
 export function drawTheme(b: LowPolyBuilder, theme: ThemeCourse, h: HeightAt) {
   const route = theme.route;
   if (route) {
@@ -144,9 +143,6 @@ export function drawTheme(b: LowPolyBuilder, theme: ThemeCourse, h: HeightAt) {
       default:
         drawGate(b, route.finish, h, WHITE, GOLD, "checker");
     }
-  }
-  for (const ramp of theme.ramps ?? []) {
-    drawRamp(b, ramp, h);
   }
   for (const ring of theme.rings ?? []) {
     drawRing(b, ring);
