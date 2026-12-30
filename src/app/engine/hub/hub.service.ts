@@ -4313,6 +4313,7 @@ export class HubService implements HubDebugHost {
         }
       }
       this.racerService.ride = player.floats ? this.rideSea : null;
+      this.floatGrid(this.race, now);
       this.tinyRaceTick(this.race);
       this.raceTick(this.race, now);
       return;
@@ -7043,6 +7044,17 @@ export class HubService implements HubDebugHost {
       this.abilities.set.lent.add("grimpeur");
     } else {
       this.abilities.set.lent.delete("grimpeur");
+    }
+  }
+
+  /** Sur la grille, en mer : personne ne conduit encore, mais les vagues les portent */
+  private floatGrid(race: HubRace, now: number) {
+    if (!this.waveView || race.started(now)) {
+      return;
+    }
+    for (const racer of race.racers) {
+      racer.prevH = racer.h;
+      racer.h = this.racerService.heightAt(racer.x, racer.y);
     }
   }
 
