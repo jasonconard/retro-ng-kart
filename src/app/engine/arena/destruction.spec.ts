@@ -109,7 +109,7 @@ describe("Destruction : la partie", () => {
   it("un choc le fait glisser loin, celui qui fonce reste ; des éclats, puis plus rien", () => {
     const [me, foe] = racers;
     const sparks = scene.children.find(
-      (one) => (one as InstancedMesh).isInstancedMesh
+      (one) => (one as InstancedMesh).geometry?.type === "BoxGeometry"
     )!;
     mode.render(now);
     expect(sparks.visible).toBe(false);

@@ -1,4 +1,4 @@
-import type { Object3D } from "three";
+import type { Camera, Object3D } from "three";
 import type { Actions } from "../ai/ai-driver";
 import { normalizeAngle } from "../ai/ai-driver";
 import { Point } from "../models/point";
@@ -30,12 +30,12 @@ import {
   stateOf,
   tenth,
 } from "./arena-sync";
-import { PuffKind, Puffs } from "./fx";
+import { EngineSmoke, SMOKE } from "./engine-smoke";
+import { Puffs } from "./fx";
 import { SafeDome } from "./safe-dome";
 import { Sparks } from "./sparks";
 import {
   Blow,
-  EngineState,
   Impact,
   ROUND_POINTS,
   SHOVE_FADE,
@@ -86,15 +86,6 @@ const CREDIT_TIME = 15_000;
 const GAIN_TIME = 1600;
 /** La marche arrière d'ici, plus vive : foncer du coffre doit valoir le coup */
 const REVERSE = 0.72;
-/** La fumée, selon l'état du moteur : sa couleur, une bouffée toutes les (ms), sa taille */
-const SMOKE: Record<
-  Exclude<EngineState, 0>,
-  { kind: PuffKind; every: number; size: number }
-> = {
-  1: { kind: "snow", every: 420, size: 0.5 },
-  2: { kind: "smoke", every: 240, size: 0.7 },
-  3: { kind: "soot", every: 120, size: 0.95 },
-};
 /** Une épave est plus lourde à pousser */
 const WRECK_SHOVE = 0.55;
 const PHYSICS_STEP = 1000 / 60;
@@ -228,6 +219,7 @@ export class DestructionMode implements ArenaMode {
   private readonly dome: SafeDome;
   private readonly puffs: Puffs;
   private readonly sparks: Sparks;
+  private readonly engines: EngineSmoke;
   /** Les chocs déjà comptés : une case par paire de karts */
   private readonly hitAt: Float64Array;
   private round = 1;
@@ -295,6 +287,7 @@ export class DestructionMode implements ArenaMode {
     this.dome = new SafeDome(host.scene, (x, y) => host.heightAt(x, y));
     this.puffs = new Puffs(host.scene);
     this.sparks = new Sparks(host.scene);
+    this.engines = new EngineSmoke(host.scene);
   }
 
   /** Conduit ailleurs (en ligne) : ici, on ne le bouge pas */
@@ -460,7 +453,10 @@ export class DestructionMode implements ArenaMode {
   private showWreck(car: Car, now: number) {
     this.thrill = 1;
     const { x, y } = car.racer;
-    this.puffs.blast(now, x, y, this.host.heightAt(x, y), "fire", 1.5);
+    // (celle du kart suivi, plus petite : on voit encore la piste)
+    const seen = car.racer === (this.watching ?? this.me.racer);
+    const z = this.host.heightAt(x, y);
+    this.puffs.blast(now, x, y, z, "fire", seen ? 0.6 : 1.5);
     this.host.wrecked?.(car.racer, now);
   }
 
@@ -1165,31 +1161,42 @@ export class DestructionMode implements ArenaMode {
 
   private smoke(car: Car, now: number) {
     const { wear, racer } = car;
-    const state = car.wreckedAt >= 0 ? 3 : engineState(wear);
+    const wrecked = car.wreckedAt >= 0;
+    const state = wrecked ? 3 : engineState(wear);
     if (state === 0 || now < car.smokeAt || !racer.design?.obj?.visible) {
       return;
     }
-    const { kind, every, size } = SMOKE[state];
-    car.smokeAt = now + every;
-    const burning = car.wreckedAt >= 0 && Math.random() < 0.35;
-    const ahead = 3;
-    const at = racer.design.obj.position;
-    this.puffs.puff(
+    car.smokeAt = now + SMOKE[state].every * (wrecked ? 1.6 : 1);
+    const { x, y, z } = racer.design.obj.position;
+    const [sin, cos] = [Math.sin(racer.angle), Math.cos(racer.angle)];
+    // (du kart suivi, plus petite et sans traîner : jamais dans la caméra)
+    const seen = racer === (this.watching ?? this.me.racer);
+    const ahead = seen ? -2 : 3;
+    const pace = ((seen ? 1.15 : 0.8) * racer.speed) / PHYSICS_STEP;
+    this.engines.puff(
       now,
-      burning ? "fire" : kind,
-      [
-        at.x + Math.sin(racer.angle) * ahead,
-        at.y - Math.cos(racer.angle) * ahead,
-        at.z + 4,
-      ],
-      [(Math.random() - 0.5) * 0.004, (Math.random() - 0.5) * 0.004, 0.011],
-      burning ? 0.8 : size,
-      burning ? -0.0008 : 0.0008,
-      burning ? 450 : 900
+      state,
+      x + sin * ahead,
+      y - cos * ahead,
+      z + (seen ? 2.5 : 4),
+      sin * pace,
+      -cos * pace,
+      seen ? 0.28 : 1
     );
+    if (wrecked && Math.random() < 0.3) {
+      this.puffs.puff(
+        now,
+        "fire",
+        [x + sin * 3, y - cos * 3, z + 4],
+        [0, 0, 0.011],
+        1,
+        -0.0008,
+        450
+      );
+    }
   }
 
-  render(now: number) {
+  render(now: number, camera?: Camera) {
     const { arena } = this.host;
     const closing = this.radius < arena.radius - 0.5;
     this.dome.mesh.visible = closing;
@@ -1205,6 +1212,7 @@ export class DestructionMode implements ArenaMode {
     }
     this.puffs.render(now);
     this.sparks.render(now);
+    this.engines.render(now, camera?.position ?? HERE);
   }
 
   minimapColor(racer: Racer): string | null {
@@ -1357,10 +1365,15 @@ export class DestructionMode implements ArenaMode {
     this.dome.shift(waited);
     this.puffs.shift(waited);
     this.sparks.shift(waited);
+    this.engines.shift(waited);
   }
 
   samples(): Object3D[] {
-    return [this.sparks.sample(), ...this.puffs.samples()];
+    return [
+      this.sparks.sample(),
+      this.engines.sample(),
+      ...this.puffs.samples(),
+    ];
   }
 
   dispose() {
@@ -1371,6 +1384,7 @@ export class DestructionMode implements ArenaMode {
     this.dome.dispose();
     this.puffs.dispose();
     this.sparks.dispose();
+    this.engines.dispose();
   }
 }
 
@@ -1391,6 +1405,8 @@ function nearlyTouch(a: Racer, b: Racer): boolean {
   );
 }
 
+/** Sans caméra (les essais) */
+const HERE = { x: 0, y: 0, z: 1e5 };
 /** Les mains en l'air */
 const IDLE: Actions = {
   [MoveAction.no_move]: true,
