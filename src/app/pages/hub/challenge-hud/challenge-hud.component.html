@@ -191,7 +191,7 @@
         </div>
       }
     }
-  } @else if (challenges.trackedAim(); as aim) {
+  } @else if (!banner() && challenges.trackedAim(); as aim) {
     <div class="tracked">
       <svg
         class="arrow"
@@ -207,7 +207,7 @@
       </span>
     </div>
   }
-  @if (challenges.bossAim(); as aim) {
+  @if (!banner() && challenges.bossAim(); as aim) {
     <!-- An open boss's arena: its guide (the Pencil mock-up « 9 · Boss », annonce) -->
     <div class="boss-guide" role="status">
       <span class="boss-arrow" aria-hidden="true">

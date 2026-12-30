@@ -69,6 +69,8 @@ export class ChallengeHudComponent {
   readonly pad = input(false);
   /** The start's prompt hidden (a race's entrance there, a dialog) */
   readonly quiet = input(false);
+  /** Une promenade ou une manche a son bandeau, en haut : aucun guide par-dessus */
+  readonly banner = input(false);
   readonly started = output<void>();
 
   readonly distance = distanceText;

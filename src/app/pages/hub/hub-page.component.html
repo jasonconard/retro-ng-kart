@@ -782,6 +782,14 @@
     <app-challenge-hud
       [touch]="showTouch()"
       [pad]="padActive()"
+      [banner]="
+        !!hub.tourHud() ||
+        !!hub.coasterHud() ||
+        !!hub.aloft.round() ||
+        !!hub.skyGarden.round() ||
+        !!hub.tiny.round() ||
+        !!hub.sanctuary.round()
+      "
       [quiet]="
         !!entrance() ||
         !!atBoss() ||

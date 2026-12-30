@@ -1401,6 +1401,20 @@ describe("HubPageComponent: a game pad", () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
+  it("en promenade, le guide du boss laisse sa place au bandeau", async () => {
+    const challenges = TestBed.inject(ChallengeService);
+    challenges.bossAim.set({ distance: 5200, bearing: 0 });
+    await fixture.whenStable();
+    expect(element.querySelector(".boss-guide")).not.toBeNull();
+    hub.tourHud.set({ ride: "boat", open: false, share: 0.4 } as never);
+    await fixture.whenStable();
+    expect(element.querySelector("app-tour-hud")).not.toBeNull();
+    expect(element.querySelector(".boss-guide")).toBeNull();
+    hub.tourHud.set(null);
+    await fixture.whenStable();
+    expect(element.querySelector(".boss-guide")).not.toBeNull();
+  });
+
   it("un ami propose une course pendant qu'on construit : Select ou Entrée, jamais A", async () => {
     const page = fixture.componentInstance;
     const multi = TestBed.inject(MultiService);
