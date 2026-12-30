@@ -298,7 +298,7 @@ export const EN: Record<TextKey, string> = {
   "ch.desc.airboat":
     "Three laps of the bank against the airboat, tearing round the lagoon. Cutting through the water doesn't count.",
   "ch.desc.roots":
-    "One lap of the lagoon: pass each tree on the arrow's side, once by the water, once by the marsh.",
+    "One lap of the lagoon: pass each tree on the arrow's side, once by the marsh, once by the water.",
   "th.wicks.how": "Brush past a lantern to light it",
   "th.wicks.line": "More! Any order you like",
   "th.wicks.done": "The whole bayou is lit",
@@ -310,7 +310,7 @@ export const EN: Record<TextKey, string> = {
   "th.airboat.lost": "{s} s behind the airboat",
   "th.airboat.gone": "The airboat is already home",
   "th.fail.airboat": "It got home without you!",
-  "th.roots.how": "Follow the arrows: water side, then marsh side",
+  "th.roots.how": "Follow the arrows: marsh side, then water side",
   "th.roots.line": "Other side now",
   "th.roots.oops": "Wrong side! Follow the arrow",
   "th.roots.penalty": "+{s} s",

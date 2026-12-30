@@ -238,7 +238,7 @@ describe("le Bayou aux lanternes", () => {
     const { start, rotation } = challenge;
     const rules = bayouRules(challenge);
     put(start.x, start.y, rotation);
-    const done = run(rules, () => toward(along(16, 244)), 90);
+    const done = run(rules, () => toward(along(20, 242)), 90);
     console.log("hydroglisseur", done?.value, rules.state.count);
     expect(medalOf(challenge, done!.value!)).toBe(3);
     const cheat = bayouRules(challenge);
@@ -258,7 +258,7 @@ describe("le Bayou aux lanternes", () => {
         // (une vague entre les troncs, un peu devant lui)
         const next = angle(kart.x, kart.y) + 9;
         const wave = Math.cos(((next - 15) * 6 * Math.PI) / 180);
-        toward(at(next, LANE - 25 * wave));
+        toward(at(next, LANE + 25 * wave));
       },
       90
     );

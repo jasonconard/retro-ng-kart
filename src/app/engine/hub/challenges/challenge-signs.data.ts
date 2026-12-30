@@ -87,7 +87,7 @@ export const CHALLENGE_SIGNS: Readonly<
   "route-toit-neon": [5548.8, 16603.8, 71.4],
   "allumeur-lanternes": [13887.8, 16308.1, 19.9],
   "course-hydroglisseur": [13893.2, 16967.8, 18.8],
-  "slalom-racines": [14143.7, 16658.7, 20],
+  "slalom-racines": [14181.7, 16659.7, 19.2],
   "trial-cote": [1845.3, 6681.4, 3.2],
   "drift-cote": [2131.8, 7286.2, 12.5],
   "jump-cote": [2079.3, 6913, 12.3],

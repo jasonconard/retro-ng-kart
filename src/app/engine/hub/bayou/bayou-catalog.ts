@@ -45,7 +45,7 @@ export const BAYOU_CHALLENGES: readonly Challenge[] = [
     nameEn: "Beat the Airboat",
     start: start(RACE_FROM, LANE + 18, "Gaspard Hélice"),
     rotation: 360 - RACE_FROM,
-    medals: [0, -1.5, -3],
+    medals: [0, -1.5, -2.5],
     bayou: "airboat",
   },
   {
@@ -54,7 +54,7 @@ export const BAYOU_CHALLENGES: readonly Challenge[] = [
     kind: "roots",
     name: "Slalom des racines",
     nameEn: "Root Slalom",
-    start: start(SLALOM_FROM, LANE - 18, "Mamie Palétuve"),
+    start: start(SLALOM_FROM, LANE + 20, "Mamie Palétuve"),
     rotation: 360 - SLALOM_FROM,
     medals: [23, 19, 16.5],
     bayou: "roots",

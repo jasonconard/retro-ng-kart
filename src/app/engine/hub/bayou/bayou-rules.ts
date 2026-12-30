@@ -203,8 +203,8 @@ export class AirboatRules implements ThemeRules {
 
 /** Un arbre passé du mauvais côté coûte (s) */
 export const PENALTY = 2;
-/** Le premier par l'eau, le suivant par les marais, et ainsi de suite */
-export const sideOf = (k: number) => (k % 2 ? 1 : -1);
+/** Le premier par les marais, le suivant par l'eau, et ainsi de suite */
+export const sideOf = (k: number) => (k % 2 ? -1 : 1);
 
 export class RootRules implements ThemeRules {
   readonly state = emptyState();

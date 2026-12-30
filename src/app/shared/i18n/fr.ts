@@ -302,7 +302,7 @@ export const FR = {
   "ch.desc.airboat":
     "Trois tours de berge contre l'hydroglisseur, qui file sur la lagune. Couper par l'eau ne compte pas.",
   "ch.desc.roots":
-    "Un tour de lagune : passe chaque arbre du côté de la flèche, une fois par l'eau, une fois par les marais.",
+    "Un tour de lagune : passe chaque arbre du côté de la flèche, une fois par les marais, une fois par l'eau.",
   "th.wicks.how": "Frôle une lanterne pour l'allumer",
   "th.wicks.line": "Encore ! L'ordre est libre",
   "th.wicks.done": "Tout le bayou est allumé",
@@ -314,7 +314,7 @@ export const FR = {
   "th.airboat.lost": "{s} s après l'hydroglisseur",
   "th.airboat.gone": "L'hydroglisseur est déjà rentré",
   "th.fail.airboat": "Il est rentré sans toi !",
-  "th.roots.how": "Suis les flèches : par l'eau, puis par les marais",
+  "th.roots.how": "Suis les flèches : par les marais, puis par l'eau",
   "th.roots.line": "L'autre côté, maintenant",
   "th.roots.oops": "Mauvais côté ! Suis la flèche",
   "th.roots.penalty": "+{s} s",
