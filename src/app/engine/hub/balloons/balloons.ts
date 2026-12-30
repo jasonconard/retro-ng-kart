@@ -123,10 +123,11 @@ export class Balloons implements RideHost {
     if (kart) {
       sulker.move(dt, kart.x, kart.y, kart.h, kart.rotation);
     }
-    // (sa bulle le suit : sur le kart, puis en l'air)
+    // (à bord, il se tait : les autres doivent pouvoir parler ; en l'air, sa bulle le suit)
     const { hanging, open, left, at } = sulker;
     const riding = open && left === 0 && !hanging;
     const spot = hanging ? at : riding ? sulker.kart : MAYOR;
+    MAYOR_NPC.reach = riding ? 0.001 : 1;
     MAYOR_NPC.x = spot.x;
     MAYOR_NPC.y = spot.y;
     MAYOR_NPC.h = hanging ? Math.max(MAYOR.h, at.h - 35) : spot.h;

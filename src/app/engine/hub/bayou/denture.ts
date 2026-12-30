@@ -13,10 +13,10 @@ const SCARED = 210;
 /** px/s : en promenade, en fuite, essoufflé, juste échappé */
 const STROLL = 30;
 const DASH = 158;
-const TIRED = 44;
+const TIRED = 34;
 const BOLT = 215;
-const BREATH = 2.6;
-const REST = 2.6;
+const BREATH = 2.2;
+const REST = 3.4;
 const FREE = 1.2;
 /** Rendu : il saute dans la bouche, puis Gédéon sourit à tout le monde (s) */
 export const LEAP = 0.8;
@@ -147,7 +147,8 @@ export class Denture {
         this.rest = REST;
       }
     } else {
-      this.run = BREATH;
+      // (hors de vue, il reprend son souffle, pas d'un coup)
+      this.run = Math.min(BREATH, this.run + dt * 0.3);
     }
     this.tired = this.rest > 0;
     let want = STROLL;

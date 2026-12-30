@@ -189,7 +189,7 @@ describe("hub-arena-data", () => {
       // (the stadium's: at its gate, just outside its dome)
       if (arena.id === "stadium-arena") {
         expect(insidePolygon(arena.course.dome, site.x, site.y)).toBe(false);
-        expect(Math.hypot(site.x - 5900, site.y - 10_150)).toBeLessThan(400);
+        expect(Math.hypot(site.x - 5870, site.y - 10_150)).toBeLessThan(400);
       } else {
         expect(arena.spawns[0]).toEqual(
           expect.objectContaining({ x: site.x, y: site.y })

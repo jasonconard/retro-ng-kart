@@ -29,7 +29,9 @@ const OVER = 26;
 const CATCH = 7;
 const UNDER = 12;
 /** En l'air, pas plus vite que cette part de sa vitesse de pointe */
-export const AIR_PACE = 0.62;
+export const AIR_PACE = 0.46;
+/** L'air chaud qui monte d'un ballon attire un peu qui descend dessus (px, px par pas) */
+const DRAW = { reach: 26, high: 60, pull: 0.55 } as const;
 /** Le volant en l'air (degrés par pas) */
 const TURN = 1.5;
 /** Au bout d'un tremplin : à cette distance du bord, à cette part de sa vitesse */
@@ -70,7 +72,7 @@ export class HotAir {
       racer.rotation = (racer.rotation - steer * TURN + 360) % 360;
       const pace = top * AIR_PACE;
       if (racer.accelerationLevel > pace) {
-        racer.accelerationLevel += (pace - racer.accelerationLevel) * 0.06;
+        racer.accelerationLevel += (pace - racer.accelerationLevel) * 0.14;
       }
     }
     return null;
@@ -140,10 +142,29 @@ export class HotAir {
         return this.bounce(racer, CROWN.top);
       }
     }
+    if (this.flying && racer.vz < 0) {
+      this.draw(racer);
+    }
     if (this.flying) {
       racer.vz += GRAVITY * (1 - WEIGHT);
     }
     return null;
+  }
+
+  private draw(racer: Racer) {
+    for (const { x, y, r, top } of HOPS) {
+      const over = racer.h - top;
+      if (over < 0 || over > DRAW.high) {
+        continue;
+      }
+      const [dx, dy] = [x - racer.x, y - racer.y];
+      const away = Math.hypot(dx, dy);
+      if (away > r * 0.5 && away < r + DRAW.reach) {
+        racer.x += (dx / away) * DRAW.pull;
+        racer.y += (dy / away) * DRAW.pull;
+        return;
+      }
+    }
   }
 
   private meets(racer: Racer, one: Top, more: number): boolean {

@@ -2,7 +2,7 @@ import { TestBed } from "@angular/core/testing";
 import { type BufferGeometry, Mesh, Scene } from "three";
 import type { Actions } from "../../ai/ai-driver";
 import { MoveAction, type Racer } from "../../models/racer";
-import { Difficulty } from "../../models/rules";
+import { ROAM_CLASS } from "../../models/rules";
 import { gridRacer } from "../../race/starting-grid";
 import { DriverService } from "../../services/driver.service";
 import type { RacerService } from "../../services/racer.service";
@@ -62,14 +62,7 @@ describe("le Camp des Montgolfières", () => {
     const crags = new CragGround();
     crags.set("camp", balloonCrags());
     terrain.crags = crags;
-    kart = gridRacer(
-      [],
-      Difficulty.cc100,
-      bench.drivers[0],
-      { x: 0, y: 0 },
-      0,
-      {}
-    );
+    kart = gridRacer([], ROAM_CLASS, bench.drivers[0], { x: 0, y: 0 }, 0, {});
     air = new HotAir();
     top = TestBed.inject(DriverService).getCarMaxSpeed(kart);
     play = null;
@@ -112,7 +105,7 @@ describe("le Camp des Montgolfières", () => {
     const steer = Math.abs(left) < 5 ? 0 : left > 0 ? -1 : 1;
     const far = gap(kart, to);
     const slow = stop && far < 16;
-    step(Math.abs(left) < 80 && !slow, steer);
+    step((Math.abs(left) < 80 && !slow) || !kart.airborne, steer);
   };
   const run = (rules: ThemeRules, drive: () => void, seconds: number) => {
     let time = 0;
@@ -174,6 +167,7 @@ describe("le Camp des Montgolfières", () => {
     put(start.x, start.y, rotation);
     const done = run(rules, () => toward(rules.state.aim!, kart.airborne), 120);
     console.log("saute-ballons", done?.value, rules.falls);
+    console.log("allure", top, rules.state.count, air.hops);
     expect(done).toBeDefined();
     expect(medalOf(challenge, done!.value)).toBe(3);
 
@@ -203,35 +197,24 @@ describe("le Camp des Montgolfières", () => {
     const rules = balloonRules(challenge) as LanternRules;
     const { start, rotation } = challenge;
     put(start.x, start.y, rotation);
-    let k = 1;
+    // (la flèche du jeu, gaz ouverts, mène aux tremplins ; en vol, il vise)
     const done = run(
       rules,
       () => {
-        const { foot, lip, ux, uy } = RAMPS[k % 4];
-        if (kart.airborne) {
-          // (le lampion le plus proche devant lui)
-          const next = rules.lanterns
-            .filter(
-              (one) =>
-                Math.abs(off(one)) < 60 && Math.abs(one.h - kart.h - 6) < 24
-            )
-            .sort((a, b) => gap(kart, a) - gap(kart, b))[0];
-          toward(next ?? { x: kart.x + ux * 50, y: kart.y + uy * 50 });
-          return;
-        }
-        const along = (kart.x - foot[0]) * ux + (kart.y - foot[1]) * uy;
-        if (along > 76) {
-          k++;
-        }
-        toward(
-          along < -14
-            ? { x: foot[0] - ux * 12, y: foot[1] - uy * 12 }
-            : { x: lip[0] + ux * 20, y: lip[1] + uy * 20 }
-        );
+        const near = rules.lanterns
+          .filter(
+            (one) =>
+              kart.airborne &&
+              gap(kart, one) < 90 &&
+              Math.abs(off(one)) < 50 &&
+              Math.abs(one.h - kart.h - 6) < 22
+          )
+          .sort((a, b) => gap(kart, a) - gap(kart, b))[0];
+        toward(near ?? rules.state.aim ?? MID);
       },
       90
     );
-    console.log("lampions", done?.value, rules.best, k);
+    console.log("lampions", done?.value, rules.best);
     expect(medalOf(challenge, done!.value)).toBe(3);
     const idle = balloonRules(challenge);
     put(MID.x + 200, MID.y, 0);

@@ -41,7 +41,7 @@ export const BAYOU_FOLK = [
   },
   {
     id: "luciole-tamisee",
-    ...at(277, 304),
+    ...at(266, 306),
     h: LEVEL,
     turn: 0.1,
     size: ADULT,
@@ -61,7 +61,7 @@ export const BAYOU_FOLK = [
   },
   {
     id: "gaspard-helice",
-    ...at(101, 312),
+    ...at(84, 316),
     h: LEVEL,
     turn: 0,
     size: ADULT,

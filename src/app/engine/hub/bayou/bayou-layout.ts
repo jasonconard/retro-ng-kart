@@ -90,7 +90,7 @@ export const bayouDecks = (): IslandDeck[] => [...BRIDGES];
 /** Les lanternes éteintes : sur la berge, l'île, les ponts, et deux les pieds dans l'eau */
 export const WICKS: readonly { x: number; y: number; h: number }[] = [
   ...[30, 60, 120, 150, 210, 240, 300, 330].map((a, k) => ({
-    ...spot(a, k % 2 ? 238 : 308),
+    ...spot(a, k % 2 ? 229 : 308),
     h: LEVEL,
   })),
   ...[45, 135, 225, 315].map((a) => ({ ...spot(a, 88), h: LEVEL })),

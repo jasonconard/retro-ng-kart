@@ -148,6 +148,8 @@ export const RELEASE = {
   chain: 3,
   /** Il monte à cette vitesse (px/s), s'éteint si haut */
   rise: 9,
+  /** Cueilli, un autre prend sa place, si longtemps après (s) */
+  again: 3,
   high: 104,
   grab: 25,
   grabHigh: 18,
@@ -219,6 +221,8 @@ export class LanternRules implements ThemeRules {
           points,
         };
         this.put(one, k);
+        // (rallumé plus tard : il remonte de sous l'herbe)
+        one.h -= RELEASE.rise * RELEASE.again;
       } else if (one.h > LEVEL + RELEASE.high) {
         this.put(one, k);
       }

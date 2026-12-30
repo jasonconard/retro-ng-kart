@@ -27,15 +27,15 @@ from riviera import OUT, base_dir, read, write  # noqa: E402
 from stadium import smooth  # noqa: E402
 
 #: L'île d'avant lui (feat/bayou, le camp des montgolfières posé)
-BASE = "5723f70a"
-CELL, WATER, WADE = 16, 0x10, 0x0c
+BASE = "34b2d937"
+CELL, WATER, ROAD, WADE = 16, 0x10, 0x20, 0x0c
 #: y0, y1, x0, x1
 WINDOW = (15904, 17024, 13344, 14272)
 #: bayou-layout.ts : les mêmes nombres
 MID, LEVEL, SURFACE = (13850, 16640), 20.0, 17.0
 ISLE, BANK, RING, EDGE = 105.0, 225.0, 320.0, 364.0
-TRAILS = [[(13378, 16640), (13430, 16646), (13480, 16640), (13536, 16640)],
-          [(13850, 17003), (13852, 16980), (13850, 16955), (13850, 16935)]]
+TRAILS = [[(13378, 16640), (13430, 16646), (13480, 16640), (13536, 16640), (13604, 16640)],
+          [(13850, 17003), (13852, 16980), (13850, 16955), (13850, 16935), (13850, 16886)]]
 #: Le lac du nord et retour (bayou-ride.ts)
 LAKE = [(13768, 16498), (13722, 16400), (13690, 16300), (13640, 16200), (13620, 16090),
         (13720, 16020), (13850, 15990), (13800, 16080), (13745, 16180), (13800, 16290),
@@ -47,7 +47,9 @@ def at(degrees, r):
     return MID[0] + r * math.cos(a), MID[1] + r * math.sin(a)
 
 
-RINGS = [[tuple(round(v) for v in at(a + k * 15, 272)) for k in range(7)]
+#: Le chemin de la course : entre l'eau et les palétuviers
+TRACK = 246
+RINGS = [[tuple(round(v) for v in at(a + k * 15, TRACK)) for k in range(7)]
          for a in (0, 90, 180, 270)]
 
 
@@ -78,6 +80,9 @@ def ground(info, layers):
     dry = flags[win] & (0xFF ^ (WATER | WADE))
     level = np.where(deep < 15, 3, np.where(deep < 28, 2, 1)) << 2
     flags[win] = np.where(wet, dry | WATER | level, np.where(d < EDGE, dry, flags[win]))
+    # (les chemins roulent comme une route : le bit que lit le kart)
+    lane = np.minimum.reduce([kermesse.off(line, X, Y) for line in [*TRAILS, *RINGS]])
+    flags[win] = np.where((lane < 19) & (d < EDGE) & ~wet, flags[win] | ROAD, flags[win])
     v = np.clip(deep * 4, -127, 127)
     shore[win] = np.where(d < RING, np.where(wet, np.maximum(v, 4), np.minimum(v, -4)),
                           np.where(d < EDGE, -90, shore[win]))
@@ -111,7 +116,10 @@ def build(out=OUT):
             props[key] = [p for p in props[key] if not own(p)] + stay
     lines = [kermesse.curve(t) for t in [*TRAILS, *RINGS]]
     keys = ("roads", "roadHalves", "roadStyles", "roadSurfaces", "roadTown")
-    mine = [k for k, road in enumerate(info["roads"]) if road not in lines]
+    # (ses chemins d'avant : ceux de sa fenêtre que l'île de départ n'a pas)
+    mine = [k for k, road in enumerate(info["roads"])
+            if road in was["roads"] or
+            not all(x0 - 32 < x < x1 + 32 and y0 - 32 < y < y1 + 32 for x, y in road)]
     for key in keys:
         info[key] = [info[key][k] for k in mine]
     for line in lines:

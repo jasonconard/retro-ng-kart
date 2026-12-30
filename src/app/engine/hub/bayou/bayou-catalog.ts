@@ -22,7 +22,7 @@ const base = {
 } as const;
 
 /** Le départ de la course et du slalom : l'angle, puis dans le sens des aiguilles */
-export const RACE_FROM = 97;
+export const RACE_FROM = 80;
 export const SLALOM_FROM = 1;
 
 export const BAYOU_CHALLENGES: readonly Challenge[] = [
@@ -32,9 +32,9 @@ export const BAYOU_CHALLENGES: readonly Challenge[] = [
     kind: "wicks",
     name: "Allumeur de lanternes",
     nameEn: "Lamplighter",
-    start: start(281, LANE, "Luciole Tamisée"),
-    rotation: 79,
-    medals: [75, 56, 44],
+    start: start(274, LANE + 22, "Luciole Tamisée"),
+    rotation: 86,
+    medals: [75, 58, 46],
     bayou: "wicks",
   },
   {
@@ -54,9 +54,9 @@ export const BAYOU_CHALLENGES: readonly Challenge[] = [
     kind: "roots",
     name: "Slalom des racines",
     nameEn: "Root Slalom",
-    start: start(SLALOM_FROM, LANE, "Mamie Palétuve"),
+    start: start(SLALOM_FROM, LANE - 18, "Mamie Palétuve"),
     rotation: 360 - SLALOM_FROM,
-    medals: [32, 24, 19],
+    medals: [23, 19, 16.5],
     bayou: "roots",
   },
 ];

@@ -27,7 +27,7 @@ from riviera import OUT, base_dir, read, write  # noqa: E402
 from stadium import smooth  # noqa: E402
 
 #: L'île d'avant lui (feat/montgolfieres, le stade posé)
-BASE = "c36783bc"
+BASE = "309bf908"
 CELL, WATER, WADE = 16, 0x10, 0x0c
 #: y0, y1, x0, x1
 WINDOW = (13376, 14736, 13616, 14656)
