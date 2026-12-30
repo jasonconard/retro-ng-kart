@@ -13,6 +13,7 @@ import {
   showsUnfinishedFrames,
 } from "../render/finished-frames";
 import { capPixelRatio } from "../render/pixel-ratio";
+import { leaveReturn, noteLost, takeLostReturn } from "../render/lost-renderer";
 import { rendererUsed } from "../render/renderer-choice";
 import { firstValueFrom } from "rxjs";
 import {
@@ -1181,8 +1182,8 @@ const NOTICE_TIME = 8000;
 const LOST_WAIT = 600;
 /** Et au plus, tant que le navigateur refuse de la redonner (ms) */
 const LOST_PATIENCE = 8000;
-/** Reperdue avant ce temps (ms) : l'île passe en WebGL 2 */
-const LOST_AGAIN = 180_000;
+/** Bien moins avant de recharger la page, qui la retrouve (ms) */
+const RELOAD_PATIENCE = 1500;
 /** A race on the island: its ground loaded this far beyond its dome's box (px) */
 const RACE_GROUND_MARGIN = 700;
 /** A race's volcano: its smoke and fire puffs at most at once (a phone's budget) */
@@ -1420,8 +1421,6 @@ export class HubService implements HubDebugHost {
   private webgpu: ThreeWebGPUModule | null = null;
   /** WebGPU's device lost twice in a row: the WebGL 2 backend until reloaded */
   private deviceLost = false;
-  /** Quand la carte graphique a été perdue la dernière fois (ms) */
-  private lostAt = -Infinity;
   /** La carte graphique déjà perdue : des sols peints plus légers */
   private lowMemory = lowMemoryKnown();
   /** Le démarrage en cours : un plus récent arrête l'ancien */
@@ -1893,6 +1892,9 @@ export class HubService implements HubDebugHost {
     this.stop();
     const turn = this.startTurn;
     const left = () => !this.running || turn !== this.startTurn;
+    // (la page rechargée après une perte de la carte graphique : là où était le kart)
+    const back = takeLostReturn<HubReturn>();
+    at ??= back?.at;
     this.started = { driver, at };
     this.running = true;
     this.paused = false;
@@ -2525,6 +2527,10 @@ export class HubService implements HubDebugHost {
       this.loadStep(1, "");
       this.compileWatch.loaded();
       this.loading.set(false);
+      if (back) {
+        this.rendererNotice.set("Rendu perdu : l'île a été rechargée");
+        setTimeout(() => this.rendererNotice.set(null), NOTICE_TIME);
+      }
       this.lastFrame = performance.now();
       this.animation = requestAnimationFrame(this.frame);
       // (the image comparison's commands; a view point asked by the URL)
@@ -11263,11 +11269,9 @@ export class HubService implements HubDebugHost {
     ) {
       return;
     }
-    const now = performance.now();
-    this.deviceLost ||= now - this.lostAt < LOST_AGAIN;
-    this.lostAt = now;
+    this.deviceLost ||= noteLost();
     this.lowMemory = true;
-    rememberLowMemory(this.profile.id);
+    rememberLowMemory();
     const driver = this.player?.driver ?? started.driver;
     const at = this.position() ?? started.at;
     this.stop();
@@ -11277,7 +11281,13 @@ export class HubService implements HubDebugHost {
     // (le temps pour le navigateur de rendre la mémoire)
     setTimeout(async () => {
       if (!this.deviceLost && this.settings.value.renderer !== "webgl2") {
-        await deviceBack(LOST_PATIENCE);
+        // (à plusieurs, la page rechargée quitterait la partie)
+        const alone = !this.multi.active();
+        const given = await deviceBack(alone ? RELOAD_PATIENCE : LOST_PATIENCE);
+        if (!given && alone && turn === this.startTurn && leaveReturn(at)) {
+          globalThis.location.reload();
+          return;
+        }
       }
       if (turn !== this.startTurn) {
         return;
