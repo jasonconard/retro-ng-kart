@@ -594,9 +594,11 @@
   } @else if (atTour()) {
     <div class="site">
       <span class="label">
-        <span class="eyebrow">{{ "air.tour.eyebrow" | t }}</span>
+        <span class="eyebrow">{{
+          rideTexts[hub.tourNear() ?? "air"].eyebrow | t
+        }}</span>
         @if (showTouch()) {
-          <b>{{ "air.tour.name" | t }}</b>
+          <b>{{ rideTexts[hub.tourNear() ?? "air"].name | t }}</b>
         }
       </span>
       @if (!showTouch()) {

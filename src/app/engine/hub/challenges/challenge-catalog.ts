@@ -22,6 +22,10 @@ import { FORMER_MEDALS } from "./challenge-former-medals.data";
 import type { ExamSpec } from "../school/exam-specs";
 import type { FairGame } from "../prelude/fair-catalog";
 import { AIR_CHALLENGES, type AirGame } from "../airport/air-catalog";
+import {
+  BALLOON_CHALLENGES,
+  type BalloonGame,
+} from "../balloons/balloon-catalog";
 import { type StarGame, STAR_CHALLENGES } from "../meteorite/star-catalog";
 
 /**
@@ -67,6 +71,8 @@ export type ChallengeKind =
   | "takeoff"
   | "bags"
   | "landing"
+  | "hop"
+  | "lanterns"
   | ThemeFamily;
 
 /** The base's kinds (« le socle »), the notebook's; the others: a zone's themes */
@@ -129,6 +135,8 @@ export interface Challenge {
   star?: StarGame;
   /** Un défi de l'aéroport (airport/air-catalog.ts) */
   air?: AirGame;
+  /** Un défi des montgolfières (balloons/balloon-catalog.ts) */
+  balloon?: BalloonGame;
 }
 
 /**
@@ -750,6 +758,7 @@ export const CHALLENGES: readonly Challenge[] = CARNET_REGIONS.flatMap(
     ...climbChallenges(region.id),
     ...STAR_CHALLENGES.filter((one) => one.region === region.id),
     ...AIR_CHALLENGES.filter((one) => one.region === region.id),
+    ...BALLOON_CHALLENGES.filter((one) => one.region === region.id),
   ]
 );
 
@@ -864,6 +873,7 @@ export function formatValue(
     case "climb":
     case "ascent":
     case "bags":
+    case "hop":
     case "chase":
     case "escape":
     case "delivery":
@@ -880,6 +890,7 @@ export function formatValue(
     case "exam":
     case "shards":
     case "landing":
+    case "lanterns":
       return `${formatPoints(value, language)} pts`;
     case "fair":
       return formatFair(challenge, value, language);
@@ -925,6 +936,7 @@ export function timed(challenge: Challenge): boolean {
     "climb",
     "ascent",
     "bags",
+    "hop",
     "takeoff",
     "chase",
     "escape",

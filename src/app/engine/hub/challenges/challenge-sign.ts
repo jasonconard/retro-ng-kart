@@ -49,6 +49,8 @@ const BAND: Readonly<Partial<Record<ChallengeKind, string>>> = {
   takeoff: RED,
   bags: GREEN,
   landing: GREEN,
+  hop: RED,
+  lanterns: GOLD,
   night: "#5a4a9a",
 };
 
@@ -235,6 +237,18 @@ function symbol(kind: ChallengeKind, poly: Poly, box: Box) {
       box(cx - 1.4, cy + 2.4, cx + 1.4, cy + 3.8, INK, 2);
       box(cx - 2.6, cy - 3.6, cx - 1.6, cy + 2.4, GOLD, 3);
       box(cx + 1.6, cy - 3.6, cx + 2.6, cy + 2.4, GOLD, 3);
+      break;
+    }
+    case "hop": {
+      poly(round(cx, cy + 1.4, 3.6), RED, 2);
+      box(cx - 0.8, cy - 2, cx + 0.8, cy + 5, GOLD, 3);
+      box(cx - 1.4, cy - 4.8, cx + 1.4, cy - 3, INK, 2);
+      break;
+    }
+    case "lanterns": {
+      box(cx - 2.4, cy - 3, cx + 2.4, cy + 3, RED, 2);
+      box(cx - 1.4, cy + 3, cx + 1.4, cy + 4.2, INK, 2);
+      poly(round(cx, cy - 0.4, 1.3), GOLD, 3);
       break;
     }
     case "landing": {

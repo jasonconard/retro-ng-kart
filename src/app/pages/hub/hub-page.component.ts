@@ -41,7 +41,7 @@ import { DiveHudComponent } from "./deep/dive-hud.component";
 import { AloftHudComponent } from "./aloft/aloft-hud.component";
 import { SkyGardenHudComponent } from "./sky-garden/sky-garden-hud.component";
 import { SanctuaryHudComponent } from "./sanctuary/sanctuary-hud.component";
-import { TourHudComponent } from "./airport/tour-hud.component";
+import { RIDE_TEXTS, TourHudComponent } from "./airport/tour-hud.component";
 import { CoasterHudComponent } from "./coaster/coaster-hud.component";
 import { TinyHudComponent } from "./tiny/tiny-hud.component";
 import { LavaGaugeComponent } from "./lava-gauge/lava-gauge.component";
@@ -465,12 +465,13 @@ export class HubPageComponent implements OnDestroy {
   /** Derrière la rampe de l'avion : Entrée (A, un toucher) fait monter */
   readonly atTour = computed(
     () =>
-      this.hub.tourNear() &&
+      !!this.hub.tourNear() &&
       !this.hub.raceHud() &&
       !this.entrance() &&
       !this.challenges.run() &&
       !this.pauseOpen()
   );
+  readonly rideTexts = RIDE_TEXTS;
   boardTour() {
     this.hub.boardTour();
   }

@@ -76,6 +76,8 @@ export const CHALLENGE_SIGNS: Readonly<
   "chase-desert": [16754.1, 12769.9, 88],
   "duel-desert": [15111.3, 13677.9, 93],
   "route-marais": [16076.6, 17226.3, 113],
+  "saute-ballons": [13921, 14297, 73],
+  "lacher-lampions": [14154, 14447, 73],
   "trial-sud": [5321.5, 16777.5, 85],
   "drift-sud": [4524.3, 16679, 75.3],
   "jump-sud": [5226.5, 17228.1, 97.3],

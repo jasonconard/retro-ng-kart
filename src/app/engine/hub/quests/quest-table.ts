@@ -52,7 +52,7 @@ export interface Quest {
   id: string;
   kind: QuestKind;
   /** (hors du carnet des zones, APART : la peinture ne les demande pas) */
-  zone: CarnetRegionId | "ciel" | "cratere" | "aeroport";
+  zone: CarnetRegionId | "ciel" | "cratere" | "aeroport" | "ballons";
   /** L'habitant qui la propose (son id de personnage : hub-talk.ts) */
   giver: string;
   name: Said;
@@ -84,6 +84,8 @@ export interface Quest {
 
 /** Les pièces de chaque sorte ; une bête rare : le plus */
 const COINS = { find: 40, carry: 50, spot: 40, visit: 40, rare: 80 };
+
+export const SULKER_QUEST = "ballon-boudeur";
 
 export const QUESTS: readonly Quest[] = [
   // ---- Retro City : Basile du balai ----
@@ -961,6 +963,41 @@ export const QUESTS: readonly Quest[] = [
     ],
     reward: COINS.find,
   },
+  // ---- Les montgolfières : Célestine Nacelle (balloons/sulker.ts) ----
+  {
+    id: SULKER_QUEST,
+    kind: "catch",
+    zone: "ballons",
+    giver: "celestine-nacelle",
+    name: ["Le ballon qui boude", "The sulking balloon"],
+    ask: [
+      "Boudu refuse de se gonfler. Il lui faut de l'air très chaud : du piment, du thé brûlant… et un discours du maire.",
+      "Boudu won't inflate. He needs very hot air: chilli, scalding tea… and one of the mayor's speeches.",
+    ],
+    wait: [
+      "Il a soupiré ! C'est bon signe. Ou alors c'est une fuite.",
+      "He sighed! That's a good sign. Or else it's a leak.",
+    ],
+    thanks: [
+      "Il gonfle ! Le piment, le thé, et… « Mes chers concitoyens »… Il s'envole ! Monsieur le maire ? LÂCHEZ LA CORDE !",
+      "He's filling up! The chilli, the tea, and… “Dear fellow citizens”… He's off! Mayor? LET GO OF THE ROPE!",
+    ],
+    aside: [
+      "Le maire en est à son deuxièmement. Il fait déjà plus chaud.",
+      "The mayor has reached his secondly. It's getting warmer already.",
+    ],
+    catches: [
+      [
+        "La marmite de piments ! Ça pique déjà les yeux. Au thé !",
+        "The chilli pot! My eyes are watering already. Tea next!",
+      ],
+      [
+        "La théière siffle. Il ne manque que le maire et son discours.",
+        "The teapot is whistling. All we need now is the mayor and his speech.",
+      ],
+    ],
+    reward: COINS.find,
+  },
   // ---- L'aéroport : Odette Plumard (airport/suitcase.ts) ----
   {
     id: "valise-fugueuse",
@@ -1003,6 +1040,7 @@ const APART: ReadonlySet<Quest["zone"]> = new Set([
   "ciel",
   "cratere",
   "aeroport",
+  "ballons",
 ]);
 export const GROUND_QUESTS = QUESTS.filter(({ zone }) => !APART.has(zone));
 
@@ -1010,6 +1048,7 @@ export const GROUND_QUESTS = QUESTS.filter(({ zone }) => !APART.has(zone));
 export const QUEST_REGIONS: Readonly<Record<string, CarnetRegionId>> = {
   cratere: "volcan",
   aeroport: "ville",
+  ballons: "desert",
 };
 
 /** Toutes les quêtes du sol faites : une peinture (menu/style-rewards.service.ts) */

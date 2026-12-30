@@ -118,6 +118,7 @@ export class ChallengeResultComponent {
       case "exam":
       case "shards":
       case "landing":
+      case "lanterns":
         return "ch.points";
       case "duel":
       case "takeoff":

@@ -1,3 +1,4 @@
+import type { RideHost } from "../rides/ride";
 import type { PerspectiveCamera, Quaternion, Scene, Vector3 } from "three";
 import type { AirPlay } from "./air-rules";
 import { AirTraffic, type Spot } from "./air-traffic";
@@ -10,7 +11,7 @@ import { Suitcase } from "./suitcase";
 import { TourCamera } from "./tour-camera";
 
 /** L'aéroport de Retro City, branché d'un bloc (HubService : des appels courts) */
-export class Airport {
+export class Airport implements RideHost {
   readonly traffic = new AirTraffic();
   readonly tour = new GrandTour(this.traffic.tour);
   /** La valise fugueuse (quests/quest.service.ts) */

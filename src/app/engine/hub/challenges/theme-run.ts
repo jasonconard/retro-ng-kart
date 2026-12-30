@@ -18,6 +18,7 @@ import { ExamRules } from "../school/exam-rules";
 import type { WeaponBoost } from "../school/weapon-school";
 import { fairRules } from "../prelude/fair-rules";
 import { airRules } from "../airport/air-rules";
+import { balloonRules } from "../balloons/balloon-rules";
 import { starRules } from "../meteorite/star-rules";
 
 /**
@@ -37,6 +38,9 @@ export function themeRules(
   }
   if (challenge.star) {
     return starRules(challenge);
+  }
+  if (challenge.balloon) {
+    return balloonRules(challenge);
   }
   if (challenge.air) {
     return airRules(challenge);

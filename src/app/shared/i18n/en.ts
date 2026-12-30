@@ -270,6 +270,25 @@ export const EN: Record<TextKey, string> = {
   "prelude.done.1":
     "Come back any time! The stalls never close, I lost the key.",
   // ---- Le carnet de fête de la kermesse (engine/hub/prelude/fair-*.ts) ----
+  "ride.balloon.eyebrow": "Balloon ride",
+  "ride.balloon.name": "Wherever the wind blows",
+  "ride.boat.eyebrow": "Boat ride",
+  "ride.boat.name": "Around the bayou",
+  "ch.kind.hop": "Bounce",
+  "ch.kind.lanterns": "Lanterns",
+  "ch.desc.hop":
+    "From balloon to balloon, up to the top of the biggest. A fall costs time, not your last checkpoint.",
+  "ch.desc.lanterns":
+    "Take the ramps and pick lanterns in mid-air. The golden ones, further out, are worth more.",
+  "th.hop.how": "The cushion blows: drive onto it",
+  "th.hop.line": "Aim for the glowing balloon: left, right, ease off the gas",
+  "th.hop.fell": "The cushion takes you back to your last checkpoint",
+  "th.hop.clean": "Not a single fall",
+  "th.hop.falls": "Falls: {n}",
+  "th.lanterns.how": "Take a ramp, pick them in flight",
+  "th.lanterns.line": "Lanterns picked: {n}",
+  "th.lanterns.done": "Lanterns: {n} · best flight: {chain}",
+  "hud.place.balloons": "Balloon Camp",
   "air.tour.eyebrow": "Island tour by plane",
   "air.tour.name": "The Grand Tour",
   "air.tour.board": "Enter: climb aboard",

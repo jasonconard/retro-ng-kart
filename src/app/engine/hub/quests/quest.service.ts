@@ -20,6 +20,7 @@ import { skyGardenNpcs } from "../sky-garden/sky-folk";
 import { NoticeService } from "../notices/notice.service";
 import { villageNpcs } from "../village/hub-village";
 import { airportNpcs } from "../airport/airport-folk";
+import { balloonNpcs } from "../balloons/balloon-folk";
 import { meteoriteNpcs } from "../meteorite/meteorite-folk";
 import { STAR_CHALLENGES } from "../meteorite/star-catalog";
 import type { QuestMarks } from "./hub-quests";
@@ -29,6 +30,7 @@ import {
   CRATER_PAINT,
   CRATER_QUEST,
   SUITCASE_QUEST,
+  SULKER_QUEST,
   GROUND_QUESTS,
   QUESTS,
   QUEST_GIVERS,
@@ -259,6 +261,7 @@ export class QuestService {
       skyGardenNpcs().find((npc) => npc.id === id) ??
       meteoriteNpcs().find((npc) => npc.id === id) ??
       airportNpcs().find((npc) => npc.id === id) ??
+      balloonNpcs().find((npc) => npc.id === id) ??
       null
     );
   }
@@ -282,9 +285,14 @@ export class QuestService {
     return spot ? { x: spot[0], y: spot[1] } : null;
   }
 
-  /** Ce qu'une quête fait attraper : le dîner qui flotte, la valise qui fuit */
+  /** Ce qu'une quête fait attraper : le dîner qui flotte, la valise qui fuit, l'air chaud */
   private preyOf(quest: Quest) {
-    return quest.id === SUITCASE_QUEST ? this.hub.suitcase : this.hub.soup;
+    const { suitcase, sulker, soup } = this.hub;
+    return quest.id === SUITCASE_QUEST
+      ? suitcase
+      : quest.id === SULKER_QUEST
+        ? sulker
+        : soup;
   }
 
   /** Où est son objet (là où il s'est sauvé), où vit sa bête */
@@ -368,7 +376,7 @@ export class QuestService {
     this.play(quest.thing && GIVEN[quest.thing]);
     if (quest.kind === "catch") {
       this.preyOf(quest).give();
-      if (quest.id !== SUITCASE_QUEST) {
+      if (this.preyOf(quest) !== this.hub.suitcase) {
         this.play(SOUP_OFF);
       }
     }
@@ -449,10 +457,13 @@ export class QuestService {
     this.leave(kart.x, kart.y);
     this.meet(busy);
     const quest = this.active();
-    const { soup, suitcase } = this.hub;
+    const { soup, suitcase, sulker } = this.hub;
+    const [got, done] = [this.got(), this.done()];
     const chased = quest?.id === SUITCASE_QUEST;
-    soup.sync(quest?.kind === "catch" && !chased, this.got());
-    suitcase.sync(chased, this.got(), this.done().includes(SUITCASE_QUEST));
+    const sulks = quest?.id === SULKER_QUEST;
+    soup.sync(quest?.kind === "catch" && !chased && !sulks, got);
+    suitcase.sync(chased, got, done.includes(SUITCASE_QUEST));
+    sulker.sync(sulks, got, done.includes(SULKER_QUEST));
     if (quest?.kind === "catch" && !busy && !this.got()) {
       this.catches(quest, kart);
     }

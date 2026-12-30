@@ -1,3 +1,4 @@
+import type { Ride, RideHud } from "../rides/ride";
 import type { Racer } from "../../models/racer";
 import type { Mover } from "./air-traffic";
 import { LEVEL, PLANES } from "./airport-layout";
@@ -35,19 +36,15 @@ export const BOARD = { x: PLANE.x, y: PLANE.y + 138 } as const;
 /** La rampe s'ouvre à cette hauteur au-dessus du sol (px) */
 const OPEN_ABOVE = 210;
 
-export interface TourHud {
-  /** La rampe est ouverte, on peut sauter */
-  open: boolean;
-  /** Le tour fait (0..1) */
-  share: number;
-}
 type Phase = "idle" | "boarding" | "riding" | "leaving";
 export type TourEvent = "jump" | "done" | null;
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 const DEG = 180 / Math.PI;
 
-export class GrandTour {
+export class GrandTour implements Ride {
+  readonly id = "air";
+  readonly shore = { ...BOARD, rotation: 0, h: LEVEL };
   phase: Phase = "idle";
   /** Son angle, à ce pas et au précédent */
   ramp = RAMP_DOWN;
@@ -224,8 +221,13 @@ export class GrandTour {
     return null;
   }
 
-  hud(): TourHud {
+  get pace(): number {
+    return this.plane.v;
+  }
+
+  hud(): RideHud {
     return {
+      ride: this.id,
       open: this.ready,
       share: this.plane.route
         ? Math.round((this.plane.s / this.way) * 100) / 100

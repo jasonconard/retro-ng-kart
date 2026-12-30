@@ -27,7 +27,7 @@ import { GaragePart } from "./catalog";
  * - les spécialités des zones, 200 à 700 (trente-trois, 13 350), dont une à 400 au plus
  *   chez chaque marchand : le détour vaut le coup dès la première visite.
  * Au total 46 750 pièces, une cinquantaine d'heures : personne n'a à tout acheter. Ce qui
- * ne se gagne qu'une fois (défis en or, boss, quêtes : 16 240) en paie un bon tiers. Trois
+ * ne se gagne qu'une fois (défis en or, boss, quêtes : 16 400) en paie un bon tiers. Trois
  * peintures coûtent moins de 300 pièces, et de prix en prix il n'y a jamais plus de 200
  * pièces à trouver : il y a toujours quelque chose à portée. Vérifié par
  * shop-prices.spec.ts : un prix change, les sommes d'ici aussi.

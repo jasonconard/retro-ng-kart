@@ -120,7 +120,7 @@ class FakeHub {
   /** A talking character's bubble (HubService.talk): none by default */
   coasterNear = signal(false);
   coasterHud = signal(null);
-  tourNear = signal(false);
+  tourNear = signal(null);
   tourHud = signal(null);
   boardTour = vi.fn();
   coasterDone = signal<{ rings: number } | null>(null);

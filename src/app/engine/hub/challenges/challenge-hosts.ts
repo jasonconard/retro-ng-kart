@@ -1065,6 +1065,26 @@ export const ENDINGS: Readonly<Record<string, Ending>> = {
       "The planes left in their pyjamas. Well, their passengers did.",
     ],
   },
+  "saute-ballons": {
+    win: [
+      "Boing jusqu'en haut ! Le ballon rouge dit que tu as les roues froides.",
+      "Boing, all the way up! The red balloon says your wheels are cold.",
+    ],
+    lose: [
+      "Le sol aussi, ça rebondit. Une seule fois, et moins bien.",
+      "The ground bounces too. Just the once, and not so well.",
+    ],
+  },
+  "lacher-lampions": {
+    win: [
+      "Tu as attrapé plein de vœux ! Il faut les exaucer, maintenant. C'est la règle.",
+      "You caught lots of wishes! Now you have to grant them. Those are the rules.",
+    ],
+    lose: [
+      "Ils sont partis voir la lune. Elle dit merci pour la décoration.",
+      "They've gone to see the moon. It says thanks for the decorations.",
+    ],
+  },
   "atterrissage-precision": {
     win: [
       "Joli posé ! Le pigeon d'hier demande à revoir la note.",
@@ -1232,6 +1252,8 @@ export const ENDING_NAMES: Readonly<Record<string, readonly [string, string]>> =
     "pluie-eclats": ["Zélie Passoire", "Zélie Passoire"],
     "avion-decollage": ["Fernand Turbine", "Fernand Turbine"],
     "bagages-couleur": ["Gaston Soute", "Gaston Hold"],
+    "saute-ballons": ["Isidore Rebond", "Isidore Bounce"],
+    "lacher-lampions": ["Lucette Mèche", "Lucette Wick"],
     "atterrissage-precision": ["Bérangère Plumet", "Bérangère Plumet"],
   };
 

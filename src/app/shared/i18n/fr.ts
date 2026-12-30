@@ -274,6 +274,25 @@ export const FR = {
   "prelude.done.1":
     "Reviens quand tu veux ! Les stands ne ferment jamais, j'ai perdu la clé.",
   // ---- Le carnet de fête de la kermesse (engine/hub/prelude/fair-*.ts) ----
+  "ride.balloon.eyebrow": "Promenade en ballon",
+  "ride.balloon.name": "Au gré du vent",
+  "ride.boat.eyebrow": "Promenade en bateau",
+  "ride.boat.name": "Le tour du bayou",
+  "ch.kind.hop": "Rebonds",
+  "ch.kind.lanterns": "Lampions",
+  "ch.desc.hop":
+    "De ballon en ballon jusqu'au sommet du plus grand. Une chute coûte du temps, pas ton dernier passage.",
+  "ch.desc.lanterns":
+    "Prends les tremplins et cueille les lampions en l'air. Les dorés, plus loin, valent plus.",
+  "th.hop.how": "Le coussin souffle : roule dessus",
+  "th.hop.line": "Vise le ballon qui brille : gauche, droite, lâche les gaz",
+  "th.hop.fell": "Le coussin te ramène à ton dernier passage",
+  "th.hop.clean": "Sans une seule chute",
+  "th.hop.falls": "Chutes : {n}",
+  "th.lanterns.how": "Prends un tremplin, cueille-les en vol",
+  "th.lanterns.line": "Lampions cueillis : {n}",
+  "th.lanterns.done": "Lampions : {n} · meilleur envol : {chain}",
+  "hud.place.balloons": "Camp des Montgolfières",
   "air.tour.eyebrow": "Tour de l'île en avion",
   "air.tour.name": "Le Grand Tour",
   "air.tour.board": "Entrée : monter à bord",
