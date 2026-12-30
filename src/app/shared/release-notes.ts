@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.78",
+    date: "2026-12-30",
+    notes: [
+      "L'île : le Cratère de la météorite t'attend, avec sa gravité faible. Saute deux fois en l'air de rocher en rocher, prends le geyser d'étoiles et gagne une peinture qui brille la nuit.",
+      "L'île : Retro City a son aéroport. Embarque pour le Grand Tour en avion et saute quand tu veux, ta voile s'ouvre toute seule.",
+      "L'île : rebondis sur les ballons du Camp des Montgolfières, puis va au Bayou aux lanternes. Une promenade guidée part de chacun, en montgolfière et en bateau.",
+      "Destruction se joue maintenant en ligne, jusqu'à huit karts, et a son propre stade : le Stade de la Casse, avec ses bosses, sa boue et son public. Une fois hors course, tu choisis le kart à suivre.",
+      "Défis : beaucoup de parcours sont refaits, avec de longues courbes, des tremplins et des raccourcis. Un habitant t'accueille à chaque défi, et les portes et l'arrivée ne se voient que pendant le défi.",
+      "La manette marche sur la grande carte et dans les fenêtres de fin, et vibre en jeu. Les boss t'attendent dans leur arène, et une carte te présente chaque pouvoir gagné.",
+    ],
+  },
+  {
     version: "0.1.77",
     date: "2026-12-29",
     notes: [
