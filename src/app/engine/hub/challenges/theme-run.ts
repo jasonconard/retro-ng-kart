@@ -19,6 +19,7 @@ import type { WeaponBoost } from "../school/weapon-school";
 import { fairRules } from "../prelude/fair-rules";
 import { airRules } from "../airport/air-rules";
 import { balloonRules } from "../balloons/balloon-rules";
+import { bayouRules } from "../bayou/bayou-rules";
 import { starRules } from "../meteorite/star-rules";
 
 /**
@@ -38,6 +39,9 @@ export function themeRules(
   }
   if (challenge.star) {
     return starRules(challenge);
+  }
+  if (challenge.bayou) {
+    return bayouRules(challenge);
   }
   if (challenge.balloon) {
     return balloonRules(challenge);

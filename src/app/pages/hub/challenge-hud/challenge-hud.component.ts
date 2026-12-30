@@ -34,6 +34,9 @@ import { PadButtonComponent } from "../../../shared/pad-key/pad-key.component";
 import { StartGaugeComponent } from "../../../shared/start-gauge/start-gauge.component";
 import { ProgressionService } from "../../../engine/hub/progression/progression.service";
 
+/** Contre quelqu'un : la valeur est l'écart à l'arrivée */
+const AGAINST: ReadonlySet<string> = new Set(["duel", "takeoff", "airboat"]);
+
 /**
  * A challenge on the island (design « 6 · Défi en cours »): its run's panel at the top
  * (the clock, the next medal, the way to a time trial's finish), its countdown; out of
@@ -117,7 +120,7 @@ export class ChallengeHudComponent {
     }
     const challenge = run.challenge;
     // (a duel: its clock; its value, the gap, comes at the finish)
-    if (challenge.kind === "duel" || challenge.kind === "takeoff") {
+    if (AGAINST.has(challenge.kind)) {
       return formatValue({ ...challenge, kind: "trial" }, run.elapsed);
     }
     return formatValue(
@@ -135,7 +138,7 @@ export class ChallengeHudComponent {
     }
     const challenge = run.challenge;
     // (a duel: against the champion, its line says how it goes)
-    if (challenge.kind === "duel" || challenge.kind === "takeoff") {
+    if (AGAINST.has(challenge.kind)) {
       return null;
     }
     const clock = timed(challenge);

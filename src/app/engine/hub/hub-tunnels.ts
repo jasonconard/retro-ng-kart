@@ -17,6 +17,7 @@ import { airportRoofs } from "./airport/airport-layout";
 import { meteoriteRocks } from "./meteorite/meteorite-layout";
 import { orreryDecks } from "./orrery/orrery-layout";
 import { damDecks } from "./dam/dam-layout";
+import { bayouDecks } from "./bayou/bayou-layout";
 import { beachDecks } from "./beach/beach-layout";
 import { frogsDecks } from "./frogs/frogs-layout";
 import { shipDeck } from "./boss/ghost-ship";
@@ -337,6 +338,8 @@ export class TunnelTerrain implements TerrainProvider {
                     ...beachDecks(),
                     // (dessinés par frogs/frogs-models.ts)
                     ...frogsDecks(),
+                    // (dessinés par bayou/bayou-models.ts)
+                    ...bayouDecks(),
                   ]
                 : []),
             ]

@@ -26,6 +26,7 @@ import {
   BALLOON_CHALLENGES,
   type BalloonGame,
 } from "../balloons/balloon-catalog";
+import { BAYOU_CHALLENGES, type BayouGame } from "../bayou/bayou-catalog";
 import { type StarGame, STAR_CHALLENGES } from "../meteorite/star-catalog";
 
 /**
@@ -73,6 +74,9 @@ export type ChallengeKind =
   | "landing"
   | "hop"
   | "lanterns"
+  | "wicks"
+  | "airboat"
+  | "roots"
   | ThemeFamily;
 
 /** The base's kinds (« le socle »), the notebook's; the others: a zone's themes */
@@ -137,6 +141,8 @@ export interface Challenge {
   air?: AirGame;
   /** Un défi des montgolfières (balloons/balloon-catalog.ts) */
   balloon?: BalloonGame;
+  /** Un défi du bayou (bayou/bayou-catalog.ts) */
+  bayou?: BayouGame;
 }
 
 /**
@@ -759,6 +765,7 @@ export const CHALLENGES: readonly Challenge[] = CARNET_REGIONS.flatMap(
     ...STAR_CHALLENGES.filter((one) => one.region === region.id),
     ...AIR_CHALLENGES.filter((one) => one.region === region.id),
     ...BALLOON_CHALLENGES.filter((one) => one.region === region.id),
+    ...BAYOU_CHALLENGES.filter((one) => one.region === region.id),
   ]
 );
 
@@ -874,6 +881,8 @@ export function formatValue(
     case "ascent":
     case "bags":
     case "hop":
+    case "wicks":
+    case "roots":
     case "chase":
     case "escape":
     case "delivery":
@@ -881,6 +890,7 @@ export function formatValue(
       return formatTime(value);
     case "duel":
     case "takeoff":
+    case "airboat":
       return formatGap(value, language);
     case "drift":
     case "jump":
@@ -937,7 +947,10 @@ export function timed(challenge: Challenge): boolean {
     "ascent",
     "bags",
     "hop",
+    "wicks",
+    "roots",
     "takeoff",
+    "airboat",
     "chase",
     "escape",
     "delivery",

@@ -39,6 +39,9 @@ const KIND_ICONS: Record<Challenge["kind"], string> = {
   landing: "crosshair",
   hop: "arrow-up",
   lanterns: "sparkles",
+  wicks: "sparkles",
+  airboat: "swords",
+  roots: "navigation",
 };
 
 /** Les attractions de la kermesse, chacune la sienne */

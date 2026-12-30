@@ -1065,6 +1065,36 @@ export const ENDINGS: Readonly<Record<string, Ending>> = {
       "The planes left in their pyjamas. Well, their passengers did.",
     ],
   },
+  "allumeur-lanternes": {
+    win: [
+      "Tout brille ! Les lucioles sont vexées, mais elles s'en remettront.",
+      "Everything's glowing! The fireflies are offended, but they'll get over it.",
+    ],
+    lose: [
+      "Il en reste d'éteintes. On dira que c'est une ambiance.",
+      "Some are still out. We'll call it mood lighting.",
+    ],
+  },
+  "course-hydroglisseur": {
+    win: [
+      "TU AS GAGNÉ ? Je n'ai rien entendu. Ça m'arrange.",
+      "YOU WON? I didn't hear a thing. Suits me.",
+    ],
+    lose: [
+      "L'hélice, c'est le secret. Ça, et couper par l'eau.",
+      "The propeller's the secret. That, and cutting across the water.",
+    ],
+  },
+  "slalom-racines": {
+    win: [
+      "Une maille à l'endroit, une maille à l'envers. Quel joli pull tu fais !",
+      "Knit one, purl one. What a lovely jumper you make!",
+    ],
+    lose: [
+      "Tu as sauté une maille, mon petit. On détricote et on recommence.",
+      "You dropped a stitch, dear. Unpick it and start again.",
+    ],
+  },
   "saute-ballons": {
     win: [
       "Boing jusqu'en haut ! Le ballon rouge dit que tu as les roues froides.",
@@ -1252,6 +1282,9 @@ export const ENDING_NAMES: Readonly<Record<string, readonly [string, string]>> =
     "pluie-eclats": ["Zélie Passoire", "Zélie Passoire"],
     "avion-decollage": ["Fernand Turbine", "Fernand Turbine"],
     "bagages-couleur": ["Gaston Soute", "Gaston Hold"],
+    "allumeur-lanternes": ["Luciole Tamisée", "Luciole Dimley"],
+    "course-hydroglisseur": ["Gaspard Hélice", "Gaspard Propeller"],
+    "slalom-racines": ["Mamie Palétuve", "Granny Mangrove"],
     "saute-ballons": ["Isidore Rebond", "Isidore Bounce"],
     "lacher-lampions": ["Lucette Mèche", "Lucette Wick"],
     "atterrissage-precision": ["Bérangère Plumet", "Bérangère Plumet"],

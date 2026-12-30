@@ -4,6 +4,7 @@ import type { ThemeItem, ThemePad, ThemeRing } from "./theme-courses";
 import type { PowerAim } from "../../models/power";
 import type { AirPlay } from "../airport/air-rules";
 import type { BalloonPlay } from "../balloons/balloon-rules";
+import type { BayouPlay } from "../bayou/bayou-rules";
 import type { StarPlay } from "../meteorite/star-rules";
 import type { ExamView } from "../school/exam-rules";
 import type { StartHud, StartResult } from "../../race/start-gauge";
@@ -92,6 +93,8 @@ export interface ThemeState {
   air?: AirPlay;
   /** Un défi des montgolfières (balloons/balloon-rules.ts) */
   balloon?: BalloonPlay;
+  /** Un défi du bayou (bayou/bayou-rules.ts) */
+  bayou?: BayouPlay;
 }
 
 /** Une image : un gain à montrer, ou la fin (sa valeur : null raté ; son détail) */

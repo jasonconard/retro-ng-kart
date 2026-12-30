@@ -712,6 +712,9 @@ import { airportNpcs } from "./airport/airport-folk";
 import { Balloons } from "./balloons/balloons";
 import { balloonNpcs } from "./balloons/balloon-folk";
 import { BALLOON_GRASSLESS } from "./balloons/balloons-layout";
+import { Bayou } from "./bayou/bayou";
+import { bayouNpcs } from "./bayou/bayou-folk";
+import { BAYOU_GRASSLESS } from "./bayou/bayou-layout";
 import type { RideHost, RideHud, RideId } from "./rides/ride";
 import { AIRPORT_GRASSLESS } from "./airport/airport-layout";
 import { Meteorite } from "./meteorite/meteorite";
@@ -3176,7 +3179,8 @@ export class HubService implements HubDebugHost {
       (marks.next > last.next || marks.next < 0) &&
       // (le cratère a ses propres notes)
       !marks.theme?.star &&
-      !marks.theme?.balloon
+      !marks.theme?.balloon &&
+      !marks.theme?.bayou
     ) {
       this.playGame("course-porte");
     }
@@ -3187,6 +3191,7 @@ export class HubService implements HubDebugHost {
     for (const shot of [
       this.meteorite.follow(marks?.theme?.star ?? null),
       this.balloons.follow(marks?.theme?.balloon ?? null),
+      this.bayou.follow(marks?.theme?.bayou ?? null),
     ]) {
       if (shot) {
         this.playGame(shot.id, 1, shot.rate);
@@ -3430,6 +3435,7 @@ export class HubService implements HubDebugHost {
     this.airport.follow(null);
     this.meteorite.play = null;
     this.balloons.play = null;
+    this.bayou.play = null;
     this.lavaView?.dispose();
     this.lavaView = null;
     this.lavaRise = null;
@@ -3501,6 +3507,7 @@ export class HubService implements HubDebugHost {
     this.airport.dispose();
     this.stadium.dispose();
     this.balloons.dispose();
+    this.bayou.dispose();
     this.dam.dispose();
     this.beach.dispose();
     this.frogs.dispose();
@@ -3939,6 +3946,7 @@ export class HubService implements HubDebugHost {
               ...AIRPORT_GRASSLESS,
               ...STADIUM_GRASSLESS,
               ...BALLOON_GRASSLESS,
+              ...BAYOU_GRASSLESS,
               ...damGrassless(),
               ...beachGrassless(),
               ...frogsGrassless(),
@@ -4062,6 +4070,7 @@ export class HubService implements HubDebugHost {
       this.airport.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.stadium.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.balloons.build(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.bayou.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.dam.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.beach.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.frogs.build(scene, farScene, far * LANDMARK_NEAR_REACH);
@@ -4265,6 +4274,7 @@ export class HubService implements HubDebugHost {
     this.water?.tick(1 / 60);
     this.airport.tick(PHYSICS_STEP / 1000, player);
     this.balloons.tick(PHYSICS_STEP / 1000);
+    this.bayou.tick(PHYSICS_STEP / 1000);
     if (this.terrain?.islets) {
       this.terrain.islets.time += PHYSICS_STEP;
     }
@@ -5467,6 +5477,9 @@ export class HubService implements HubDebugHost {
   /** Le Camp des Montgolfières, au bord du désert (balloons/) */
   readonly balloons = new Balloons();
   readonly sulker = this.balloons.sulker;
+  /** Le Bayou aux lanternes, dans les marais du sud (bayou/) */
+  readonly bayou = new Bayou();
+  readonly denture = this.bayou.denture;
 
   /** L'air chaud du camp porte le kart : en balade, ou dans un défi d'ici */
   private mayHotAir(player: Racer): boolean {
@@ -6195,7 +6208,11 @@ export class HubService implements HubDebugHost {
 
   // ---- Les promenades guidées (rides/ride.ts) : l'avion, la montgolfière ----
 
-  private readonly guides: readonly RideHost[] = [this.airport, this.balloons];
+  private readonly guides: readonly RideHost[] = [
+    this.airport,
+    this.balloons,
+    this.bayou,
+  ];
   /** Celle où l'on est, ou la dernière */
   private guide: RideHost = this.airport;
   /** Tout près d'elle : on peut monter ; null : d'aucune */
@@ -8724,6 +8741,9 @@ export class HubService implements HubDebugHost {
           (this.balloons.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.balloons")
             : null) ??
+          (this.bayou.inside(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.bayou")
+            : null) ??
           (this.beach.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.beach")
             : null) ??
@@ -9120,6 +9140,7 @@ export class HubService implements HubDebugHost {
                 ...airportNpcs(),
                 ...stadiumNpcs(),
                 ...balloonNpcs(),
+                ...bayouNpcs(),
                 ...forgeNpcs(),
               ]
             : []),
@@ -9430,14 +9451,16 @@ export class HubService implements HubDebugHost {
         this.clock.hour(),
         this.drawnKart(x, y)
       );
-      this.balloons.render(
-        this.paused ? 0 : Math.min(0.1, delta / 1000),
-        alpha,
-        this.camera.position.x,
-        -this.camera.position.y,
-        this.camera.quaternion,
-        this.drawnKart(x, y)
-      );
+      for (const place of [this.balloons, this.bayou]) {
+        place.render(
+          this.paused ? 0 : Math.min(0.1, delta / 1000),
+          alpha,
+          this.camera.position.x,
+          -this.camera.position.y,
+          this.camera.quaternion,
+          this.drawnKart(x, y)
+        );
+      }
       this.orrery.render(
         Math.min(0.1, delta / 1000),
         this.camera.position.x,

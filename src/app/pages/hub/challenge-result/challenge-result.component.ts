@@ -39,6 +39,7 @@ const SETTLE = 450;
 const FAIL_TITLES: Record<string, TextKey> = {
   "th.duel.tooLate": "th.fail.duel",
   "th.takeoff.gone": "th.fail.takeoff",
+  "th.airboat.gone": "th.fail.airboat",
   "th.chase.escaped": "th.fail.chase",
   "th.escape.caught": "th.fail.escape",
   "th.delivery.broken": "th.fail.delivery",
@@ -122,6 +123,7 @@ export class ChallengeResultComponent {
         return "ch.points";
       case "duel":
       case "takeoff":
+      case "airboat":
         return "th.gapLabel";
       default:
         return "ch.time";

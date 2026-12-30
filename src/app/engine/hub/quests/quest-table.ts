@@ -52,7 +52,7 @@ export interface Quest {
   id: string;
   kind: QuestKind;
   /** (hors du carnet des zones, APART : la peinture ne les demande pas) */
-  zone: CarnetRegionId | "ciel" | "cratere" | "aeroport" | "ballons";
+  zone: CarnetRegionId | "ciel" | "cratere" | "aeroport" | "ballons" | "bayou";
   /** L'habitant qui la propose (son id de personnage : hub-talk.ts) */
   giver: string;
   name: Said;
@@ -86,6 +86,7 @@ export interface Quest {
 const COINS = { find: 40, carry: 50, spot: 40, visit: 40, rare: 80 };
 
 export const SULKER_QUEST = "ballon-boudeur";
+export const DENTURE_QUEST = "dentier-fugueur";
 
 export const QUESTS: readonly Quest[] = [
   // ---- Retro City : Basile du balai ----
@@ -963,6 +964,41 @@ export const QUESTS: readonly Quest[] = [
     ],
     reward: COINS.find,
   },
+  // ---- Le bayou : Gédéon Sourire (bayou/denture.ts) ----
+  {
+    id: DENTURE_QUEST,
+    kind: "catch",
+    zone: "bayou",
+    giver: "gedeon-sourire",
+    name: ["Le dentier de l'alligator", "The alligator's dentures"],
+    ask: [
+      "Mon dentier f'est fauvé ! Il claque tout feul autour de la lagune. Rattrape-le… et compte tes doigts après.",
+      "My denturef ran away! They're clacking round the lagoon on their own. Catch them… then count your fingerf.",
+    ],
+    wait: [
+      "Écoute… clac, clac, clac. F'est lui. Il se moque de moi.",
+      "Lifften… clack, clack, clack. That'f them. They're laughing at me.",
+    ],
+    thanks: [
+      "Mes dents ! Regarde ce sourire. Regarde bien. Pourquoi tu recules ? POURQUOI TOUT LE MONDE RECULE ?",
+      "My teeth! Look at this smile. Take a good look. Why are you backing away? WHY IS EVERYBODY BACKING AWAY?",
+    ],
+    aside: [
+      "Il a mordu un roseau. Il a encore de l'appétit.",
+      "They bit a reed. Still got an appetite, then.",
+    ],
+    catches: [
+      [
+        "Touché ! Il t'a claqué au nez et il repart !",
+        "Got them! They snapped at your nose and off they go!",
+      ],
+      [
+        "Encore une fois ! Il commence à grincer des dents.",
+        "Once more! They're starting to grind their teeth.",
+      ],
+    ],
+    reward: COINS.find,
+  },
   // ---- Les montgolfières : Célestine Nacelle (balloons/sulker.ts) ----
   {
     id: SULKER_QUEST,
@@ -1041,6 +1077,7 @@ const APART: ReadonlySet<Quest["zone"]> = new Set([
   "cratere",
   "aeroport",
   "ballons",
+  "bayou",
 ]);
 export const GROUND_QUESTS = QUESTS.filter(({ zone }) => !APART.has(zone));
 
@@ -1049,6 +1086,7 @@ export const QUEST_REGIONS: Readonly<Record<string, CarnetRegionId>> = {
   cratere: "volcan",
   aeroport: "ville",
   ballons: "desert",
+  bayou: "sud",
 };
 
 /** Toutes les quêtes du sol faites : une peinture (menu/style-rewards.service.ts) */
