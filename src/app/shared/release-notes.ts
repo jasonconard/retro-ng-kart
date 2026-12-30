@@ -15,6 +15,16 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.82",
+    date: "2026-12-31",
+    notes: [
+      "Sur iPad et iPhone, l'image ne clignote plus en noir pendant la conduite.",
+      "Sur tablette et téléphone, l'île demande moins de mémoire au chargement.",
+      "Si le navigateur coupe l'affichage, l'île se recharge toute seule et te remet au même endroit.",
+      "Après une coupure, l'île garde plus souvent ses belles couleurs.",
+    ],
+  },
+  {
     version: "0.1.81",
     date: "2026-12-30",
     notes: [
