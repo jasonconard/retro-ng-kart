@@ -15,6 +15,15 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.81",
+    date: "2026-12-30",
+    notes: [
+      "Sur iPad : l'île est bien plus fluide sur les routes, surtout au départ de la Kermesse.",
+      "Sur iPad : si l'image se coupe, l'île se recharge toute seule et ton kart revient au même endroit. Fini l'écran noir qui obligeait à relancer le jeu.",
+      "Sur iPad : après une coupure, le jeu allège les sols peints de certains circuits pour que ça arrive moins souvent. Ils peuvent paraître un peu plus flous.",
+    ],
+  },
+  {
     version: "0.1.80",
     date: "2026-12-30",
     notes: [
