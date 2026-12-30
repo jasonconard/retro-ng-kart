@@ -8,7 +8,12 @@ import {
 import { SITE_RANGE } from "./challenges/challenge-starts";
 import { PilotTags, PilotTagsHost } from "../../shared/pilot-tags/pilot-tags";
 import { version } from "../../../../package.json";
+import {
+  FinishedFrames,
+  showsUnfinishedFrames,
+} from "../render/finished-frames";
 import { capPixelRatio } from "../render/pixel-ratio";
+import { rendererUsed } from "../render/renderer-choice";
 import { firstValueFrom } from "rxjs";
 import {
   disposeHubDecals,
@@ -1251,7 +1256,7 @@ function readPipelineCounts(): Record<string, number> {
 }
 
 /** The resolution found on this device, by profile and display settings */
-const RESOLUTIONS_KEY = "retro-ng-kart.resolution.v2";
+const RESOLUTIONS_KEY = "retro-ng-kart.resolution.v3";
 
 function readResolutions(): Record<string, FoundResolution> {
   try {
@@ -1674,6 +1679,8 @@ export class HubService implements HubDebugHost {
   private speedLines: SpeedLines | null = null;
   /** The boost's motion blur (render/motion-blur.ts; drawn only while it shows) */
   private motionBlur: MotionBlur | null = null;
+  /** Safari : les images montrées une fois finies seulement (sinon des flashs noirs) */
+  private finished: FinishedFrames | null = null;
   /** Its strength this frame (0: the frame straight to the screen) */
   private blurAmount = 0;
   /** The heat near the lava, followed smoothly (render/heat-haze.ts) */
@@ -3614,6 +3621,8 @@ export class HubService implements HubDebugHost {
     this.remotes?.dispose();
     this.remotes = null;
     this.remotesOf = null;
+    this.finished?.dispose();
+    this.finished = null;
     this.renderer?.dispose();
     this.renderer?.domElement.remove();
     this.renderer = null;
@@ -3779,6 +3788,8 @@ export class HubService implements HubDebugHost {
       maxFps,
       adaptiveResolution,
       viewDistance,
+      // (WebGL 2, bien plus lent : sa finesse pas reprise par WebGPU ensuite)
+      ...(rendererUsed() === "webgl2" ? ["webgl2"] : []),
     ].join(".");
   }
 
@@ -4207,6 +4218,11 @@ export class HubService implements HubDebugHost {
       this.animation = requestAnimationFrame(this.frame);
       return;
     }
+    // (deux images encore en cours de dessin : au prochain tour, le temps gardé)
+    if (this.finished && !this.finished.next()) {
+      this.animation = requestAnimationFrame(this.frame);
+      return;
+    }
     const delta = Math.min(now - this.lastFrame, MAX_FRAME_DELTA);
     const raw = now - this.lastFrame;
     this.lastFrame = now;
@@ -4242,7 +4258,12 @@ export class HubService implements HubDebugHost {
       this.accumulator -= PHYSICS_STEP;
     }
     stages.lap("physique");
-    this.render(this.accumulator / PHYSICS_STEP, delta, now);
+    const alpha = this.accumulator / PHYSICS_STEP;
+    if (this.finished) {
+      this.finished.draw(() => this.render(alpha, delta, now));
+    } else {
+      this.render(alpha, delta, now);
+    }
     stages.end();
     this.perf.work(performance.now() - workStart);
     this.animation = requestAnimationFrame(this.frame);
@@ -11207,6 +11228,10 @@ export class HubService implements HubDebugHost {
     renderer.outputColorSpace = LinearSRGBColorSpace;
     this.motionBlur = new MotionBlur(webgpu, renderer);
     this.nodeFrames = 0;
+    this.finished?.dispose();
+    this.finished = showsUnfinishedFrames()
+      ? FinishedFrames.of(renderer)
+      : null;
     console.info(`Île : rendu ${used}`);
   }
 
