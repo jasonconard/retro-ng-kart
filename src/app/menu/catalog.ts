@@ -397,6 +397,13 @@ export const ARENAS: Place[] = [
     image: IMG + "arena-ice.jpg",
     available: true,
   },
+  {
+    id: "stadium-arena",
+    name: "Stade de la Casse",
+    meta: "Terre · Boue · Bosses · 8 joueurs",
+    image: IMG + "arena-stadium.jpg",
+    available: true,
+  },
 ];
 
 // ---- Engine class (race mode) ----

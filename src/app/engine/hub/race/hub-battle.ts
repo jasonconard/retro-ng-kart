@@ -73,6 +73,8 @@ export interface BattleEnd {
 const GAME_HUD_EVERY = 100;
 /** A game's goal for an AI this far from the last one: its way found again (px) */
 const RETARGET = 30;
+/** Dans la boue : ce qui reste de son élan à chaque pas */
+const MUD_DRAG = 0.972;
 /** A goal in a wall: looked for this far toward the floor's middle, by these steps */
 const SNAP_STEP = 6;
 const SNAP_STEPS = 60;
@@ -393,6 +395,16 @@ export class HubBattle extends HubRace {
     }
   }
 
+  /** Les roues dans une flaque de boue de l'arène */
+  inMud(racer: Racer): boolean {
+    for (const [x, y, r] of this.arena.mud) {
+      if ((racer.x - x) ** 2 + (racer.y - y) ** 2 < r * r) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Destruction : un kart remis à sa place de départ, arrêté (la manche suivante) */
   replace(
     racer: Racer,
@@ -424,6 +436,9 @@ export class HubBattle extends HubRace {
 
   protected override apply(racer: Racer, actions: Actions) {
     super.apply(racer, this.game?.steer?.(racer, actions, this.now) ?? actions);
+    if (!racer.airborne && this.inMud(racer)) {
+      racer.accelerationLevel *= MUD_DRAG;
+    }
   }
 
   /** The knocked out leave the game; the end (the player out, one left, the time up) */

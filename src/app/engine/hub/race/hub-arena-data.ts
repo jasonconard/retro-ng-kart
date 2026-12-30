@@ -48,6 +48,8 @@ export interface HubArenaEntry {
     cell: number;
     ground: string;
   };
+  /** Des flaques de boue, où l'on ralentit : [x, y, rayon] */
+  mud?: [number, number, number][];
   music?: string | null;
   musicVolume?: number;
   /** Its floor's grip (0..1) when slippery (its map's weather: the rink's ice) */
@@ -77,6 +79,8 @@ export interface HubArena {
   course: HubRaceCourse;
   /** Its floor's grip within its dome while its battle is played (1: the island's) */
   grip: number;
+  /** Ses flaques de boue : [x, y, rayon] */
+  mud: readonly (readonly [number, number, number])[];
   /** The AIs' path-finding grid's corner (its paths in its own frame from there) */
   navOrigin: Point;
   /** Builds the AIs' path-finding grid (once per battle) */
@@ -167,6 +171,7 @@ export function decodeArena(entry: HubArenaEntry): HubArena | null {
       Number.isFinite(entry.grip) && (entry.grip as number) > 0
         ? Math.min(1, entry.grip as number)
         : 1,
+    mud: (entry.mud ?? []).filter((one) => one?.length === 3 && finite(one)),
     navOrigin: { x: nav.x0, y: nav.y0 },
     nav: () =>
       NavGrid.fromCells(

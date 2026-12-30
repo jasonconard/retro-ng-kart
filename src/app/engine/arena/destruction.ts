@@ -70,6 +70,8 @@ const REVERSE = 0.72;
 const SMOKE_SLOW = 520;
 const SMOKE_FAST = 170;
 const PHYSICS_STEP = 1000 / 60;
+/** L'émotion du public : ce qu'il en reste à chaque pas */
+const THRILL_FADE = 0.985;
 
 /** Les adversaires : une charge au plus, puis de l'élan repris plus loin */
 const CHARGE_TIME = 7000;
@@ -143,6 +145,8 @@ export class DestructionMode implements ArenaMode {
   private gains = 0;
   private lastWreck: string | null = null;
   private pressed = true;
+  /** L'émotion du public (0..1), retombée peu à peu */
+  thrill = 0;
 
   constructor(private readonly host: ArenaHost) {
     this.radius = host.arena.radius;
@@ -199,6 +203,7 @@ export class DestructionMode implements ArenaMode {
     if (this.since < 0) {
       this.since = now;
     }
+    this.thrill *= THRILL_FADE;
     const clock = this.clock(now);
     if (this.phase === "ready" && clock >= ROUND_READY) {
       this.setPhase("fight", now);
@@ -254,6 +259,21 @@ export class DestructionMode implements ArenaMode {
     }
   }
 
+  /** Entre deux manches (la dépanneuse du stade : hub/stadium/) */
+  get between(): boolean {
+    return this.phase === "end";
+  }
+
+  /** La première épave de la manche */
+  wreckSpot(): Racer | null {
+    for (const { racer, wreckedAt } of this.cars) {
+      if (wreckedAt >= 0) {
+        return racer;
+      }
+    }
+    return null;
+  }
+
   private outside(racer: Racer): boolean {
     const { arena } = this.host;
     return Math.hypot(racer.x - arena.x, racer.y - arena.y) > this.radius;
@@ -267,6 +287,7 @@ export class DestructionMode implements ArenaMode {
     this.puffs.blast(now, x, y, this.host.heightAt(x, y), "fire", 1.5);
     this.host.wrecked?.(car.racer, now);
     this.lastWreck = car.racer.name;
+    this.thrill = 1;
     const by = car.hitBy;
     if (by && now - car.hitAt < CREDIT_TIME) {
       by.wrecks++;
@@ -353,6 +374,7 @@ export class DestructionMode implements ArenaMode {
       return;
     }
     this.hitAt[pair] = now;
+    this.thrill = Math.max(this.thrill, Math.min(1, impact.force - 0.35));
     // (une épave ne rapporte plus rien, mais elle abîme encore)
     const live = one.wreckedAt < 0 && two.wreckedAt < 0;
     this.strike(one, two, impact.a, impact.force, live, now);
@@ -421,6 +443,7 @@ export class DestructionMode implements ArenaMode {
     car.spunBy = null;
     if (turned && by && this.phase === "fight") {
       by.spins++;
+      this.thrill = Math.max(this.thrill, 0.75);
       by.best = Math.max(by.best, turned);
       this.score(by, turned, SPIN_POINTS[turned], now);
     }

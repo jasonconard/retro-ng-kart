@@ -53,7 +53,13 @@ const SEEDS = (env["ARENA_SURVIVAL_SEEDS"] ?? "1,2,3,4")
   .filter(Number.isFinite);
 
 const BASE = "src/assets/hub/island1/";
-const ARENAS = ["crater-arena", "ice-arena", "dojo-arena", "rooftop-arena"];
+const ARENAS = [
+  "crater-arena",
+  "ice-arena",
+  "dojo-arena",
+  "rooftop-arena",
+  "stadium-arena",
+];
 const DRIVES = ["tour", "cercle", "zigzag", "droit"] as const;
 type Drive = (typeof DRIVES)[number];
 const WALL = 0.05;

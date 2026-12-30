@@ -172,7 +172,9 @@ def _segment_distance(p, a, b):
 def ring_share(arena):
     """An arena's respawn ring: its share of the floor's radius (RING_SHARE, or its own:
     circuits.py `island_battle` `ring`)"""
-    spec = next(s for s in CIRCUITS if s["id"] == arena)
+    spec = next((s for s in CIRCUITS if s["id"] == arena), None)
+    if spec is None:
+        return 214 / 284
     return spec["island_battle"].get("ring", RING_SHARE)
 
 
@@ -326,7 +328,13 @@ def check(base, circuits=CIRCUITS):
             problems.append("%s: arenas.json out of date (run tools/hub/"
                             "arena_battles.py)" % spec["id"])
         problems += ["%s: %s" % (spec["id"], p) for p in check_arena(group)]
-    extra = sorted(set(groups) - {spec["id"] for spec in wanted})
+    # (le Stade de la Casse : le sien, stadium.py)
+    if "stadium-arena" in groups:
+        import stadium
+        if groups["stadium-arena"] != json.loads(json.dumps(stadium.arena())):
+            problems.append("stadium-arena: arenas.json out of date (run tools/hub/stadium.py)")
+        problems += ["stadium-arena: %s" % p for p in check_arena(groups["stadium-arena"])]
+    extra = sorted(set(groups) - {spec["id"] for spec in wanted} - {"stadium-arena"})
     if extra:
         problems.append("arenas.json: %s not battled on the island" % ", ".join(extra))
     return "%d (%s)" % (len(groups), ", ".join(

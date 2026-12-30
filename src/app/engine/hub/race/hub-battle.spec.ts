@@ -149,7 +149,7 @@ describe("hub-arena-data", () => {
     expect(decodeArena(null as unknown as HubArenaEntry)).toBeNull();
   });
 
-  it("reads the island's arenas.json: the four arenas' battles where they lie", async () => {
+  it("reads the island's arenas.json: the five arenas' battles where they lie", async () => {
     const fs = await nodeFs();
     if (!fs.existsSync(ARENAS_FILE)) {
       // (an island exported before the arenas' battles: their maps apart)
@@ -171,6 +171,7 @@ describe("hub-arena-data", () => {
       "dojo-arena",
       "ice-arena",
       "rooftop-arena",
+      "stadium-arena",
     ]);
     // (the rink's ice slippery on the island too, as its map's weather: 0.4)
     expect(arenas.map((arena) => [arena.id, arena.grip]).sort()).toEqual([
@@ -178,15 +179,22 @@ describe("hub-arena-data", () => {
       ["dojo-arena", 1],
       ["ice-arena", 0.4],
       ["rooftop-arena", 1],
+      ["stadium-arena", 1],
     ]);
     for (const arena of arenas) {
       expect(arena.spawns).toHaveLength(8);
       expect(arena.itemSpots.length).toBeGreaterThan(8);
       // (its first start where the island's site is: its pad)
       const site = sites.find((entry) => entry.id === arena.id);
-      expect(arena.spawns[0]).toEqual(
-        expect.objectContaining({ x: site.x, y: site.y })
-      );
+      // (the stadium's: at its gate, just outside its dome)
+      if (arena.id === "stadium-arena") {
+        expect(insidePolygon(arena.course.dome, site.x, site.y)).toBe(false);
+        expect(Math.hypot(site.x - 5900, site.y - 10_150)).toBeLessThan(400);
+      } else {
+        expect(arena.spawns[0]).toEqual(
+          expect.objectContaining({ x: site.x, y: site.y })
+        );
+      }
       for (const point of [...arena.spawns, ...arena.itemSpots]) {
         expect(insidePolygon(arena.course.dome, point.x, point.y)).toBe(true);
       }

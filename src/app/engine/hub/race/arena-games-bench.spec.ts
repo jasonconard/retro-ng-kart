@@ -64,7 +64,13 @@ const SEEDS = (env["ARENA_GAMES_SEEDS"] ?? "7")
   .filter(Number.isFinite);
 
 const BASE = "src/assets/hub/island1/";
-const ARENAS = ["crater-arena", "ice-arena", "dojo-arena", "rooftop-arena"];
+const ARENAS = [
+  "crater-arena",
+  "ice-arena",
+  "dojo-arena",
+  "rooftop-arena",
+  "stadium-arena",
+];
 const GAMES = (
   env["ARENA_GAMES_ONLY"] ?? "survival,bomb,virus,zone,flag,paint,destruction"
 ).split(",") as ArenaGame[];

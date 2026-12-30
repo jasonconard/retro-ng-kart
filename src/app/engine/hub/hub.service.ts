@@ -715,6 +715,10 @@ import {
   LEVEL as AIRPORT_LEVEL,
 } from "./airport/airport-layout";
 import { Meteorite } from "./meteorite/meteorite";
+import { Stadium } from "./stadium/stadium";
+import { stadiumNpcs } from "./stadium/stadium-folk";
+import { STADIUM_GRASSLESS, STADIUM_ID } from "./stadium/stadium-layout";
+import { DestructionMode } from "../arena/destruction";
 import { meteoriteNpcs } from "./meteorite/meteorite-folk";
 import { METEORITE_GRASSLESS } from "./meteorite/meteorite-layout";
 import { Orrery } from "./orrery/orrery";
@@ -3490,6 +3494,7 @@ export class HubService implements HubDebugHost {
     this.orrery.dispose();
     this.meteorite.dispose();
     this.airport.dispose();
+    this.stadium.dispose();
     this.dam.dispose();
     this.beach.dispose();
     this.frogs.dispose();
@@ -3926,6 +3931,7 @@ export class HubService implements HubDebugHost {
               ...ORRERY_GRASSLESS,
               ...METEORITE_GRASSLESS,
               ...AIRPORT_GRASSLESS,
+              ...STADIUM_GRASSLESS,
               ...damGrassless(),
               ...beachGrassless(),
               ...frogsGrassless(),
@@ -4047,6 +4053,7 @@ export class HubService implements HubDebugHost {
       this.orrery.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.meteorite.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.airport.build(scene, farScene, far * LANDMARK_NEAR_REACH);
+      this.stadium.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.dam.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.beach.build(scene, farScene, far * LANDMARK_NEAR_REACH);
       this.frogs.build(scene, farScene, far * LANDMARK_NEAR_REACH);
@@ -5441,6 +5448,8 @@ export class HubService implements HubDebugHost {
   private readonly meteorite = new Meteorite();
   /** L'aéroport de Retro City, sur son île (airport/) */
   readonly airport = new Airport();
+  /** Le Stade de la Casse, à l'est de Retro City (stadium/) */
+  readonly stadium = new Stadium();
   /** Le dîner de Barnabé Binocle (quests/quest.service.ts) */
   readonly soup = this.meteorite.soup;
   readonly suitcase = this.airport.suitcase;
@@ -8653,6 +8662,9 @@ export class HubService implements HubDebugHost {
           (this.airport.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.airport")
             : null) ??
+          (this.stadium.inside(x, y, this.player?.h ?? 0)
+            ? this.i18n.t("hud.place.stadium")
+            : null) ??
           (this.beach.inside(x, y, this.player?.h ?? 0)
             ? this.i18n.t("hud.place.beach")
             : null) ??
@@ -9047,6 +9059,7 @@ export class HubService implements HubDebugHost {
                 ...orreryNpcs(),
                 ...meteoriteNpcs(),
                 ...airportNpcs(),
+                ...stadiumNpcs(),
                 ...forgeNpcs(),
               ]
             : []),
@@ -9340,6 +9353,13 @@ export class HubService implements HubDebugHost {
         x,
         y,
         this.player?.h ?? 0
+      );
+      this.stadium.render(
+        this.paused ? 0 : Math.min(0.1, delta / 1000),
+        this.derby(),
+        this.camera.position.x,
+        -this.camera.position.y,
+        this.camera.quaternion
       );
       this.airport.render(
         this.paused ? 0 : Math.min(0.1, delta / 1000),
@@ -11670,6 +11690,16 @@ export class HubService implements HubDebugHost {
 
   /** Destruction : le kart suivi, la caméra qui passe de l'un à l'autre (NaN : posée) */
   private readonly spectated = { yaw: Number.NaN, x: 0, y: 0, z: 0 };
+
+  /** La partie de Destruction jouée au stade (null : aucune) */
+  private derby(): DestructionMode | null {
+    const race = this.race;
+    return race instanceof HubBattle &&
+      race.arena.id === STADIUM_ID &&
+      race.game instanceof DestructionMode
+      ? race.game
+      : null;
+  }
 
   /** Le joueur hors course termine la manche (le bouton) */
   endArenaRound() {

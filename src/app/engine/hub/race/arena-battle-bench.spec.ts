@@ -55,7 +55,13 @@ const IDLE = !!env["BATTLE_BENCH_IDLE"];
 
 const BASE = "src/assets/hub/island1/";
 /** The arenas benched (arenas.json's: all four are played on the island) */
-const ARENAS = ["crater-arena", "ice-arena", "dojo-arena", "rooftop-arena"];
+const ARENAS = [
+  "crater-arena",
+  "ice-arena",
+  "dojo-arena",
+  "rooftop-arena",
+  "stadium-arena",
+];
 const WALL = 0.05;
 const STEP = 1000 / 60;
 const DURATION = 180_000;
