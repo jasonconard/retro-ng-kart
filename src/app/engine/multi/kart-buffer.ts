@@ -19,6 +19,11 @@ const KEPT = 16;
  * slowly grow again (this much per ms) so that a lucky one doesn't stay the rule
  */
 const OFFSET_RELAX = 0.002;
+/**
+ * Two states farther apart than any kart goes (map px a ms): it was put elsewhere (a
+ * round's start, a swap), drawn there at once, not flying across the map
+ */
+const JUMP = 0.6;
 
 /** The shortest way from one angle to another (deg, -180..180) */
 function angleDelta(from: number, to: number): number {
@@ -95,6 +100,9 @@ export class KartBuffer {
         vx = (last[1] - previous[1]) / dt;
         vy = (last[2] - previous[2]) / dt;
         vz = (last[3] - previous[3]) / dt;
+        if (Math.hypot(vx, vy) > JUMP) {
+          vx = vy = vz = 0;
+        }
       }
       out.x = last[1] + vx * ahead;
       out.y = last[2] + vy * ahead;
@@ -109,7 +117,9 @@ export class KartBuffer {
     const a = states[index];
     const b = states[index + 1];
     const span = b[0] - a[0];
-    const k = span > 0 ? Math.min(1, Math.max(0, (at - a[0]) / span)) : 1;
+    const jumped = Math.hypot(b[1] - a[1], b[2] - a[2]) > JUMP * span;
+    const share = span > 0 ? Math.min(1, Math.max(0, (at - a[0]) / span)) : 1;
+    const k = jumped && share < 1 ? 0 : share;
     out.x = a[1] + (b[1] - a[1]) * k;
     out.y = a[2] + (b[2] - a[2]) * k;
     out.z = a[3] + (b[3] - a[3]) * k;

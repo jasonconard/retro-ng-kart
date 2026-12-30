@@ -128,6 +128,8 @@ class FakeHub {
   cupHost = signal<string | null>(null);
   talkSlot: HTMLElement | null = null;
   // (an arena's game on the island: its marks' layer, placed by the hub)
+  endArenaRound = vi.fn();
+  watchArenaKart = vi.fn();
   arenaView = { layer: null as HTMLElement | null, markers: signal([]) };
   padEntered = signal(null);
   hud = signal({

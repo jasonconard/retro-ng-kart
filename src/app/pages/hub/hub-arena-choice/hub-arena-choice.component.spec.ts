@@ -135,12 +135,14 @@ describe("HubArenaChoiceComponent", () => {
     );
   });
 
-  it("en groupe, sans la Destruction (elle se joue seul)", async () => {
+  it("propose la Destruction à son hôte, comme les autres jeux", async () => {
     state.arenaGame.set("destruction");
-    fixture.componentRef.setInput("together", true);
+    fixture.componentRef.setInput("proposeTo", "Hote");
     await fixture.whenStable();
-    expect(element.querySelectorAll(".game").length).toBe(7);
-    expect(state.arenaGame()).toBe("battle");
+    expect(element.querySelectorAll(".game").length).toBe(8);
+    expect(element.querySelector(".cta-label")?.textContent).toBe(
+      "Proposer la Destruction à Hote"
+    );
   });
 
   it("chooses the game with ↑ ↓ (around the list)", async () => {

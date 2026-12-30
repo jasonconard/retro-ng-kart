@@ -204,6 +204,7 @@
         [readies]="multi.raceReadies()"
         [markers]="hub.arenaView.markers()"
         (roundEnded)="hub.endArenaRound()"
+        (watchOther)="hub.watchArenaKart($event)"
       />
     }
     <!-- Its objects and its slipstream: the races' own HUD (shared) -->
@@ -293,7 +294,12 @@
     }
   }
 
-  @if (showSpeedometer() && !hub.raceHud()?.boss?.gong && !hub.tourHud()) {
+  @if (
+    showSpeedometer() &&
+    !hub.raceHud()?.boss?.gong &&
+    !hub.tourHud() &&
+    !watching()
+  ) {
     <app-speedometer class="speedometer" [kart]="kart" [neon]="true" />
   }
 
@@ -839,7 +845,11 @@
 
   @if (showTouch() && !hub.raceResult()) {
     <kart-stick></kart-stick>
-    <div class="touch-buttons" [class.left]="buttonsLeft()">
+    <div
+      class="touch-buttons"
+      [class.left]="buttonsLeft()"
+      [class.watching]="watching()"
+    >
       @if (hub.raceHud()?.items || examPower()) {
         <!-- A race with objects (a school's exam: its weapon): the object button -->
         <button
@@ -1071,7 +1081,6 @@
     <app-hub-arena-choice
       [arenaId]="arena.id"
       [place]="hub.hud().biome"
-      [together]="multi.active()"
       [proposeTo]="multi.role() === 'guest' ? multi.hostName() : null"
       (launched)="launchArena()"
       (closed)="closeArena()"

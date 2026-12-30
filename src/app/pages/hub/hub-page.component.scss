@@ -465,6 +465,13 @@
     left: max(16px, var(--safe-left));
     transform-origin: bottom left;
   }
+
+  // (Destruction, hors course : rien à conduire ; gardés en place, un doigt posé
+  // dessus s'y relève)
+  &.watching .brake,
+  &.watching .jump {
+    visibility: hidden;
+  }
 }
 
 .touch-btn {

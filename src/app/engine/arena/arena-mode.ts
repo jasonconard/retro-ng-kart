@@ -85,6 +85,8 @@ export interface ArenaHost {
    * shows it (and drives its own kart: its speed on the paint, the bomb's boost)
    */
   readonly follower?: boolean;
+  /** Online: a kart driven elsewhere (its place the network's); none given: none */
+  remote?(racer: Racer): boolean;
   /**
    * The karts in an order every side shares (an online game's grid: each side's
    * racers start with its own player): the teams, the paint's slots. None: racers
@@ -158,6 +160,8 @@ export interface ArenaMode {
   holds?(racer: Racer): boolean;
   /** The kart the camera follows, the player's out of it (null: its own) */
   watched?(now: number): Racer | null;
+  /** The player out chooses it: the one before (-1), the next (1) */
+  watchOther?(step: -1 | 1, now: number): void;
   /** The player out does not wait: what is left of the round ended */
   skip?(now: number): void;
   /** Hit by an object */
@@ -208,6 +212,11 @@ export interface ArenaMode {
    * second; its times in ms of the game, its karts by their ids)
    */
   snapshot?(link: ArenaSyncLink, now: number): unknown;
+  /**
+   * Online, the host, each step: something the guests must hear at once, the state
+   * told now without waiting for its turn (said once)
+   */
+  news?(): boolean;
   /**
    * Online, a guest: the host's state taken (checked: a broken one ignored), its
    * news shown as they come (a blast, a sound)

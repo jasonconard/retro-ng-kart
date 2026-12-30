@@ -115,6 +115,7 @@ describe("online protocol", () => {
       { t: "answer", yes: true },
       { t: "propose", course: "valhalla" },
       { t: "propose", course: "dojo", game: "paint" },
+      { t: "propose", course: "dojo", game: "destruction" },
       { t: "declined" },
       {
         t: "race",
@@ -256,6 +257,12 @@ describe("online protocol", () => {
           rows: [
             { id: "p1", s: "Rouges · 2", h: 3, f: { team: 1, captures: 2 } },
             { id: "h", h: 0, f: { outAt: 4000, kos: 1, exploded: true } },
+            // (Destruction : ses manches, ses tête-à-queue, ses épaves)
+            {
+              id: "a1",
+              h: 3,
+              f: { points: 9, rounds: 1, spins: 2, wrecks: 3 },
+            },
           ],
           teams: [1, 3],
           timeUp: false,

@@ -162,6 +162,8 @@ export const EN_HUD: Record<keyof typeof FR_HUD, string> = {
   "hud.arena.heat": "Engine {n}%",
   "hud.arena.wear": "Your kart's state",
   "hud.arena.watching": "Watching {name}",
+  "hud.arena.watchPrevious": "Watch the previous kart",
+  "hud.arena.watchNext": "Watch the next kart",
   "hud.arena.endRound": "End the round",
   "hud.arena.gain.hit": "Hit",
   "hud.arena.gain.90": "Quarter spin",

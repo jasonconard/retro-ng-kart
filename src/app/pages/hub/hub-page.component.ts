@@ -346,6 +346,11 @@ export class HubPageComponent implements OnDestroy {
       !this.hub.raceResult()
   );
   readonly showSpeedometer = computed(() => this.settings().showSpeedometer);
+  /** Destruction : le joueur hors course regarde les autres (rien à conduire) */
+  readonly watching = computed(() => {
+    const game = this.hub.raceHud()?.battle?.game;
+    return game?.game === "destruction" && game.watched !== null;
+  });
   /** The kart the speedometer follows */
   readonly kart = () => this.hub.kart();
   readonly buttonsLeft = computed(() => this.settings().stickSide === "right");

@@ -159,7 +159,9 @@ export class HubOnlineArena {
     const messages: ArenaMessage[] = [];
     const battle = this.battle;
     const started = battle.started(now);
-    if (started && now - this.stateAt >= ARENA_EVERY - 1) {
+    // (Destruction: a kart sent spinning: told at once, it spins on its own side)
+    const news = battle.game?.news?.() ?? false;
+    if (started && (news || now - this.stateAt >= ARENA_EVERY - 1)) {
       this.stateAt = now;
       messages.push(this.state(now));
     }

@@ -2,7 +2,12 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { AudioService } from "../../engine/services/audio.service";
 import { SettingsService } from "../services/settings.service";
 import { ArenaHudComponent } from "./arena-hud.component";
-import { BattleHud, BombHud, VirusHud } from "../../engine/arena/arena-hud";
+import {
+  BattleHud,
+  BombHud,
+  DestructionHud,
+  VirusHud,
+} from "../../engine/arena/arena-hud";
 
 const battle = (over: Partial<BattleHud> = {}): BattleHud => ({
   game: "battle",
@@ -162,5 +167,55 @@ describe("ArenaHudComponent", () => {
     expect(element.querySelector(".news.red")?.textContent).toContain(
       "Les rouges passent devant"
     );
+  });
+
+  it("hors course : le kart suivi, le précédent, le suivant ; la manche terminée s'il le peut", async () => {
+    const wreck: DestructionHud = {
+      game: "destruction",
+      round: 1,
+      rounds: 3,
+      phase: "fight",
+      countdown: null,
+      timeLeft: 20,
+      outside: false,
+      left: 3,
+      points: 12,
+      wear: { front: 1, back: 0, left: 0, right: 0 },
+      heat: 1,
+      wrecked: true,
+      lastWreck: null,
+      gain: null,
+      winner: null,
+      watched: null,
+      others: false,
+      skip: false,
+      scores: [],
+    };
+    const steps: number[] = [];
+    fixture.componentInstance.watchOther.subscribe((step) => steps.push(step));
+    await show(wreck);
+    expect(element.querySelector(".spectate")).toBeNull();
+    await show({ ...wreck, watched: "Rex", others: true });
+    expect(element.querySelector(".watching")?.textContent).toContain(
+      "Tu suis Rex"
+    );
+    expect(element.querySelector(".end-round")).toBeNull();
+    const others = element.querySelectorAll<HTMLElement>(".other");
+    expect([...others].map((one) => one.textContent?.trim())).toEqual([
+      "←",
+      "→",
+    ]);
+    for (const one of others) {
+      one.click();
+    }
+    expect(steps).toEqual([-1, 1]);
+    // (sur un téléphone : des flèches, pas de touches)
+    fixture.componentRef.setInput("touch", true);
+    await show({ ...wreck, watched: "Rex", others: true, skip: true });
+    expect(element.querySelector("kbd")).toBeNull();
+    expect(element.querySelector(".end-round")).not.toBeNull();
+    // (un seul roule encore : personne d'autre à suivre)
+    await show({ ...wreck, watched: "Rex" });
+    expect(element.querySelector(".other")).toBeNull();
   });
 });
