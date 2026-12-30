@@ -197,35 +197,24 @@ describe("le Camp des Montgolfières", () => {
     const rules = balloonRules(challenge) as LanternRules;
     const { start, rotation } = challenge;
     put(start.x, start.y, rotation);
-    let k = 1;
+    // (la flèche du jeu, gaz ouverts, mène aux tremplins ; en vol, il vise)
     const done = run(
       rules,
       () => {
-        const { foot, lip, ux, uy } = RAMPS[k % 4];
-        if (kart.airborne) {
-          // (le lampion le plus proche devant lui)
-          const next = rules.lanterns
-            .filter(
-              (one) =>
-                Math.abs(off(one)) < 60 && Math.abs(one.h - kart.h - 6) < 24
-            )
-            .sort((a, b) => gap(kart, a) - gap(kart, b))[0];
-          toward(next ?? { x: kart.x + ux * 50, y: kart.y + uy * 50 });
-          return;
-        }
-        const along = (kart.x - foot[0]) * ux + (kart.y - foot[1]) * uy;
-        if (along > 76) {
-          k++;
-        }
-        toward(
-          along < -14
-            ? { x: foot[0] - ux * 12, y: foot[1] - uy * 12 }
-            : { x: lip[0] + ux * 20, y: lip[1] + uy * 20 }
-        );
+        const near = rules.lanterns
+          .filter(
+            (one) =>
+              kart.airborne &&
+              gap(kart, one) < 90 &&
+              Math.abs(off(one)) < 50 &&
+              Math.abs(one.h - kart.h - 6) < 22
+          )
+          .sort((a, b) => gap(kart, a) - gap(kart, b))[0];
+        toward(near ?? rules.state.aim ?? MID);
       },
       90
     );
-    console.log("lampions", done?.value, rules.best, k);
+    console.log("lampions", done?.value, rules.best);
     expect(medalOf(challenge, done!.value)).toBe(3);
     const idle = balloonRules(challenge);
     put(MID.x + 200, MID.y, 0);

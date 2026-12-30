@@ -46,7 +46,7 @@ export const BALLOON_CHALLENGES: readonly Challenge[] = [
     start: spot(84, 268, "Lucette Mèche"),
     rotation: 270,
     window: RELEASE_TIME,
-    medals: [1500, 3000, 4500],
+    medals: [1200, 2500, 3700],
     lower: false,
     balloon: "lanterns",
   },
