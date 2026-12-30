@@ -139,6 +139,25 @@ describe("online protocol", () => {
       },
       { t: "race-end" },
       {
+        t: "race",
+        setup: {
+          course: "soup-forest",
+          settings: {
+            cc: 130,
+            laps: 2,
+            items: true,
+            ai: true,
+            cup: true,
+            sky: { hour: 23, weather: "rainy" },
+          },
+          grid: [{ id: "h", name: "Test1", look: LOOK, ai: false }],
+        },
+      },
+      { t: "cup", c: null },
+      { t: "cup-do", a: "join" },
+      { t: "cup-do", a: "ask", course: "gala" },
+      { t: "cup-do", a: "unask" },
+      {
         t: "erupt",
         at: 41_250,
         b: [

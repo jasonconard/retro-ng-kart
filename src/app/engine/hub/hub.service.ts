@@ -10965,7 +10965,8 @@ export class HubService implements HubDebugHost {
       player.speed,
       barrel ? figureTurn(player) : this.viewTurn,
       flags,
-      race && this.online
+      // (la course d'après est déjà donnée : celle-ci ne compte plus)
+      race && this.online && !this.outrun(this.online)
         ? [race.progressOf(player), player.finishTime ?? -1]
         : undefined
     );
@@ -12849,8 +12850,12 @@ export class HubService implements HubDebugHost {
    * le kart revient d'où la coupe est partie. Faux : elle n'a pas pu partir, le kart est
    * rendu à l'île
    */
-  async nextRace(id: string, rules: Rules): Promise<boolean> {
-    if (!this.race || this.online) {
+  async nextRace(
+    id: string,
+    rules: Rules,
+    together: { setup: RaceSetup; me: string; host: boolean } | null = null
+  ): Promise<boolean> {
+    if (!this.race || (this.online && !together)) {
       return false;
     }
     const back = this.raceReturn;
@@ -12860,7 +12865,7 @@ export class HubService implements HubDebugHost {
     this.clearRace();
     let started = false;
     try {
-      started = await this.startRace(id, rules, null, true);
+      started = await this.startRace(id, rules, together, !together);
     } finally {
       this.raceComing.set(false);
     }
@@ -13284,7 +13289,7 @@ export class HubService implements HubDebugHost {
         }
         this.props.update(player.x, player.y, true);
         this.raceSky(rules);
-        if (intro) {
+        if (intro || together?.setup.settings.cup) {
           this.arriveFar();
         }
       }
@@ -13698,29 +13703,17 @@ export class HubService implements HubDebugHost {
     }
   }
 
-  /** Le ciel d'avant une course qui a le sien (null : il n'a pas changé) */
-  private skyBefore: { hour: number | null; weather: string | null } | null =
-    null;
-
   /** L'heure et la météo voulues par une course (une coupe composée) */
   private raceSky({ sky }: Rules) {
     if (!sky || (sky.hour === null && sky.weather === null)) {
       return;
     }
-    const { clock } = this;
-    this.skyBefore ??= { hour: clock.forced(), weather: clock.weather() };
-    clock.force(sky.hour ?? this.skyBefore.hour);
-    clock.weather.set(sky.weather ?? this.skyBefore.weather);
+    this.clock.borrow(sky.hour, sky.weather);
   }
 
   /** La course rangée : l'heure et la météo de l'île reviennent */
   private islandSky() {
-    const kept = this.skyBefore;
-    if (kept) {
-      this.skyBefore = null;
-      this.clock.force(kept.hour);
-      this.clock.weather.set(kept.weather);
-    }
+    this.clock.restore();
   }
 
   /**
@@ -13843,8 +13836,17 @@ export class HubService implements HubDebugHost {
     };
   }
 
+  /** Une course en ligne qui tourne encore, la suivante déjà donnée (une coupe) */
+  private outrun(online: HubOnlineRace): boolean {
+    const setup = this.multi.raceSetup();
+    return setup !== null && setup !== online.setup;
+  }
+
   /** A race together's step: the others' karts followed, the host's AIs sent */
   private onlineTick(online: HubOnlineRace, race: HubRace, now: number) {
+    if (this.outrun(online)) {
+      return;
+    }
     online.follow(race, now);
     const powers = this.powers;
     const back = (racer: Racer, resume: ResumeMessage) => {
@@ -13866,6 +13868,18 @@ export class HubService implements HubDebugHost {
         now,
         online.aiKarts(race, (racer) => this.kartState(racer, now))
       );
+    }
+    // (une coupe : l'arrivée comptée par l'hôte, quand tous y sont)
+    if (
+      online.host &&
+      online.setup.settings.cup &&
+      this.multi.cup.phase() === "race" &&
+      this.ticks % 15 === 0
+    ) {
+      const order = online.cupOrder(race, now);
+      if (order) {
+        this.multi.cup.score(order);
+      }
     }
     // (an arena's game: the host's state, its paint, its end told)
     const arena = this.onlineArena;
@@ -13927,6 +13941,7 @@ export class HubService implements HubDebugHost {
     }
     const then = afterPartyEnd({
       arena: race instanceof HubBattle,
+      cup: !!online.setup.settings.cup,
       host: online.host,
       over: race.result !== null,
     });

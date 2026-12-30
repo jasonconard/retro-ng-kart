@@ -112,9 +112,14 @@ export function applyPaint(
  */
 export function afterPartyEnd(game: {
   arena: boolean;
+  /** Une course de coupe : elle s'arrête avec la partie */
+  cup?: boolean;
   host: boolean;
   over: boolean;
 }): "solo" | "island" {
+  if (game.cup) {
+    return "island";
+  }
   return game.arena && !game.host && !game.over ? "island" : "solo";
 }
 

@@ -28,6 +28,42 @@ export class HubClockService {
   /** Following an online host: this player's own clock and weather, kept aside */
   private own: { running: number; weather: string | null } | null = null;
   private savedAt = 0;
+  /** Une course a son heure, sa météo : celles d'avant, gardées */
+  private before: { hour: number | null; weather: string | null } | null = null;
+  /** ...sa météo à elle (null : celle d'avant) */
+  private raced: string | null = null;
+
+  /** Le ciel d'une course (null : ce qu'il était), jusqu'à `restore` */
+  borrow(hour: number | null, weather: string | null) {
+    this.before ??= { hour: this.forced(), weather: this.weather() };
+    this.raced = weather;
+    this.force(hour ?? this.before.hour);
+    this.weather.set(weather ?? this.before.weather);
+  }
+
+  /** La course rangée : l'heure et la météo de l'île reviennent */
+  restore() {
+    const kept = this.before;
+    if (kept) {
+      this.before = null;
+      this.raced = null;
+      this.force(kept.hour);
+      this.weather.set(kept.weather);
+    }
+  }
+
+  /** La météo forcée de l'île, celle d'une course mise à part */
+  steady(): string | null {
+    return this.before ? this.before.weather : this.weather();
+  }
+
+  /** La météo de l'île change (sous celle d'une course : elle attend) */
+  private settle(weather: string | null) {
+    if (this.before) {
+      this.before.weather = weather;
+    }
+    this.weather.set(this.raced ?? weather);
+  }
 
   /** Following another player's clock (an online party's guest) */
   get following(): boolean {
@@ -41,11 +77,11 @@ export class HubClockService {
   follow(hours: number, weather: string | null) {
     if (!this.own) {
       this.save();
-      this.own = { running: this.running, weather: this.weather() };
+      this.own = { running: this.running, weather: this.steady() };
     }
     this.running = Math.max(0, hours);
     this.hour.set(this.forced() ?? HubClockService.wrap(this.running));
-    this.weather.set(weather);
+    this.settle(weather);
   }
 
   /** Back to this player's own clock and weather (the party over) */
@@ -57,7 +93,7 @@ export class HubClockService {
     this.own = null;
     this.running = own.running;
     this.hour.set(this.forced() ?? HubClockService.wrap(this.running));
-    this.weather.set(own.weather);
+    this.settle(own.weather);
   }
 
   /** The hours gone by since the first visit (never forced) */

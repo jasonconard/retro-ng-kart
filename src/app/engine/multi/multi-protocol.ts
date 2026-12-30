@@ -1,8 +1,9 @@
 import { MAX_PLAYERS, NAME_MAX } from "./multi-config";
+import { CupView, readCup } from "./multi-cup";
 import { ISLES_MAX, ISLE_CHUNK, ISLE_CHUNKS_MAX } from "./multi-isles";
 import { EMOTE_IDS } from "./emotes";
 import { POWER_IDS, PowerId } from "../models/power";
-import { ArenaGame, BattleRules } from "../models/rules";
+import { ArenaGame, BattleRules, Rules } from "../models/rules";
 import { ArenaFacts } from "../models/raceResult";
 
 /**
@@ -83,9 +84,12 @@ import { ArenaFacts } from "../models/raceResult";
  * 15: the Destruction together (an arena's game): its state (the rounds, each kart's
  *     wear, wreck, spin and points), its facts in the scores (`rounds`, `spins`,
  *     `wrecks`).
+ * 16: the cup together (`cup`: its whole picture from the host, null: put away;
+ *     `cup-do`: what a guest does in it: multi-cup.ts); its races run as the others
+ *     (their settings' `cup`: a player gone, its kart kept; `sky`: its hour, weather).
  */
 
-export const PROTOCOL = 15;
+export const PROTOCOL = 16;
 
 /**
  * What a player looks like: the driver and the garage's parts (ids). An id this version
@@ -192,6 +196,10 @@ export interface RaceSettings {
   ai: boolean;
   /** An arena's game (its rules), in place of a circuit's race */
   arena?: BattleRules;
+  /** Une course de coupe : le kart d'un joueur parti reste, à l'ordinateur */
+  cup?: true;
+  /** L'heure et la météo de la course (null : celles de l'île) */
+  sky?: Rules["sky"];
 }
 
 /**
@@ -319,6 +327,9 @@ export const ERUPT_BOMBS_MAX = 16;
 export type RejectReason = "full" | "version" | "closed" | "kicked";
 export type LeaveReason = "left" | "kicked" | "lost";
 
+const CUP_ACTS = ["join", "leave", "ready", "ask", "unask"] as const;
+export type CupAct = (typeof CUP_ACTS)[number];
+
 export type MultiMessage =
   | {
       t: "hello";
@@ -368,6 +379,10 @@ export type MultiMessage =
   | { t: "time"; at: number; h?: number }
   | { t: "ais"; k: AiKart[] }
   | { t: "race-end" }
+  /** La coupe en ligne telle qu'elle est (null : rangée) */
+  | { t: "cup"; c: CupView | null }
+  /** Un invité, dans la coupe : `ask` propose un circuit, `unask` le retire */
+  | { t: "cup-do"; a: CupAct; course?: string }
   | { t: "use"; a: UseAim; s: UseState }
   | { t: "used"; id: string; p: PowerId; a: UseAim; s: UseState }
   | { t: "fx"; id: string; fx: KartFx }
@@ -428,6 +443,8 @@ export type RaceMessage = Extract<
       | "readies"
       | "ais"
       | "race-end"
+      | "cup"
+      | "cup-do"
       | "use"
       | "used"
       | "fx"
@@ -652,11 +669,27 @@ function readArenaRules(value: unknown): BattleRules | null {
   };
 }
 
+/** Les météos qu'une course peut demander (cup/custom-cup.ts, cupSky) */
+const SKIES = new Set<unknown>([null, "neutral", "rainy", "snow"]);
+
+function readSky(value: unknown): Rules["sky"] | null {
+  const sky = value as Rules["sky"] | null;
+  return sky &&
+    typeof sky === "object" &&
+    (sky.hour === null ||
+      (isNumber(sky.hour) && sky.hour >= 0 && sky.hour < 24)) &&
+    SKIES.has(sky.weather)
+    ? { hour: sky.hour, weather: sky.weather }
+    : null;
+}
+
 function readSettings(value: unknown): RaceSettings | null {
   const s = value as Partial<RaceSettings> | null;
   const arena = s?.arena === undefined ? undefined : readArenaRules(s.arena);
+  const sky = s?.sky === undefined ? undefined : readSky(s.sky);
   if (
     arena === null ||
+    sky === null ||
     !s ||
     typeof s !== "object" ||
     !CLASSES.has(s.cc as number) ||
@@ -674,6 +707,8 @@ function readSettings(value: unknown): RaceSettings | null {
     items: s.items,
     ai: s.ai,
     ...(arena ? { arena } : {}),
+    ...(s.cup === true ? { cup: true } : {}),
+    ...(sky ? { sky } : {}),
   };
 }
 
@@ -1076,6 +1111,21 @@ export function decode(text: unknown): MultiMessage | null {
       return ARENA_GAMES.has(game as ArenaGame)
         ? { t: "propose", course: data["course"], game: game as ArenaGame }
         : null;
+    }
+    case "cup": {
+      if (data["c"] === null) {
+        return { t: "cup", c: null };
+      }
+      const c = readCup(data["c"]);
+      return c ? { t: "cup", c } : null;
+    }
+    case "cup-do": {
+      const a = data["a"] as CupAct;
+      const course = data["course"];
+      if (!CUP_ACTS.includes(a) || (a === "ask") !== isId(course)) {
+        return null;
+      }
+      return isId(course) ? { t: "cup-do", a, course } : { t: "cup-do", a };
     }
     case "race": {
       const setup = readSetup(data["setup"]);
