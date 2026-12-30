@@ -30,6 +30,7 @@ import re
 import sys
 
 import numpy as np
+from PIL import Image
 from scipy import ndimage
 
 import house_paths
@@ -102,7 +103,8 @@ from river_jumps import check_pairs as check_jumps
 from fords import FORD_RIVERS, ford_faults
 from shallows import narrow_water
 from circuits import CIRCUITS, _shell_inner, check_grids, map_size
-from decal_atlas import ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS
+from decal_atlas import (ATLAS_ALIGN, ATLAS_MAX, MAX_DECAL_PAGES, MAX_DECALS, half_name,
+                         half_page)
 from footings import floating
 from gorge import check as check_gorge
 from frost_run import run_crossings
@@ -1101,6 +1103,14 @@ def main():
         ph = int.from_bytes(head[20:24], "big")
         if (pw, ph) != (page["width"], page["height"]) or max(pw, ph) > ATLAS_MAX:
             problems.append("decal page %s: %d x %d" % (page["image"], pw, ph))
+        # (its half, the phones' and tablets': made again after each painting over)
+        half = os.path.join(base, half_name(page["image"]))
+        if not os.path.exists(half):
+            problems.append("missing half page %s" % half_name(page["image"]))
+        elif half_page(Image.open(path)).tobytes() != \
+                Image.open(half).convert("RGBA").tobytes():
+            problems.append("half page %s: not its page's any more (run "
+                            "tools/hub/decal_atlas.py)" % half_name(page["image"]))
     for k, decal in enumerate(decals):
         if "image" in decal or not 0 <= decal.get("page", -1) < len(pages):
             problems.append("decal %d: not in a decal page" % k)

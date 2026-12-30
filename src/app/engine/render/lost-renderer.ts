@@ -5,12 +5,19 @@
  */
 
 const LOST_KEY = "retro-ng-kart.lost-renderer";
-/** Reperdue avant (ms) : le navigateur n'en veut pas, WebGL 2 pour la suite */
+/** Une nouvelle perte avant (ms) : comptée avec la précédente */
 export const LOST_AGAIN = 180_000;
+/**
+ * Pertes de suite avant WebGL 2. Pas dès la deuxième : au premier chargement d'un iPad,
+ * chaque essai garde ses matériaux déjà prêts, et le suivant passe
+ */
+const LOST_MOST = 3;
 
 interface Lost<T> {
   /** L'heure de la perte (Date.now) */
   when: number;
+  /** Pertes rapprochées */
+  times: number;
   /** Où reprendre, une page rechargée pour ça ; repris une seule fois */
   back?: { at: T | null };
 }
@@ -33,11 +40,12 @@ function write<T>(lost: Lost<T>): boolean {
   }
 }
 
-/** Une perte notée ; vrai si la précédente (de cette page ou d'avant) est toute proche */
+/** Une perte notée ; vrai si c'en est trop (de cette page ou d'avant) : WebGL 2 */
 export function noteLost(now = Date.now()): boolean {
   const before = read();
-  write({ when: now });
-  return before !== null && now - before.when < LOST_AGAIN;
+  const times = before && now - before.when < LOST_AGAIN ? before.times + 1 : 1;
+  write({ when: now, times });
+  return times >= LOST_MOST;
 }
 
 /**
@@ -45,7 +53,7 @@ export function noteLost(now = Date.now()): boolean {
  * ne saurait ni où reprendre, ni qu'elle vient de le faire)
  */
 export function leaveReturn<T>(at: T | null): boolean {
-  return write({ when: read()?.when ?? Date.now(), back: { at } });
+  return write({ when: Date.now(), times: 1, ...read(), back: { at } });
 }
 
 /** La page vient d'être rechargée pour ça : où reprendre (une seule fois), sinon null */
@@ -54,6 +62,6 @@ export function takeLostReturn<T>(): { at: T | null } | null {
   if (!lost?.back) {
     return null;
   }
-  write({ when: lost.when });
+  write({ when: lost.when, times: lost.times });
   return lost.back;
 }

@@ -12,12 +12,16 @@ describe("the renderer lost", () => {
     vi.restoreAllMocks();
   });
 
-  it("lost again soon after, the page reloaded or not", () => {
+  it("too much at the third in a row, the page reloaded or not", () => {
     expect(noteLost(1000)).toBe(false);
     leaveReturn({ x: 1 });
     takeLostReturn();
-    expect(noteLost(1000 + LOST_AGAIN - 1)).toBe(true);
-    expect(noteLost(1000 + LOST_AGAIN * 3)).toBe(false);
+    expect(noteLost(2000)).toBe(false);
+    leaveReturn({ x: 1 });
+    takeLostReturn();
+    expect(noteLost(3000)).toBe(true);
+    // (long after: counted anew)
+    expect(noteLost(3000 + LOST_AGAIN)).toBe(false);
   });
 
   it("the place given back once", () => {

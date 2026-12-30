@@ -6485,11 +6485,13 @@ width, height}]); each decal keeps its rectangle there (`page`, `rect`: x, y, wi
 height texels), with its map place, size and fade. The images are copied byte for byte.
 
 - Pages: ATLAS_MAX 4096 texels a side at most (every WebGL 2 phone takes it), cut down
-  to what they hold (no square nor power of two needed). On the phone profile
-  (hub-profile.ts `decalScale` 0.5) the game draws each page at half its size on a
-  canvas before uploading it, its rectangles and sizes halved with it (a quarter of
-  the graphics memory: Gorge rouage's setts 1 792² -> 896² texels); the other profiles
-  load them whole. Packing: biggest first, each
+  to what they hold (no square nor power of two needed). The phone and tablet
+  profiles (hub-profile.ts `decalScale` 0.5) load `decals-<k>-half.png` instead, each
+  page at half its size, its rectangles and sizes halved with it (a quarter of the
+  graphics memory: Gorge rouage's setts 1 792² -> 896² texels; the whole pages never
+  decoded there, 170 MB at once); the other profiles load them whole. A page painted
+  over by hand or by a place's tool: run `decal_atlas.py` again (`check_island.py`
+  tells). Packing: biggest first, each
   at the lowest place along the page's skyline, then leftmost, on an ATLAS_ALIGN (64)
   grid; a new page when full.
 - No bleeding: each image starts on the 64 grid, padded to a multiple of 64 by its last

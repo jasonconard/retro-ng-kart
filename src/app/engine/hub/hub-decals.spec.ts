@@ -1,3 +1,4 @@
+import { Texture, TextureLoader } from "three";
 import {
   HUB_DECALS,
   LUSH_REACH,
@@ -79,6 +80,21 @@ describe("the ground's decals", () => {
       768, 0, 768, 768,
     ]);
     expect(HUB_DECALS.uDecalPageSizes.value[1].toArray()).toEqual([2048, 768]);
+  });
+
+  it("at half size: the pages made so beforehand, never the whole ones", () => {
+    const load = vi
+      .spyOn(TextureLoader.prototype, "load")
+      .mockReturnValue(new Texture<HTMLImageElement>());
+    const pages = [{ image: "decals-0.png", width: 4096, height: 4032 }];
+    setHubDecals("island1/", [decal(0, 0)], pages, 0.5);
+    expect(HUB_DECALS.uDecalPageSizes.value[0].toArray()).toEqual([2048, 2016]);
+    setHubDecals("island1/", [decal(0, 0)], pages, 1);
+    expect(load.mock.calls.map(([url]) => url)).toEqual([
+      "island1/decals-0-half.png",
+      "island1/decals-0.png",
+    ]);
+    load.mockRestore();
   });
 
   it("take 32 decals and 4 pages at most (7 texture units with the ground's 3)", () => {

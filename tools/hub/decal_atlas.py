@@ -88,6 +88,27 @@ def pack(decals):
     return pages, entries
 
 
+def half_name(name):
+    """`decals-0.png` -> `decals-0-half.png` (hub-decals.ts: the same rule)"""
+    return name[:-len(".png")] + "-half.png"
+
+
+def half_page(page):
+    """A page at half its texels a side: each the average of the four it covers, their
+    colours weighed by their alpha (no dark fringe)"""
+    image = page if isinstance(page, Image.Image) else Image.fromarray(page)
+    return image.convert("RGBA").convert("RGBa").reduce(2).convert("RGBA")
+
+
+def write_halves(out_dir):
+    """The half pages of the ones there, for the phones and tablets: never the whole
+    ones decoded there (170 MB at once: an iPad's Safari let its graphics go). To run
+    again (`python tools/hub/decal_atlas.py`) after a page is painted over."""
+    for path in sorted(glob.glob(os.path.join(out_dir, "decals-*.png"))):
+        if not path.endswith("-half.png"):
+            half_page(Image.open(path)).save(half_name(path), optimize=True)
+
+
 def write_atlas(decals, out_dir):
     """Packs the decals (pack), writes their pages (`decals-<k>.png`, the older
     single images removed). Returns (the pages' entries, the decals' entries)."""
@@ -106,9 +127,15 @@ def write_atlas(decals, out_dir):
         name = "decals-%d.png" % k
         Image.fromarray(page).save(os.path.join(out_dir, name), optimize=True)
         infos.append({"image": name, "width": page.shape[1], "height": page.shape[0]})
+    write_halves(out_dir)
     used = sum(e["rect"][2] * e["rect"][3] for e in entries)
     print("decals: %d in %d atlas page(s) (%s), %.0f%% filled" % (
         len(entries), len(pages), ", ".join("%d x %d" % (p["width"], p["height"])
                                             for p in infos),
         100.0 * used / max(1, sum(p["width"] * p["height"] for p in infos))))
     return infos, entries
+
+
+if __name__ == "__main__":
+    write_halves(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              "../../src/assets/hub/island1"))

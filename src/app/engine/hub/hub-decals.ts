@@ -204,6 +204,11 @@ export function hubDecalsVersion(): number {
   return masksVersion;
 }
 
+/** The page made at half its size by tools/hub/decal_atlas.py */
+function halfPage(image: string): string {
+  return image.replace(/\.png$/, "-half.png");
+}
+
 /**
  * A page's image at `share` of its texels a side (the profile's `decalScale`): drawn
  * smaller on a canvas (a texel the average of the ones it covers; every decal at a
@@ -289,6 +294,9 @@ export function setHubDecals(
     );
   });
   const loader = new TextureLoader();
+  // (made at half size beforehand: the whole pages, 170 MB decoded, are too much for
+  // an iPad at the loading's end)
+  const halved = share <= 0.5;
   const loads = decalPages.slice(0, pageCount).map((page, p) => {
     HUB_DECALS.uDecalPageSizes.value[p].set(
       page.width * share,
@@ -296,10 +304,13 @@ export function setHubDecals(
     );
     return new Promise<Texture | null>((resolve) =>
       loader.load(
-        `${base}${page.image}`,
+        `${base}${halved ? halfPage(page.image) : page.image}`,
         (texture) => {
           // (smaller on a phone: its graphics memory)
-          (texture as Texture).image = scaledPage(texture.image, share);
+          (texture as Texture).image = scaledPage(
+            texture.image,
+            halved ? share * 2 : share
+          );
           // (the colours as painted, the circuits' and the fields': the hub draws
           // without colour management, as its props' colours, so an image decoded from
           // sRGB would come out darker and more saturated than its circuit's map)
