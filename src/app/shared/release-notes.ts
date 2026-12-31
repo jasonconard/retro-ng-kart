@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.83",
+    date: "2026-12-31",
+    notes: [
+      "Les courses ont leurs propres musiques, selon la région : un orchestre au Cœur de l'île, un chœur viking dans le Grand Nord.",
+      "La Station orbitale et la Soirée de Gala ont chacune la leur.",
+      "Au dernier tour, la musique accélère.",
+      "Les fins de course et les combats de boss ont de nouvelles musiques.",
+      "Menu Musiques : réécoute les morceaux que tu as entendus et choisis tes favoris.",
+      "Tu peux garder ta musique en roulant sur l'île, comme un autoradio.",
+    ],
+  },
+  {
     version: "0.1.82",
     date: "2026-12-31",
     notes: [
