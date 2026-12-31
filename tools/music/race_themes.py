@@ -1,6 +1,7 @@
 """Les thèmes de course provisoires, un par grande région, joués avec les instruments du jeu.
 
     .venv/bin/python tools/music/race_themes.py <dossier> [thème…]
+    .venv/bin/python tools/music/race_themes.py src/assets/m4a --jeu   (les retenus)
 
 Un fichier par thème et par habillage : course-<thème>-a à -f (voir `WAYS` et `KEYS`) ;
 `--def` : ceux-là seulement.
@@ -492,7 +493,7 @@ class Band:
 
 
 def render(job):
-    name, way, out = job
+    name, way, out, title = job
     theme = dressed(name, way)
     name = f"{name}-{way}"
     odd = check(theme)
@@ -502,21 +503,39 @@ def render(job):
     said = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(wav), "-af", "ebur128", "-f", "null", "-"],
                           capture_output=True, text=True).stderr
     loud = float(said.split("Integrated loudness")[1].split("I:")[1].split("LUFS")[0])
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-af",
-                    f"volume={LOUDNESS - loud}dB,alimiter=limit=0.95:level=0",
+    cut = ""
+    if title:
+        # (en jeu, la boucle va de 0,1 s à 0,1 s + sa durée : le fichier la dépasse un peu)
+        song, cut = Path(out) / f"{title}.m4a", f",atrim=0:{long + 0.2}"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *(["-stream_loop", "1"] if title else []),
+                    "-i", str(wav), "-af",
+                    f"volume={LOUDNESS - loud}dB,alimiter=limit=0.95:level=0{cut}",
                     "-c:a", "aac", "-b:a", "160k", str(song)], check=True)
     wav.unlink()
-    return name, round(long, 1), odd
+    return (title or name), (f"boucle 0.1 {0.1 + long:.3f}" if title else f"{long:.1f} s"), odd
+
+
+KEPT = {
+    "coeur": "filature-a-fond", "jardins": "petales-au-vent", "grand-nord": "aurore-en-cavale",
+    "feu": "semelles-de-feu", "sables": "caravane-express", "espace": "filature-en-orbite",
+    "soirees-chics": "filature-en-smoking",
+}
 
 
 def main():
     out = sys.argv[1]
+    if "--jeu" in sys.argv:
+        # les retenus (le joueur, 2026-12-31 : f partout) ; leurs boucles se recopient dans
+        # src/app/engine/music/library/music-catalog.ts
+        jobs = [(name, "f", out, title) for name, title in KEPT.items()]
+    else:
+        jobs = None
     # (les habillages : --d, --def… ; sinon tous)
     ways = next((a[2:] for a in sys.argv[2:] if a.startswith("--")), "abcdef")
     names = [a for a in sys.argv[2:] if not a.startswith("--")] or list(THEMES)
     with ProcessPoolExecutor(4) as pool:
-        for name, long, odd in pool.map(render, [(n, w, out) for n in names for w in ways]):
-            print(name, long, "s", "à revoir : " + ", ".join(odd) if odd else "notes en accord")
+        for name, long, odd in pool.map(render, jobs or [(n, w, out, None) for n in names for w in ways]):
+            print(name, long, "à revoir : " + ", ".join(odd) if odd else "notes en accord")
 
 
 if __name__ == "__main__":

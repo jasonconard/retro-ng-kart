@@ -6,10 +6,12 @@ import { loadRecords } from "../../hub/race/race-rewards";
 import {
   MUSIC_TRACKS,
   MusicTrack,
+  RACE_THEMES,
   trackOf,
   trackOfFile,
   trackOfZone,
 } from "./music-catalog";
+import { RACE_MUSICS } from "../race-music";
 
 export const MUSIC_STORAGE_KEY = "retro-ng-kart.musiques.v1";
 
@@ -84,7 +86,7 @@ function neonBeaten(): boolean {
 /**
  * La collection du joueur : un morceau s'y ajoute quand le jeu l'a joué, ou quand on a
  * roulé dans sa zone. Une partie d'avant l'écran Musiques retrouve les zones de ses lieux
- * découverts, la course si elle en a couru une, DJ Néon s'il est battu.
+ * découverts, les thèmes des courses courues, DJ Néon s'il est battu.
  */
 @Injectable({ providedIn: "root" })
 export class MusicLibraryService {
@@ -104,7 +106,15 @@ export class MusicLibraryService {
         open.add(track.id);
       }
     }
-    if (this.raced) {
+    for (const id of this.raced) {
+      const theme = RACE_MUSICS[id];
+      const track = theme && trackOfFile(RACE_THEMES[theme]);
+      if (track) {
+        open.add(track.id);
+      }
+    }
+    if (this.raced.length > 0) {
+      // (la musique de toutes les courses, avant leurs thèmes)
       open.add("pixel-speedster");
     }
     if (this.neon) {
@@ -118,7 +128,7 @@ export class MusicLibraryService {
     return open;
   });
   // (lus dans le navigateur : le service des boss a besoin de l'île, qui a besoin d'ici)
-  private raced = Object.keys(loadRecords()).length > 0;
+  private raced = Object.keys(loadRecords());
   private neon = neonBeaten();
   /** Les morceaux à écouter, dans l'ordre du catalogue */
   readonly unlocked = computed(() =>
@@ -173,7 +183,7 @@ export class MusicLibraryService {
   }
 
   import(data: unknown) {
-    this.raced = Object.keys(loadRecords()).length > 0;
+    this.raced = Object.keys(loadRecords());
     this.neon = neonBeaten();
     this.state.set(musicSaveOf(data));
     this.store();

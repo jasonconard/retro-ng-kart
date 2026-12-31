@@ -6,7 +6,15 @@ import { BOSSES_STORAGE_KEY } from "../../hub/boss/boss-catalog";
 import { AudioService } from "../../services/audio.service";
 import { MenuMusicService } from "../../../shared/services/menu-music.service";
 import { FR } from "../../../shared/i18n/fr";
-import { MUSIC_TRACKS, raceEnd, trackOfZone } from "./music-catalog";
+import {
+  ARENA_MUSIC,
+  MUSIC_TRACKS,
+  raceEnd,
+  trackOfFile,
+  trackOfZone,
+} from "./music-catalog";
+import { RACE_MUSICS, raceSound } from "../race-music";
+import RACES from "../../../../assets/hub/island1/races.json";
 import { MUSIC_STORAGE_KEY, musicSaveOf } from "./music-library.service";
 import { MusicPlayerService, ZONE_STAYS } from "./music-player.service";
 import {
@@ -58,6 +66,22 @@ describe("le catalogue des musiques", () => {
     }
   });
 
+  it("chaque circuit de l'île a son thème, une boucle ; une arène garde sa musique", () => {
+    for (const { id } of RACES.circuits) {
+      expect(RACE_MUSICS[id], id).toBeDefined();
+    }
+    for (const id of Object.keys(RACE_MUSICS)) {
+      const sound = raceSound({ id, music: "autre.m4a", musicVolume: 0.1 })!;
+      expect(trackOfFile(sound.url)?.family, id).toBe("race");
+      expect(sound.volume, id).toBe(0.65);
+      expect("span" in sound && sound.span!.end, id).toBeGreaterThan(80);
+    }
+    expect(
+      raceSound({ id: "ice-arena", music: ARENA_MUSIC, musicVolume: 0.4 })
+    ).toMatchObject({ url: ARENA_MUSIC, volume: 0.4 });
+    expect(raceSound({ id: "sans", music: null })).toBeNull();
+  });
+
   it("la fin d'une épreuve : gagnée, placée, perdue", () => {
     expect(raceEnd(1, 8)).toBe("won");
     expect(raceEnd(2, 8)).toBe("placed");
@@ -94,6 +118,19 @@ describe("la collection", () => {
     expect(library.has("dj-neon")).toBe(true);
     library.heardZone("ville");
     expect(library.fresh()).toEqual([]);
+  });
+
+  it("une partie d'avant retrouve les thèmes des courses courues", () => {
+    localStorage.setItem(
+      "retro-ng-kart.race-records.v1",
+      JSON.stringify({ gala: { race: 90_000 } })
+    );
+    const { library } = setup();
+    expect(library.unlocked().map((t) => t.id)).toEqual([
+      "filature-en-smoking",
+      "pixel-speedster",
+      "lap-of-leisure",
+    ]);
   });
 
   it("un contenu abîmé ou inconnu ne casse rien", () => {

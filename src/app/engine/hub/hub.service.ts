@@ -258,6 +258,7 @@ import {
   soundOfFile,
 } from "../music/library/music-catalog";
 import { LAST_LAP_SIGNAL, lastLapTempo } from "../music/last-lap";
+import { raceSound } from "../music/race-music";
 import { MusicPlayerService } from "../music/library/music-player.service";
 import { musicStateOf } from "../music/music-state";
 import { isCaveBat } from "./hub-wildlife";
@@ -15164,16 +15165,14 @@ export class HubService implements HubDebugHost {
   private startRaceMusic(course: HubRaceCourse) {
     this.audio.stopSound(SoundKey.stageFailed);
     this.audio.stopSound(SoundKey.stageSuccess);
-    if (!course.music) {
+    const music = raceSound(course);
+    if (!music) {
       this.audio.stopSound(SoundKey.stageMusic);
       return;
     }
     this.bossGallops = false;
-    this.radio.library.heardFile(course.music);
-    this.audio.setSound(SoundKey.stageMusic, {
-      ...soundOfFile(course.music),
-      volume: course.musicVolume,
-    });
+    this.radio.library.heardFile(music.url);
+    this.audio.setSound(SoundKey.stageMusic, music);
     // (from its start, at its own speed, a race run again too)
     this.audio.stopSound(SoundKey.stageMusic);
     this.audio.setTempo(SoundKey.stageMusic, 1);

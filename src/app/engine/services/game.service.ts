@@ -1,3 +1,4 @@
+import { raceSound } from "../music/race-music";
 import { capPixelRatio } from "../render/pixel-ratio";
 import { DestroyRef, Injectable, inject, signal } from "@angular/core";
 import {
@@ -585,13 +586,10 @@ export class GameService {
       window.addEventListener("resize", this.onWindowResize);
 
       // The circuit's music, loaded with the scene (plays once loaded)
-      if (race.circuit.music) {
-        this.musics.heardFile(race.circuit.music);
-        this.audioService.setSound(SoundKey.stageMusic, {
-          url: race.circuit.music,
-          volume: race.circuit.musicVolume ?? 0.5,
-          loop: true,
-        });
+      const music = raceSound(race.circuit);
+      if (music) {
+        this.musics.heardFile(music.url);
+        this.audioService.setSound(SoundKey.stageMusic, music);
       }
 
       this.ambienceMix = new AmbienceMix();

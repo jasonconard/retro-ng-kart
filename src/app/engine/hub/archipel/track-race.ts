@@ -3,6 +3,7 @@
  * grille, les points de passage, la ligne des adversaires, les boîtes et le dôme sont
  * placés seuls, au même format que les circuits de races.json.
  */
+import { RACE_THEMES } from "../../music/library/music-catalog";
 import { HubRaceCourse, HubRaceEntry, decodeRace } from "../race/hub-race-data";
 import { PathPoint, TRACK_HALF, degrees } from "./pieces";
 import { offShore } from "./plot-shape";
@@ -397,8 +398,8 @@ export function trackRace(
           })),
         }
       : {}),
-    music: "assets/m4a/pixel-speedster.m4a",
-    musicVolume: 0.5,
+    music: RACE_THEMES.coeur,
+    musicVolume: 0.65,
     over: overOf(points),
     dome: dome.flatMap((p) => [p.x, p.y]),
     box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],

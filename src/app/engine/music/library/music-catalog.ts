@@ -58,8 +58,32 @@ const CARNET = "assets/img/carnet/";
 /** Le début et les dernières phases d'un boss */
 export const BOSS_MUSIC = `${M4A}marche.m4a`;
 export const BOSS_LAST_MUSIC = `${M4A}galop.m4a`;
-export const RACE_MUSIC = `${M4A}pixel-speedster.m4a`;
+/** Les arènes, en attendant la leur */
+export const ARENA_MUSIC = `${M4A}pixel-speedster.m4a`;
 export const MENU_MUSIC = `${M4A}lap-of-leisure.m4a`;
+
+/** Les thèmes de course, un par grande région (tools/music/race_themes.py --jeu) */
+export type RaceTheme =
+  "coeur" | "jardins" | "nord" | "feu" | "sables" | "espace" | "chics";
+export const RACE_THEMES: Readonly<Record<RaceTheme, string>> = {
+  coeur: `${M4A}filature-a-fond.m4a`,
+  jardins: `${M4A}petales-au-vent.m4a`,
+  nord: `${M4A}aurore-en-cavale.m4a`,
+  feu: `${M4A}semelles-de-feu.m4a`,
+  sables: `${M4A}caravane-express.m4a`,
+  espace: `${M4A}filature-en-orbite.m4a`,
+  chics: `${M4A}filature-en-smoking.m4a`,
+};
+/** Leur titre, leur pochette, la fin de leur boucle (s) */
+const RACES: readonly [RaceTheme, string, string, number][] = [
+  ["coeur", "Filature à fond", "tina", 92.408],
+  ["jardins", "Pétales au vent", "ninja-maze", 91.239],
+  ["nord", "Aurore en cavale", "valhalla", 93.606],
+  ["feu", "Semelles de feu", "volcano-jungle", 87.905],
+  ["sables", "Caravane express", "gear-city", 92.408],
+  ["espace", "Filature en orbite", "orbital-station", 90.1],
+  ["chics", "Filature en smoking", "gala", 86.847],
+];
 
 /** Une fin de course, puis sa musique d'attente au classement */
 export type RaceEnd = "won" | "placed" | "lost";
@@ -79,14 +103,28 @@ export const MUSIC_TRACKS: readonly MusicTrack[] = [
     cover: `${CARNET}${cover}.webp`,
     source: { kind: "jazz", zone },
   })),
+  ...RACES.map(([theme, title, cover, end]): MusicTrack => ({
+    id: RACE_THEMES[theme].slice(M4A.length, -".m4a".length),
+    title,
+    family: "race",
+    place: `music.place.race.${theme}`,
+    hint: `music.hint.race.${theme}`,
+    cover: `assets/img/coupes/${cover}.webp`,
+    source: {
+      kind: "file",
+      url: RACE_THEMES[theme],
+      volume: 0.65,
+      loop: { start: 0.1, end },
+    },
+  })),
   {
     id: "pixel-speedster",
     title: "Pixel Speedster",
-    family: "race",
-    place: "music.place.races",
-    hint: "music.hint.races",
-    cover: "assets/img/coupes/tina.webp",
-    source: { kind: "file", url: RACE_MUSIC, volume: 0.5 },
+    family: "fight",
+    place: "music.place.arenas",
+    hint: "music.hint.arenas",
+    cover: `${CARNET}dojo.webp`,
+    source: { kind: "file", url: ARENA_MUSIC, volume: 0.5 },
   },
   {
     id: "marche",
