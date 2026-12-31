@@ -87,7 +87,7 @@ $dark: rgba(8, 18, 29, 0.8);
     --chip-text: 12px;
     --chip-pad: 12px;
     // (un iPhone Duo fermé, couché : la liste garde ses titres entiers)
-    --panel: clamp(244px, 36vw, 300px);
+    --panel: clamp(268px, 36vw, 300px);
     --big: 64px;
     --pad: 8px 12px 12px;
     --panel-eyebrow: 10px;
@@ -97,6 +97,9 @@ $dark: rgba(8, 18, 29, 0.8);
     --control: 44px;
     --play: 52px;
     --radio: 44px;
+  }
+  @media #{$landscape} and (max-width: 720px) {
+    --name: 14px;
   }
   @media #{$portrait} {
     --gap: 8px;
