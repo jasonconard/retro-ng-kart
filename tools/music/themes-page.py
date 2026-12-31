@@ -1,34 +1,19 @@
-"""La page d'écoute des petits thèmes (themes.py) : « garder » et « copier mes choix ».
+"""Une page d'écoute de musiques : « garder » et « copier mes choix ».
 
-    .venv/bin/python tools/music/themes-page.py <dossier des sons> <page.html>
+    .venv/bin/python tools/music/themes-page.py <page.json> <dossier des sons> <page.html>
+
+page.json : { "titre", "cle", "intro", "groupes": [{ "id", "titre", "texte", "boucle",
+"versions": [["a", nom, texte, fichier]] }] } ; « Garder » par version, une par groupe.
 """
 
 import base64
 import html
+import json
 import sys
 from pathlib import Path
 
-SOUNDS = Path(sys.argv[1])
-GROUPS = [
-    ("win", "Victoire", "Quand tu finis premier.", [
-        ("a", "Fanfare", "« Filature douce » aux trompettes, qui finit en majeur"),
-        ("b", "Montée", "Flûte et vibraphone grimpent, les cuivres concluent"),
-        ("c", "Big band", "La clarinette demande, les trompettes répondent")]),
-    ("well", "Bien joué", "De la 2e à la 4e place.", [
-        ("a", "Clin d'œil", "Vibraphone et trompette bouchée"),
-        ("b", "Sautillant", "La clarinette sautille sur la basse"),
-        ("c", "Tranquille", "Harpe et flûte, content sans en faire trop")]),
-    ("lost", "Raté", "De la 5e à la dernière place.", [
-        ("a", "Dégringolade", "La trompette bouchée descend, la clarinette conclut"),
-        ("b", "Trébuche", "« Filature douce » se prend les pieds, puis « ploum »"),
-        ("c", "Renonce", "Une fanfare commence, et abandonne")]),
-    ("boss", "Boss", "Provisoire, en boucle, en attendant Suno.", [
-        ("a", "Marche", "Lourde et moqueuse, gros tambours"),
-        ("b", "Galop", "Plus rapide, plus pressée")]),
-]
-AIRS = [("coeur", "Cœur, « Filature douce »"), ("jardins", "Jardins, « Pétale qui tombe »"),
-        ("grand-nord", "Grand Nord, « Aurore »"), ("feu", "Feu, « Pieds brûlés »"),
-        ("sables", "Sables, « Pas de caravane »")]
+PAGE = json.loads(Path(sys.argv[1]).read_text())
+SOUNDS = Path(sys.argv[2])
 
 
 def data(name, kind):
@@ -37,22 +22,21 @@ def data(name, kind):
 
 
 parts = []
-for key, title, when, versions in GROUPS:
+for group in PAGE["groupes"]:
+    key, title = group["id"], html.escape(group["titre"])
+    loop = "loop" if group.get("boucle") else ""
     cards = "".join(
         f'<article data-v="{v}" data-nom="{html.escape(n)}"><h3>{v.upper()}. {html.escape(n)}</h3>'
-        f"<p>{html.escape(d)}</p><audio controls preload=\"none\" {'loop' if key == 'boss' else ''} "
-        f'aria-label="{html.escape(title)}, {html.escape(n)}" src="{data(f"{key}-{v}.m4a", "mp4")}"></audio>'
+        f'<p>{html.escape(d)}</p><audio controls preload="none" {loop} '
+        f'aria-label="{title}, {html.escape(n)}" src="{data(file, "mp4")}"></audio>'
         f'<button type="button" class="garder" aria-pressed="false">Garder</button></article>'
-        for v, n, d in versions)
-    parts.append(f'<section data-id="{key}" data-nom="{title}"><h2>{title}</h2><p>{when}</p>'
+        for v, n, d, file in group["versions"])
+    parts.append(f'<section data-id="{key}" data-nom="{title}"><h2>{title}</h2><p>{html.escape(group["texte"])}</p>'
                  f'<div class="cartes">{cards}</div><input type="text" aria-label="Une remarque sur {title}" '
-                 'placeholder="Une remarque ? Aucune ne te plaît ?"></section>')
-airs = "".join(
-    f'<li><span>{html.escape(n)}</span><audio controls preload="none" aria-label="{html.escape(n)}" '
-    f'src="musiques/suno-{k}.wav"></audio></li>' for k, n in AIRS)
+                 'placeholder="Une remarque ?"></section>')
 
-Path(sys.argv[2]).write_text(f"""<!doctype html><html lang="fr"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Fins de course et boss</title><style>
+Path(sys.argv[3]).write_text(f"""<!doctype html><html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(PAGE["titre"])}</title><style>
 *{{box-sizing:border-box}}body{{font:16px/1.5 system-ui;background:#14181f;color:#e9eef4;margin:0}}
 main{{max-width:900px;margin:auto;padding:24px 16px 120px}}h1{{font-size:26px;margin:0 0 6px}}h2{{font-size:20px;margin:0}}
 h3{{font-size:16px;margin:0;color:#ffcf6b}}p{{margin:0 0 10px;color:#b9c3cf}}section{{margin:32px 0}}
@@ -66,12 +50,12 @@ ul{{list-style:none;padding:0}}li{{display:grid;grid-template-columns:minmax(0,1
 footer{{position:fixed;inset:auto 0 0;background:#0f1319;border-top:1px solid #2c3442;padding:10px 16px}}
 footer div{{max-width:900px;margin:auto;display:flex;gap:12px;align-items:center;justify-content:space-between}}
 #copier{{background:#2b62a8;border-color:#5b93dc;margin:0}}</style>
-<main><h1>Fins de course et boss</h1><p>Garde une version par moment, puis copie tes choix dans la conversation.</p>
+<main><h1>{html.escape(PAGE["titre"])}</h1><p>{html.escape(PAGE["intro"])}</p>
 {''.join(parts)}
-<section><h2>Les airs pour Suno</h2><p>Rien à choisir : ce sont les extraits à donner à Suno comme point de départ. Dis-moi seulement si tu ne reconnais pas un air.</p><ul>{airs}</ul></section></main>
+</main>
 <footer><div><span id="compte" role="status"></span><button type="button" id="copier">Copier mes choix</button></div></footer>
 <script>
-const CLE="roam-riders.fins-boss",sections=[...document.querySelectorAll("section[data-id]")];let choix={{}};
+const CLE="roam-riders.{PAGE["cle"]}",sections=[...document.querySelectorAll("section[data-id]")];let choix={{}};
 try{{choix=JSON.parse(localStorage.getItem(CLE))||{{}}}}catch{{}}
 const compte=document.getElementById("compte");
 function montrer(){{let n=0;for(const s of sections){{const c=choix[s.dataset.id]||{{}};if(c.v)n++;for(const a of s.querySelectorAll("article")){{
@@ -80,7 +64,7 @@ function noter(id,v){{choix[id]={{...choix[id],...v}};try{{localStorage.setItem(
 for(const s of sections){{const id=s.dataset.id,i=s.querySelector("input");i.value=(choix[id]||{{}}).mot||"";i.oninput=()=>noter(id,{{mot:i.value}});
 for(const a of s.querySelectorAll("article"))a.querySelector("button").onclick=()=>noter(id,{{v:(choix[id]||{{}}).v===a.dataset.v?"":a.dataset.v}})}}
 const sons=[...document.querySelectorAll("audio")];for(const s of sons)s.onplay=()=>sons.forEach(a=>a!==s&&a.pause());
-document.getElementById("copier").onclick=async()=>{{const t="Mes choix, fins et boss :\\n"+sections.map(s=>{{const c=choix[s.dataset.id]||{{}},a=c.v&&s.querySelector('[data-v="'+c.v+'"]');
+document.getElementById("copier").onclick=async()=>{{const t="Mes choix, {PAGE["cle"]} :\\n"+sections.map(s=>{{const c=choix[s.dataset.id]||{{}},a=c.v&&s.querySelector('[data-v="'+c.v+'"]');
 return"- "+s.dataset.nom+" : "+(a?c.v.toUpperCase()+" "+a.dataset.nom:"aucune")+(c.mot?" ("+c.mot+")":"")}}).join("\\n");
 try{{await navigator.clipboard.writeText(t);compte.textContent="Copié, colle-le dans la conversation"}}catch{{let z=document.querySelector("textarea");
 if(!z){{z=document.createElement("textarea");z.setAttribute("aria-label","Mes choix à copier");document.querySelector("main").append(z)}}z.value=t;z.focus();z.select()}}}};
