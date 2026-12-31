@@ -269,47 +269,187 @@ def lost_c():
     return s
 
 
+# ------------------------------------------- l'attente au classement, après chaque fin
+
+
+def wait_win():
+    """Après la fanfare : l'orchestre fait la fête, sans presser personne"""
+    s = Score(126, 64, 0.62, 61)
+    lines = ["G2:B2:D3:E3", "C3:E3:G3:Bb3", "G2:B2:D3:F3", "E2:G#2:B2:D3",
+             "A2:C3:E3:G3", "D3:C3:A2:F#2", "G2:F2:E2:D2", "C3:C#3:D3:F#2"]
+    chords = ["B3+D4+E4+A4", "Bb3+D4+E4+A4", "B3+D4+E4+A4", "G#3+D4+E4+B4",
+              "G3+C4+E4+B4", "F#3+C4+E4+B4", "B3+D4+E4+A4", "C4+E4+F#4+A4"]
+    for bar in range(16):
+        at, n = bar * 4, bar % 8
+        for k, note in enumerate(lines[n].split(":")):
+            s.line("basse", f"{k}:{note}:.85", at)
+        s.line("piano", f"{'.5' if n % 2 else '0'}:{chords[n]}:.4 2.5:{chords[n]}:.7", at, 0, .7)
+        s.drums("ride=0,1,1.5,2,3,3.5 pied=1,3", at, .7)
+        if n % 4 == 3:
+            s.drums("claque=3,3.5", at, .5)
+    tune = ["0:G4:.4 .5:B4:.4 1:D5:.4 1.5:F5:1.3 3:E5:.4 3.5:D5:.4", "0:Bb4:.4 .5:C5:2.2",
+            "0:G4:.4 .5:B4:.4 1:D5:.4 1.5:G5:1.3 3:F5:.4 3.5:D5:.4", "0:E5:.4 .5:D5:.4 1:B4:1.8",
+            "0:C5:.4 .5:E5:.4 1:G5:.4 1.5:B5:1.3 3:A5:.4 3.5:G5:.4", "0:F#5:.9 1:E5:.4 1.5:C5:1.6",
+            "0:B4:.4 .5:D5:.4 1.5:G5:1.8", ""]
+    for bar, text in enumerate(tune):
+        s.line("vibraphone", text, bar * 4)
+        s.line("trompette", text, (bar + 8) * 4, 0, .8)
+        s.line("clarinette", text, (bar + 8) * 4, -12, .7)
+    for bar in (1, 3, 5, 7):
+        s.line("trompette", "2.5:D5+G4:.3 3.5:E5+A4:.3", bar * 4, 0, .55)
+        s.line("vibraphone", "3:B5:.4 3.5:D6:.4", (bar + 8) * 4, 0, .6)
+    return s
+
+
+def wait_well():
+    """Après le clin d'œil : vibraphone et trompette bouchée se donnent la réplique"""
+    s = Score(108, 64, 0.6, 62)
+    lines = ["G2:D3:F3:D3", "C3:G2:Bb2:B2", "G2:D3:F3:D3", "C3:E3:Eb3:D3",
+             "Eb3:Bb2:G2:Bb2", "F2:C3:Eb3:E3", "G2:D3:F3:E3", "Eb3:Eb3:D3:F#2"]
+    chords = ["Bb3+D4+F4+A4", "Bb3+D4+E4+A4", "Bb3+D4+F4+A4", "Bb3+D4+E4+G4",
+              "G3+Bb3+D4+F4", "A3+C4+Eb4+G4", "Bb3+D4+F4+A4", "C4+F#4+A4"]
+    for bar in range(16):
+        at, n = bar * 4, bar % 8
+        for k, note in enumerate(lines[n].split(":")):
+            s.line("basse", f"{k}:{note}:.8", at, 0, .9)
+        s.line("piano", f"1:{chords[n]}:.3 {'2.5' if n % 2 else '3'}:{chords[n]}:.5", at, 0, .6)
+        s.drums("ride=0,2,3.5 pied=1,3", at, .55)
+    asks = ["0:D5:.4 .5:F5:.4 1:D5:.4 1.5:C5:.4 2:Bb4:1.3", "", "0:D5:.4 .5:F5:.4 1:A5:.4 1.5:G5:1.6", "",
+            "0:G5:.9 1:F5:.4 1.5:D5:1.3", "0:Eb5:.4 .5:F5:.4 1:G5:.4 1.5:A5:1.4", "0:F5:.4 .5:D5:.4 1:Bb4:.4 1.5:G4:1.6", ""]
+    replies = ["", ".5:G4:.4 1:Bb4:.4 1.5:C5:1.6", "", ".5:E5:.4 1:D5:.4 1.5:C5:1.6", "", "", "", "0:G4:.4 .5:Bb4:.4 1:D5:.4 1.5:C5:.4 2:A4:1.4"]
+    for bar in range(8):
+        s.line("vibraphone", asks[bar], bar * 4)
+        s.line("sourdine", replies[bar], bar * 4, 0, .8)
+        s.line("clarinette", asks[bar], (bar + 8) * 4, 0, .75)
+        s.line("vibraphone", replies[bar], (bar + 8) * 4, 12, .7)
+    return s
+
+
+def wait_lost():
+    """Après la dégringolade : un petit blues penaud, plus drôle que triste"""
+    s = Score(88, 48, 0.64, 63)
+    roots = ["G2:G2:Bb2:B2", "C3:C3:Eb3:E3", "G2:Bb2:D3:Db3", "G2:F2:E2:Eb2",
+             "C3:G2:Bb2:B2", "C3:Eb3:F3:F#3", "G2:D3:Bb2:G2", "E2:E2:G#2:B2",
+             "Eb3:Eb3:D3:Db3", "D3:C3:A2:F#2", "G2:Bb2:C3:C#3", "D3:A2:F#2:D2"]
+    chords = ["Bb3+D4+F4", "Bb3+E4+A4", "Bb3+D4+F4", "B3+F4+A4", "Bb3+E4+A4", "Bb3+Eb4+G4",
+              "Bb3+D4+F4", "G#3+D4+F4", "G3+Bb3+Db4", "F#3+C4+Eb4", "Bb3+D4+F4", "F#3+C4+Eb4"]
+    for bar in range(12):
+        at = bar * 4
+        for k, note in enumerate(roots[bar].split(":")):
+            s.line("basse", f"{k}:{note}:.8", at)
+        s.line("piano", f"1:{chords[bar]}:.3 3:{chords[bar]}:.3", at, 0, .65)
+        s.drums("tap2=1,3 pied=1,3 ride=0,2", at, .5)
+    s.line("sourdine", "0:Bb4:.4 .5:A4:.4 1:Ab4:.4 1.5:G4:1.8 4.5:G4:.4 5:Bb4:.4 5.5:C5:.9 6.5:Bb4:1", 0)
+    s.line("clarinette", "2.5:D4:.4 3:F4:.4 3.5:D4:1.5", 8, 0, .8)
+    s.line("sourdine", "0:Eb5:.4 .5:D5:.4 1:C5:.4 1.5:Bb4:1.8 4.5:C5:.4 5:Bb4:.4 5.5:G4:1.4", 16)
+    s.line("clarinette", "2.5:D4:.4 3:Db4:.4 3.5:C4:.4 4:B3:1.5", 24, 0, .8)
+    s.line("sourdine", "0:Db5:.9 1:C5:.4 1.5:Bb4:1.4 4:A4:.4 4.5:C5:.4 5:Eb5:.4 5.5:F#4:1.4", 32)
+    s.line("clarinette", "0:G4:.4 .5:Bb4:.4 1:D5:.4 1.5:C#5:1.4 4:C5:.4 4.5:A4:.4 5:F#4:.4 5.5:D4:1.6", 40)
+    return s
+
+
 # ------------------------------------------------------------------- les boss
+
+SLY = [
+    "0:G4:.3 .5:Bb4:.3 1:D5:.3 1.5:F5:.8 3:E5:.3 3.5:D5:.3",
+    "0:Bb4:.3 .5:C5:.3 1.5:C#5:.3 2:D5:1.2",
+    "0:G5:.3 .5:F#5:.3 1:F5:.3 1.5:D5:.8 3:C#5:.3 3.5:D5:.3",
+    "0:Ab4:.3 .5:Bb4:.3 1:C5:.3 1.5:B4:.3 2:G4:1.2",
+]
+# (le second air : sol mineur, mi bémol, fa, ré)
+BRAVE = [
+    ("G", "0:D5:1.4 1.5:G5:.4 2:F5:.4 2.5:D5:1.3", "G4+Bb4"),
+    ("Eb", "0:Eb5:1.4 1.5:G5:.4 2:Bb5:1.8", "G4+Bb4"),
+    ("F", "0:A5:.9 1:G5:.4 1.5:F5:.4 2:C5:1.8", "F4+A4"),
+    ("D", "0:F#5:.9 1:A5:.4 1.5:G5:.4 2:F#5:.9 3:D5:.9", "F#4+C5"),
+]
 
 
 def boss(kind):
+    """48 mesures en boucle : entrée, air malicieux, tous, coulisses, montée, air brave,
+    l'air malicieux une tierce plus haut, et retour. a : Marche ; b : Galop (dernières phases)"""
     fast = kind == "b"
-    s = Score(156 if fast else 136, 64, 0.5, 41 + fast)
-    roots = [0, 0, 0, 1, 0, 0, 3, 2] if not fast else [0, 0, -4, -2, 0, 0, 1, 1]
-    for bar in range(16):
-        at = bar * 4
-        r = roots[bar % 8]
-        full = bar >= 4
+    s = Score(156 if fast else 136, 192, 0.5, 41 + fast)
+    roots = [0, 0, -4, -2, 0, 0, 1, 1] if fast else [0, 0, 0, 1, 0, 0, 3, 2]
+
+    def ground(bar, up=0):
+        at, r = bar * 4, roots[bar % 8] + up
         if fast:
             s.line("basse", "0:G2:.4 .5:G2:.2 .75:G2:.2 1:G2:.4 1.5:Bb2:.4 2:G2:.4 2.5:G2:.2 2.75:G2:.2 3:Db3:.4 3.5:C3:.4", at, r)
             s.line("piano", "0:G1+G2:.4 1.5:Bb1+Bb2:.4 3:Db2+Db3:.4 3.5:C2+C3:.4", at, r, .75)
-            s.drums("kick=0,.75,2,2.75 claque=1,3", at, .9)
-            s.drums("tap2=0,1.5,2,3.5", at, 1, 9)
         else:
             s.line("basse", "0:G2:.8 1:G2:.4 1.5:G2:.4 2:Bb2:.8 3:Db3:.4 3.5:C3:.4", at, r)
             s.line("piano", "0:G1+G2:.8 2:Bb1+Bb2:.8 3:Db2+Db3:.4 3.5:C2+C3:.4", at, r, .8)
-            s.drums("kick=0,1.5,2 claque=3", at, .85)
-            s.drums("tap2=0,1,1.5,2,3,3.5", at, 1.1, 10)
+
+    def beat(bar, force=1.0):
+        at = bar * 4
+        if fast:
+            s.drums("kick=0,.75,2,2.75 claque=1,3", at, .9 * force)
+            s.drums("tap2=0,1.5,2,3.5", at, force, 9)
+        else:
+            s.drums("kick=0,1.5,2 claque=3", at, .85 * force)
+            s.drums("tap2=0,1,1.5,2,3,3.5", at, 1.1 * force, 10)
+
+    def roll(bar):
+        s.drums("tap2=2,2.25,2.5,2.75,3,3.25,3.5,3.75", bar * 4, 1.0, 7)
+
+    for bar in (*range(16), *range(36, 48)):
+        up = 3 if 36 <= bar < 44 else 0
+        ground(bar, up)
+        beat(bar)
         if bar % 4 == 0:
-            s.drums("crash=0", at, .45)
-        if full and bar % 2 == 0:
-            s.line("trompette", "0:G3+D4+G4:.5 .75:G3+D4+G4:.4 1.5:Bb3+F4:.9", at, r, .85)
+            s.drums("crash=0", bar * 4, .45)
         if bar % 4 == 3:
-            s.drums("tap2=2,2.25,2.5,2.75,3,3.25,3.5,3.75", at, 1.0, 7)
-    sly = [
-        (4, "0:G4:.3 .5:Bb4:.3 1:D5:.3 1.5:F5:.8 3:E5:.3 3.5:D5:.3"),
-        (5, "0:Bb4:.3 .5:C5:.3 1.5:C#5:.3 2:D5:1.2"),
-        (6, "0:G5:.3 .5:F#5:.3 1:F5:.3 1.5:D5:.8 3:C#5:.3 3.5:D5:.3"),
-        (7, "0:Ab4:.3 .5:Bb4:.3 1:C5:.3 1.5:B4:.3 2:G4:1.2"),
-    ]
-    for bar, text in sly:
-        s.line("clarinette", text, bar * 4, 0, 1.7)
-        s.line("clarinette", text, (bar + 8) * 4, -12, 1.2)
-        s.line("flute", text, (bar + 8) * 4, 12, .9)
-        s.line("trompette", text, (bar + 8) * 4, 0, 1.1)
+            roll(bar)
+        if bar >= 4 and bar % 2 == 0:
+            s.line("trompette", "0:G3+D4+G4:.5 .75:G3+D4+G4:.4 1.5:Bb3+F4:.9", bar * 4,
+                   roots[bar % 8] + up, .85)
+    for n, text in enumerate(SLY):
+        s.line("clarinette", text, (4 + n) * 4, 0, 1.7)
+        s.line("clarinette", text, (12 + n) * 4, -12, 1.2)
+        s.line("flute", text, (12 + n) * 4, 12, .9)
+        s.line("trompette", text, (12 + n) * 4, 0, 1.1)
+        # (une tierce plus haut : l'un demande, tous répondent)
+        s.line("clarinette", text, (36 + n) * 4, 3, 1.6)
+        s.line("trompette", text, (40 + n) * 4, 3, 1.1)
+        s.line("flute", text, (40 + n) * 4, 15, .8)
     for bar in (8, 9, 10, 11):
-        up = roots[bar % 8]
-        s.line("trompette", "0:G4+D5:1.4 1.5:Bb4+F5:.4 2:Db5+G5:1.6", bar * 4, up, .9)
+        s.line("trompette", "0:G4+D5:1.4 1.5:Bb4+F5:.4 2:Db5+G5:1.6", bar * 4, roots[bar % 8], .9)
+
+    # les coulisses : presque rien, on entend qu'il prépare quelque chose
+    for bar in range(16, 24):
+        at, low = bar * 4, [0, 0, -4, -4, 1, 1, -5, -5][bar - 16]
+        s.line("basse", "0:G2:.3 1.5:G2:.3 2:Bb2:.3", at, low)
+        s.drums("tap2=0,1.5,2", at, .6, 11)
+        s.drums("pied=1,3", at, .7)
+    s.line("harpe", "0:G3:1 .5:Bb3:1 1:D4:1 1.5:G4:1 4:G3:1 4.5:Bb3:1 5:Db4:1 5.5:G4:1 8:Eb3:1 8.5:G3:1 9:Bb3:1 9.5:Eb4:1 12:Eb3:1 12.5:G3:1 13:A3:1 13.5:Eb4:1", 64, 0, .9)
+    s.line("clarinette", "2.5:D4:.3 3:Db4:.3 3.5:D4:.3 6.5:F4:.3 7:E4:.3 7.5:D4:.3 10.5:Bb3:.3 11:B3:.3 11.5:C4:.3 14.5:Eb4:.3 15:D4:.3 15.5:C4:.3", 64, 0, 1.4)
+    s.line("vibraphone", "0:Ab4:.9 1:C5:.4 1.5:Eb5:1.5 4:Ab4:.9 5:C5:.4 5.5:F5:1.5 8:F#4:.9 9:A4:.4 9.5:C5:1.5 12:F#4:.4 12.5:A4:.4 13:C5:.4 13.5:Eb5:1.8", 80, 0, .9)
+    # la montée
+    for n in range(4):
+        at = (24 + n) * 4
+        s.line("trompette", "0:G4+D5:.3 1:G4+D5:.3 2:G4+D5:.3 2.5:G4+D5:.3 3:G4+D5:.3 3.5:G4+D5:.3", at, n, .6 + n * .15)
+        s.line("basse", "0:G2:.4 .5:G2:.4 1:G2:.4 1.5:G2:.4 2:G2:.4 2.5:G2:.4 3:G2:.4 3.5:G2:.4", at, n)
+        s.drums("kick=0,1,2,3", at, .8)
+        s.drums("tap2=0,.5,1,1.5,2,2.5,3,3.5", at, .6 + n * .15, 8)
+    roll(27)
+    # l'air brave, deux fois
+    for n in range(8):
+        root, text, held = BRAVE[n % 4]
+        at = (28 + n) * 4
+        s.line("trompette", text, at, 0, 1.2)
+        s.line("trompette", f"0:{held}:.4 .75:{held}:.4 1.5:{held}:.4 3:{held}:.4", at, 0, .5)
+        if n >= 4:
+            s.line("flute", text, at, 12, .8)
+        for k in ("0", "1", "2", "3") if not fast else ("0", ".5", "1", "1.5", "2", "2.5", "3", "3.5"):
+            s.line("basse", f"{k}:{root}{3 if root in ('D', 'Eb') else 2}:.4", at)
+        s.line("piano", f"0:{root}2+{root}3:.8 2:{root}2+{root}3:.8", at, 0, .7)
+        beat(28 + n)
+        if n % 4 == 0:
+            s.drums("crash=0", at, .5)
+    roll(35)
+    # le retour : tous ensemble, vers le début
+    s.line("trompette", "0:G4+G5:.4 .5:F#4+F#5:.4 1:F4+F5:.4 1.5:D4+D5:1.4 4:Db4+Db5:.4 4.5:D4+D5:.4 5.5:G4+G5:1.4 8:G4+G5:.4 8.5:F#4+F#5:.4 9:F4+F5:.4 9.5:D4+D5:1.4 12:C5+F#4:.4 13:C5+F#4:.4 14:D5+F#4:1.6", 176, 0, .85)
     return s
 
 
@@ -357,6 +497,21 @@ def main():
         for version in "abc":
             score = globals()[f"{name}_{version}"]()
             print(name, version, round(score.write(out / f"{name}-{version}.m4a"), 1))
+    for name, version, last in (("win", "a", 11), ("well", "a", 7.5), ("lost", "a", 7)):
+        first, then = globals()[f"{name}_{version}"](), globals()[f"wait_{name}"]()
+        print("attente", name, round(then.write(out / f"wait-{name}.m4a", True), 1))
+        # (à l'écoute : la fin, puis l'attente qui entre sur le temps)
+        first.write(out / f"suite-{name}.wav")
+        then.write(out / f"suite-{name}-wait.wav", True)
+        late = int(last * first.beat * 1000)
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-i", str(out / f"suite-{name}.wav"),
+             "-stream_loop", "1", "-i", str(out / f"suite-{name}-wait.wav"), "-filter_complex",
+             f"[1]volume=0.6,adelay={late}:all=1[w];[0][w]amix=inputs=2:normalize=0,atrim=0:55,"
+             "afade=t=out:st=52:d=3,alimiter=limit=0.95:level=0", "-c:a", "aac", "-b:a", "160k",
+             str(out / f"suite-{name}.m4a")], check=True)
+        for extra in ("", "-wait"):
+            (out / f"suite-{name}{extra}.wav").unlink()
     for version in "ab":
         print("boss", version, round(boss(version).write(out / f"boss-{version}.m4a", True), 1))
     for name in AIRS:
