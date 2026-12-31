@@ -64,7 +64,14 @@ export const MENU_MUSIC = `${M4A}lap-of-leisure.m4a`;
 
 /** Les thèmes de course, un par grande région (tools/music/race_themes.py --jeu) */
 export type RaceTheme =
-  "coeur" | "jardins" | "nord" | "feu" | "sables" | "espace" | "chics";
+  | "coeur"
+  | "jardins"
+  | "nord"
+  | "feu"
+  | "sables"
+  | "espace"
+  | "station"
+  | "chics";
 export const RACE_THEMES: Readonly<Record<RaceTheme, string>> = {
   coeur: `${M4A}filature-a-fond.m4a`,
   jardins: `${M4A}petales-au-vent.m4a`,
@@ -72,16 +79,19 @@ export const RACE_THEMES: Readonly<Record<RaceTheme, string>> = {
   feu: `${M4A}semelles-de-feu.m4a`,
   sables: `${M4A}caravane-express.m4a`,
   espace: `${M4A}filature-en-orbite.m4a`,
+  // (Suno, bouclée par tools/music/loop-song.py)
+  station: `${M4A}planetary-waltz.m4a`,
   chics: `${M4A}filature-en-smoking.m4a`,
 };
-/** Leur titre, leur pochette, la fin de leur boucle (s) */
-const RACES: readonly [RaceTheme, string, string, number][] = [
+/** Leur titre, leur pochette, la fin de leur boucle, son début (s) */
+const RACES: readonly [RaceTheme, string, string, number, number?][] = [
   ["coeur", "Filature à fond", "tina", 92.408],
   ["jardins", "Pétales au vent", "ninja-maze", 91.239],
   ["nord", "Aurore en cavale", "valhalla", 93.606],
   ["feu", "Semelles de feu", "volcano-jungle", 87.905],
   ["sables", "Caravane express", "gear-city", 92.408],
-  ["espace", "Filature en orbite", "orbital-station", 90.1],
+  ["espace", "Filature en orbite", "alien-ship", 90.1],
+  ["station", "Planetary Waltz", "orbital-station", 154.259, 23.415],
   ["chics", "Filature en smoking", "gala", 86.847],
 ];
 
@@ -103,7 +113,7 @@ export const MUSIC_TRACKS: readonly MusicTrack[] = [
     cover: `${CARNET}${cover}.webp`,
     source: { kind: "jazz", zone },
   })),
-  ...RACES.map(([theme, title, cover, end]): MusicTrack => ({
+  ...RACES.map(([theme, title, cover, end, start = 0.1]): MusicTrack => ({
     id: RACE_THEMES[theme].slice(M4A.length, -".m4a".length),
     title,
     family: "race",
@@ -114,7 +124,7 @@ export const MUSIC_TRACKS: readonly MusicTrack[] = [
       kind: "file",
       url: RACE_THEMES[theme],
       volume: 0.65,
-      loop: { start: 0.1, end },
+      loop: { start, end },
     },
   })),
   {

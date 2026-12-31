@@ -28,7 +28,7 @@ export const RACE_MUSICS: Readonly<Record<string, RaceTheme>> = {
   "crystal-mine": "sables",
   // Espace
   "alien-ship": "espace",
-  "orbital-station": "espace",
+  "orbital-station": "station",
   // Soirées chics
   gala: "chics",
   riviera: "chics",
