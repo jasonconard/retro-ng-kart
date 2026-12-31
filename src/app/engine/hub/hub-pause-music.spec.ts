@@ -2,6 +2,10 @@ import { TestBed } from "@angular/core/testing";
 import { HubService } from "./hub.service";
 import { AudioService } from "../services/audio.service";
 import { SoundKey } from "../models/sound";
+import {
+  LAST_LAP_SIGNAL,
+  LAST_LAP_TEMPO,
+} from "../music/library/music-catalog";
 
 /** The hub's private parts the test reaches */
 interface HubInside {
@@ -56,5 +60,66 @@ describe("HubService: the race's music under the pause menu", () => {
     hub.setPaused(true, true);
     hub.setPaused(true, true);
     expect(audio.pauseSound).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("HubService : la musique du dernier tour", () => {
+  function setup() {
+    const setTempo = vi.fn();
+    const playFile = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AudioService,
+          useValue: {
+            setTempo,
+            playFile,
+            setVolumes: () => undefined,
+            setSound: () => undefined,
+          },
+        },
+      ],
+    });
+    const hub = TestBed.inject(HubService) as unknown as {
+      raceCalls(race: object, now: number): void;
+    };
+    const race = {
+      startTime: 10_000,
+      laps: 3,
+      rules: { battle: false },
+      player: { turn: 1 },
+      result: null as object | null,
+    };
+    return { hub, race, setTempo, playFile };
+  }
+
+  it("le signal d'abord, puis la musique accélère, une seule fois", () => {
+    const { hub, race, setTempo, playFile } = setup();
+    hub.raceCalls(race, 60_000);
+    expect(setTempo).not.toHaveBeenCalled();
+    race.player.turn = 2;
+    playFile.mockClear();
+    hub.raceCalls(race, 70_000);
+    expect(playFile).toHaveBeenCalledTimes(1);
+    hub.raceCalls(race, 70_000 + LAST_LAP_SIGNAL - 1);
+    expect(setTempo).not.toHaveBeenCalled();
+    hub.raceCalls(race, 70_000 + LAST_LAP_SIGNAL);
+    hub.raceCalls(race, 90_000);
+    expect(setTempo).toHaveBeenCalledTimes(1);
+    expect(setTempo).toHaveBeenCalledWith(SoundKey.stageMusic, LAST_LAP_TEMPO);
+  });
+
+  it("ni une course d'un seul tour, ni une arène, ni une course finie", () => {
+    const { hub, race, setTempo } = setup();
+    race.player.turn = 2;
+    for (const other of [
+      { ...race, laps: 1, player: { turn: 0 } },
+      { ...race, rules: { battle: true } },
+      { ...race, result: {} },
+    ]) {
+      hub.raceCalls(other, 70_000);
+      hub.raceCalls(other, 80_000);
+    }
+    expect(setTempo).not.toHaveBeenCalled();
   });
 });

@@ -30,6 +30,9 @@ export interface LoopVoice {
   stop(): void;
 }
 
+/** A tempo's change, eased (s): heard as a push, not as a cut */
+const TEMPO_EASE = 0.15;
+
 @Injectable({
   providedIn: "root",
 })
@@ -136,6 +139,9 @@ export class AudioService {
         audio.setLoopEnd(sound.span.end);
       }
       audio.setVolume(sound.volume * this.gain(soundKey));
+      if (sound.tempo) {
+        audio.setPlaybackRate(sound.tempo);
+      }
       return audio;
     };
     sound.audio = make();
@@ -203,6 +209,40 @@ export class AudioService {
     this.stopSound(soundKey);
     this.sounds[soundKey] = { ...sound };
     this.initSound(soundKey);
+  }
+
+  /**
+   * A loop's speed (1: as recorded), its pitch with it, eased while it plays; kept by a
+   * pause, a file still on its way, until another sound is set
+   */
+  setTempo(soundKey: SoundKey, tempo: number) {
+    const sound: Sound | undefined = this.sounds[soundKey];
+    if (!sound || (sound.tempo ?? 1) === tempo) {
+      return;
+    }
+    sound.tempo = tempo;
+    if (!sound.ready) {
+      return;
+    }
+    // (three counts the whole time played at the last speed set, when it pauses: what is
+    // played so far is counted here, or the music would jump at the next pause)
+    const audio = sound.audio as Audio & {
+      _progress: number;
+      _startedAt: number;
+    };
+    if (audio.isPlaying) {
+      const now = audio.context.currentTime;
+      audio._progress +=
+        Math.max(now - audio._startedAt, 0) * audio.playbackRate;
+      audio._startedAt = now;
+    }
+    audio.setPlaybackRate(tempo);
+    if (audio.isPlaying) {
+      const rate = (audio.source as AudioBufferSourceNode).playbackRate;
+      const now = audio.context.currentTime;
+      rate.cancelScheduledValues(now);
+      rate.setTargetAtTime(tempo, now, TEMPO_EASE);
+    }
   }
 
   playSound(soundKey: SoundKey) {

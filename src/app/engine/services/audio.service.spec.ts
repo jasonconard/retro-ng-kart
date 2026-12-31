@@ -65,6 +65,49 @@ describe("AudioService: the music paused with a game", () => {
     expect(player.play).toHaveBeenCalledTimes(1);
   });
 
+  it("changes the tempo without moving the music, now or at the next pause", () => {
+    const rate = { cancelScheduledValues: vi.fn(), setTargetAtTime: vi.fn() };
+    const player = {
+      isPlaying: true,
+      playbackRate: 1,
+      _progress: 5,
+      _startedAt: 100,
+      context: { currentTime: 130 },
+      source: { playbackRate: rate },
+      setPlaybackRate: vi.fn((value: number) => {
+        player.playbackRate = value;
+      }),
+    };
+    const audio = service({ ready: true, audio: player as never });
+    audio.setTempo(SoundKey.stageMusic, 1.08);
+    // (30 s played at 1: counted before the new speed)
+    expect(player._progress).toBe(35);
+    expect(player._startedAt).toBe(130);
+    expect(player.playbackRate).toBe(1.08);
+    expect(rate.setTargetAtTime).toHaveBeenLastCalledWith(
+      1.08,
+      130,
+      expect.any(Number)
+    );
+    audio.setTempo(SoundKey.stageMusic, 1.08);
+    expect(player.setPlaybackRate).toHaveBeenCalledTimes(1);
+  });
+
+  it("paused, or still loading: the tempo waits for it", () => {
+    const player = {
+      isPlaying: false,
+      _progress: 5,
+      setPlaybackRate: vi.fn(),
+    };
+    const audio = service({ ready: true, audio: player as never });
+    audio.setTempo(SoundKey.stageMusic, 1.08);
+    expect(player.setPlaybackRate).toHaveBeenCalledWith(1.08);
+    expect(player._progress).toBe(5);
+    const loading = service({ ready: false });
+    loading.setTempo(SoundKey.stageMusic, 1.08);
+    expect(loading.sounds[SoundKey.stageMusic].tempo).toBe(1.08);
+  });
+
   it("stopped during the pause: not played again on resuming", () => {
     const player = fakeAudio();
     const audio = service({ ready: true, audio: player as never });

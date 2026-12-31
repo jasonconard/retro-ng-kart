@@ -251,6 +251,8 @@ import {
 } from "./ambience";
 import { IslandMusic } from "../music/island-music";
 import {
+  LAST_LAP_SIGNAL,
+  LAST_LAP_TEMPO,
   BOSS_LAST_MUSIC,
   BOSS_MUSIC,
   END_MUSIC,
@@ -1532,8 +1534,13 @@ export class HubService implements HubDebugHost {
   private placeSounds = new PlaceSounds();
   private roadLooks: RoadLooks | null = null;
   /** Ce qui a déjà été annoncé de la course en cours (son départ, son dernier tour) */
-  private raceTold: { race: HubRace; start: boolean; last: boolean } | null =
-    null;
+  private raceTold: {
+    race: HubRace;
+    start: boolean;
+    /** Le dernier tour commencé (ms de course), sa musique accélérée */
+    last: number | null;
+    fast: boolean;
+  } | null = null;
   /** The island's mist, drawn by the shaders (hub-mist.ts) */
   private mist: HubMist | null = null;
   private wadeLine: WadeLine | null = null;
@@ -15168,8 +15175,9 @@ export class HubService implements HubDebugHost {
       ...soundOfFile(course.music),
       volume: course.musicVolume,
     });
-    // (from its start, a race run again too)
+    // (from its start, at its own speed, a race run again too)
     this.audio.stopSound(SoundKey.stageMusic);
+    this.audio.setTempo(SoundKey.stageMusic, 1);
     this.audio.playSound(SoundKey.stageMusic);
     if (this.paused) {
       this.audio.pauseSound(SoundKey.stageMusic);
@@ -15813,7 +15821,7 @@ export class HubService implements HubDebugHost {
   /** Les annonces d'une course : son départ (le GO à 3 s), son dernier tour */
   private raceCalls(race: HubRace, now: number) {
     if (this.raceTold?.race !== race) {
-      this.raceTold = { race, start: false, last: false };
+      this.raceTold = { race, start: false, last: null, fast: false };
     }
     const told = this.raceTold;
     const left = race.startTime - now;
@@ -15825,13 +15833,23 @@ export class HubService implements HubDebugHost {
       }
     }
     if (
-      !told.last &&
+      told.last === null &&
       race.laps > 1 &&
       !race.rules.battle &&
       race.player.turn === race.laps - 1
     ) {
-      told.last = true;
+      told.last = now - race.startTime;
       this.playGame("course-dernier-tour");
+    }
+    // (sur l'horloge de la course : une pause l'arrête aussi ; déjà fini : trop tard)
+    if (
+      told.last !== null &&
+      !told.fast &&
+      !race.result &&
+      now - race.startTime - told.last >= LAST_LAP_SIGNAL
+    ) {
+      told.fast = true;
+      this.audio.setTempo(SoundKey.stageMusic, LAST_LAP_TEMPO);
     }
   }
 

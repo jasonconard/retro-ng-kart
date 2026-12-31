@@ -18,6 +18,8 @@ export interface Sound {
   loop: boolean;
   /** The part that loops (s): what comes before plays once (none: the whole file) */
   span?: { start: number; end: number };
+  /** Its speed, and its pitch with it (none: 1): a race's last lap */
+  tempo?: number;
   listener?: AudioListener;
   audio?: Audio;
   audioBackup?: Audio;
