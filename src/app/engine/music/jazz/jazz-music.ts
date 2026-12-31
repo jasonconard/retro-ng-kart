@@ -9,14 +9,44 @@ import { zoneOf } from "./zones";
 const BREATH = 0.12;
 
 /**
+ * L'orchestre, un seul pour l'île et pour le lecteur de musique : ses instruments
+ * décodés prennent de la place. Seul le dernier qui y a joué le fait taire.
+ */
+export class JazzBand {
+  player: JazzPlayer | null = null;
+  owner: object | null = null;
+
+  constructor(private readonly output: () => MusicOutput | null) {}
+
+  /** L'orchestre s'il peut jouer (sinon ses instruments se chargent) */
+  ready(): JazzPlayer | null {
+    if (!this.player) {
+      const output = this.output();
+      if (output?.ctx.state === "running") {
+        this.player = new JazzPlayer(output.ctx, output.out);
+      }
+    }
+    return this.player?.ready() ? this.player : null;
+  }
+
+  dispose() {
+    this.player?.dispose();
+    this.player = null;
+  }
+}
+
+/**
  * La musique jazz de l'île : un morceau par zone, le leitmotiv du jeu caché dans chacun,
  * un autre orchestre la nuit. À chaque image, l'état du jeu (`update`) ; une mesure de
  * temps en temps. L'orchestre ne se charge qu'une fois le son permis.
  */
 export class JazzMusic {
   private readonly conductor: Conductor;
-  private player: JazzPlayer | null = null;
   private quiet = false;
+  /** Demandé par le lecteur : entrer tout de suite, au début ou là où il en était */
+  private entering: "start" | "again" | null = null;
+  /** La fin de la dernière mesure jouée (s) */
+  private until = 0;
   /** La fin du leitmotiv de la victoire (s) : un écran de résultat ne le coupe pas */
   private fanfare = 0;
   /** L'état donné au chef, toujours le même objet (rien d'alloué par image) */
@@ -28,8 +58,9 @@ export class JazzMusic {
   };
 
   constructor(
-    private readonly output: () => MusicOutput | null,
-    random?: () => number
+    output: () => MusicOutput | null,
+    random?: () => number,
+    private readonly band = new JazzBand(output)
   ) {
     this.conductor = new Conductor(random);
   }
@@ -37,7 +68,7 @@ export class JazzMusic {
   /** `race` : une course ou un défi, le morceau s'emballe */
   update(dt: number, music: MusicState, race = false) {
     this.quiet = false;
-    const player = this.ready();
+    const player = this.band.ready();
     if (!player) {
       return;
     }
@@ -50,19 +81,43 @@ export class JazzMusic {
     state.zone = zoneOf(music.biome);
     state.night = music.night;
     state.race = race;
+    if (this.entering) {
+      this.conductor.enter(player.now, state, this.entering === "start");
+      this.entering = null;
+    }
     const bar = this.conductor.step(player.now, state);
     if (bar) {
+      this.take(player);
+      this.until = bar.end;
       player.colour(music.night, race);
       player.play(bar);
     }
   }
 
+  /** Sans attendre le silence d'entrée ; `again` : là où il en était */
+  enter(again = false) {
+    this.entering = again ? "again" : "start";
+  }
+
+  /** Le morceau est allé à son accord de fin */
+  get finished(): boolean {
+    const player = this.band.player;
+    return (
+      !!player &&
+      !this.entering &&
+      this.until > 0 &&
+      this.conductor.resting &&
+      player.now >= this.until
+    );
+  }
+
   /** Une victoire : le leitmotiv en grand, tout de suite (non : pas encore chargée) */
   win(): boolean {
-    const player = this.ready();
+    const player = this.band.ready();
     if (!player) {
       return false;
     }
+    this.band.owner = this;
     player.hush(BREATH);
     for (const bar of this.conductor.win(player.now + BREATH, this.state)) {
       player.play(bar);
@@ -73,9 +128,10 @@ export class JazzMusic {
 
   /** Une défaite : le silence, un moment */
   rest() {
-    if (this.player) {
-      this.player.hush();
-      this.conductor.rest(this.player.now);
+    const { player } = this.band;
+    if (player) {
+      this.silence(player);
+      this.conductor.rest(player.now);
     }
   }
 
@@ -83,29 +139,36 @@ export class JazzMusic {
   hush() {
     if (!this.quiet) {
       this.quiet = true;
-      if (this.player && this.player.now >= this.fanfare) {
-        this.player.hush();
+      const { player } = this.band;
+      if (player && player.now >= this.fanfare) {
+        this.silence(player);
         this.conductor.hush();
       }
     }
   }
 
   snapshot(): JazzSnapshot | null {
-    return this.player && this.conductor.snapshot(this.player.now);
+    const { player } = this.band;
+    return player && this.conductor.snapshot(player.now);
   }
 
   dispose() {
-    this.player?.dispose();
-    this.player = null;
+    this.band.dispose();
   }
 
-  private ready(): JazzPlayer | null {
-    if (!this.player) {
-      const output = this.output();
-      if (output?.ctx.state === "running") {
-        this.player = new JazzPlayer(output.ctx, output.out);
+  /** L'orchestre passe à celui-ci : l'autre se tait */
+  private take(player: JazzPlayer) {
+    if (this.band.owner !== this) {
+      if (this.band.owner) {
+        player.hush();
       }
+      this.band.owner = this;
     }
-    return this.player?.ready() ? this.player : null;
+  }
+
+  private silence(player: JazzPlayer) {
+    if (this.band.owner === this || !this.band.owner) {
+      player.hush();
+    }
   }
 }

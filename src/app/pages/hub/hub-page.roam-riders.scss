@@ -814,6 +814,18 @@ $top-radius: 12px;
   width: 260px;
 }
 
+// Le titre du morceau (« 20 · Musiques », en roulant) : sous le nom du lieu, la pastille
+// des amis et les pièces ; la pile lui laisse sa place
+.music-pill {
+  position: absolute;
+  z-index: 24;
+  top: calc(var(--safe-top) + 128px);
+  left: max(12px, var(--safe-left));
+}
+.hub:not(.touch):has(.music-pill.on) .notice-pile {
+  top: calc(var(--safe-top) + 182px);
+}
+
 // A touch screen: the coins just under the mini-map; the pile under them (a portrait
 // screen), at the right of the map (a landscape one); the counter at the design's size
 .hub.touch {
@@ -845,6 +857,21 @@ $top-radius: 12px;
   .coin-gain {
     top: calc(var(--under-map) + 8px);
     left: $left;
+  }
+  // (sous la carte ; les pièces, la pile en dessous)
+  .music-pill {
+    top: calc(var(--under-map) + 8px);
+    left: $left;
+  }
+  &:has(.music-pill.on) {
+    .coin-gain,
+    .notice-pile {
+      margin-top: 42px;
+    }
+  }
+  &.buttons-left .music-pill {
+    left: auto;
+    right: $right;
   }
   &.buttons-left .coin-gain {
     --coin-from: 1;

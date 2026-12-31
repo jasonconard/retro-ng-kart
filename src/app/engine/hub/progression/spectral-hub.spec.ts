@@ -35,7 +35,11 @@ describe("la lanterne spectrale, en balade", () => {
       providers: [
         {
           provide: AudioService,
-          useValue: { playFile: () => undefined, synth: () => undefined },
+          useValue: {
+            setSound: () => undefined,
+            playFile: () => undefined,
+            synth: () => undefined,
+          },
         },
       ],
     });

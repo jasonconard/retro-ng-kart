@@ -25,6 +25,7 @@ describe("HubService: the race's music under the pause menu", () => {
           useValue: {
             ...audio,
             setVolumes: () => undefined,
+            setSound: () => undefined,
             playSound: () => undefined,
             stopSound: () => undefined,
             synth: () => undefined,

@@ -95,6 +95,7 @@ describe("HubService : la voile et la paroi lâchées partout où il le faut", (
         {
           provide: AudioService,
           useValue: {
+            setSound: () => undefined,
             setVolumes: () => undefined,
             setEngineDuck: () => undefined,
             updateLoops: () => undefined,
@@ -226,7 +227,11 @@ describe("HubService : rapetisser", () => {
       providers: [
         {
           provide: AudioService,
-          useValue: { setVolumes: () => undefined, playFile: () => undefined },
+          useValue: {
+            setSound: () => undefined,
+            setVolumes: () => undefined,
+            playFile: () => undefined,
+          },
         },
       ],
     });
@@ -424,6 +429,7 @@ describe("HubService : les passages du kart rapetissé", () => {
         {
           provide: AudioService,
           useValue: {
+            setSound: () => undefined,
             setVolumes: () => undefined,
             playFile: () => undefined,
             synth: () => undefined,
@@ -495,7 +501,11 @@ describe("HubService : les roues d'obsidienne", () => {
       providers: [
         {
           provide: AudioService,
-          useValue: { playFile: () => undefined, synth: () => undefined },
+          useValue: {
+            setSound: () => undefined,
+            playFile: () => undefined,
+            synth: () => undefined,
+          },
         },
       ],
     });

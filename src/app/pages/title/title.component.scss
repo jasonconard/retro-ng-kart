@@ -266,10 +266,68 @@
   color: rgba(234, 246, 255, 0.45);
 }
 
-.title-install {
+.title-corner {
   position: absolute;
   top: calc(var(--safe-top) + 16px);
   right: max(var(--safe-right), 16px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.title-music {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 22px;
+  border: 2px solid $rr-gold;
+  border-radius: 28px;
+  background: rgba(8, 18, 29, 0.8);
+  color: $rr-text;
+  font-family: $rr-font;
+  font-size: 22px;
+  font-weight: 800;
+  cursor: pointer;
+
+  app-icon {
+    width: 28px;
+    height: 28px;
+    color: $rr-gold;
+  }
+
+  @media (max-width: 1100px), (max-height: 520px) {
+    height: 44px;
+    padding: 0 17px;
+    font-size: 15px;
+
+    app-icon {
+      width: 21px;
+      height: 21px;
+    }
+  }
+}
+
+.title-player {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  padding: max(24px, var(--safe-top)) max(56px, var(--safe-right))
+    max(24px, var(--safe-bottom)) max(56px, var(--safe-left));
+  background: rgba(8, 18, 29, 0.93);
+  cursor: default;
+
+  @media (max-width: 1720px) {
+    padding: max(16px, var(--safe-top)) max(20px, var(--safe-right))
+      max(16px, var(--safe-bottom)) max(20px, var(--safe-left));
+  }
+  @media (max-width: 760px), (max-height: 520px) {
+    padding: max(12px, var(--safe-top)) max(12px, var(--safe-right))
+      max(12px, var(--safe-bottom)) max(12px, var(--safe-left));
+  }
+}
+
+.title-install {
   display: inline-flex;
   align-items: center;
   gap: 8px;

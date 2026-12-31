@@ -16,6 +16,8 @@ export interface Sound {
   url: string;
   volume: number;
   loop: boolean;
+  /** The part that loops (s): what comes before plays once (none: the whole file) */
+  span?: { start: number; end: number };
   listener?: AudioListener;
   audio?: Audio;
   audioBackup?: Audio;

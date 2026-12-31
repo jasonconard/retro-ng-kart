@@ -30,6 +30,7 @@ import {
   TranslatePipe,
 } from "../../../shared/i18n/i18n.service";
 import { MenuSfxService } from "../../../shared/services/menu-sfx.service";
+import { MusicBoardComponent } from "../../music/music-board.component";
 import { GarageBoardComponent } from "../../workshop/garage-board.component";
 import { HubMapComponent } from "../hub-map/hub-map.component";
 import { HubMapService } from "../hub-map/hub-map.service";
@@ -44,13 +45,14 @@ import { DeepMapComponent } from "../deep/deep-map.component";
 import { tabEnterClass } from "../../../shared/motion/pause-tabs";
 
 export type PauseTabId =
-  "map" | "progression" | "garage" | "online" | "options";
+  "map" | "progression" | "garage" | "online" | "music" | "options";
 
 export const PAUSE_TABS: { id: PauseTabId; icon: string; label: TextKey }[] = [
   { id: "map", icon: "map", label: "pause.tab.map" },
   { id: "progression", icon: "trophy", label: "pause.tab.progression" },
   { id: "garage", icon: "wrench", label: "pause.tab.garage" },
   { id: "online", icon: "users", label: "pause.tab.online" },
+  { id: "music", icon: "music", label: "pause.tab.music" },
   { id: "options", icon: "settings", label: "pause.tab.options" },
 ];
 
@@ -97,6 +99,13 @@ const PAUSE_HINTS: Record<PauseTabId, PauseHint[]> = {
   ],
   online: [
     { key: "↵", pad: ["A"], label: "pause.hint.choose" },
+    TABS_HINT,
+    RESUME,
+  ],
+  music: [
+    { key: "↵", pad: ["A"], label: "music.hint.listen" },
+    { key: "F", pad: ["X"], label: "music.hint.favourite" },
+    { key: "C", pad: ["Y"], label: "music.hint.toggle" },
     TABS_HINT,
     RESUME,
   ],
@@ -147,7 +156,7 @@ const PROGRESSION_HINTS: Record<
 
 /**
  * The island's pause (Roam Riders): its tabs (Carte, Progression, Garage, En ligne,
- * Options) in a bar with the place and « Reprendre ». The map, the progress and the
+ * Musiques, Options) in a bar with the place and « Reprendre ». The map, the progress and the
  * online screen are the island's own, shown inside their tab. Keys from the hub's page
  * (onKey): Tab / Shift+Tab (RB / LB) change the tab, Escape resumes (a tab's own
  * screen first: a zone, a notebook page, an aimed point, the effects).
@@ -166,6 +175,7 @@ const PROGRESSION_HINTS: Record<
     HubMapComponent,
     HubProgressionComponent,
     HubMultiComponent,
+    MusicBoardComponent,
     OptionsPanelComponent,
     MapSideComponent,
     DeepMapComponent,
@@ -220,6 +230,7 @@ export class HubPauseComponent implements OnDestroy {
   private readonly progressionView = viewChild(HubProgressionComponent);
   private readonly multiView = viewChild(HubMultiComponent);
   private readonly garage = viewChild(GarageBoardComponent);
+  private readonly music = viewChild(MusicBoardComponent);
   private readonly options = viewChild(OptionsPanelComponent);
   private readonly tabsNav = viewChild<ElementRef<HTMLElement>>("tabsNav");
   private readonly ink = viewChild<ElementRef<HTMLElement>>("ink");
@@ -393,6 +404,11 @@ export class HubPauseComponent implements OnDestroy {
         return;
       case "garage":
         if (!this.garage()?.onKey(event) && event.key === "Escape") {
+          this.resume();
+        }
+        return;
+      case "music":
+        if (!this.music()?.onKey(event) && event.key === "Escape") {
           this.resume();
         }
         return;

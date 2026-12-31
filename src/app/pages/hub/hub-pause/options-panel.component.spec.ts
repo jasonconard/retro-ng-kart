@@ -16,7 +16,10 @@ describe("OptionsPanelComponent", () => {
     await TestBed.configureTestingModule({
       imports: [OptionsPanelComponent],
       providers: [
-        { provide: AudioService, useValue: { setVolumes: vi.fn() } },
+        {
+          provide: AudioService,
+          useValue: { setSound: () => undefined, setVolumes: vi.fn() },
+        },
         { provide: SaveService, useValue: saves },
       ],
     }).compileComponents();

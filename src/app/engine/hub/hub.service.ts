@@ -250,6 +250,14 @@ import {
   thunderFor,
 } from "./ambience";
 import { IslandMusic } from "../music/island-music";
+import {
+  BOSS_LAST_MUSIC,
+  BOSS_MUSIC,
+  END_MUSIC,
+  raceEnd,
+  soundOfFile,
+} from "../music/library/music-catalog";
+import { MusicPlayerService } from "../music/library/music-player.service";
 import { musicStateOf } from "../music/music-state";
 import { isCaveBat } from "./hub-wildlife";
 import {
@@ -1841,11 +1849,16 @@ export class HubService implements HubDebugHost {
   private powers: Powers | null = null;
   /** The ambience's loops, crossfaded from ground to ground */
   private readonly ambienceMix = new AmbienceMix();
+  /** Le lecteur de musique (l'écran Musiques) : en balade, à la place de celle-ci */
+  private readonly radio = inject(MusicPlayerService);
   /** La musique de l'île (engine/music), dans le style des réglages */
   private readonly music = new IslandMusic(
     () => this.audio.musicOutput(),
-    () => this.settings.value.musicStyle
+    () => this.settings.value.musicStyle,
+    this.radio.band
   );
+  /** Un boss dans ses dernières phases : sa musique a changé */
+  private bossGallops = false;
   /** The animals' calls now and then */
   private readonly animalCalls = new AnimalCalls();
   private readonly skylarks = new Skylarks();
@@ -3393,6 +3406,7 @@ export class HubService implements HubDebugHost {
     }
     this.compileWatch.stop();
     this.running = false;
+    this.radio.parked();
     if (this.deep?.active) {
       this.audio.setEngineDuck(1);
     }
@@ -10419,7 +10433,13 @@ export class HubService implements HubDebugHost {
     }
     // (une course, un boss, une arène : leur propre musique ; le jazz est à la balade)
     const race = this.race;
-    if (race || this.silent || !this.player) {
+    this.radio.ride(
+      !race && !this.silent && !!this.player && this.challengeMarks === null,
+      place.biome,
+      dt
+    );
+    // (l'autoradio joue : la musique de l'île se tait)
+    if (race || this.silent || !this.player || this.radio.audible()) {
       this.music.hush();
     } else {
       this.music.update(
@@ -14738,6 +14758,7 @@ export class HubService implements HubDebugHost {
     if (!this.neonMusic) {
       const output = this.audio.musicOutput();
       this.neonMusic = output && new NeonMusic(output.ctx, output.out);
+      this.radio.library.heardTrack("dj-neon");
     }
     this.neonMusic?.tick(foe, now);
   }
@@ -15141,16 +15162,38 @@ export class HubService implements HubDebugHost {
       this.audio.stopSound(SoundKey.stageMusic);
       return;
     }
+    this.bossGallops = false;
+    this.radio.library.heardFile(course.music);
     this.audio.setSound(SoundKey.stageMusic, {
-      url: course.music,
+      ...soundOfFile(course.music),
       volume: course.musicVolume,
-      loop: true,
     });
     // (from its start, a race run again too)
     this.audio.stopSound(SoundKey.stageMusic);
     this.audio.playSound(SoundKey.stageMusic);
     if (this.paused) {
       this.audio.pauseSound(SoundKey.stageMusic);
+    }
+  }
+
+  /** Une fin d'épreuve : son petit thème, puis sa musique tant que le joueur attend */
+  private endMusic(end: keyof typeof END_MUSIC) {
+    this.radio.library.heardFile(END_MUSIC[end]);
+    this.audio.swapSound(SoundKey.stageMusic, soundOfFile(END_MUSIC[end]));
+  }
+
+  /** Les dernières phases d'un boss : « Marche » laisse la place à « Galop » */
+  private bossMusic(fight: HubBossFight) {
+    const { phase, phases } = fight.foe;
+    if (
+      !this.bossGallops &&
+      !fight.over &&
+      phase * 2 >= phases &&
+      fight.course.music === BOSS_MUSIC
+    ) {
+      this.bossGallops = true;
+      this.radio.library.heardFile(BOSS_LAST_MUSIC);
+      this.audio.swapSound(SoundKey.stageMusic, soundOfFile(BOSS_LAST_MUSIC));
     }
   }
 
@@ -15256,14 +15299,14 @@ export class HubService implements HubDebugHost {
     }
     this.raceSlipstream.set(race.draft);
     this.raceSlipstreamBoost.set(race.draftBoostAt);
+    if (race instanceof HubBossFight) {
+      this.bossMusic(race);
+    }
     if (race instanceof HubBossFight && race.over && !this.bossTold) {
       // (a boss fight's outcome: its own screen, boss HUD's)
       this.bossTold = true;
       this.audio.stopSound(SoundKey.drift);
-      this.audio.stopSound(SoundKey.stageMusic);
-      this.playGame(
-        race.outcome === "won" ? "course-victoire" : "course-defaite"
-      );
+      this.endMusic(race.outcome === "won" ? "won" : "lost");
     }
     if (race.result && this.raceResult() && race.refreshResult()) {
       // (the others' times as they cross the line, on the scores)
@@ -15273,7 +15316,6 @@ export class HubService implements HubDebugHost {
       this.scoresAt = performance.now();
       this.scoresCamera.reset();
       this.audio.stopSound(SoundKey.drift);
-      this.audio.stopSound(SoundKey.stageMusic);
       // (a battle: knocked out, a defeat; another game: in the lower half)
       const lost =
         race instanceof HubBattle
@@ -15284,7 +15326,7 @@ export class HubService implements HubDebugHost {
       if (beaten) {
         this.music.rest();
       }
-      this.playGame(beaten ? "course-defaite" : "course-victoire");
+      this.endMusic(raceEnd(race.result.position, race.racers.length, lost));
       if (!race.rules.battle) {
         this.playGame("course-public");
       }

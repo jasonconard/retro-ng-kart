@@ -4,6 +4,7 @@ Trois fins de course (victoire, bien joué, raté) et un thème de boss, en plus
 versions à choisir à l'oreille ; et les airs des régions seuls, à donner à Suno.
 
     .venv/bin/python tools/music/themes.py <dossier de sortie>
+    .venv/bin/python tools/music/themes.py src/assets/m4a --jeu   (les morceaux retenus)
 
 Tout vient des notes enregistrées de src/assets/music (instruments.py) : aucun bruit
 calculé (le joueur, 2026-12-26). Les tambours graves sont la vraie batterie, ralentie.
@@ -491,8 +492,45 @@ def air(name):
     return s
 
 
+def game(out):
+    """Les morceaux retenus, pour le jeu (src/assets/m4a), et leurs boucles (s) : à
+    recopier dans src/app/engine/music/library/music-catalog.ts. Chaque fichier dépasse
+    un peu la fin de sa boucle : elle se referme sans trou, quel que soit le codage."""
+    over, tail = 0.2, 4.5
+    for name, version, last, title in (("win", "a", 11, "la-fete-continue"),
+                                       ("well", "a", 7.5, "la-replique"),
+                                       ("lost", "a", 7, "petit-blues-penaud")):
+        first, then = globals()[f"{name}_{version}"](), globals()[f"wait_{name}"]()
+        one, two = out / f"{title}-1.wav", out / f"{title}-2.wav"
+        first.write(one)
+        long = then.write(two, True)
+        late = int(last * first.beat * 1000)
+        start = late / 1000 + tail
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-i", str(one), "-stream_loop", "1", "-i", str(two),
+             "-filter_complex",
+             f"[1]volume=0.6,adelay={late}:all=1[w];[0][w]amix=inputs=2:normalize=0:duration=longest,"
+             f"atrim=0:{start + long + over},alimiter=limit=0.95:level=0",
+             "-c:a", "aac", "-b:a", "160k", str(out / f"{title}.m4a")], check=True)
+        one.unlink()
+        two.unlink()
+        print(title, "boucle", round(start, 3), round(start + long, 3))
+    for version, title in (("a", "marche"), ("b", "galop")):
+        wav = out / f"{title}-1.wav"
+        long = boss(version).write(wav, True)
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-y", "-stream_loop", "1", "-i", str(wav),
+             "-af", f"atrim=0:{long + over}", "-c:a", "aac", "-b:a", "160k",
+             str(out / f"{title}.m4a")], check=True)
+        wav.unlink()
+        print(title, "boucle", 0.1, round(0.1 + long, 3))
+
+
 def main():
     out = Path(sys.argv[1])
+    if "--jeu" in sys.argv:
+        game(out)
+        return
     for name in ("win", "well", "lost"):
         for version in "abc":
             score = globals()[f"{name}_{version}"]()

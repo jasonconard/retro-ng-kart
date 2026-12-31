@@ -65,7 +65,11 @@ describe("GarageBoardComponent", () => {
       providers: [
         {
           provide: AudioService,
-          useValue: { setVolumes: vi.fn(), playFile: vi.fn() },
+          useValue: {
+            setSound: () => undefined,
+            setVolumes: vi.fn(),
+            playFile: vi.fn(),
+          },
         },
       ],
     })

@@ -86,17 +86,42 @@
 
   <p class="credits" [appStagger]="4">{{ "title.credits" | t }}</p>
 
-  <!-- Install the game (PWA): the browser's dialog, or how to on an iPhone -->
-  @if (pwa.available()) {
+  <div class="title-corner">
+    <!-- Install the game (PWA): the browser's dialog, or how to on an iPhone -->
+    @if (pwa.available()) {
+      <button
+        class="title-install"
+        type="button"
+        [appStagger]="5"
+        [title]="'title.install' | t"
+        (click)="install($event)"
+      >
+        <app-icon name="download" /><span>{{ "title.install" | t }}</span>
+      </button>
+    }
     <button
-      class="title-install"
+      class="title-music"
       type="button"
+      data-sfx="open"
       [appStagger]="5"
-      [title]="'title.install' | t"
-      (click)="install($event)"
+      (click)="openMusic($event)"
     >
-      <app-icon name="download" /><span>{{ "title.install" | t }}</span>
+      <app-icon name="music" />{{ "music.title" | t }}
     </button>
+  </div>
+
+  @defer (when music(); prefetch on idle) {
+    @if (music()) {
+      <div
+        class="title-player"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="'music.title' | t"
+        (click)="$event.stopPropagation()"
+      >
+        <app-music-board #board [closable]="true" (closed)="music.set(false)" />
+      </div>
+    }
   }
 
   @if (iosHelp()) {

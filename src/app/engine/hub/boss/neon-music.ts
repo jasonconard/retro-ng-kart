@@ -26,6 +26,12 @@ const BLURRED = 420;
 
 const hertz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
+/** Ce qu'elle lit du combat (le lecteur de musique lui donne le sien, sans combat) */
+export type NeonScene = Pick<
+  DjNeon,
+  "beat" | "state" | "phaseShown" | "speakers"
+>;
+
 export class NeonMusic {
   private readonly bus: GainNode;
   private readonly filter: BiquadFilterNode;
@@ -56,7 +62,7 @@ export class NeonMusic {
   }
 
   /** À chaque image : pose ce qui vient */
-  tick(foe: DjNeon, now: number) {
+  tick(foe: NeonScene, now: number) {
     if (this.stopped) {
       return;
     }

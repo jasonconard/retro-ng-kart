@@ -29,9 +29,16 @@ describe("SettingsComponent", () => {
         { provide: AppUpdateService, useValue: update },
         {
           provide: AudioService,
-          useValue: { setVolumes: vi.fn(), stopSound: vi.fn() },
+          useValue: {
+            setSound: () => undefined,
+            setVolumes: vi.fn(),
+            stopSound: vi.fn(),
+          },
         },
-        { provide: MenuMusicService, useValue: { pause: vi.fn() } },
+        {
+          provide: MenuMusicService,
+          useValue: { pause: vi.fn(), replace: vi.fn(), open: () => false },
+        },
       ],
     }).compileComponents();
     // (the texts checked in French: the browser's language is the default)

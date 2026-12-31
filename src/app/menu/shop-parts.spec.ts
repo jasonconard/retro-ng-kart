@@ -105,7 +105,12 @@ describe("les pièces achetées", () => {
 
   async function create() {
     TestBed.configureTestingModule({
-      providers: [{ provide: AudioService, useValue: { setVolumes: vi.fn() } }],
+      providers: [
+        {
+          provide: AudioService,
+          useValue: { setSound: () => undefined, setVolumes: vi.fn() },
+        },
+      ],
     });
     const { fs } = await node();
     const { drivers } = JSON.parse(

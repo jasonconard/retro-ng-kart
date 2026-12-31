@@ -135,7 +135,12 @@ describe("les exploits", () => {
 describe("VehicleShopService", () => {
   function create() {
     TestBed.configureTestingModule({
-      providers: [{ provide: AudioService, useValue: { setVolumes: vi.fn() } }],
+      providers: [
+        {
+          provide: AudioService,
+          useValue: { setSound: () => undefined, setVolumes: vi.fn() },
+        },
+      ],
     });
     return {
       shop: TestBed.inject(VehicleShopService),

@@ -29,6 +29,7 @@ import type { AbilityId } from "../../engine/hub/progression/abilities";
 import { WeaponSchoolService } from "../../engine/hub/school/weapon-school.service";
 import { BossService } from "../../engine/hub/boss/boss.service";
 import { FairService } from "../../engine/hub/prelude/fair.service";
+import { MusicLibraryService } from "../../engine/music/library/music-library.service";
 import { PreludeService } from "../../engine/hub/prelude/prelude.service";
 
 /** The save file's mark (kept: the files exported before Roam Riders still load) */
@@ -74,6 +75,7 @@ export class SaveService {
   private readonly prelude = inject(PreludeService);
   private readonly fair = inject(FairService);
   private readonly archipel = inject(ArchipelService);
+  private readonly musics = inject(MusicLibraryService);
 
   /** The save as its file has it */
   snapshot() {
@@ -133,6 +135,8 @@ export class SaveService {
       // (étape 3 : les permis d'armes donnés d'ailleurs, le prélude ; les médailles
       // des examens sont dans `challenges`)
       school: this.school.snapshot(),
+      // (les morceaux entendus, les favoris)
+      musics: this.musics.snapshot(),
       settings: this.settings.value,
     };
   }
@@ -227,6 +231,9 @@ export class SaveService {
       // (un fichier d'avant lui : les leçons déjà faites y sont tamponnées)
       this.fair.import(save["fair"], this.prelude.snapshot());
       this.archipel.import(save["archipel"]);
+      if (save["musics"]) {
+        this.musics.import(save["musics"]);
+      }
       if (save["settings"]) {
         this.settings.import(save["settings"]);
       }
@@ -275,6 +282,7 @@ export class SaveService {
       // (a new game: the prelude again, the kart in its basin)
       this.prelude.reset();
       this.archipel.reset();
+      this.musics.reset();
     }
   }
 }

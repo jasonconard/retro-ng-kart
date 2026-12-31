@@ -1,0 +1,76 @@
+@use "../../../styles/rr" as *;
+
+:host {
+  display: block;
+  pointer-events: none;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 18px 0 6px;
+  border: 1.5px solid rgba($rr-gold, 0.53);
+  border-radius: 22px;
+  background: rgba(8, 18, 29, 0.8);
+  color: $rr-gold;
+  font-family: $rr-font;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: pill-in 0.25s ease-out;
+
+  b {
+    color: $rr-text;
+    font-size: 17px;
+    font-weight: 800;
+  }
+  &.gone {
+    animation: pill-in 0.2s ease-in reverse forwards;
+  }
+}
+
+.disc {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: $rr-gold-grad;
+  color: $rr-ink;
+
+  app-icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+@media (max-height: 520px), (max-width: 760px) {
+  .pill {
+    gap: 8px;
+    height: 35px;
+    padding: 0 14px 0 5px;
+    font-size: 11px;
+
+    b {
+      font-size: 14px;
+    }
+  }
+  .disc {
+    width: 26px;
+    height: 26px;
+
+    app-icon {
+      width: 14px;
+      height: 14px;
+    }
+  }
+}
+
+@keyframes pill-in {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}

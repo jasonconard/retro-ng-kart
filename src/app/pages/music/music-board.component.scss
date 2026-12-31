@@ -1,0 +1,791 @@
+@use "../../../styles/rr" as *;
+
+// L'écran Musiques (design/roam-riders.pen, « 20 · Musiques ») : les tailles sont celles
+// des maquettes, une série de variables par format.
+
+$tablet: "(max-width: 1720px)";
+$narrow: "(max-width: 1100px)"; // (un iPad debout, un iPhone Duo ouvert)
+$portrait: "(max-width: 760px) and (orientation: portrait)";
+$landscape: "(max-height: 520px) and (orientation: landscape)";
+
+$dark: rgba(8, 18, 29, 0.8);
+
+:host {
+  --columns: 4;
+  --gap: 16px;
+  --body-gap: 28px;
+  --row-gap: 18px;
+  --image: 146px;
+  --name: 19px;
+  --small: 15px;
+  --title: 44px;
+  --eyebrow: 18px;
+  --chip: 44px;
+  --chip-text: 18px;
+  --chip-pad: 18px;
+  --panel: 540px;
+  --big: 270px;
+  --pad: 20px 24px 24px;
+  --panel-eyebrow: 15px;
+  --panel-title: 40px;
+  --panel-text: 17px;
+  --seg: 48px;
+  --control: 56px;
+  --play: 76px;
+  --radio: 64px;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--panel);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    "head head"
+    "tracks player";
+  gap: var(--row-gap) var(--body-gap);
+  height: 100%;
+  min-height: 0;
+  color: $rr-text;
+  font-family: $rr-font;
+
+  @media #{$tablet} {
+    --columns: 3;
+    --gap: 12px;
+    --body-gap: 18px;
+    --row-gap: 12px;
+    --image: 104px;
+    --name: 14px;
+    --small: 12px;
+    --title: 32px;
+    --eyebrow: 13px;
+    --chip-text: 16px;
+    --panel: 380px;
+    --big: 170px;
+    --pad: 14px 18px 18px;
+    --panel-eyebrow: 12px;
+    --panel-title: 30px;
+    --panel-text: 15px;
+    --seg: 46px;
+    --control: 48px;
+    --play: 64px;
+    --radio: 58px;
+  }
+  @media #{$narrow} {
+    --columns: 2;
+    --panel: 340px;
+    --big: 120px;
+    --chip-pad: 14px;
+    --chip-text: 14px;
+  }
+  @media #{$landscape} {
+    --gap: 6px;
+    --body-gap: 12px;
+    --row-gap: 8px;
+    --name: 15px;
+    --small: 11px;
+    --title: 22px;
+    --eyebrow: 9px;
+    --chip: 34px;
+    --chip-text: 12px;
+    --chip-pad: 12px;
+    // (un iPhone Duo fermé, couché : la liste garde ses titres entiers)
+    --panel: clamp(244px, 36vw, 300px);
+    --big: 64px;
+    --pad: 8px 12px 12px;
+    --panel-eyebrow: 10px;
+    --panel-title: 20px;
+    --panel-text: 12px;
+    --seg: 44px;
+    --control: 44px;
+    --play: 52px;
+    --radio: 44px;
+  }
+  @media #{$portrait} {
+    --gap: 8px;
+    --row-gap: 10px;
+    --name: 16px;
+    --small: 12px;
+    --title: 22px;
+    --eyebrow: 9px;
+    --chip-text: 13px;
+    --chip-pad: 12px;
+    --panel-eyebrow: 12px;
+    --panel-title: 29px;
+    --panel-text: 16px;
+    --seg: 48px;
+    --control: 52px;
+    --play: 76px;
+    --radio: 60px;
+
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "head"
+      "tracks"
+      "mini";
+  }
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: $rr-font;
+  cursor: pointer;
+}
+
+app-icon {
+  flex: none;
+}
+
+.names {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-align: left;
+
+  b,
+  small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  small {
+    color: $rr-text-2;
+    font-weight: 600;
+  }
+}
+
+.eyebrow {
+  color: $rr-cyan;
+  font-family: $rr-font;
+  letter-spacing: 0;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid $rr-line;
+  border-radius: 10px;
+  background: $dark;
+
+  app-icon {
+    width: 24px;
+    height: 24px;
+  }
+  &.ghost {
+    visibility: hidden;
+  }
+}
+
+// ---- Le titre et les familles ----
+
+.head {
+  grid-area: head;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--row-gap);
+  min-width: 0;
+}
+
+.titles {
+  flex: 1;
+  min-width: 0;
+
+  .eyebrow {
+    display: block;
+    font-size: var(--eyebrow);
+    letter-spacing: 1px;
+  }
+  h2 {
+    @include rr-display(var(--title));
+    @include rr-gold-text;
+    width: fit-content;
+    margin: 0;
+    padding-right: 0.1em;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .short {
+    display: none;
+  }
+}
+
+.scopes {
+  display: flex;
+  order: 1;
+  gap: 10px;
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.scope {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: var(--chip);
+  padding: 0 var(--chip-pad);
+  border: 1px solid $rr-line;
+  border-radius: 99px;
+  background: $dark;
+  font-size: var(--chip-text);
+  font-weight: 800;
+  white-space: nowrap;
+
+  small {
+    color: $rr-text-2;
+    font-size: 0.89em;
+  }
+  app-icon {
+    width: 1.1em;
+    height: 1.1em;
+    color: $rr-gold;
+  }
+  &.on {
+    border: 2px solid $rr-gold;
+    background: rgba(255, 200, 61, 0.13);
+    color: $rr-gold;
+  }
+}
+
+// ---- Les morceaux ----
+
+.tracks {
+  grid-area: tracks;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  align-content: start;
+  gap: var(--gap);
+  min-height: 0;
+  margin: 0;
+  // (le bord et le halo du bouton choisi, jamais coupés par le défilement)
+  padding: 3px;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-color: $rr-line transparent;
+  scrollbar-width: thin;
+}
+
+.track {
+  position: relative;
+  border: 1.5px solid $rr-line-2;
+  border-radius: 4px 12px 4px 12px;
+  background: $rr-panel-grad;
+
+  &.on {
+    border-color: $rr-gold;
+    box-shadow: 0 0 0 1px $rr-gold;
+  }
+
+  .listen {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    border-radius: 3px 11px 3px 11px;
+  }
+  .cover {
+    position: relative;
+    display: block;
+    flex: none;
+    height: var(--image);
+    overflow: hidden;
+    border-radius: 3px 11px 0 0;
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .names {
+    justify-content: center;
+    padding: 10px 42px 12px 12px;
+
+    b {
+      @include rr-display(var(--name));
+    }
+    small {
+      font-size: var(--small);
+    }
+  }
+
+  &.locked {
+    img {
+      filter: brightness(0.14) saturate(0.4);
+    }
+    b {
+      color: $rr-text-2;
+    }
+  }
+}
+
+.live {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: $rr-gold;
+  color: $rr-ink;
+  font-size: calc(var(--name) - 5px);
+  font-weight: 900;
+  text-transform: uppercase;
+
+  app-icon {
+    width: 1.2em;
+    height: 1.2em;
+  }
+}
+
+.heart {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: $rr-text-2;
+
+  &.on {
+    color: $rr-gold;
+  }
+  app-icon {
+    width: 22px;
+    height: 22px;
+  }
+}
+.track .heart {
+  position: absolute;
+  right: 2px;
+  bottom: 6px;
+}
+
+.none {
+  grid-column: 1 / -1;
+  padding: 24px 0;
+  color: $rr-text-2;
+  font-size: 16px;
+}
+
+// ---- Le lecteur ----
+
+.player {
+  @include rr-panel;
+  grid-area: player;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.player-top {
+  display: none;
+}
+
+.big {
+  // (peu de hauteur : la pochette cède la place aux boutons)
+  flex: 0 1 var(--big);
+  width: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.details {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: var(--pad);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  .eyebrow {
+    overflow: hidden;
+    font-size: var(--panel-eyebrow);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  h3 {
+    @include rr-display(var(--panel-title));
+    @include rr-gold-text;
+    margin: 0;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .heart app-icon {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+// (un ordinateur seulement : la place d'une phrase)
+.note {
+  margin: 0;
+  color: $rr-text-2;
+  font-size: 17px;
+  font-weight: 600;
+
+  @media #{$tablet} {
+    display: none;
+  }
+}
+
+.versions {
+  display: flex;
+  gap: 3px;
+  height: var(--seg);
+  padding: 3px;
+  border: 1px solid $rr-line;
+  border-radius: 10px;
+  background: $dark;
+
+  button {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 8px;
+    color: $rr-text-2;
+    font-size: var(--panel-text);
+    font-weight: 800;
+
+    app-icon {
+      width: 1.15em;
+      height: 1.15em;
+    }
+    &.on {
+      background: #1c6f96;
+      color: $rr-text;
+    }
+  }
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: var(--seg);
+
+  input {
+    width: 100%;
+    height: 24px;
+    margin: 0;
+    background: none;
+    cursor: pointer;
+    appearance: none;
+
+    &::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 3px;
+      background: linear-gradient(90deg, $rr-gold var(--at), #24405c var(--at));
+    }
+    &::-webkit-slider-thumb {
+      width: 14px;
+      height: 14px;
+      margin-top: -4px;
+      border-radius: 50%;
+      background: #fff;
+      appearance: none;
+    }
+    &::-moz-range-track {
+      height: 6px;
+      border-radius: 3px;
+      background: #24405c;
+    }
+    &::-moz-range-progress {
+      height: 6px;
+      border-radius: 3px;
+      background: $rr-gold;
+    }
+    &::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border: 0;
+      border-radius: 50%;
+      background: #fff;
+    }
+  }
+}
+
+.times {
+  display: flex;
+  justify-content: space-between;
+  color: $rr-text-2;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.controls button,
+.mini > button:not(.mini-open) {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  border: 1px solid $rr-line;
+  border-radius: 50%;
+  background: $dark;
+
+  app-icon {
+    width: 44%;
+    height: 44%;
+  }
+  &.on {
+    border-color: $rr-gold;
+    background: rgba(255, 200, 61, 0.13);
+    color: $rr-gold;
+  }
+  &.play {
+    width: var(--play);
+    height: var(--play);
+    border: 0;
+    background: $rr-gold-grad;
+    color: $rr-ink;
+  }
+}
+
+.radio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--radio);
+  padding: 0 14px;
+  border: 1px solid $rr-line;
+  border-radius: 10px;
+  background: $dark;
+
+  app-icon {
+    width: 22px;
+    height: 22px;
+    color: $rr-cyan;
+  }
+  b {
+    font-size: var(--panel-text);
+    font-weight: 800;
+  }
+  small {
+    font-size: calc(var(--panel-text) - 3px);
+  }
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  border-radius: 13px;
+  background: #24405c;
+  transition: background 0.15s;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.15s;
+  }
+  &.on {
+    background: $rr-gold;
+
+    &::after {
+      transform: translateX(20px);
+    }
+  }
+}
+
+.mini {
+  display: none;
+}
+
+// ---- Un téléphone : la liste en lignes ----
+
+@mixin rows($height) {
+  .tracks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .track {
+    height: $height;
+
+    .listen {
+      flex-direction: row;
+      align-items: center;
+    }
+    .cover {
+      width: $height * 1.3;
+      height: 100%;
+      border-radius: 3px 0 0 11px;
+    }
+    .names {
+      padding: 0 50px 0 12px;
+      gap: 1px;
+    }
+    &.on b {
+      color: $rr-gold;
+    }
+    .heart {
+      top: 0;
+      bottom: 0;
+      height: 100%;
+    }
+  }
+  .live {
+    inset: 0;
+    justify-content: center;
+    border-radius: 0;
+    background: rgba(8, 18, 29, 0.55);
+    color: $rr-gold;
+    font-size: 18px;
+
+    span {
+      display: none;
+    }
+  }
+}
+
+@media #{$landscape} {
+  @include rows(50px);
+
+  .head {
+    flex-wrap: nowrap;
+  }
+  .titles {
+    flex: none;
+
+    .long {
+      display: none;
+    }
+    .short {
+      display: inline;
+    }
+  }
+  .scopes {
+    flex: 1;
+    order: 0;
+    gap: 6px;
+    width: auto;
+    min-width: 0;
+
+    // (à droite s'il y a la place, sinon ça défile)
+    .scope:first-child {
+      margin-left: auto;
+    }
+  }
+  .close {
+    width: 40px;
+    height: 40px;
+  }
+  .details {
+    gap: 6px;
+  }
+  .radio small {
+    display: none;
+  }
+}
+
+@media #{$portrait} {
+  @include rows(58px);
+
+  .scopes {
+    gap: 6px;
+  }
+  .mini {
+    grid-area: mini;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 66px;
+    padding-right: 10px;
+    border: 2px solid $rr-gold;
+    border-radius: 4px 14px 4px 14px;
+    background: rgba(18, 40, 61, 0.98);
+
+    > button:not(.mini-open) {
+      --play: 44px;
+      --control: 44px;
+    }
+    b {
+      @include rr-display(17px);
+    }
+    small {
+      font-size: 12px;
+    }
+  }
+  .mini-open {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    height: 100%;
+
+    img {
+      width: 74px;
+      height: 100%;
+      border-radius: 2px 0 0 11px;
+      object-fit: cover;
+    }
+  }
+
+  // (ouvert en grand : tout l'écran, au-dessus des onglets de la pause)
+  .player {
+    display: none;
+  }
+  :host(.opened) .player {
+    position: fixed;
+    z-index: 5;
+    inset: 0 0 var(--music-foot, 0px);
+    display: flex;
+    gap: 14px;
+    padding: calc(var(--safe-top) + 16px) max(16px, var(--safe-right))
+      max(16px, var(--safe-bottom)) max(16px, var(--safe-left));
+    border: 0;
+    border-radius: 0;
+    background: #0d1a28;
+  }
+  .player-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: $rr-text-2;
+    font-size: 14px;
+    font-weight: 800;
+  }
+  .big {
+    flex: 0 1 270px;
+    border: 2px solid $rr-line-2;
+    border-radius: 4px 20px 4px 20px;
+  }
+  .details {
+    gap: 14px;
+    padding: 0;
+  }
+}

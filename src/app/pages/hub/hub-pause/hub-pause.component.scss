@@ -9,7 +9,7 @@
 // (the wide bar needs ~1 690 px: the place's pill, its tabs, their keys, « Reprendre »;
 // an iPad Pro on its side, 1 366-1 376, takes the tighter one)
 $tablet: "(max-width: 1720px)";
-$narrow: "(max-width: 1100px)"; // (an iPad on its side, 1 024)
+$narrow: "(max-width: 1140px)"; // (an iPad on its side, 1 024)
 $portrait: "(max-width: 760px) and (orientation: portrait)";
 $landscape: "(max-height: 520px) and (orientation: landscape)";
 
@@ -277,7 +277,8 @@ kbd {
 }
 
 // (Progression, « 15 · Progression »: closer to the bar)
-.content.tab-progression {
+.content.tab-progression,
+.content.tab-music {
   margin-top: 22px;
 
   @media #{$tablet} {
@@ -499,6 +500,10 @@ kbd {
   .content {
     margin: 12px max(12px, var(--safe-right)) 12px max(12px, var(--safe-left));
   }
+  // (le lecteur de musique ouvert en grand s'arrête au-dessus des onglets)
+  .content.tab-music {
+    --music-foot: calc(66px + max(20px, var(--safe-bottom)));
+  }
   .tabs {
     grid-area: tabs;
     gap: 0;
@@ -520,6 +525,11 @@ kbd {
     font-style: normal;
     font-weight: 800;
     text-transform: none;
+
+    // (six onglets sur un petit téléphone : « Progression » garde de l'air)
+    @media (max-width: 420px) {
+      font-size: 10px;
+    }
 
     app-icon {
       width: 22px;

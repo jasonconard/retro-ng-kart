@@ -161,6 +161,26 @@ export class Conductor {
     return [this.fanfare(), this.fanfare(), this.fanfare()];
   }
 
+  /**
+   * Le lecteur de musique : le morceau entre tout de suite, du début ou (`fresh` faux)
+   * de la partie où il s'était tu
+   */
+  enter(now: number, state: JazzState, fresh: boolean) {
+    if (fresh || state.zone !== this.zone || !this.current) {
+      this.phase = "silence";
+      this.night = clamp(state.night);
+      this.energy = clamp(state.energy);
+    }
+    this.wanted = state.zone;
+    this.since = now;
+    this.at = now + 0.1;
+  }
+
+  /** Entre deux morceaux */
+  get resting(): boolean {
+    return this.phase === "silence";
+  }
+
   /** Une défaite : un silence comme après un morceau */
   rest(now: number) {
     this.phase = "silence";

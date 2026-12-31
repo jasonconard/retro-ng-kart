@@ -1,6 +1,7 @@
 import { Point } from "../../models/point";
 import { JUMP_DURATION, Racer } from "../../models/racer";
 import { Rules } from "../../models/rules";
+import { BOSS_MUSIC } from "../../music/library/music-catalog";
 import { HubRaceCourse } from "../race/hub-race-data";
 import {
   GO_DURATION,
@@ -311,10 +312,10 @@ export function bossCourse(arena: BossArena): HubRaceCourse {
     },
     // (the dragon's rails: its own crates)
     boxes: arena.id === "dragon-azur" ? [] : bossBoxes(arena),
-    // (the crater arena's battle's, arena_battles.py: no music of its own yet)
+    // (« Marche », then « Galop » in its last phases: hub.service.ts, bossMusic)
     // (DJ Neon's own, on the fight's clock, neon-music.ts)
-    music: arena.id === NEON_ID ? "" : "assets/m4a/pixel-speedster.m4a",
-    musicVolume: 0.45,
+    music: arena.id === NEON_ID ? "" : BOSS_MUSIC,
+    musicVolume: 0.58,
     dome,
     box,
     over: [],

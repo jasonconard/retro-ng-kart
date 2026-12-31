@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, inject } from "@angular/core";
+import { DestroyRef, Injectable, inject, signal } from "@angular/core";
 import { NavigationEnd, Router } from "@angular/router";
 import { filter } from "rxjs";
 import { AudioService } from "../../engine/services/audio.service";
@@ -22,6 +22,10 @@ export class MenuMusicService {
   private inMenu = false;
   /** A game's pause menu open (the island's, a race's): the menu music under it */
   private overGame = false;
+  /** The player's own choice plays instead (the Musiques screen's player) */
+  private replaced = false;
+  /** A menu shown (a screen, a game's pause), not silenced by its own music */
+  readonly open = signal(false);
 
   constructor() {
     this.audio.setSound(SoundKey.menuMusic, {
@@ -55,8 +59,18 @@ export class MenuMusicService {
     }
   }
 
+  /** The Musiques screen's player plays in the menus instead (`false`: back to it) */
+  replace(replaced: boolean) {
+    if (replaced !== this.replaced) {
+      this.replaced = replaced;
+      this.update();
+    }
+  }
+
   private update() {
-    if ((this.inMenu || this.overGame) && !this.paused) {
+    const open = (this.inMenu || this.overGame) && !this.paused;
+    this.open.set(open);
+    if (open && !this.replaced) {
       this.audio.playSound(SoundKey.menuMusic);
     } else {
       this.audio.stopSound(SoundKey.menuMusic);

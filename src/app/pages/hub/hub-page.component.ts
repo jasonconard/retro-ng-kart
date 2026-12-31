@@ -70,6 +70,7 @@ import { ChallengeResultComponent } from "./challenge-result/challenge-result.co
 import { ChallengeService } from "../../engine/hub/challenges/challenge.service";
 import { WEAPON_POWER } from "../../engine/hub/school/weapon-school";
 import { MenuSfxService } from "../../shared/services/menu-sfx.service";
+import { MusicPillComponent } from "../music/music-pill.component";
 import { MenuMusicService } from "../../shared/services/menu-music.service";
 import { Driver } from "../../engine/models/driver";
 import { POWERS } from "../../engine/models/power";
@@ -232,6 +233,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
   templateUrl: "./hub-page.component.html",
   styleUrls: ["./hub-page.component.scss", "./hub-page.roam-riders.scss"],
   imports: [
+    MusicPillComponent,
     ArchipelBuildComponent,
     ArchipelHomeComponent,
     ArchipelRaceComponent,

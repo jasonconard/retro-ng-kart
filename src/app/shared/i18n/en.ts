@@ -1,5 +1,6 @@
 import type { TextKey } from "./fr";
 import { EN_ARCHIPEL } from "./areas/en-archipel";
+import { EN_MUSIC } from "./areas/en-music";
 import { EN_GARAGE } from "./areas/en-garage";
 import { EN_HELP } from "./areas/en-help";
 import { EN_HUD } from "./areas/en-hud";
@@ -14,6 +15,7 @@ export const EN: Record<TextKey, string> = {
   ...EN_HUD,
   ...EN_GARAGE,
   ...EN_ARCHIPEL,
+  ...EN_MUSIC,
   "game.name": "Roam Riders",
   "game.slogan": "Race Your Own Way",
 
@@ -98,6 +100,7 @@ export const EN: Record<TextKey, string> = {
   "prog.hint.openZone": "Open the zone",
   "pause.tab.garage": "Garage",
   "pause.tab.online": "Online",
+  "pause.tab.music": "Music",
   "pause.tab.options": "Options",
   "pause.hint.tabs": "Tabs",
   "pause.hint.resume": "Resume",

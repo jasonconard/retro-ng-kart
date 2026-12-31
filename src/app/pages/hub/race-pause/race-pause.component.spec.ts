@@ -11,7 +11,10 @@ describe("RacePauseComponent", () => {
     await TestBed.configureTestingModule({
       imports: [RacePauseComponent],
       providers: [
-        { provide: AudioService, useValue: { setVolumes: vi.fn() } },
+        {
+          provide: AudioService,
+          useValue: { setSound: () => undefined, setVolumes: vi.fn() },
+        },
         {
           provide: MenuSfxService,
           useValue: { setOverlay: vi.fn(), play: vi.fn() },

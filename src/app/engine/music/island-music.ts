@@ -1,6 +1,6 @@
 import type { MusicStyle } from "../../shared/services/settings.service";
 import { AdaptiveMusicEngine, MusicOutput } from "./adaptive-music";
-import { JazzMusic } from "./jazz/jazz-music";
+import { JazzBand, JazzMusic } from "./jazz/jazz-music";
 import type { JazzSnapshot } from "./jazz/conductor";
 import type { MusicSnapshot } from "./music-director";
 import type { MusicState } from "./music-mood";
@@ -16,14 +16,16 @@ export class IslandMusic {
 
   constructor(
     private readonly output: () => MusicOutput | null,
-    private readonly style: () => MusicStyle
+    private readonly style: () => MusicStyle,
+    /** L'orchestre, partagé avec le lecteur de musique */
+    private readonly band = new JazzBand(output)
   ) {}
 
   /** `race` : un défi en cours (les courses ont leur propre morceau : hub.service) */
   update(dt: number, state: MusicState, race: boolean) {
     if (this.style() === "jazz") {
       this.quietly?.hush();
-      this.jazz ??= new JazzMusic(this.output);
+      this.jazz ??= new JazzMusic(this.output, undefined, this.band);
       this.jazz.update(dt, state, race);
     } else {
       this.jazz?.hush();

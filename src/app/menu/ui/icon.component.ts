@@ -171,6 +171,11 @@ import {
   LucidePencil,
   LucideFolderOpen,
   LucideGripVertical,
+  LucideSkipBack,
+  LucideRepeat,
+  LucideAudioLines,
+  LucideCarFront,
+  LucideChevronDown,
 } from "@lucide/angular";
 
 /** The icons of the menus, by the names used in the catalog and templates */
@@ -223,6 +228,11 @@ const ICONS: Record<string, LucideIcon> = {
   gem: LucideGem,
   layers: LucideLayers,
   "skip-forward": LucideSkipForward,
+  "skip-back": LucideSkipBack,
+  repeat: LucideRepeat,
+  "audio-lines": LucideAudioLines,
+  "car-front": LucideCarFront,
+  "chevron-down": LucideChevronDown,
   skull: LucideSkull,
   moon: LucideMoon,
   rain: LucideCloudRain,

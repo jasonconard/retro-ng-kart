@@ -341,6 +341,16 @@
     <!-- Un socle de l'aile des coupes (museum/cup-wing.ts) -->
     <app-cup-wing-card class="stele-card" [class.large]="!isTouchScreen" />
   }
+  @if (
+    !hub.raceHud() &&
+    !challenges.run() &&
+    !pauseOpen() &&
+    !letterbox() &&
+    !hub.loading()
+  ) {
+    <!-- L'autoradio change de morceau, un morceau nouveau : son titre un moment -->
+    <app-music-pill class="music-pill" />
+  }
   <app-carnet-pointer />
   @if (
     !hub.raceHud() &&

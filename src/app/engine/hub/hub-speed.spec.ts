@@ -28,6 +28,7 @@ const driver = () =>
 
 /** No Web Audio in the tests */
 const SILENT = {
+  setSound: () => undefined,
   setVolumes: () => undefined,
   playSound: () => undefined,
   stopSound: () => undefined,

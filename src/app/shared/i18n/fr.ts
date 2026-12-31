@@ -1,4 +1,5 @@
 import { FR_ARCHIPEL } from "./areas/fr-archipel";
+import { FR_MUSIC } from "./areas/fr-music";
 import { FR_GARAGE } from "./areas/fr-garage";
 import { FR_HELP } from "./areas/fr-help";
 import { FR_HUD } from "./areas/fr-hud";
@@ -16,6 +17,7 @@ export const FR = {
   ...FR_HUD,
   ...FR_GARAGE,
   ...FR_ARCHIPEL,
+  ...FR_MUSIC,
   "game.name": "Roam Riders",
   "game.slogan": "Race Your Own Way",
 
@@ -100,6 +102,7 @@ export const FR = {
   "prog.hint.openZone": "Ouvrir la zone",
   "pause.tab.garage": "Garage",
   "pause.tab.online": "En ligne",
+  "pause.tab.music": "Musiques",
   "pause.tab.options": "Options",
   "pause.hint.tabs": "Onglets",
   "pause.hint.resume": "Reprendre",

@@ -155,6 +155,9 @@
         (cup)="cup.emit()"
       />
     }
+    @case ("music") {
+      <app-music-board [animate.enter]="enterClass()" />
+    }
     @case ("options") {
       <app-options-panel [animate.enter]="enterClass()" (quit)="quit.emit()" />
     }

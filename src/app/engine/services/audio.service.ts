@@ -64,6 +64,8 @@ export class AudioService {
   private musicBus: GainNode | null = null;
   /** Decoded files (each loaded once; null: missing or not decodable) */
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
+  /** The musics on their way (swapSound) */
+  private swaps = new Map<SoundKey, object>();
 
   // Drift sound; the engines are recorded loops (engine-loops), the music is the
   // circuit's one (setSound); a sound without file is ignored by playSound / stopSound.
@@ -116,33 +118,79 @@ export class AudioService {
     }
 
     this.audioLoader.load(sound.url, (buffer) => {
+      // (replaced by setSound meanwhile)
+      if (this.sounds[soundKey] === sound) {
+        this.equip(soundKey, sound, buffer);
+      }
+    });
+  }
+
+  /** A sound's file there: its players, played if it was wanted meanwhile */
+  private equip(soundKey: SoundKey, sound: Sound, buffer: AudioBuffer) {
+    const make = () => {
       const audio = new Audio(this.audioListener);
       audio.setBuffer(buffer);
       audio.setLoop(sound.loop);
+      if (sound.span) {
+        audio.setLoopStart(sound.span.start);
+        audio.setLoopEnd(sound.span.end);
+      }
       audio.setVolume(sound.volume * this.gain(soundKey));
+      return audio;
+    };
+    sound.audio = make();
+    sound.audioBackup = make();
+    sound.ready = true;
+    if (sound.wanted && !sound.held) {
+      this.playSound(soundKey);
+    }
+  }
 
-      const audioBackup = new Audio(this.audioListener);
-      audioBackup.setBuffer(buffer);
-      audioBackup.setLoop(sound.loop);
-      audioBackup.setVolume(sound.volume * this.gain(soundKey));
-
-      // (replaced by setSound meanwhile)
-      if (this.sounds[soundKey] !== sound) {
+  /**
+   * The music changed without a gap: the one playing goes on until this one's file is
+   * there (a boss's last phases, a race's end). Dropped if the music is stopped or set
+   * meanwhile
+   */
+  swapSound(soundKey: SoundKey, sound: Sound) {
+    const token = {};
+    this.swaps.set(soundKey, token);
+    void this.wholeMusic(sound.url).then((buffer) => {
+      if (this.swaps.get(soundKey) !== token) {
         return;
       }
-
-      sound.audio = audio;
-      sound.audioBackup = audioBackup;
-      sound.ready = true;
-
-      if (sound.wanted && !sound.held) {
-        this.playSound(soundKey);
+      const held = !!this.sounds[soundKey]?.held;
+      this.stopSound(soundKey);
+      if (!buffer) {
+        return;
       }
+      const next: Sound = { ...sound, wanted: true, held };
+      this.sounds[soundKey] = next;
+      this.equip(soundKey, next, buffer);
+    });
+  }
+
+  /**
+   * A whole piece decoded, not kept (~20 MB a minute: one at a time, the last one freed
+   * by who asked); the one a sound already has is shared
+   */
+  wholeMusic(url: string): Promise<AudioBuffer | null> {
+    const there = this.sounds.find((sound) => sound?.url === url && sound.ready)
+      ?.audio?.buffer;
+    if (there) {
+      return Promise.resolve(there);
+    }
+    return new Promise((resolve) => {
+      if (!this.audioLoader) {
+        resolve(null);
+        return;
+      }
+      this.audioLoader.load(url, resolve, undefined, () => resolve(null));
     });
   }
 
   /** Sets the file of a sound (e.g. the circuit's music), loaded if it changed. */
   setSound(soundKey: SoundKey, sound: Sound) {
+    this.swaps?.delete(soundKey);
     const current: Sound = this.sounds[soundKey];
     if (current && current.url === sound.url) {
       current.volume = sound.volume;
@@ -189,6 +237,7 @@ export class AudioService {
       this.stopEngine();
       return;
     }
+    this.swaps?.delete(soundKey);
     const sound: Sound = this.sounds[soundKey];
     if (sound) {
       sound.wanted = false;

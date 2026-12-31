@@ -5,15 +5,18 @@ import {
   computed,
   inject,
   signal,
+  viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { Router } from "@angular/router";
 import { GameMode } from "../../engine/models/rules";
-import { GamepadService } from "../../engine/services/gamepad.service";
+import { GamepadService, PAD } from "../../engine/services/gamepad.service";
 import { MenuStateService } from "../../menu/menu-state.service";
 import { IconComponent } from "../../menu/ui/icon.component";
 import { I18nService, TranslatePipe } from "../../shared/i18n/i18n.service";
 import { StaggerDirective } from "../../shared/motion/stagger.directive";
+import type { MusicBoardComponent as Board } from "../music/music-board.component";
+import { MusicBoardComponent } from "../music/music-board.component";
 import { RrLogoComponent } from "../../shared/rr-logo/rr-logo.component";
 import { AppUpdateService } from "../../shared/services/app-update.service";
 import { PwaInstallService } from "../../shared/services/pwa-install.service";
@@ -41,7 +44,13 @@ const IGNORED_KEYS = new Set([
   selector: "app-title",
   templateUrl: "./title.component.html",
   styleUrls: ["./title.component.scss"],
-  imports: [IconComponent, RrLogoComponent, StaggerDirective, TranslatePipe],
+  imports: [
+    IconComponent,
+    MusicBoardComponent,
+    RrLogoComponent,
+    StaggerDirective,
+    TranslatePipe,
+  ],
   host: {
     "(document:keydown)": "onKeydown($event)",
   },
@@ -55,6 +64,11 @@ export class TitleComponent {
   readonly iosHelp = signal(false);
   /** A new version: its download under way, or ready */
   readonly update = inject(AppUpdateService);
+  /** L'écran Musiques, ouvert d'ici (son bouton, M, Y à la manette) */
+  readonly music = signal(false);
+  private readonly musicBoard = viewChild<Board>("board");
+  /** (Y envoie aussi une touche : pas pour l'écran qu'il vient d'ouvrir) */
+  private opening = false;
   /** Press Start pressed: the screen fades out */
   readonly leaving = signal(false);
 
@@ -84,12 +98,18 @@ export class TitleComponent {
     // A pad's Start (its A comes as Enter, see GamepadService)
     inject(GamepadService)
       .pressed$.pipe(takeUntilDestroyed(inject(DestroyRef)))
-      .subscribe(() => this.start());
+      .subscribe(({ button }) => {
+        if (button === PAD.Y && !this.music()) {
+          this.openMusic();
+        } else {
+          this.start();
+        }
+      });
   }
 
   /** The game starts: the device's test then the garage the first time, else the island */
   start() {
-    if (this.leaving() || this.updating() || this.iosHelp()) {
+    if (this.leaving() || this.updating() || this.iosHelp() || this.music()) {
       return;
     }
     this.leaving.set(true);
@@ -103,6 +123,16 @@ export class TitleComponent {
     );
   }
 
+  openMusic(event?: Event) {
+    event?.stopPropagation();
+    if (this.leaving() || this.iosHelp()) {
+      return;
+    }
+    this.opening = true;
+    setTimeout(() => (this.opening = false));
+    this.music.set(true);
+  }
+
   /** The browser's install dialog, or how to install it on an iPhone */
   install(event: Event) {
     event.stopPropagation();
@@ -114,7 +144,23 @@ export class TitleComponent {
   }
 
   onKeydown(event: KeyboardEvent) {
+    if (this.music()) {
+      if (!this.opening) {
+        this.musicBoard()?.onKey(event);
+      }
+      return;
+    }
     if (IGNORED_KEYS.has(event.key) || event.repeat) {
+      return;
+    }
+    // (le bouton Musiques choisi au clavier : le navigateur le presse lui-même)
+    const onMusic =
+      event.target instanceof Element && !!event.target.closest(".title-music");
+    if (onMusic && (event.key === "Enter" || event.key === " ")) {
+      return;
+    }
+    if (event.key === "m" || event.key === "M") {
+      this.openMusic();
       return;
     }
     if (this.iosHelp()) {

@@ -78,6 +78,7 @@ import { Minimap } from "../world/minimap";
 import { PilotTags, PilotTagsHost } from "../../shared/pilot-tags/pilot-tags";
 import { RacerItem } from "../models/racerItem";
 import { CircuitSprite, SpritePosition } from "../models/circuitSprite";
+import { MusicLibraryService } from "../music/library/music-library.service";
 import { AudioService } from "./audio.service";
 import { AppVisibilityService } from "../../shared/services/app-visibility.service";
 import { SoundKey } from "../models/sound";
@@ -275,6 +276,7 @@ export class GameService {
   private controlsService = inject(ControlsService);
   private circuitService = inject(CircuitService);
   private audioService = inject(AudioService);
+  private readonly musics = inject(MusicLibraryService);
   private settings = inject(SettingsService);
   private visibility = inject(AppVisibilityService);
 
@@ -584,6 +586,7 @@ export class GameService {
 
       // The circuit's music, loaded with the scene (plays once loaded)
       if (race.circuit.music) {
+        this.musics.heardFile(race.circuit.music);
         this.audioService.setSound(SoundKey.stageMusic, {
           url: race.circuit.music,
           volume: race.circuit.musicVolume ?? 0.5,

@@ -11,6 +11,7 @@ import { AudioService } from "../../engine/services/audio.service";
 import { MenuMusicService } from "../../shared/services/menu-music.service";
 import { SettingsService } from "../../shared/services/settings.service";
 import { SaveService } from "../../shared/services/save.service";
+import { MusicBoardComponent } from "../music/music-board.component";
 import {
   HubPauseComponent,
   PAUSE_TABS,
@@ -139,9 +140,16 @@ describe("The game in English", () => {
         { provide: AppUpdateService, useValue: update },
         {
           provide: AudioService,
-          useValue: { setVolumes: vi.fn(), stopSound: vi.fn() },
+          useValue: {
+            setSound: () => undefined,
+            setVolumes: vi.fn(),
+            stopSound: vi.fn(),
+          },
         },
-        { provide: MenuMusicService, useValue: { pause: vi.fn() } },
+        {
+          provide: MenuMusicService,
+          useValue: { pause: vi.fn(), replace: vi.fn(), open: () => false },
+        },
       ],
     }).compileComponents();
     TestBed.inject(SettingsService).update({ language: "en" });
@@ -177,7 +185,11 @@ describe("The game in English", () => {
       providers: [
         {
           provide: AudioService,
-          useValue: { setVolumes: vi.fn(), stopSound: vi.fn() },
+          useValue: {
+            setSound: () => undefined,
+            setVolumes: vi.fn(),
+            stopSound: vi.fn(),
+          },
         },
         {
           provide: SaveService,
@@ -202,6 +214,7 @@ describe("The game in English", () => {
             ProgressionStub,
             GarageStub,
             MultiStub,
+            MusicBoardComponent,
           ],
         },
       })

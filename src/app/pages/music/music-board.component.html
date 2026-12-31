@@ -1,0 +1,310 @@
+<header class="head">
+  <div class="titles">
+    <span class="eyebrow">{{ "music.title" | t }}</span>
+    <h2>
+      <span class="long">{{
+        "music.count"
+          | t: { n: library.unlocked().length, total: library.total }
+      }}</span>
+      <span class="short">{{
+        "music.countShort"
+          | t: { n: library.unlocked().length, total: library.total }
+      }}</span>
+    </h2>
+  </div>
+  <div class="scopes" role="group" [attr.aria-label]="'music.scopes' | t">
+    @for (one of scopes(); track one.id) {
+      <button
+        type="button"
+        class="scope"
+        data-nav
+        data-sfx="move"
+        [class.on]="scope() === one.id"
+        [attr.aria-pressed]="scope() === one.id"
+        (click)="scope.set(one.id)"
+      >
+        @if (one.id === "favourites") {
+          <app-icon name="heart" />
+        }
+        {{ one.label | t }} <small>{{ one.count }}</small>
+      </button>
+    }
+  </div>
+  @if (closable()) {
+    <button
+      type="button"
+      class="round close"
+      data-nav
+      data-sfx="back"
+      [attr.aria-label]="'music.close' | t"
+      (click)="closed.emit()"
+    >
+      <app-icon name="x" />
+    </button>
+  }
+</header>
+
+<ul class="tracks">
+  @for (track of tracks(); track track.id) {
+    @let here = library.has(track.id);
+    <li
+      class="track"
+      [appStagger]="$index"
+      [class.on]="isCurrent(track)"
+      [class.locked]="!here"
+      [attr.data-track]="here ? track.id : null"
+    >
+      @if (here) {
+        <button
+          type="button"
+          class="listen"
+          data-nav
+          data-sfx="confirm"
+          [class.on]="isCurrent(track)"
+          [attr.aria-label]="'music.listen' | t: { title: track.title }"
+          (click)="listen(track)"
+        >
+          <span class="cover">
+            <img [src]="track.cover" alt="" loading="lazy" decoding="async" />
+            @if (isCurrent(track) && player.playing()) {
+              <span class="live"
+                ><app-icon name="audio-lines" /><span>{{
+                  "music.playing" | t
+                }}</span></span
+              >
+            }
+          </span>
+          <span class="names">
+            <b>{{ track.title }}</b>
+            <small>{{ track.place | t }}</small>
+          </span>
+        </button>
+        <button
+          type="button"
+          class="heart"
+          data-nav
+          data-sfx="move"
+          [class.on]="library.isFavourite(track.id)"
+          [attr.aria-pressed]="library.isFavourite(track.id)"
+          [attr.aria-label]="'music.favourite' | t: { title: track.title }"
+          (click)="library.toggleFavourite(track.id)"
+        >
+          <app-icon name="heart" />
+        </button>
+      } @else {
+        <span class="listen">
+          <span class="cover">
+            <img [src]="track.cover" alt="" loading="lazy" decoding="async" />
+          </span>
+          <span class="names">
+            <b>{{ "music.locked" | t }}</b>
+            <small>{{ track.hint | t }}</small>
+          </span>
+        </span>
+        <span class="heart"><app-icon name="lock" /></span>
+      }
+    </li>
+  } @empty {
+    <li class="none">{{ "music.none" | t }}</li>
+  }
+</ul>
+
+@let now = shown();
+<section class="player" [attr.aria-label]="now.title">
+  <div class="player-top">
+    <button
+      type="button"
+      class="round"
+      data-nav
+      data-sfx="back"
+      [attr.aria-label]="'music.closePlayer' | t"
+      (click)="opened.set(false)"
+    >
+      <app-icon name="chevron-down" />
+    </button>
+    <span>{{ "music.title" | t }}</span>
+    <span class="round ghost"></span>
+  </div>
+  <img class="big" [src]="now.cover" alt="" />
+  <div class="details">
+    <div class="line">
+      <div class="names">
+        <span class="eyebrow">{{ eyebrow() }}</span>
+        <h3>{{ now.title }}</h3>
+      </div>
+      <button
+        type="button"
+        class="heart"
+        data-nav
+        data-sfx="move"
+        [class.on]="library.isFavourite(now.id)"
+        [attr.aria-pressed]="library.isFavourite(now.id)"
+        [attr.aria-label]="'music.favourite' | t: { title: now.title }"
+        (click)="library.toggleFavourite(now.id)"
+      >
+        <app-icon name="heart" />
+      </button>
+    </div>
+    @if (rides()) {
+      <p class="note">{{ "music.rideNote" | t }}</p>
+      <div
+        class="versions"
+        role="group"
+        [attr.aria-label]="'music.version' | t"
+      >
+        @for (one of versions; track one.id) {
+          @let on = library.save().version === one.id;
+          <button
+            type="button"
+            data-nav
+            data-sfx="move"
+            [class.on]="on"
+            [attr.aria-pressed]="on"
+            (click)="player.setVersion(one.id)"
+          >
+            <app-icon [name]="one.icon" />
+            @switch (one.id) {
+              @case ("day") {
+                {{ "music.version.day" | t }}
+              }
+              @case ("night") {
+                {{ "music.version.night" | t }}
+              }
+              @case ("fast") {
+                {{ "music.version.fast" | t }}
+              }
+            }
+          </button>
+        }
+      </div>
+    } @else {
+      <div class="progress">
+        <input
+          #bar
+          type="range"
+          data-nav
+          min="0"
+          step="1"
+          [max]="length() || 1"
+          [value]="player.position()"
+          [disabled]="!length()"
+          [style.--at.%]="length() ? (100 * player.position()) / length() : 0"
+          [attr.aria-label]="'music.seek' | t"
+          [attr.aria-valuetext]="clockOf(player.position())"
+          (change)="seek(bar)"
+        />
+        <span class="times">
+          <span>{{ clockOf(player.position()) }}</span>
+          <span>{{ length() ? clockOf(length()) : "–:––" }}</span>
+        </span>
+      </div>
+    }
+    <div class="controls">
+      <button
+        type="button"
+        data-nav
+        data-sfx="move"
+        [class.on]="library.save().shuffle"
+        [attr.aria-pressed]="library.save().shuffle"
+        [attr.aria-label]="'music.shuffle' | t"
+        (click)="player.toggleShuffle()"
+      >
+        <app-icon name="shuffle" />
+      </button>
+      <button
+        type="button"
+        data-nav
+        data-sfx="none"
+        [attr.aria-label]="'music.previous' | t"
+        (click)="player.previous()"
+      >
+        <app-icon name="skip-back" />
+      </button>
+      <button
+        type="button"
+        class="play"
+        data-nav
+        data-sfx="none"
+        [attr.aria-label]="
+          (player.playing() ? 'music.pause' : 'music.play') | t
+        "
+        (click)="toggle()"
+      >
+        <app-icon [name]="player.playing() ? 'pause' : 'play'" />
+      </button>
+      <button
+        type="button"
+        data-nav
+        data-sfx="none"
+        [attr.aria-label]="'music.next' | t"
+        (click)="player.next()"
+      >
+        <app-icon name="skip-forward" />
+      </button>
+      <button
+        type="button"
+        data-nav
+        data-sfx="move"
+        [class.on]="library.save().repeat"
+        [attr.aria-pressed]="library.save().repeat"
+        [attr.aria-label]="'music.repeat' | t"
+        (click)="player.toggleRepeat()"
+      >
+        <app-icon name="repeat" />
+      </button>
+    </div>
+    <button
+      type="button"
+      class="radio"
+      role="switch"
+      data-nav
+      data-sfx="move"
+      [attr.aria-checked]="library.save().radio"
+      (click)="player.toggleRadio()"
+    >
+      <app-icon name="car-front" />
+      <span class="names">
+        <b>{{ "music.radio" | t }}</b>
+        <small>{{ "music.radioNote" | t }}</small>
+      </span>
+      <i class="switch" [class.on]="library.save().radio"></i>
+    </button>
+  </div>
+</section>
+
+<!-- Debout : le petit lecteur, sous la liste -->
+<div class="mini">
+  <button
+    type="button"
+    class="mini-open"
+    data-nav
+    data-sfx="open"
+    [attr.aria-label]="'music.openPlayer' | t"
+    (click)="opened.set(true)"
+  >
+    <img [src]="now.cover" alt="" />
+    <span class="names">
+      <b>{{ now.title }}</b>
+      <small>{{ now.place | t }}</small>
+    </span>
+  </button>
+  <button
+    type="button"
+    class="play"
+    data-nav
+    data-sfx="none"
+    [attr.aria-label]="(player.playing() ? 'music.pause' : 'music.play') | t"
+    (click)="toggle()"
+  >
+    <app-icon [name]="player.playing() ? 'pause' : 'play'" />
+  </button>
+  <button
+    type="button"
+    data-nav
+    data-sfx="none"
+    [attr.aria-label]="'music.next' | t"
+    (click)="player.next()"
+  >
+    <app-icon name="skip-forward" />
+  </button>
+</div>

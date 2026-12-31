@@ -1,0 +1,220 @@
+import type { TextKey } from "../../../shared/i18n/i18n.service";
+import type { CarnetRegionId } from "../../hub/carnet/carnet-catalog";
+import { ZONE_TUNES } from "../jazz/tunes";
+
+/**
+ * Toutes les musiques du jeu, pour l'écran Musiques. Un nouveau morceau s'y ajoute par
+ * une ligne : son fichier (ou sa zone), sa pochette, l'indice de l'endroit où l'entendre.
+ */
+export type MusicFamily = "ride" | "race" | "fight" | "moment";
+
+/** Un air de balade se joue avec l'orchestre ; un fichier se lit ; DJ Néon se synthétise */
+export type MusicSource =
+  | { kind: "jazz"; zone: CarnetRegionId }
+  | { kind: "file"; url: string; volume: number; loop?: MusicLoop }
+  | { kind: "neon" };
+
+/**
+ * Une boucle dans un fichier (s) : ce qui précède `start` ne se joue qu'une fois. Le
+ * fichier dépasse un peu `end`, pour se refermer sans trou (tools/music/themes.py --jeu)
+ */
+export interface MusicLoop {
+  start: number;
+  end: number;
+}
+
+export interface MusicTrack {
+  id: string;
+  title: string;
+  family: MusicFamily;
+  /** Où il se joue ; encore à entendre : où aller */
+  place: TextKey;
+  hint: TextKey;
+  cover: string;
+  source: MusicSource;
+  /** Là dès le début (la musique des menus) */
+  free?: boolean;
+}
+
+const RIDES: readonly [CarnetRegionId, string][] = [
+  ["ville", "retro-city"],
+  ["campagne", "moulins"],
+  ["sakura", "temple-sakura"],
+  ["bambou", "bambouseraie"],
+  ["nord", "foret-potage"],
+  ["toundra", "toundra-camp"],
+  ["montagne", "frost-peak"],
+  ["volcan", "lava-works"],
+  ["basalte", "basalte-marches"],
+  ["gres", "gres-belvedere"],
+  ["desert", "oasis"],
+  ["sud", "marais"],
+  ["cote", "phares"],
+];
+
+const M4A = "assets/m4a/";
+const CARNET = "assets/img/carnet/";
+
+/** Le début et les dernières phases d'un boss */
+export const BOSS_MUSIC = `${M4A}marche.m4a`;
+export const BOSS_LAST_MUSIC = `${M4A}galop.m4a`;
+export const RACE_MUSIC = `${M4A}pixel-speedster.m4a`;
+export const MENU_MUSIC = `${M4A}lap-of-leisure.m4a`;
+
+/** Une fin de course, puis sa musique d'attente au classement */
+export type RaceEnd = "won" | "placed" | "lost";
+export const END_MUSIC: Readonly<Record<RaceEnd, string>> = {
+  won: `${M4A}la-fete-continue.m4a`,
+  placed: `${M4A}la-replique.m4a`,
+  lost: `${M4A}petit-blues-penaud.m4a`,
+};
+
+export const MUSIC_TRACKS: readonly MusicTrack[] = [
+  ...RIDES.map(([zone, cover]): MusicTrack => ({
+    id: ZONE_TUNES[zone].id,
+    title: ZONE_TUNES[zone].name,
+    family: "ride",
+    place: `music.place.${zone}`,
+    hint: `music.hint.${zone}`,
+    cover: `${CARNET}${cover}.webp`,
+    source: { kind: "jazz", zone },
+  })),
+  {
+    id: "pixel-speedster",
+    title: "Pixel Speedster",
+    family: "race",
+    place: "music.place.races",
+    hint: "music.hint.races",
+    cover: "assets/img/coupes/tina.webp",
+    source: { kind: "file", url: RACE_MUSIC, volume: 0.5 },
+  },
+  {
+    id: "marche",
+    title: "Marche",
+    family: "fight",
+    place: "music.place.boss",
+    hint: "music.hint.boss",
+    cover: `${CARNET}grand-dormeur.webp`,
+    source: {
+      kind: "file",
+      url: BOSS_MUSIC,
+      volume: 0.58,
+      loop: { start: 0.1, end: 84.806 },
+    },
+  },
+  {
+    id: "galop",
+    title: "Galop",
+    family: "fight",
+    place: "music.place.bossLast",
+    hint: "music.hint.bossLast",
+    cover: `${CARNET}observatoire-volcan.webp`,
+    source: {
+      kind: "file",
+      url: BOSS_LAST_MUSIC,
+      volume: 0.55,
+      loop: { start: 0.1, end: 73.946 },
+    },
+  },
+  {
+    id: "dj-neon",
+    title: "DJ Néon",
+    family: "fight",
+    place: "music.place.neon",
+    hint: "music.hint.neon",
+    cover: `${CARNET}toit-neon.webp`,
+    source: { kind: "neon" },
+  },
+  {
+    id: "lap-of-leisure",
+    title: "Lap of Leisure",
+    family: "moment",
+    place: "music.place.menu",
+    hint: "music.hint.menu",
+    cover: "assets/img/roam/title.webp",
+    source: { kind: "file", url: MENU_MUSIC, volume: 0.5 },
+    free: true,
+  },
+  {
+    id: "la-fete-continue",
+    title: "La fête continue",
+    family: "moment",
+    place: "music.place.won",
+    hint: "music.hint.won",
+    cover: "assets/img/coupes/riviera.webp",
+    source: {
+      kind: "file",
+      url: END_MUSIC.won,
+      volume: 0.65,
+      loop: { start: 8.842, end: 39.318 },
+    },
+  },
+  {
+    id: "la-replique",
+    title: "La réplique",
+    family: "moment",
+    place: "music.place.placed",
+    hint: "music.hint.placed",
+    cover: "assets/img/coupes/gala.webp",
+    source: {
+      kind: "file",
+      url: END_MUSIC.placed,
+      volume: 0.9,
+      loop: { start: 8.015, end: 43.571 },
+    },
+  },
+  {
+    id: "petit-blues-penaud",
+    title: "Petit blues penaud",
+    family: "moment",
+    place: "music.place.lost",
+    hint: "music.hint.lost",
+    cover: "assets/img/coupes/urban-tour.webp",
+    source: {
+      kind: "file",
+      url: END_MUSIC.lost,
+      volume: 0.8,
+      loop: { start: 8.538, end: 41.265 },
+    },
+  },
+];
+
+const BY_ID = new Map(MUSIC_TRACKS.map((track) => [track.id, track]));
+const BY_FILE = new Map(
+  MUSIC_TRACKS.flatMap((track) =>
+    track.source.kind === "file" ? [[track.source.url, track] as const] : []
+  )
+);
+const BY_ZONE = new Map(
+  MUSIC_TRACKS.flatMap((track) =>
+    track.source.kind === "jazz" ? [[track.source.zone, track] as const] : []
+  )
+);
+
+export const trackOf = (id: string) => BY_ID.get(id);
+/** Le morceau de ce fichier (aucun : pas au catalogue) */
+export const trackOfFile = (url: string) => BY_FILE.get(url);
+export const trackOfZone = (zone: CarnetRegionId) => BY_ZONE.get(zone);
+
+/** Le fichier d'un morceau comme le jeu le lance : son volume, sa boucle */
+export function soundOfFile(url: string) {
+  const source = BY_FILE.get(url)?.source;
+  return source?.kind === "file"
+    ? { url, volume: source.volume, loop: true, span: source.loop }
+    : { url, volume: 0.5, loop: true };
+}
+
+/**
+ * La fin d'une épreuve : 1er ; dans les quatre premiers sans être dernier ; le reste
+ * (un duel perdu, un kart éliminé)
+ */
+export function raceEnd(
+  position: number,
+  racers: number,
+  out = false
+): RaceEnd {
+  if (position === 1 && !out) {
+    return "won";
+  }
+  return !out && position <= 4 && position < racers ? "placed" : "lost";
+}

@@ -71,7 +71,11 @@ describe("HubService: the views", () => {
       providers: [
         {
           provide: AudioService,
-          useValue: { setVolumes: () => undefined, synth: () => undefined },
+          useValue: {
+            setSound: () => undefined,
+            setVolumes: () => undefined,
+            synth: () => undefined,
+          },
         },
       ],
     });

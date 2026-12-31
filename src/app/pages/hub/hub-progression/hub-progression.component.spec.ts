@@ -13,6 +13,7 @@ import { SettingsService } from "../../../shared/services/settings.service";
 import { HubProgressionComponent } from "./hub-progression.component";
 
 const SILENT = {
+  setSound: () => undefined,
   setVolumes: () => undefined,
   playSound: () => undefined,
   stopSound: () => undefined,
