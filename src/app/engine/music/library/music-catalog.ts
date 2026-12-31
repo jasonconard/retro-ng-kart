@@ -55,11 +55,6 @@ const RIDES: readonly [CarnetRegionId, string][] = [
 const M4A = "assets/m4a/";
 const CARNET = "assets/img/carnet/";
 
-/** Le dernier tour : la musique de la course plus vite, et plus aiguë d'autant */
-export const LAST_LAP_TEMPO = 1.08;
-/** Son signal d'abord (course-dernier-tour) : l'accélération vient à sa fin (ms) */
-export const LAST_LAP_SIGNAL = 1700;
-
 /** Le début et les dernières phases d'un boss */
 export const BOSS_MUSIC = `${M4A}marche.m4a`;
 export const BOSS_LAST_MUSIC = `${M4A}galop.m4a`;

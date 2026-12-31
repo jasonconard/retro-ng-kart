@@ -251,14 +251,13 @@ import {
 } from "./ambience";
 import { IslandMusic } from "../music/island-music";
 import {
-  LAST_LAP_SIGNAL,
-  LAST_LAP_TEMPO,
   BOSS_LAST_MUSIC,
   BOSS_MUSIC,
   END_MUSIC,
   raceEnd,
   soundOfFile,
 } from "../music/library/music-catalog";
+import { LAST_LAP_SIGNAL, lastLapTempo } from "../music/last-lap";
 import { MusicPlayerService } from "../music/library/music-player.service";
 import { musicStateOf } from "../music/music-state";
 import { isCaveBat } from "./hub-wildlife";
@@ -15849,7 +15848,7 @@ export class HubService implements HubDebugHost {
       now - race.startTime - told.last >= LAST_LAP_SIGNAL
     ) {
       told.fast = true;
-      this.audio.setTempo(SoundKey.stageMusic, LAST_LAP_TEMPO);
+      this.audio.setTempo(SoundKey.stageMusic, lastLapTempo(race.course.id));
     }
   }
 

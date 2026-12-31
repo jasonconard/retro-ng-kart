@@ -5,7 +5,10 @@ import { SoundKey } from "../models/sound";
 import {
   LAST_LAP_SIGNAL,
   LAST_LAP_TEMPO,
-} from "../music/library/music-catalog";
+  RACE_LAST_LAP,
+  lastLapTempo,
+} from "../music/last-lap";
+import RACES from "../../../assets/hub/island1/races.json";
 
 /** The hub's private parts the test reaches */
 interface HubInside {
@@ -84,6 +87,7 @@ describe("HubService : la musique du dernier tour", () => {
       raceCalls(race: object, now: number): void;
     };
     const race = {
+      course: { id: "tina" },
       startTime: 10_000,
       laps: 3,
       rules: { battle: false },
@@ -106,7 +110,10 @@ describe("HubService : la musique du dernier tour", () => {
     hub.raceCalls(race, 70_000 + LAST_LAP_SIGNAL);
     hub.raceCalls(race, 90_000);
     expect(setTempo).toHaveBeenCalledTimes(1);
-    expect(setTempo).toHaveBeenCalledWith(SoundKey.stageMusic, LAST_LAP_TEMPO);
+    expect(setTempo).toHaveBeenCalledWith(
+      SoundKey.stageMusic,
+      RACE_LAST_LAP["tina"]
+    );
   });
 
   it("ni une course d'un seul tour, ni une arène, ni une course finie", () => {
@@ -121,5 +128,16 @@ describe("HubService : la musique du dernier tour", () => {
       hub.raceCalls(other, 80_000);
     }
     expect(setTempo).not.toHaveBeenCalled();
+  });
+
+  it("chaque circuit de l'île a sa vitesse, les autres courses la commune", () => {
+    for (const { id } of RACES.circuits) {
+      expect(RACE_LAST_LAP[id], id).toBeDefined();
+    }
+    for (const tempo of Object.values(RACE_LAST_LAP)) {
+      expect(tempo).toBeGreaterThanOrEqual(1);
+      expect(tempo).toBeLessThanOrEqual(1.25);
+    }
+    expect(lastLapTempo("mon-ile")).toBe(LAST_LAP_TEMPO);
   });
 });
