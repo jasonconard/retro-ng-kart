@@ -3,7 +3,8 @@
     .venv/bin/python tools/music/themes-page.py <page.json> <dossier des sons> <page.html>
 
 page.json : { "titre", "cle", "intro", "groupes": [{ "id", "titre", "texte", "boucle",
-"versions": [["a", nom, texte, fichier]] }] } ; « Garder » par version, une par groupe.
+"versions": [["a", nom, texte, fichier]] }], "liens" : le chemin des sons depuis la page,
+pour ne pas les mettre dedans (facultatif) } ; « Garder » par version, une par groupe.
 """
 
 import base64
@@ -17,6 +18,8 @@ SOUNDS = Path(sys.argv[2])
 
 
 def data(name, kind):
+    if PAGE.get("liens"):
+        return html.escape(f"{PAGE['liens']}/{name}")
     raw = base64.b64encode((SOUNDS / name).read_bytes()).decode()
     return f"data:audio/{kind};base64,{raw}"
 

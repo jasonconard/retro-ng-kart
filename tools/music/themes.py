@@ -125,8 +125,9 @@ class Score:
             for beat in beats.split(","):
                 self.hit("batterie", at + float(beat), name, 1, force, down)
 
-    def write(self, path, loop=False):
-        """La salle : quelques échos courts, sans bruit calculé"""
+    def write(self, path, loop=False, drive=1.35, shelves=()):
+        """La salle : quelques échos courts, sans bruit calculé ; `shelves` : le timbre de
+        l'ensemble, (fréquence, dB en dessous, dB au-dessus), à phase nulle"""
         mix = self.dry.copy()
         for n, (delay, gain) in enumerate(
                 [(0.023, 0.5), (0.037, 0.42), (0.053, 0.34), (0.079, 0.26),
@@ -144,7 +145,15 @@ class Score:
             mix = mix[:loud[-1] + 1]
             fade = min(len(mix), int(0.25 * RATE))
             mix[-fade:] *= np.linspace(1, 0, fade)[:, None]
-        mix = np.tanh(mix / np.abs(mix).max() * 1.35) * 0.82
+        if shelves:
+            tones = np.fft.rfftfreq(len(mix), 1 / RATE)
+            shape = np.zeros(len(tones))
+            for turn, under, over in shelves:
+                share = 1 / (1 + (tones / turn) ** 2)
+                shape += under * share + over * (1 - share)
+            mix = np.fft.irfft(np.fft.rfft(mix, axis=0) * 10 ** (shape / 20)[:, None],
+                               len(mix), axis=0)
+        mix = np.tanh(mix / np.abs(mix).max() * drive) * 0.82
         path.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE), "-ac", "2",
