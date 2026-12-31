@@ -2,7 +2,8 @@
 
     .venv/bin/python tools/music/race_themes.py <dossier> [thème…]
 
-Trois fichiers par thème : course-<thème>-a, -b et -c (voir `WAYS`).
+Un fichier par thème et par habillage : course-<thème>-a à -f (voir `WAYS` et `KEYS`) ;
+`--def` : ceux-là seulement.
 
 Chacun part de l'air de sa région (jazz/tunes.ts, MOTIFS) et a quatre idées : l'air (A), sa
 reprise qui conclut (A2), un refrain (B), un solo (S). Soixante mesures qui bouclent :
@@ -242,14 +243,38 @@ WAYS = {
     "espace": ({"lead": "flute", "second": "vibraphone", "solo": "clarinette"}, {"lead": "trompette", "second": "vibraphone"}),
     "soirees-chics": ({"lead": "clarinette", "second": "sourdine", "solo": "vibraphone"}, {"solo": "piano"}),
 }
+# Le choix du joueur (2026-12-31) : le turbo partout, mais aucun vent (nos quelques notes
+# de flûte, de clarinette et de trompette sonnent raides et criardes). d : le piano porte
+# l'air ; e : le vibraphone ; f : ils se répondent, avec la harpe. (deux noms : tour à tour)
+KEYS = {
+    "d": {"lead": "piano", "second": "vibraphone", "solo": "piano"},
+    "e": {"lead": "vibraphone", "second": "piano", "solo": ("piano", "vibraphone")},
+    "f": {"lead": ("piano", "vibraphone"), "second": ("vibraphone", "harpe"),
+          "solo": ("harpe", "piano", "vibraphone", "piano")},
+}
+# les percussions de la région, par-dessus la grosse caisse du turbo
+SKINS = {
+    "coeur": "tap=1.75,3.75 charley=0,1,2,3",
+    "jardins": "shaker1=0,1,2,3 shaker2=.5,1.5,2.5,3.5 tap2=1.5,3.5",
+    "grand-nord": "tap2=0,.75,1.5,2,3.5 tap=3.75",
+    "feu": "tap=.5,1.5,1.75,2.75,3.5 shaker1=0,1,2,3",
+    "sables": "tap2=0,2 tap=.5,1.5,1.75,3,3.75",
+    "espace": "ride2=0,2 tap=2.75",
+    "soirees-chics": "ride=0,1,1.5,2,3,3.5",
+}
 
 
 def dressed(name, way):
-    """Un thème dans son habillage : a, b ou c"""
+    """Un thème dans son habillage : a, b, c, ou d, e, f (sans vents)"""
     theme = THEMES[name]
     if way == "a":
         return theme
     club, turbo = WAYS[name]
+    if way in KEYS:
+        swing = 0.6 if name == "soirees-chics" else 0.5
+        return {**theme, **TURBO, **KEYS[way], "bpm": theme["bpm"] + 6, "swing": swing,
+                "front": 1.15, "arp": "harpe", "skins": SKINS[name], "calmskins": SKINS[name],
+                "keys": True}
     if way == "b":
         return {**theme, **CLUB, **club, "bpm": theme["bpm"] - 2}
     return {**theme, **TURBO, **turbo, "bpm": theme["bpm"] + 6}
@@ -333,6 +358,23 @@ class Band:
             self.s.hit(instrument, bar * 4 + at, pitch + self.up + octave,
                        length * (0.92 if length > 0.5 else 0.85), touch)
 
+    def voice(self, bar, n, symbol, text, who, force=1.0, octave=0):
+        """L'air par `who` (tour à tour, deux mesures chacun) ; au piano, à deux mains :
+        l'octave dessous, et une note de l'accord sous celles qui durent"""
+        if isinstance(who, tuple):
+            who = who[n // 2 % len(who)]
+        self.sing(bar, text, who, force * self.loud.get(who, 1), octave)
+        if not self.t.get("keys") or who == "harpe":
+            return
+        root, kind = chord(symbol)
+        tones = {(root + tone) % 12 for tone in CHORDS[kind][0]} | {root}
+        for at, pitch, length in notes(text):
+            under = [pitch - k for k in (3, 4, 5, 6, 7) if (pitch - k) % 12 in tones]
+            if length >= 1 and under:
+                self.s.hit(who, bar * 4 + at, under[0] + self.up + octave, length * 0.9, force * 0.6)
+            if who == "piano":
+                self.s.hit(who, bar * 4 + at, pitch - 12 + self.up + octave, length * 0.85, force * 0.5)
+
     def beat(self, bar, force=1.0, calm=False, fill=False):
         t, at = self.t, bar * 4
         if calm:
@@ -352,6 +394,8 @@ class Band:
         self.up = t["key"]
         lead, other, solo = t["lead"], t["second"], t["solo"]
         loud = {"clarinette": 1.35, "flute": 1.15, "sourdine": 1.15, "harpe": 1.15, "vibraphone": 1.15}
+        self.loud = loud
+        brass = "vibraphone" if t.get("keys") else "trompette"
         parts = {name: part(t, name) for name in ("A", "A2", "B", "S")}
         first = parts["A"][0][0]
 
@@ -362,7 +406,7 @@ class Band:
             if n >= 1:
                 self.chords(n, symbol, t["comp"], force=0.55)
             if n >= 2:
-                self.chords(n, symbol, t["stabs"], "trompette", 0.36, 3)
+                self.chords(n, symbol, t["stabs"], brass, 0.36, 3)
         s.drums("crash=0", 0, 0.4)
 
         def section(bar, name, sing, *, after, arp=False, stabs=False, calm=False, force=1.0):
@@ -380,13 +424,22 @@ class Band:
                 elif not calm or n >= 4:
                     self.chords(here, symbol, t["comp"], force=0.45 if calm else 0.58)
                 if stabs and n % 2:
-                    self.chords(here, symbol, t["stabs"], "trompette", 0.34, 3)
+                    self.chords(here, symbol, t["stabs"], brass, 0.34, 3)
                 if t.get("fifths") and not calm and name != "B":
                     root = (chord(symbol)[0] + self.up - 7) % 12 + 43
                     for pitch in (root, root + 7):
-                        s.hit("clarinette", here * 4, pitch, 3.6, 0.55)
+                        s.hit("piano" if t.get("keys") else "clarinette", here * 4, pitch, 3.6, 0.3 if t.get("keys") else 0.55)
                 text = tune[n]
-                if sing == "one":
+                if t.get("keys"):
+                    who = {"other": other, "solo": solo}.get(sing, lead)
+                    self.voice(here, n, symbol, text, who, 1.4 if sing in ("last", "all") else 1.2)
+                    if sing in ("two", "last", "all"):
+                        # (la réponse d'un timbre à l'autre : l'air s'épaissit sans crier)
+                        pair = other if isinstance(who, str) else ("vibraphone", "piano")
+                        self.voice(here, n, symbol, text, pair, 0.55)
+                    if sing in ("last", "all"):
+                        self.arpeggio(here, symbol, 0.28)
+                elif sing == "one":
                     self.sing(here, text, lead, loud.get(lead, 1))
                 elif sing == "two":
                     self.sing(here, text, lead, loud.get(lead, 1))
@@ -415,7 +468,7 @@ class Band:
             self.ground(here, symbol, (*climb[1:], parts["B"][0][0])[n])
             s.drums("kick=0,1,2,3", here * 4, 0.55 + n * 0.08)
             s.drums("tap=" + ",".join(str(k / 2) for k in range(8)), here * 4, 0.3 + n * 0.14)
-            self.chords(here, symbol, "0:.4 1.5:.4 3:.4", "trompette", 0.3 + n * 0.05, 3)
+            self.chords(here, symbol, "0:.4 1.5:.4 3:.4", brass, 0.3 + n * 0.05, 3)
             self.chords(here, symbol, "0:.9 1.5:.9 3:.6", force=0.5)
         s.drums("tap2=2,2.25,2.5,2.75,3,3.25,3.5,3.75", 39 * 4, 0.8, 4)
 
@@ -433,8 +486,8 @@ class Band:
             self.ground(here, symbol, (*tail[1:], "Gm7")[n])
             self.beat(here, 0.85, fill=n == 3)
             self.chords(here, symbol, t["comp"], force=0.55)
-            self.chords(here, symbol, t["stabs"], "trompette", 0.34, 3)
-        self.sing(58, echo, solo, 0.9 * loud.get(solo, 1))
+            self.chords(here, symbol, t["stabs"], brass, 0.34, 3)
+        self.voice(58, 0, "C7", echo, solo, 0.9)
         return s
 
 
@@ -445,7 +498,7 @@ def render(job):
     odd = check(theme)
     # (moins de graves, plus de clarté, presque pas de saturation ; tous au même volume)
     wav, song = Path(out) / f"{name}.wav", Path(out) / f"course-{name}.m4a"
-    long = Band(theme).play().write(wav, True, 1.12, ((170, -5.5, 0), (2600, 0, 6)))
+    long = Band(theme).play().write(wav, True, 1.12, ((170, -5.5, 0), (2600, 0, 3.5 if theme.get("keys") else 6)))
     said = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(wav), "-af", "ebur128", "-f", "null", "-"],
                           capture_output=True, text=True).stderr
     loud = float(said.split("Integrated loudness")[1].split("I:")[1].split("LUFS")[0])
@@ -458,9 +511,11 @@ def render(job):
 
 def main():
     out = sys.argv[1]
-    names = sys.argv[2:] or list(THEMES)
+    # (les habillages : --d, --def… ; sinon tous)
+    ways = next((a[2:] for a in sys.argv[2:] if a.startswith("--")), "abcdef")
+    names = [a for a in sys.argv[2:] if not a.startswith("--")] or list(THEMES)
     with ProcessPoolExecutor(4) as pool:
-        for name, long, odd in pool.map(render, [(n, w, out) for n in names for w in "abc"]):
+        for name, long, odd in pool.map(render, [(n, w, out) for n in names for w in ways]):
             print(name, long, "s", "à revoir : " + ", ".join(odd) if odd else "notes en accord")
 
 
