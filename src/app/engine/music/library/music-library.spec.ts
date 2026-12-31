@@ -9,6 +9,7 @@ import { FR } from "../../../shared/i18n/fr";
 import {
   ARENA_MUSIC,
   MUSIC_TRACKS,
+  RACE_VOLUME,
   raceEnd,
   trackOfFile,
   trackOfZone,
@@ -73,7 +74,7 @@ describe("le catalogue des musiques", () => {
     for (const id of Object.keys(RACE_MUSICS)) {
       const sound = raceSound({ id, music: "autre.m4a", musicVolume: 0.1 })!;
       expect(trackOfFile(sound.url)?.family, id).toBe("race");
-      expect(sound.volume, id).toBe(0.65);
+      expect(sound.volume, id).toBe(RACE_VOLUME);
       expect("span" in sound && sound.span!.end, id).toBeGreaterThan(80);
     }
     expect(

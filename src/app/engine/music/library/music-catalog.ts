@@ -85,6 +85,8 @@ export const RACE_THEMES: Readonly<Record<RaceTheme, string>> = {
   gala: `${M4A}gala-waltz.m4a`,
   chics: `${M4A}filature-en-smoking.m4a`,
 };
+/** Leur volume, réglé en course face aux moteurs et aux objets (le joueur, 2026-12-31) */
+export const RACE_VOLUME = 0.81;
 /** Leur titre, leur pochette, la fin de leur boucle, son début (s) */
 const RACES: readonly [RaceTheme, string, string, number, number?][] = [
   ["coeur", "Island Heart", "tina", 96.926, 34.704],
@@ -126,7 +128,7 @@ export const MUSIC_TRACKS: readonly MusicTrack[] = [
     source: {
       kind: "file",
       url: RACE_THEMES[theme],
-      volume: 0.65,
+      volume: RACE_VOLUME,
       loop: { start, end },
     },
   })),
