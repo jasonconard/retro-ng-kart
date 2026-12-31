@@ -1,9 +1,10 @@
 """La boucle d'un morceau reçu tout fait (Suno) : l'intro une fois, puis de `b` à `a`.
 
-    .venv/bin/python tools/music/loop-song.py <morceau> <sortie.m4a> <a> <b> [--essai <extrait.m4a>]
+    .venv/bin/python tools/music/loop-song.py <morceau> <sortie.m4a> <a> <b> [--essai <extrait.m4a>] [--graves -4]
 
 `a`, `b` (s) : deux premiers temps qui se ressemblent ; leur calage est affiné ici, attaque
-sur attaque. Le passage est écrit dans le fichier : la fin résonne sous la reprise. Affiche
+sur attaque. Le passage est écrit dans le fichier : la fin résonne sous la reprise. `--graves` : les basses
+(sous 150 Hz) baissées d'autant (dB), pour accorder les morceaux entre eux. Affiche
 la boucle à recopier dans src/app/engine/music/library/music-catalog.ts.
 """
 
@@ -19,8 +20,8 @@ LEAD, TAIL, OVER = 0.03, 0.6, 0.2
 TEMPO = 150
 
 
-def read(path):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-ac", "2", "-ar", str(RATE),
+def read(path, bass=0.0):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-af", f"bass=g={bass}:f=150:w=0.7", "-ac", "2", "-ar", str(RATE),
                           "-f", "f32le", "-"], check=True, capture_output=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2)
 
@@ -65,7 +66,8 @@ def beat(rises, times, at):
 
 def main():
     song, out, a, b = sys.argv[1], sys.argv[2], float(sys.argv[3]), float(sys.argv[4])
-    sound = read(song)
+    bass = float(sys.argv[sys.argv.index("--graves") + 1]) if "--graves" in sys.argv else 0.0
+    sound = read(song, bass)
     # 1. la reprise calée sur la fin : douze secondes d'attaques, bande par bande
     rises, times = attacks(sound)
     end_side = around(rises, times, b)
@@ -86,7 +88,7 @@ def main():
                     np.cos(np.clip((np.arange(lead + tail) - lead) / tail, 0, 1) * np.pi / 2) ** 2)[:, None]
     whole = np.concatenate([sound[:ib - lead], old * gone * (1 - 0.4 * came)
                             + new * np.sin(came * np.pi / 2), sound[ia + tail:ia + tail + int(OVER * RATE)]])
-    said = subprocess.run(["ffmpeg", "-hide_banner", "-i", song, "-af", "ebur128", "-f", "null", "-"],
+    said = subprocess.run(["ffmpeg", "-hide_banner", "-i", song, "-af", f"bass=g={bass}:f=150:w=0.7,ebur128", "-f", "null", "-"],
                           capture_output=True, text=True).stderr
     gain = LOUDNESS - float(said.split("Integrated loudness")[1].split("I:")[1].split("LUFS")[0])
     write(out, whole, gain)
