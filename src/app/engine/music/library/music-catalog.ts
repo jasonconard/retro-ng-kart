@@ -71,6 +71,7 @@ export type RaceTheme =
   | "sables"
   | "espace"
   | "station"
+  | "gala"
   | "chics";
 export const RACE_THEMES: Readonly<Record<RaceTheme, string>> = {
   coeur: `${M4A}filature-a-fond.m4a`,
@@ -81,6 +82,7 @@ export const RACE_THEMES: Readonly<Record<RaceTheme, string>> = {
   espace: `${M4A}filature-en-orbite.m4a`,
   // (Suno, bouclée par tools/music/loop-song.py)
   station: `${M4A}planetary-waltz.m4a`,
+  gala: `${M4A}gala-waltz.m4a`,
   chics: `${M4A}filature-en-smoking.m4a`,
 };
 /** Leur titre, leur pochette, la fin de leur boucle, son début (s) */
@@ -92,7 +94,8 @@ const RACES: readonly [RaceTheme, string, string, number, number?][] = [
   ["sables", "Caravane express", "gear-city", 92.408],
   ["espace", "Filature en orbite", "alien-ship", 90.1],
   ["station", "Planetary Waltz", "orbital-station", 154.259, 23.415],
-  ["chics", "Filature en smoking", "gala", 86.847],
+  ["gala", "Gala Waltz", "gala", 118.261, 22.289],
+  ["chics", "Filature en smoking", "riviera", 86.847],
 ];
 
 /** Une fin de course, puis sa musique d'attente au classement */

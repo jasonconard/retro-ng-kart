@@ -30,7 +30,7 @@ export const RACE_MUSICS: Readonly<Record<string, RaceTheme>> = {
   "alien-ship": "espace",
   "orbital-station": "station",
   // Soirées chics
-  gala: "chics",
+  gala: "gala",
   riviera: "chics",
 };
 

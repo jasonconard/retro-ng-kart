@@ -127,7 +127,7 @@ describe("la collection", () => {
     );
     const { library } = setup();
     expect(library.unlocked().map((t) => t.id)).toEqual([
-      "filature-en-smoking",
+      "gala-waltz",
       "pixel-speedster",
       "lap-of-leisure",
     ]);
