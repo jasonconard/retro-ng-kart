@@ -515,8 +515,9 @@ def render(job):
     return (title or name), (f"boucle 0.1 {0.1 + long:.3f}" if title else f"{long:.1f} s"), odd
 
 
+# (le Cœur, la Station orbitale, le Gala : des morceaux de Suno, loop-song.py)
 KEPT = {
-    "coeur": "filature-a-fond", "jardins": "petales-au-vent", "grand-nord": "aurore-en-cavale",
+    "jardins": "petales-au-vent", "grand-nord": "aurore-en-cavale",
     "feu": "semelles-de-feu", "sables": "caravane-express", "espace": "filature-en-orbite",
     "soirees-chics": "filature-en-smoking",
 }

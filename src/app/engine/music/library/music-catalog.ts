@@ -74,27 +74,27 @@ export type RaceTheme =
   | "gala"
   | "chics";
 export const RACE_THEMES: Readonly<Record<RaceTheme, string>> = {
-  coeur: `${M4A}filature-a-fond.m4a`,
   jardins: `${M4A}petales-au-vent.m4a`,
   nord: `${M4A}aurore-en-cavale.m4a`,
   feu: `${M4A}semelles-de-feu.m4a`,
   sables: `${M4A}caravane-express.m4a`,
   espace: `${M4A}filature-en-orbite.m4a`,
-  // (Suno, bouclée par tools/music/loop-song.py)
+  // (Suno, bouclés par tools/music/loop-song.py)
+  coeur: `${M4A}island-heart.m4a`,
   station: `${M4A}planetary-waltz.m4a`,
   gala: `${M4A}gala-waltz.m4a`,
   chics: `${M4A}filature-en-smoking.m4a`,
 };
 /** Leur titre, leur pochette, la fin de leur boucle, son début (s) */
 const RACES: readonly [RaceTheme, string, string, number, number?][] = [
-  ["coeur", "Filature à fond", "tina", 92.408],
+  ["coeur", "Island Heart", "tina", 96.926, 34.704],
   ["jardins", "Pétales au vent", "ninja-maze", 91.239],
   ["nord", "Aurore en cavale", "valhalla", 93.606],
   ["feu", "Semelles de feu", "volcano-jungle", 87.905],
   ["sables", "Caravane express", "gear-city", 92.408],
   ["espace", "Filature en orbite", "alien-ship", 90.1],
   ["station", "Planetary Waltz", "orbital-station", 154.259, 23.415],
-  ["gala", "Gala Waltz", "gala", 118.261, 22.289],
+  ["gala", "Gala Waltz", "gala", 113.465, 39.879],
   ["chics", "Filature en smoking", "riviera", 86.847],
 ];
 
