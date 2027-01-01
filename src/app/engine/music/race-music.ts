@@ -1,4 +1,9 @@
-import { RACE_THEMES, RaceTheme, soundOfFile } from "./library/music-catalog";
+import {
+  ARENA_MUSIC,
+  RACE_THEMES,
+  RaceTheme,
+  soundOfFile,
+} from "./library/music-catalog";
 
 /** Le thème de chaque course, un par grande région : à régler ici */
 export const RACE_MUSICS: Readonly<Record<string, RaceTheme>> = {
@@ -34,7 +39,16 @@ export const RACE_MUSICS: Readonly<Record<string, RaceTheme>> = {
   riviera: "chics",
 };
 
-/** Le son d'une course : son thème, sinon la musique de sa fiche (une arène, un boss) */
+/** Les arènes de l'île : toutes la même musique */
+const ARENAS: ReadonlySet<string> = new Set([
+  "crater-arena",
+  "rooftop-arena",
+  "dojo-arena",
+  "ice-arena",
+  "stadium-arena",
+]);
+
+/** Le son d'une épreuve : son thème, celui des arènes, sinon la musique de sa fiche */
 export function raceSound(course: {
   id: string;
   music?: string | null;
@@ -43,6 +57,9 @@ export function raceSound(course: {
   const theme = RACE_MUSICS[course.id];
   if (theme) {
     return soundOfFile(RACE_THEMES[theme]);
+  }
+  if (ARENAS.has(course.id)) {
+    return soundOfFile(ARENA_MUSIC);
   }
   return course.music
     ? {

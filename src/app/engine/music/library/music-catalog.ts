@@ -58,8 +58,10 @@ const CARNET = "assets/img/carnet/";
 /** Le début et les dernières phases d'un boss */
 export const BOSS_MUSIC = `${M4A}marche.m4a`;
 export const BOSS_LAST_MUSIC = `${M4A}galop.m4a`;
-/** Les arènes, en attendant la leur */
-export const ARENA_MUSIC = `${M4A}pixel-speedster.m4a`;
+/** Toutes les arènes (Suno, tools/music/loop-song.py) */
+export const ARENA_MUSIC = `${M4A}bumper-brawl.m4a`;
+/** L'ancienne musique des courses et des arènes, gardée au lecteur seulement */
+export const FIRST_MUSIC = `${M4A}pixel-speedster.m4a`;
 export const MENU_MUSIC = `${M4A}lap-of-leisure.m4a`;
 
 /** Les thèmes de course, un par grande région (tools/music/race_themes.py --jeu) */
@@ -133,13 +135,27 @@ export const MUSIC_TRACKS: readonly MusicTrack[] = [
     },
   })),
   {
-    id: "pixel-speedster",
-    title: "Pixel Speedster",
+    id: "bumper-brawl",
+    title: "Bumper Brawl",
     family: "fight",
     place: "music.place.arenas",
     hint: "music.hint.arenas",
     cover: `${CARNET}dojo.webp`,
-    source: { kind: "file", url: ARENA_MUSIC, volume: 0.5 },
+    source: {
+      kind: "file",
+      url: ARENA_MUSIC,
+      volume: RACE_VOLUME,
+      loop: { start: 51.423, end: 131.421 },
+    },
+  },
+  {
+    id: "pixel-speedster",
+    title: "Pixel Speedster",
+    family: "fight",
+    place: "music.place.first",
+    hint: "music.hint.arenas",
+    cover: `${CARNET}dojo.webp`,
+    source: { kind: "file", url: FIRST_MUSIC, volume: 0.5 },
   },
   {
     id: "marche",

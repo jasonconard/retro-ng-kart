@@ -86,6 +86,7 @@ export const FR_MUSIC = {
   "music.hint.race.chics": "Cours sur la Riviera",
   "music.place.arenas": "Les arènes",
   "music.hint.arenas": "Joue dans une arène",
+  "music.place.first": "Les débuts du jeu",
   "music.place.boss": "Les boss",
   "music.hint.boss": "Affronte un boss",
   "music.place.bossLast": "Les dernières phases d'un boss",

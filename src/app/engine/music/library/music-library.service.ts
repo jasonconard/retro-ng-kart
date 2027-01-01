@@ -113,8 +113,8 @@ export class MusicLibraryService {
         open.add(track.id);
       }
     }
-    if (this.raced.length > 0) {
-      // (la musique de toutes les courses, avant leurs thèmes)
+    if (this.raced.length > 0 || open.has("bumper-brawl")) {
+      // (l'ancienne musique des courses et des arènes, en souvenir)
       open.add("pixel-speedster");
     }
     if (this.neon) {

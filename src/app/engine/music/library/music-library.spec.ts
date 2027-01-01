@@ -16,6 +16,7 @@ import {
 } from "./music-catalog";
 import { RACE_MUSICS, raceSound } from "../race-music";
 import RACES from "../../../../assets/hub/island1/races.json";
+import ARENAS from "../../../../assets/hub/island1/arenas.json";
 import { MUSIC_STORAGE_KEY, musicSaveOf } from "./music-library.service";
 import { MusicPlayerService, ZONE_STAYS } from "./music-player.service";
 import {
@@ -67,7 +68,7 @@ describe("le catalogue des musiques", () => {
     }
   });
 
-  it("chaque circuit de l'île a son thème, une boucle ; une arène garde sa musique", () => {
+  it("chaque circuit de l'île a son thème, une boucle ; les arènes ont la leur", () => {
     for (const { id } of RACES.circuits) {
       expect(RACE_MUSICS[id], id).toBeDefined();
     }
@@ -77,9 +78,18 @@ describe("le catalogue des musiques", () => {
       expect(sound.volume, id).toBe(RACE_VOLUME);
       expect("span" in sound && sound.span!.end, id).toBeGreaterThan(80);
     }
+    expect(ARENAS.arenas).toHaveLength(5);
+    for (const { id } of ARENAS.arenas) {
+      const sound = raceSound({ id, music: "autre.m4a", musicVolume: 0.1 })!;
+      expect(sound, id).toMatchObject({
+        url: ARENA_MUSIC,
+        volume: RACE_VOLUME,
+      });
+      expect("span" in sound && sound.span!.end, id).toBeGreaterThan(80);
+    }
     expect(
-      raceSound({ id: "ice-arena", music: ARENA_MUSIC, musicVolume: 0.4 })
-    ).toMatchObject({ url: ARENA_MUSIC, volume: 0.4 });
+      raceSound({ id: "autre", music: "autre.m4a", musicVolume: 0.4 })
+    ).toMatchObject({ url: "autre.m4a", volume: 0.4 });
     expect(raceSound({ id: "sans", music: null })).toBeNull();
   });
 
@@ -132,6 +142,13 @@ describe("la collection", () => {
       "pixel-speedster",
       "lap-of-leisure",
     ]);
+  });
+
+  it("une arène jouée donne sa musique, et l'ancienne en souvenir", () => {
+    const { library } = setup();
+    library.heardFile(ARENA_MUSIC);
+    expect(library.fresh().map((t) => t.id)).toEqual(["bumper-brawl"]);
+    expect(library.has("pixel-speedster")).toBe(true);
   });
 
   it("un contenu abîmé ou inconnu ne casse rien", () => {
