@@ -515,10 +515,8 @@ def render(job):
     return (title or name), (f"boucle 0.1 {0.1 + long:.3f}" if title else f"{long:.1f} s"), odd
 
 
-# (le Cœur, les Jardins, le Grand Nord, le Feu, les Sables, l'Espace, la Station orbitale, le Gala : des morceaux de Suno, loop-song.py)
-KEPT = {
-    "soirees-chics": "filature-en-smoking",
-}
+# (plus aucun : les courses ont toutes leur morceau de Suno, loop-song.py)
+KEPT = {}
 
 
 def main():

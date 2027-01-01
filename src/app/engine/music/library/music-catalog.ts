@@ -83,7 +83,7 @@ export const RACE_THEMES: Readonly<Record<RaceTheme, string>> = {
   nord: `${M4A}northern-run.m4a`,
   station: `${M4A}planetary-waltz.m4a`,
   gala: `${M4A}gala-waltz.m4a`,
-  chics: `${M4A}filature-en-smoking.m4a`,
+  chics: `${M4A}riviera-grand-prix.m4a`,
 };
 /** Leur volume, réglé en course face aux moteurs et aux objets (le joueur, 2026-12-31) */
 export const RACE_VOLUME = 0.81;
@@ -97,7 +97,7 @@ const RACES: readonly [RaceTheme, string, string, number, number?][] = [
   ["espace", "Saucer Chase", "alien-ship", 106.33, 7.58],
   ["station", "Planetary Waltz", "orbital-station", 154.259, 23.415],
   ["gala", "Gala Waltz", "gala", 113.465, 39.879],
-  ["chics", "Filature en smoking", "riviera", 86.847],
+  ["chics", "Riviera Grand Prix", "riviera", 151.213, 39.105],
 ];
 
 /** Une fin de course, puis sa musique d'attente au classement */

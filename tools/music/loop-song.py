@@ -1,12 +1,13 @@
 """La boucle d'un morceau reçu tout fait (Suno) : l'intro une fois, puis de `b` à `a`.
 
     .venv/bin/python tools/music/loop-song.py <morceau> <sortie.m4a> <a> <b> [--essai <extrait.m4a>] [--graves -4]
-        [--tempo 153] [--reprise]
+        [--tempo 153] [--cale] [--reprise]
 
 `a`, `b` (s) : deux premiers temps qui se ressemblent ; leur calage est affiné ici, attaque
 sur attaque. Le passage est écrit dans le fichier : la fin résonne sous la reprise. `--graves` : les basses
 (sous 150 Hz) baissées d'autant (dB), pour accorder les morceaux entre eux. `--tempo` :
-celui que dit loop-find.py, s'il s'éloigne de 150. `--reprise` : un morceau sans passages
+celui que dit loop-find.py, s'il s'éloigne de 150. `--cale` : `a` et `b`
+déjà calés à la main, pris tels quels (un rythme swingué trompe le calage). `--reprise` : un morceau sans passages
 qui se ressemblent, rejoué après son dernier accord ; `a` et `b` pris tels quels (à caler
 soi-même sur le temps), la fin résonne plus longtemps. Affiche
 la boucle à recopier dans src/app/engine/music/library/music-catalog.ts.
@@ -93,7 +94,7 @@ def main():
     again = "--reprise" in sys.argv
     long = AGAIN_TAIL if again else TAIL
     sound = read(song, bass)
-    if not again:
+    if not again and "--cale" not in sys.argv:
         a, b = fitted(sound, a, b, tempo)
     # 3. le passage
     lead, tail = int(LEAD * RATE), int(long * RATE)
