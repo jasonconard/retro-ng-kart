@@ -75,7 +75,7 @@ export type RaceTheme =
   | "chics";
 export const RACE_THEMES: Readonly<Record<RaceTheme, string>> = {
   jardins: `${M4A}petales-au-vent.m4a`,
-  feu: `${M4A}semelles-de-feu.m4a`,
+  feu: `${M4A}lava-rush.m4a`,
   sables: `${M4A}caravane-express.m4a`,
   espace: `${M4A}filature-en-orbite.m4a`,
   // (Suno, bouclés par tools/music/loop-song.py)
@@ -92,7 +92,7 @@ const RACES: readonly [RaceTheme, string, string, number, number?][] = [
   ["coeur", "Island Heart", "tina", 96.926, 34.704],
   ["jardins", "Pétales au vent", "ninja-maze", 91.239],
   ["nord", "Northern Run", "valhalla", 170.407, 69.607],
-  ["feu", "Semelles de feu", "volcano-jungle", 87.905],
+  ["feu", "Lava Rush", "volcano-jungle", 168.161, 31.979],
   ["sables", "Caravane express", "gear-city", 92.408],
   ["espace", "Filature en orbite", "alien-ship", 90.1],
   ["station", "Planetary Waltz", "orbital-station", 154.259, 23.415],
