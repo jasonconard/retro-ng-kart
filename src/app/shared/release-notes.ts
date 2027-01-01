@@ -15,6 +15,17 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.84",
+    date: "2027-01-01",
+    notes: [
+      "Cinq nouvelles musiques de course : le Feu, les Jardins de l'ouest, le Vaisseau alien, le Grand Prix Riviera, et une pour la Cité rouage et la Mine de cristaux.",
+      "Les arènes ont leur propre musique, Bumper Brawl.",
+      "Les nouveaux morceaux s'ajoutent au lecteur de musique quand tu les as entendus.",
+      "Au dernier tour, la musique accélère plus doucement.",
+      "En 200cc, les adversaires derrière toi te rattrapent moins vite.",
+    ],
+  },
+  {
     version: "0.1.83",
     date: "2026-12-31",
     notes: [
