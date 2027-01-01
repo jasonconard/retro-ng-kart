@@ -99,6 +99,8 @@ export const FR_MUSIC = {
   "music.hint.neon": "Affronte DJ Néon",
   "music.place.menu": "Les menus",
   "music.hint.menu": "Ouvre le menu",
+  "music.place.podium": "Le podium d'une coupe",
+  "music.hint.podium": "Monte sur le podium d'une coupe",
   "music.place.won": "Après une victoire",
   "music.hint.won": "Gagne une épreuve",
   "music.place.placed": "Après une place d'honneur",

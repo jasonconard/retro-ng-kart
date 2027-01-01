@@ -2,7 +2,8 @@ import type { DjNeon } from "./dj-neon";
 import { NEON_TUNES, NeonNote, neonNotes, NeonTuneId } from "./neon-score";
 
 /**
- * La musique de DJ Néon, synthétisée (aucun fichier) : elle lit l'horloge du combat
+ * L'ancienne musique de DJ Néon, synthétisée, jouée si son morceau enregistré ne vient
+ * pas (neon-track.ts) : elle lit l'horloge du combat
  * (neon-beat.ts) et la partition (neon-score.ts), un rien en avance ; elle n'est jamais
  * lue par le jeu. Un filtre se referme à chaque enceinte débranchée ; image brouillée, il
  * n'en passe plus qu'un grondement. Des timbres ronds, rien d'aigu.
@@ -26,7 +27,7 @@ const BLURRED = 420;
 
 const hertz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
-/** Ce qu'elle lit du combat (le lecteur de musique lui donne le sien, sans combat) */
+/** Ce qu'elle lit du combat */
 export type NeonScene = Pick<
   DjNeon,
   "beat" | "state" | "phaseShown" | "speakers"

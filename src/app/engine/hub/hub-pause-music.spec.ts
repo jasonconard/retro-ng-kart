@@ -8,7 +8,7 @@ import {
   RACE_LAST_LAP,
   lastLapTempo,
 } from "../music/last-lap";
-import { DUEL_MUSIC } from "../music/library/music-catalog";
+import { DUEL_MUSIC, PODIUM_MUSIC } from "../music/library/music-catalog";
 import RACES from "../../../assets/hub/island1/races.json";
 
 /** The hub's private parts the test reaches */
@@ -148,6 +148,7 @@ describe("HubService : la musique d'un défi", () => {
     const calls: string[] = [];
     const note = (name: string) => () => void calls.push(name);
     const setSound = vi.fn(note("set"));
+    const swapSound = vi.fn(note("swap"));
     TestBed.configureTestingModule({
       providers: [
         {
@@ -160,6 +161,7 @@ describe("HubService : la musique d'un défi", () => {
             resumeSound: note("resume"),
             playSound: note("play"),
             fadeSound: note("fade"),
+            swapSound,
             setVolumes: () => undefined,
             playFile: () => undefined,
             synth: () => undefined,
@@ -171,7 +173,7 @@ describe("HubService : la musique d'un défi", () => {
     // (le moteur préparé à la création de l'île)
     calls.length = 0;
     setSound.mockClear();
-    return { hub, calls, setSound };
+    return { hub, calls, setSound, swapSound };
   }
 
   it("attend le signal, repart du début, s'éteint une seule fois", () => {
@@ -192,6 +194,18 @@ describe("HubService : la musique d'un défi", () => {
     hub.challengeMusic(null);
     hub.challengeMusic(null);
     expect(calls).toEqual(["fade"]);
+  });
+
+  it("le podium d'une coupe prend la place de la course, puis s'éteint", () => {
+    const { hub, calls, swapSound } = setup();
+    hub.podiumMusic(false);
+    hub.podiumMusic(true);
+    expect(swapSound.mock.calls[0]).toEqual([
+      SoundKey.stageMusic,
+      expect.objectContaining({ url: PODIUM_MUSIC, loop: true }),
+    ]);
+    hub.podiumMusic(false);
+    expect(calls).toEqual(["swap", "fade"]);
   });
 
   it("sans défi, rien à éteindre : la musique d'une course reste", () => {

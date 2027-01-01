@@ -99,6 +99,8 @@ export const EN_MUSIC: Record<keyof typeof FR_MUSIC, string> = {
   "music.hint.neon": "Face DJ Néon",
   "music.place.menu": "The menus",
   "music.hint.menu": "Open the menu",
+  "music.place.podium": "A cup's podium",
+  "music.hint.podium": "Finish on a cup's podium",
   "music.place.won": "After a win",
   "music.hint.won": "Win an event",
   "music.place.placed": "After a good place",

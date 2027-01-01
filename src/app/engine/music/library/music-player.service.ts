@@ -6,7 +6,7 @@ import { JazzBand } from "../jazz/jazz-music";
 import { zoneOf } from "../jazz/zones";
 import { MusicFamily, MusicTrack, trackOf } from "./music-catalog";
 import { MusicLibraryService, MusicVersion } from "./music-library.service";
-import { FileVoice, JazzVoice, MusicVoice, NeonVoice } from "./music-voices";
+import { FileVoice, JazzVoice, MusicVoice } from "./music-voices";
 
 /** Ce que l'écran montre, et où suivant et précédent se promènent */
 export type MusicScope = "all" | "favourites" | MusicFamily;
@@ -285,8 +285,6 @@ export class MusicPlayerService {
           source.zone,
           this.library.save().version
         );
-      case "neon":
-        return new NeonVoice(output);
       case "file":
         return new FileVoice(
           output,

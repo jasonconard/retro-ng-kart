@@ -254,6 +254,10 @@ import {
   BOSS_LAST_MUSIC,
   BOSS_MUSIC,
   END_MUSIC,
+  NEON_LOOP,
+  NEON_TRACK_MUSIC,
+  PODIUM_MUSIC,
+  RACE_VOLUME,
   raceEnd,
   soundOfFile,
 } from "../music/library/music-catalog";
@@ -492,7 +496,8 @@ import {
 import { DjNeon, NeonEvents } from "./boss/dj-neon";
 import { neonShots } from "./boss/dj-neon-sounds";
 import { DjNeonView } from "./boss/dj-neon-view";
-import { NEON_TUNE, NeonMusic } from "./boss/neon-music";
+import { NEON_TUNE } from "./boss/neon-music";
+import { NeonTrack } from "./boss/neon-track";
 import type { NeonTuneId } from "./boss/neon-score";
 import { NEON_ID, stageCrag, WAITING } from "./boss/neon-stage";
 import { aerieCrags, aerieOf } from "./boss/aerie";
@@ -1844,7 +1849,7 @@ export class HubService implements HubDebugHost {
   private titanView: TitanLaveView | null = null;
   private capitaineView: CapitaineView | null = null;
   private neonView: DjNeonView | null = null;
-  private neonMusic: NeonMusic | null = null;
+  private neonMusic: NeonTrack | null = null;
   private harvestView: MoissonneuseView | null = null;
   /** Son galion, là en balade aussi ; son modèle, le temps de monter la scène */
   private ghostShip: GhostShipView | null = null;
@@ -2644,6 +2649,9 @@ export class HubService implements HubDebugHost {
     }
     const wasPaused = this.paused;
     this.paused = paused;
+    if (paused) {
+      this.neonMusic?.hold();
+    }
     if ((this.race || this.challengeTune) && paused !== wasPaused) {
       // (the race's music waits where it was, as the races' own pause; online too:
       // the race goes on for the others, but its music is hushed under the pause
@@ -10476,6 +10484,7 @@ export class HubService implements HubDebugHost {
     if (
       race ||
       this.challengeTune ||
+      this.podium ||
       this.silent ||
       !this.player ||
       this.radio.audible()
@@ -12270,7 +12279,7 @@ export class HubService implements HubDebugHost {
    */
   private debugAutopilot = false;
 
-  /** `hubDebug.neonMusique("b")` : un de ses trois morceaux, au prochain combat */
+  /** `hubDebug.neonMusique("b")` : un de ses trois morceaux de secours (neon-music.ts) */
   private readonly installNeonTune = addHubDebug(
     "neonMusique",
     (tune: NeonTuneId = "a") => (NEON_TUNE.chosen = tune)
@@ -14260,6 +14269,7 @@ export class HubService implements HubDebugHost {
     this.harvestView = null;
     const player = this.player;
     this.challengeMusic(null);
+    this.podiumMusic(false);
     if (!race) {
       return;
     }
@@ -14782,7 +14792,7 @@ export class HubService implements HubDebugHost {
     }
   }
 
-  /** Sa musique, sur l'horloge du combat (neon-music.ts) ; elle retombe à la fin */
+  /** Sa musique, sur l'horloge du combat (neon-track.ts) ; elle retombe à la fin */
   private renderNeon(race: HubRace, now: number) {
     const foe = race instanceof HubBossFight ? race.foe : null;
     if (!(foe instanceof DjNeon)) {
@@ -14794,11 +14804,20 @@ export class HubService implements HubDebugHost {
       return;
     }
     if (this.paused || this.silent) {
+      this.neonMusic?.hold();
       return;
     }
     if (!this.neonMusic) {
       const output = this.audio.musicOutput();
-      this.neonMusic = output && new NeonMusic(output.ctx, output.out);
+      this.neonMusic =
+        output &&
+        new NeonTrack(
+          output.ctx,
+          output.out,
+          this.audio.wholeMusic(NEON_TRACK_MUSIC),
+          RACE_VOLUME,
+          NEON_LOOP
+        );
       this.radio.library.heardTrack("dj-neon");
     }
     this.neonMusic?.tick(foe, now);
@@ -15205,6 +15224,7 @@ export class HubService implements HubDebugHost {
       return;
     }
     this.bossGallops = false;
+    this.podium = false;
     this.radio.library.heardFile(music.url);
     this.audio.setSound(SoundKey.stageMusic, music);
     // (from its start, at its own speed, a race run again too)
@@ -15213,6 +15233,24 @@ export class HubService implements HubDebugHost {
     this.audio.playSound(SoundKey.stageMusic);
     if (this.paused) {
       this.audio.pauseSound(SoundKey.stageMusic);
+    }
+  }
+
+  /** La musique du podium est lancée */
+  private podium = false;
+
+  /**
+   * Le podium d'une coupe à l'écran (cup-board, cup-table) : sa musique prend la place
+   * de celle de la course ; l'écran quitté, elle s'éteint
+   */
+  podiumMusic(on: boolean) {
+    if (on) {
+      this.podium = true;
+      this.radio.library.heardFile(PODIUM_MUSIC);
+      this.audio.swapSound(SoundKey.stageMusic, soundOfFile(PODIUM_MUSIC));
+    } else if (this.podium) {
+      this.podium = false;
+      this.audio.fadeSound(SoundKey.stageMusic, CHALLENGE_FADE);
     }
   }
 

@@ -8,11 +8,10 @@ import { ZONE_TUNES } from "../jazz/tunes";
  */
 export type MusicFamily = "ride" | "race" | "fight" | "moment";
 
-/** Un air de balade se joue avec l'orchestre ; un fichier se lit ; DJ Néon se synthétise */
+/** Un air de balade se joue avec l'orchestre ; un fichier se lit */
 export type MusicSource =
   | { kind: "jazz"; zone: CarnetRegionId }
-  | { kind: "file"; url: string; volume: number; loop?: MusicLoop }
-  | { kind: "neon" };
+  | { kind: "file"; url: string; volume: number; loop?: MusicLoop };
 
 /**
  * Une boucle dans un fichier (s) : ce qui précède `start` ne se joue qu'une fois. Le
@@ -62,6 +61,9 @@ export const BOSS_LAST_MUSIC = `${M4A}galop.m4a`;
 export const ARENA_MUSIC = `${M4A}bumper-brawl.m4a`;
 /** Les duels des champions et leurs revanches (Suno) */
 export const DUEL_MUSIC = `${M4A}champions-duel.m4a`;
+/** Le combat de DJ Néon (Suno), à la vitesse de chaque phase : hub/boss/neon-track.ts */
+export const NEON_TRACK_MUSIC = `${M4A}neon-showdown.m4a`;
+export const NEON_LOOP: MusicLoop = { start: 29.185, end: 110.541 };
 /** Tous les autres défis (Suno) */
 export const CHALLENGE_MUSIC = `${M4A}beat-the-clock.m4a`;
 /** L'ancienne musique des courses et des arènes, gardée au lecteur seulement */
@@ -113,6 +115,9 @@ export const END_MUSIC: Readonly<Record<RaceEnd, string>> = {
   placed: `${M4A}la-replique.m4a`,
   lost: `${M4A}petit-blues-penaud.m4a`,
 };
+
+/** Le podium d'une coupe : les quarante dernières secondes d'Island Heart */
+export const PODIUM_MUSIC = `${M4A}podium.m4a`;
 
 export const MUSIC_TRACKS: readonly MusicTrack[] = [
   ...RIDES.map(([zone, cover]): MusicTrack => ({
@@ -219,12 +224,17 @@ export const MUSIC_TRACKS: readonly MusicTrack[] = [
   },
   {
     id: "dj-neon",
-    title: "DJ Néon",
+    title: "Neon Showdown",
     family: "fight",
     place: "music.place.neon",
     hint: "music.hint.neon",
     cover: `${CARNET}toit-neon.webp`,
-    source: { kind: "neon" },
+    source: {
+      kind: "file",
+      url: NEON_TRACK_MUSIC,
+      volume: RACE_VOLUME,
+      loop: NEON_LOOP,
+    },
   },
   {
     id: "lap-of-leisure",
@@ -235,6 +245,15 @@ export const MUSIC_TRACKS: readonly MusicTrack[] = [
     cover: "assets/img/roam/title.webp",
     source: { kind: "file", url: MENU_MUSIC, volume: 0.5 },
     free: true,
+  },
+  {
+    id: "podium",
+    title: "Island Heart (finale)",
+    family: "moment",
+    place: "music.place.podium",
+    hint: "music.hint.podium",
+    cover: `${CARNET}musee-tresors.webp`,
+    source: { kind: "file", url: PODIUM_MUSIC, volume: 0.9 },
   },
   {
     id: "la-fete-continue",

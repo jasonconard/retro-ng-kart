@@ -98,6 +98,7 @@ class FakeHub {
   plot = -1;
   plotHere = () => this.plot;
   ownPlots = vi.fn();
+  podiumMusic = vi.fn();
   openPlots = vi.fn(async () => true);
   stopBuilding = vi.fn();
   distanceToSite = (): number | null => null;
@@ -965,6 +966,19 @@ describe("HubPageComponent: the pause menu", () => {
       expect(element.querySelector("app-cup-board")?.textContent).toContain(
         "15 pts"
       );
+      // (le podium : à la fin de la coupe seulement, pour les trois premiers)
+      const board = page.cups.board()!;
+      const final = { coins: 0, record: false, trophy: false, paint: null };
+      expect(hub.podiumMusic).not.toHaveBeenCalledWith(true);
+      page.cups.board.set({ ...board, final: { ...final, place: 4 } });
+      await fixture.whenStable();
+      expect(hub.podiumMusic).not.toHaveBeenCalledWith(true);
+      page.cups.board.set({ ...board, final: { ...final, place: 3 } });
+      await fixture.whenStable();
+      expect(hub.podiumMusic).toHaveBeenLastCalledWith(true);
+      page.cups.board.set(board);
+      await fixture.whenStable();
+      expect(hub.podiumMusic).toHaveBeenLastCalledWith(false);
       page.continueCup();
       await settled();
       expect(hub.nextRace.mock.calls[0][0]).toBe("harbour");
@@ -1033,7 +1047,9 @@ describe("HubPageComponent: the pause menu", () => {
       // (sous le classement, pas de pause)
       page.openPause();
       expect(page.pauseOpen()).toBe(false);
+      expect(hub.podiumMusic).not.toHaveBeenCalledWith(true);
       await told({ members, rows, done: 2, phase: "final" });
+      expect(hub.podiumMusic).toHaveBeenLastCalledWith(true);
       expect(element.querySelector("app-cup-table")).not.toBeNull();
       expect(page.cups.run()).toBeNull();
       expect(page.cups.board()).toBeNull();
@@ -1041,6 +1057,7 @@ describe("HubPageComponent: the pause menu", () => {
       await fixture.whenStable();
       expect(sent.at(-1)).toEqual({ t: "cup-do", a: "leave" });
       expect(element.querySelector("app-cup-table")).toBeNull();
+      expect(hub.podiumMusic).toHaveBeenLastCalledWith(false);
       multi.role.set("none");
     });
 

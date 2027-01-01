@@ -21,9 +21,7 @@ import { MUSIC_STORAGE_KEY, musicSaveOf } from "./music-library.service";
 import { MusicPlayerService, ZONE_STAYS } from "./music-player.service";
 import {
   FileVoice,
-  NEON_LENGTH,
   biomeOfZone,
-  neonPhaseAt,
   placeInFile,
   playLength,
 } from "./music-voices";
@@ -293,11 +291,5 @@ describe("la lecture d'un fichier", () => {
     expect(starts).toEqual([0, 7, 99]);
     ctx.currentTime = 51;
     expect(voice.done).toBe(true);
-  });
-
-  it("DJ Néon : ses quatre phases, de plus en plus vite", () => {
-    expect(neonPhaseAt(0)).toBe(0);
-    expect(neonPhaseAt(29)).toBe(1);
-    expect(neonPhaseAt(NEON_LENGTH - 1)).toBe(3);
   });
 });

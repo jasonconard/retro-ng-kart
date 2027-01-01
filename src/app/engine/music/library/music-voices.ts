@@ -1,5 +1,3 @@
-import { NeonBeat } from "../../hub/boss/neon-beat";
-import { NeonMusic, NeonScene } from "../../hub/boss/neon-music";
 import type { CarnetRegionId } from "../../hub/carnet/carnet-catalog";
 import type { MusicOutput } from "../adaptive-music";
 import { PLAYS_FOR } from "../jazz/conductor";
@@ -9,7 +7,7 @@ import type { MusicState } from "../music-mood";
 import type { MusicLoop } from "./music-catalog";
 import type { MusicVersion } from "./music-library.service";
 
-/** Un morceau joué par le lecteur : ses trois sortes ont les mêmes commandes */
+/** Un morceau joué par le lecteur : ses deux sortes ont les mêmes commandes */
 export interface MusicVoice {
   /** Sa durée (s) ; null : il n'a pas de barre d'avancée (un air de balade) */
   readonly length: number | null;
@@ -202,80 +200,5 @@ export class FileVoice implements MusicVoice {
   seek(position: number) {
     this.pause();
     this.from = Math.min(Math.max(0, position), Math.max(0, this.length - 1));
-  }
-}
-
-/** DJ Néon, sans son combat : ses quatre phases à la suite, chacune à son tempo */
-const NEON_BPM = [100, 112, 122, 132] as const;
-const NEON_BEATS = 48;
-const NEON_STARTS = NEON_BPM.map((_, n) =>
-  NEON_BPM.slice(0, n).reduce((sum, bpm) => sum + (NEON_BEATS * 60) / bpm, 0)
-);
-export const NEON_LENGTH = NEON_STARTS[3] + (NEON_BEATS * 60) / NEON_BPM.at(-1);
-
-/** Sa phase à cet instant (s) */
-export function neonPhaseAt(position: number): number {
-  let phase = 0;
-  while (phase < 3 && position >= NEON_STARTS[phase + 1]) {
-    phase++;
-  }
-  return phase;
-}
-
-export class NeonVoice implements MusicVoice {
-  readonly length = NEON_LENGTH;
-  private music: NeonMusic | null = null;
-  private scene: NeonScene | null = null;
-  private from = 0;
-  private since = 0;
-
-  constructor(private readonly output: () => MusicOutput | null) {}
-
-  get position(): number {
-    const now = this.output()?.ctx.currentTime ?? 0;
-    return Math.min(
-      this.length,
-      this.music ? this.from + Math.max(0, now - this.since) : this.from
-    );
-  }
-
-  get done(): boolean {
-    return this.position >= this.length;
-  }
-
-  tick() {
-    const output = this.output();
-    if (output?.ctx.state !== "running" || this.done) {
-      return;
-    }
-    const now = output.ctx.currentTime;
-    if (!this.music) {
-      this.music = new NeonMusic(output.ctx, output.out);
-      this.since = now;
-      this.scene = null;
-    }
-    const phase = neonPhaseAt(this.position);
-    if (this.scene?.phaseShown !== phase) {
-      // (l'horloge du son, en ms : la phase a commencé là)
-      const start = this.since - this.from + NEON_STARTS[phase];
-      this.scene = {
-        beat: new NeonBeat(start * 1000, NEON_BPM[phase]),
-        state: "show",
-        phaseShown: phase,
-        speakers: [],
-      };
-    }
-    this.music.tick(this.scene, now * 1000);
-  }
-
-  pause() {
-    this.from = this.position;
-    this.music?.stop();
-    this.music = null;
-  }
-
-  seek(position: number) {
-    this.pause();
-    this.from = Math.min(Math.max(0, position), this.length - 1);
   }
 }

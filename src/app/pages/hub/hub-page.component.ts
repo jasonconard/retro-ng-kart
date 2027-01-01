@@ -566,6 +566,18 @@ export class HubPageComponent implements OnDestroy {
   private scoresAt = 0;
   /** Les scores lus : le classement de la coupe à leur place */
   readonly cupBoardOpen = signal(false);
+  /** La fin d'une coupe à l'écran, le joueur dans les trois premiers */
+  private readonly onPodium = computed(() => {
+    if (this.cupTable()) {
+      const cup = this.multi.cup;
+      const place = (cup.view()?.rows ?? []).findIndex(
+        (row) => row.id === cup.me
+      );
+      return cup.phase() === "final" && place >= 0 && place < 3;
+    }
+    const place = this.cupBoardOpen() && this.cups.board()?.final?.place;
+    return !!place && place <= 3;
+  });
   readonly cupNext = computed(() => this.courseName(this.cups.next()));
   /** Le nom de la coupe courue (gardé quand elle vient de finir) */
   readonly cupTitle = signal("");
@@ -1203,6 +1215,10 @@ export class HubPageComponent implements OnDestroy {
       if (!this.hub.raceIntro() && !this.cupLoading()) {
         this.cupVeil.set(null);
       }
+    });
+    effect(() => {
+      const on = this.onPodium();
+      untracked(() => this.hub.podiumMusic(on));
     });
     // (the pilots' tags over the karts: placed every frame by the island)
     effect(() => {
