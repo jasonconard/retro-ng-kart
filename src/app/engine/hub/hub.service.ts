@@ -261,7 +261,11 @@ import {
   raceEnd,
   soundOfFile,
 } from "../music/library/music-catalog";
-import { LAST_LAP_SIGNAL, lastLapTempo } from "../music/last-lap";
+import {
+  LAST_LAP_DUCK,
+  LAST_LAP_SIGNAL,
+  lastLapTempo,
+} from "../music/last-lap";
 import { raceSound } from "../music/race-music";
 import { MusicPlayerService } from "../music/library/music-player.service";
 import { musicStateOf } from "../music/music-state";
@@ -14274,7 +14278,7 @@ export class HubService implements HubDebugHost {
       return;
     }
     // (its music stops: the island has none of its own, its sounds go on)
-    this.audio.stopSound(SoundKey.stageMusic);
+    this.audio.fadeSound(SoundKey.stageMusic, CHALLENGE_FADE);
     for (const kart of this.raceKarts.values()) {
       kart.dispose();
     }
@@ -15247,7 +15251,12 @@ export class HubService implements HubDebugHost {
     if (on) {
       this.podium = true;
       this.radio.library.heardFile(PODIUM_MUSIC);
-      this.audio.swapSound(SoundKey.stageMusic, soundOfFile(PODIUM_MUSIC));
+      this.audio.swapSound(
+        SoundKey.stageMusic,
+        soundOfFile(PODIUM_MUSIC),
+        1,
+        1.8
+      );
     } else if (this.podium) {
       this.podium = false;
       this.audio.fadeSound(SoundKey.stageMusic, CHALLENGE_FADE);
@@ -15257,7 +15266,7 @@ export class HubService implements HubDebugHost {
   /** Une fin d'épreuve : son petit thème, puis sa musique tant que le joueur attend */
   private endMusic(end: keyof typeof END_MUSIC) {
     this.radio.library.heardFile(END_MUSIC[end]);
-    this.audio.swapSound(SoundKey.stageMusic, soundOfFile(END_MUSIC[end]));
+    this.audio.swapSound(SoundKey.stageMusic, soundOfFile(END_MUSIC[end]), 0.5);
   }
 
   /** Les dernières phases d'un boss : « Marche » laisse la place à « Galop » */
@@ -15271,7 +15280,12 @@ export class HubService implements HubDebugHost {
     ) {
       this.bossGallops = true;
       this.radio.library.heardFile(BOSS_LAST_MUSIC);
-      this.audio.swapSound(SoundKey.stageMusic, soundOfFile(BOSS_LAST_MUSIC));
+      this.audio.swapSound(
+        SoundKey.stageMusic,
+        soundOfFile(BOSS_LAST_MUSIC),
+        1,
+        0.4
+      );
     }
   }
 
@@ -15909,6 +15923,7 @@ export class HubService implements HubDebugHost {
       race.player.turn === race.laps - 1
     ) {
       told.last = now - race.startTime;
+      this.audio.duckSound(SoundKey.stageMusic, LAST_LAP_DUCK);
       this.playGame("course-dernier-tour");
     }
     // (sur l'horloge de la course : une pause l'arrête aussi ; déjà fini : trop tard)

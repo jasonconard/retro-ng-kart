@@ -33,6 +33,14 @@ export interface LoopVoice {
 /** A tempo's change while it plays, spread evenly (s): felt, not heard as a cut */
 export const TEMPO_EASE = 6;
 
+/** The music lowered under a signal (duckSound): how low (0 to 1), its times (s) */
+export interface Duck {
+  level: number;
+  down: number;
+  until: number;
+  up: number;
+}
+
 @Injectable({
   providedIn: "root",
 })
@@ -155,9 +163,9 @@ export class AudioService {
   /**
    * The music changed without a gap: the one playing goes on until this one's file is
    * there (a boss's last phases, a race's end). Dropped if the music is stopped or set
-   * meanwhile
+   * meanwhile. `out`, `into` (s): the old one fades out, the new one fades in
    */
-  swapSound(soundKey: SoundKey, sound: Sound) {
+  swapSound(soundKey: SoundKey, sound: Sound, out = 0, into = 0) {
     const token = {};
     this.swaps.set(soundKey, token);
     void this.wholeMusic(sound.url).then((buffer) => {
@@ -165,14 +173,47 @@ export class AudioService {
         return;
       }
       const held = !!this.sounds[soundKey]?.held;
-      this.stopSound(soundKey);
+      if (out) {
+        this.fadeSound(soundKey, out);
+      } else {
+        this.stopSound(soundKey);
+      }
       if (!buffer) {
         return;
       }
       const next: Sound = { ...sound, wanted: true, held };
       this.sounds[soundKey] = next;
       this.equip(soundKey, next, buffer);
+      if (into) {
+        const level = next.audio.gain.gain;
+        const now = next.audio.context.currentTime;
+        level.cancelScheduledValues(now);
+        level.setValueAtTime(0, now);
+        level.linearRampToValueAtTime(
+          next.volume * this.gain(soundKey),
+          now + into
+        );
+      }
     });
+  }
+
+  /**
+   * The music under a signal: down to `level` (0 to 1) in `down` s, there until `until` s,
+   * back in `up` s
+   */
+  duckSound(soundKey: SoundKey, { level, down, until, up }: Duck) {
+    const sound: Sound | undefined = this.sounds[soundKey];
+    if (!sound?.ready || !sound.audio.isPlaying) {
+      return;
+    }
+    const gain = sound.audio.gain.gain;
+    const now = sound.audio.context.currentTime;
+    const full = sound.volume * this.gain(soundKey);
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(full, now);
+    gain.linearRampToValueAtTime(full * level, now + down);
+    gain.setValueAtTime(full * level, now + until);
+    gain.linearRampToValueAtTime(full, now + until + up);
   }
 
   /**
@@ -414,6 +455,8 @@ export class AudioService {
     }
     for (const [key, sound] of this.sounds.entries()) {
       if (sound?.ready) {
+        // (a fade under way would come back to the old volume)
+        sound.audio.gain.gain.cancelScheduledValues(0);
         sound.audio.setVolume(sound.volume * this.gain(key));
         sound.audioBackup?.setVolume(sound.volume * this.gain(key));
       }

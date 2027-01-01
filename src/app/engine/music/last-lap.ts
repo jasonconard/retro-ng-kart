@@ -4,8 +4,13 @@
  */
 export const LAST_LAP_TEMPO = 1.04;
 
-/** Son signal d'abord (course-dernier-tour) : l'accélération vient à sa fin (ms) */
-export const LAST_LAP_SIGNAL = 1700;
+/**
+ * Son signal (course-dernier-tour) passe devant : la musique baisse dessous, revient quand
+ * il se tait (1,4 s)
+ */
+export const LAST_LAP_DUCK = { level: 0.25, down: 0.15, until: 1.35, up: 1.4 };
+/** L'accélération commence une fois la musique baissée (ms) */
+export const LAST_LAP_SIGNAL = 300;
 
 export const RACE_LAST_LAP: Readonly<Record<string, number>> = {
   // Cœur de l'île

@@ -253,7 +253,7 @@ export const MUSIC_TRACKS: readonly MusicTrack[] = [
     place: "music.place.podium",
     hint: "music.hint.podium",
     cover: `${CARNET}musee-tresors.webp`,
-    source: { kind: "file", url: PODIUM_MUSIC, volume: 0.9 },
+    source: { kind: "file", url: PODIUM_MUSIC, volume: 0.58 },
   },
   {
     id: "la-fete-continue",

@@ -33,7 +33,7 @@ export const GAME_SOUNDS = {
   "kart-cale": 0.5,
   // La course
   "course-depart": 0.55,
-  "course-dernier-tour": 0.5,
+  "course-dernier-tour": 1,
   "course-victoire": 0.6,
   "course-defaite": 0.5,
   "course-public": 0.35,

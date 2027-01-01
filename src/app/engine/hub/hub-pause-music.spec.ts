@@ -3,6 +3,7 @@ import { HubService } from "./hub.service";
 import { AudioService } from "../services/audio.service";
 import { SoundKey } from "../models/sound";
 import {
+  LAST_LAP_DUCK,
   LAST_LAP_SIGNAL,
   LAST_LAP_TEMPO,
   RACE_LAST_LAP,
@@ -71,6 +72,7 @@ describe("HubService : la musique du dernier tour", () => {
   function setup() {
     const setTempo = vi.fn();
     const playFile = vi.fn();
+    const duckSound = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         {
@@ -78,6 +80,7 @@ describe("HubService : la musique du dernier tour", () => {
           useValue: {
             setTempo,
             playFile,
+            duckSound,
             setVolumes: () => undefined,
             setSound: () => undefined,
           },
@@ -95,11 +98,11 @@ describe("HubService : la musique du dernier tour", () => {
       player: { turn: 1 },
       result: null as object | null,
     };
-    return { hub, race, setTempo, playFile };
+    return { hub, race, setTempo, playFile, duckSound };
   }
 
-  it("le signal d'abord, puis la musique accélère, une seule fois", () => {
-    const { hub, race, setTempo, playFile } = setup();
+  it("la musique baisse sous le signal, accélère dessous, une seule fois", () => {
+    const { hub, race, setTempo, playFile, duckSound } = setup();
     hub.raceCalls(race, 60_000);
     expect(setTempo).not.toHaveBeenCalled();
     race.player.turn = 2;
@@ -111,6 +114,9 @@ describe("HubService : la musique du dernier tour", () => {
     hub.raceCalls(race, 70_000 + LAST_LAP_SIGNAL);
     hub.raceCalls(race, 90_000);
     expect(setTempo).toHaveBeenCalledTimes(1);
+    expect(duckSound).toHaveBeenCalledTimes(1);
+    expect(duckSound).toHaveBeenCalledWith(SoundKey.stageMusic, LAST_LAP_DUCK);
+    expect(LAST_LAP_SIGNAL / 1000).toBeLessThan(LAST_LAP_DUCK.until);
     expect(setTempo).toHaveBeenCalledWith(
       SoundKey.stageMusic,
       RACE_LAST_LAP["tina"]
@@ -203,6 +209,9 @@ describe("HubService : la musique d'un défi", () => {
     expect(swapSound.mock.calls[0]).toEqual([
       SoundKey.stageMusic,
       expect.objectContaining({ url: PODIUM_MUSIC, loop: true }),
+      // (l'ancienne s'éteint, celle-ci monte)
+      1,
+      1.8,
     ]);
     hub.podiumMusic(false);
     expect(calls).toEqual(["swap", "fade"]);

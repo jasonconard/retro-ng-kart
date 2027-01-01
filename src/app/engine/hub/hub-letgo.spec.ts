@@ -101,6 +101,7 @@ describe("HubService : la voile et la paroi lâchées partout où il le faut", (
             updateLoops: () => undefined,
             playSound: () => undefined,
             stopSound: () => undefined,
+            fadeSound: () => undefined,
             synth: () => undefined,
             playFile: () => undefined,
           },

@@ -144,6 +144,79 @@ describe("AudioService: the music paused with a game", () => {
     vi.useRealTimers();
   });
 
+  it("swaps with a fade: the old one goes, the new one comes up", async () => {
+    const param = () => ({
+      value: 0.5,
+      cancelScheduledValues: vi.fn(),
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+    });
+    const player = () =>
+      Object.assign(fakeAudio(), {
+        gain: { gain: param() },
+        context: { currentTime: 10 },
+        setVolume: vi.fn(),
+      });
+    const [leaving, coming] = [player(), player()];
+    const audio = service({
+      ready: true,
+      audio: leaving as never,
+      audioBackup: player() as never,
+    });
+    Object.assign(audio, { swaps: new Map(), music: 0.5 });
+    vi.spyOn(audio, "wholeMusic").mockResolvedValue({} as AudioBuffer);
+    vi.spyOn(
+      audio as unknown as { equip: () => void },
+      "equip"
+    ).mockImplementation(((_: SoundKey, sound: Sound) =>
+      Object.assign(sound, { audio: coming, ready: true })) as never);
+    audio.playSound(SoundKey.stageMusic);
+    audio.swapSound(
+      SoundKey.stageMusic,
+      { url: "b.m4a", volume: 0.6, loop: true },
+      1,
+      2
+    );
+    await Promise.resolve();
+    expect(leaving.isPlaying).toBe(true);
+    expect(leaving.gain.gain.linearRampToValueAtTime).toHaveBeenCalledWith(
+      0,
+      11
+    );
+    expect(coming.gain.gain.setValueAtTime).toHaveBeenCalledWith(0, 10);
+    expect(coming.gain.gain.linearRampToValueAtTime).toHaveBeenCalledWith(
+      0.3,
+      12
+    );
+  });
+
+  it("ducks under a signal, then comes back to its volume", () => {
+    const level = {
+      cancelScheduledValues: vi.fn(),
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+    };
+    const player = Object.assign(fakeAudio(), {
+      gain: { gain: level },
+      context: { currentTime: 10 },
+    });
+    const audio = service({
+      ready: true,
+      volume: 0.8,
+      audio: player as never,
+    });
+    Object.assign(audio, { music: 1 });
+    const duck = { level: 0.25, down: 0.5, until: 2, up: 1 };
+    audio.duckSound(SoundKey.stageMusic, duck);
+    expect(level.linearRampToValueAtTime).not.toHaveBeenCalled();
+    audio.playSound(SoundKey.stageMusic);
+    audio.duckSound(SoundKey.stageMusic, duck);
+    expect(level.linearRampToValueAtTime.mock.calls).toEqual([
+      [0.2, 10.5],
+      [0.8, 13],
+    ]);
+  });
+
   it("fading a paused music simply stops it", () => {
     const player = fakeAudio();
     const audio = service({ ready: true, audio: player as never });
