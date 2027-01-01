@@ -32,6 +32,8 @@ import {
   topClass,
 } from "../ai/top-class";
 import { bounceOff } from "./bounce";
+import { strikeMark, strikeTimer } from "./item-art";
+import { THREAT_AHEAD, Threat, sideOf, timeToHit } from "./threats";
 import { CRATE, CRATE_TURN, CrateStyle, crateGeometry } from "./item-crates";
 import { RacingLine } from "../ai/racing-line";
 import { GRAVITY, Racer, TAKE_OFF_GAP } from "../models/racer";
@@ -110,6 +112,16 @@ export function shockSpeed(racer: Racer): number {
 /** Lightning: a kart seen ahead (closer than this, at most ~37° off the way) */
 const LIGHTNING_RANGE = 320;
 const LIGHTNING_CONE = 0.8;
+/**
+ * The lightning is told: its mark under its prey, falling `time` ms later; the last
+ * `still` ms, the mark waits where the kart is going (braking, a boost, a swerve: out
+ * of it). Its reach there (px)
+ */
+export const STRIKE = { time: 1500, still: 450, radius: 13 };
+/** Its drawing's squares a side (laid on the relief point by point) */
+const STRIKE_CELLS = 8;
+/** No kart is this fast (px a tick): swapped, put back somewhere */
+const STRIKE_LEAP = 8;
 /** The hat: thrown ahead, comes back (a boomerang) */
 const HAT_SPEED = 4;
 const HAT_OUT_TICKS = 28;
@@ -241,6 +253,16 @@ const POTION_FLIGHT = 22;
  * The shooting star: straight on (its speed, ticks of life), off the walls and
  * obstacles a few times, its size, where it touches
  */
+/** A physics step (ms) */
+const TICK = 1000 / 60;
+/**
+ * Told to the kart it goes for (threatsTo): a shot, a potion, a kart on its comet or its
+ * elek ball passing this close (px); the UFO, over its prey's flight too
+ */
+const SHOT_TOLD = 9;
+const PUDDLE_TOLD = 14;
+const RUSH_TOLD = 14;
+const UFO_TOLD = 0.8;
 /** What is thrown: an edge steeper than this (height / distance) down, it flies off it */
 const FLY_SLOPE = 1.2;
 /** In flight, it touches the karts this close to its height only (px) */
@@ -304,10 +326,10 @@ const STRAIGHT_COS = 0.97;
 
 /**
  * On a relief (the island's): what lies on the road (a slick, a ring) is tilted to
- * the ground's slope, read this far each way (map pixels), and drawn this much over it
+ * the ground's slope, read this far each way (map pixels), and drawn this much over it (over the road's paint: 1.7)
  */
 const RELIEF_REACH = 5;
-const RELIEF_LIFT = 1.3;
+export const RELIEF_LIFT = 1.9;
 const UP = new Vector3(0, 0, 1);
 /** A model's nose (the missile's) */
 const NOSE = new Vector3(0, 1, 0);
@@ -559,6 +581,26 @@ type Thing =
       owner: Racer;
       at: number;
       mesh: Mesh;
+    }
+  | {
+      /**
+       * The lightning told: its mark follows its prey, then stays ahead of it, and the
+       * bolt falls there
+       */
+      kind: "strike";
+      x: number;
+      y: number;
+      level: number;
+      owner: Racer;
+      target: Racer;
+      at: number;
+      /** The prey at the step before (its speed) */
+      lastX: number;
+      lastY: number;
+      /** Where the bolt falls, once told */
+      spot: Point | null;
+      mark: Mesh;
+      timer: Mesh;
     }
   | {
       kind: "shuriken";
@@ -908,6 +950,7 @@ export class Powers {
       sight,
       lock,
       solid,
+      this.strikeMeshes().mark,
     ];
     if (this.water) {
       things.push(this.bubble("ink"));
@@ -1278,7 +1321,18 @@ export class Powers {
     const level = this.levelOf(racer);
     const used = USE_SOUNDS[power];
     if (used) {
-      this.host.itemSound?.(used, racer.x, racer.y, [racer]);
+      // (the UFO's: everyone's, it goes for the first wherever it is; a missile's: its
+      // prey's too)
+      this.host.itemSound?.(
+        used,
+        racer.x,
+        racer.y,
+        power === "ufo"
+          ? this.racers
+          : used === "missile"
+            ? [racer, this.missileTarget(racer)]
+            : [racer]
+      );
     }
     switch (power) {
       case "shockwave": {
@@ -1286,7 +1340,9 @@ export class Powers {
         break;
       }
       case "lightning": {
-        const target = this.lockTarget(racer, way);
+        // (a race together: the host's own prey, where the karts differ a little)
+        const target = this.givenPrey ?? this.lockTarget(racer, way);
+        this.struck = target;
         if (!target) {
           // Nobody in sight: it strikes the road ahead
           const reach = LIGHTNING_RANGE * 0.5;
@@ -1301,28 +1357,10 @@ export class Powers {
             level
           );
         }
-        // (the bolt heard where it strikes: full by its kart and by the one struck)
-        this.host.itemSound?.(
-          "lightning",
-          target?.x ?? racer.x,
-          target?.y ?? racer.y,
-          [racer, target]
-        );
         if (target) {
-          this.flash(
-            now,
-            IMG + "lightning-bolt.png",
-            target.x,
-            target.y,
-            8,
-            24,
-            350,
-            this.levelOf(target)
-          );
-          // (Captain Bolt: struck, to no effect)
-          if (!lightningProof(target)) {
-            this.hit(target, now, SPIN_HIT, racer);
-          }
+          this.markStrike(racer, target, now);
+        } else {
+          this.host.itemSound?.("lightning", racer.x, racer.y, [racer]);
         }
         break;
       }
@@ -1535,7 +1573,8 @@ export class Powers {
   eachThing(visit: PowerThingVisit) {
     for (const thing of this.things) {
       switch (thing.kind) {
-        case "flash": {
+        case "flash":
+        case "strike": {
           break;
         }
         case "thrown": {
@@ -1926,6 +1965,7 @@ export class Powers {
       450,
       level
     );
+    this.host.itemSound?.("missileBlast", target.x, target.y, [target]);
     this.hit(target, now, SPIN_HIT, thing.owner, { from });
     for (const racer of this.touching(
       target.x,
@@ -2569,6 +2609,18 @@ export class Powers {
     position.needsUpdate = true;
   }
 
+  /** The prey of the last lightning used; the one the host told (a guest's replay) */
+  protected struck: Racer | null = null;
+  protected givenPrey: Racer | null = null;
+
+  /** The lightning's mark: its two materials (made once) */
+  private strikeParts: {
+    mark: MeshBasicMaterial;
+    timer: MeshBasicMaterial;
+  } | null = null;
+  /** The drawings of its own (disposed with it) */
+  private readonly drawings: Texture[] = [];
+
   /** A stand-in of each thrower where its shot is (what stops a kart there: blocked) */
   private readonly probes = new Map<Racer, Racer>();
 
@@ -2859,6 +2911,292 @@ export class Powers {
       flight,
       sprite: this.sprite(IMG + payload + ".png", size, size),
     });
+  }
+
+  /** The lightning's mark under its prey */
+  private markStrike(owner: Racer, target: Racer, now: number) {
+    const { mark, timer } = this.strikeMeshes();
+    this.scene.add(mark, timer);
+    const thing: Extract<Thing, { kind: "strike" }> = {
+      kind: "strike",
+      x: target.x,
+      y: target.y,
+      level: this.levelOf(target),
+      owner,
+      target,
+      at: now,
+      lastX: target.x,
+      lastY: target.y,
+      spot: null,
+      mark,
+      timer,
+    };
+    this.placeStrike(thing, 0);
+    this.things.push(thing);
+  }
+
+  /** The mark and the ring closing in on it (two materials for all, a shape each) */
+  private strikeMeshes(): { mark: Mesh; timer: Mesh } {
+    this.strikeParts ??= {
+      mark: this.drawnMaterial(strikeMark()),
+      timer: this.drawnMaterial(strikeTimer()),
+    };
+    const square = (material: MeshBasicMaterial, order: number) => {
+      const mesh = new Mesh(
+        new PlaneGeometry(2, 2, STRIKE_CELLS, STRIKE_CELLS),
+        material
+      );
+      mesh.renderOrder = order;
+      // (its points move: never culled by the sphere of its first shape)
+      mesh.frustumCulled = false;
+      return mesh;
+    };
+    return {
+      mark: square(this.strikeParts.mark, 1),
+      timer: square(this.strikeParts.timer, 2),
+    };
+  }
+
+  /**
+   * A square drawing of half side `size` on the ground: on a relief each of its points
+   * laid on the ground under it, else flat (an anti-gravity section: on its surface)
+   */
+  private lay(
+    mesh: Mesh,
+    x: number,
+    y: number,
+    level: number,
+    size: number,
+    lift: number
+  ) {
+    const draped =
+      this.relief && !this.surface?.poseAt(x, y, this.surfaceLevel(level));
+    if (draped) {
+      mesh.position.set(x, -y, 0);
+      mesh.quaternion.identity();
+    } else {
+      this.put(mesh, x, y, lift, true, 0, level);
+    }
+    const position = mesh.geometry.getAttribute("position") as BufferAttribute;
+    const row = STRIKE_CELLS + 1;
+    for (let j = 0; j < row; j++) {
+      for (let i = 0; i < row; i++) {
+        const px = ((i / STRIKE_CELLS) * 2 - 1) * size;
+        const py = (1 - (j / STRIKE_CELLS) * 2) * size;
+        position.setXYZ(
+          j * row + i,
+          px,
+          py,
+          draped ? this.ground(x + px, y - py, level) + RELIEF_LIFT + lift : 0
+        );
+      }
+    }
+    position.needsUpdate = true;
+  }
+
+  /** What lies on the road with a drawing of its own (item-art.ts) */
+  private drawnMaterial(map: Texture): MeshBasicMaterial {
+    const material = new MeshBasicMaterial({
+      map,
+      transparent: true,
+      alphaTest: 0.05,
+      depthWrite: false,
+      side: DoubleSide,
+      ...this.reliefOffset(),
+    });
+    this.materials.push(material);
+    this.drawings.push(map);
+    return material;
+  }
+
+  private placeStrike(
+    thing: Extract<Thing, { kind: "strike" }>,
+    /** 0: told .. 1: falling */
+    share: number
+  ) {
+    const { x, y, level } = thing;
+    this.lay(thing.mark, x, y, level, STRIKE.radius, 0.1);
+    this.lay(
+      thing.timer,
+      x,
+      y,
+      level,
+      STRIKE.radius * (2.2 - 1.2 * share),
+      0.2
+    );
+  }
+
+  /**
+   * The lightning's step: under its prey, then ahead of it where it will be by then;
+   * the bolt at its time, on the karts in its mark but its thrower. Its prey fallen: none
+   */
+  private updateStrike(
+    thing: Extract<Thing, { kind: "strike" }>,
+    now: number
+  ): boolean {
+    const { target } = thing;
+    if (target.fallStart >= 0) {
+      return false;
+    }
+    const age = now - thing.at;
+    const vx = target.x - thing.lastX;
+    const vy = target.y - thing.lastY;
+    thing.lastX = target.x;
+    thing.lastY = target.y;
+    if (!thing.spot && age >= STRIKE.time - STRIKE.still) {
+      const ticks =
+        Math.hypot(vx, vy) > STRIKE_LEAP ? 0 : (STRIKE.time - age) / TICK;
+      thing.spot = { x: target.x + vx * ticks, y: target.y + vy * ticks };
+    }
+    if (thing.spot) {
+      // (gliding there, not in one leap)
+      thing.x += (thing.spot.x - thing.x) * 0.35;
+      thing.y += (thing.spot.y - thing.y) * 0.35;
+      thing.level = this.follow(thing.x, thing.y, thing.level);
+    } else {
+      thing.x = target.x;
+      thing.y = target.y;
+      thing.level = this.levelOf(target);
+    }
+    this.placeStrike(thing, Math.min(1, age / STRIKE.time));
+    if (age < STRIKE.time) {
+      return true;
+    }
+    const { x, y } = thing.spot ?? thing;
+    const struck = this.racers.filter(
+      (racer) =>
+        racer !== thing.owner &&
+        racer.fallStart < 0 &&
+        Math.hypot(racer.x - x, racer.y - y) < STRIKE.radius &&
+        this.onLevel(racer, thing.level)
+    );
+    this.flash(now, IMG + "lightning-bolt.png", x, y, 12, 36, 350, thing.level);
+    // (heard where it falls: full by its thrower, its prey and the karts struck)
+    this.host.itemSound?.("lightning", x, y, [thing.owner, target, ...struck]);
+    for (const racer of struck) {
+      // (Captain Bolt: struck, to no effect)
+      if (!lightningProof(racer)) {
+        this.hit(racer, now, SPIN_HIT, thing.owner);
+      }
+    }
+    return false;
+  }
+
+  /**
+   * What is about to hit this kart out of its sight, behind it or beside it (threats.ts):
+   * the missile, the UFO and the lightning after it, a shot or a lob on its way to it, a
+   * comet or an elek ball coming up
+   */
+  threatsTo(me: Racer, now: number): Threat[] {
+    const threats: Threat[] = [];
+    if (me.fallStart >= 0) {
+      return threats;
+    }
+    const mx = me.x - me.prevX;
+    const my = me.y - me.prevY;
+    const tell = (power: PowerId, x: number, y: number, ticks: number) => {
+      const eta = ticks * TICK;
+      const side =
+        eta <= THREAT_AHEAD ? sideOf(me.angle, x - me.x, y - me.y) : null;
+      if (side !== null) {
+        threats.push({ power, side, eta });
+      }
+    };
+    for (const thing of this.things) {
+      switch (thing.kind) {
+        case "strike": {
+          if (thing.target === me) {
+            threats.push({
+              power: "lightning",
+              side: 0,
+              eta: Math.max(0, thing.at + STRIKE.time - now),
+            });
+          }
+          break;
+        }
+        case "missile": {
+          if (thing.target === me) {
+            const gap = Math.hypot(thing.x - me.x, thing.y - me.y);
+            const closing = Math.hypot(thing.vx, thing.vy) - Math.hypot(mx, my);
+            tell("missile", thing.x, thing.y, gap / Math.max(0.5, closing));
+          }
+          break;
+        }
+        case "ufo": {
+          if (thing.target === me && thing.phase !== "leave") {
+            const gap = Math.hypot(thing.x - me.x, thing.y - me.y);
+            threats.push({
+              power: "ufo",
+              side: sideOf(me.angle, thing.x - me.x, thing.y - me.y) ?? 0,
+              eta:
+                thing.phase === "beam"
+                  ? 0
+                  : (gap / UFO.speed) * TICK * UFO_TOLD,
+            });
+          }
+          break;
+        }
+        case "star":
+        case "shuriken":
+        case "hat": {
+          if (
+            (thing.owner !== me || (thing.kind === "star" && thing.bounced)) &&
+            this.onLevel(me, thing.level)
+          ) {
+            tell(
+              SHOT_POWER[thing.kind],
+              thing.x,
+              thing.y,
+              timeToHit(
+                thing.x - me.x,
+                thing.y - me.y,
+                thing.vx - mx,
+                thing.vy - my,
+                SHOT_TOLD
+              )
+            );
+          }
+          break;
+        }
+        case "thrown": {
+          const left = thing.flight - thing.ticks;
+          const x = thing.x + thing.vx * left;
+          const y = thing.y + thing.vy * left;
+          const near = thing.payload === "rock" ? ROCK_BLAST : PUDDLE_TOLD;
+          if (
+            thing.owner !== me &&
+            left > 0 &&
+            Math.hypot(x - me.x - mx * left, y - me.y - my * left) < near
+          ) {
+            tell(thing.payload, thing.x, thing.y, left);
+          }
+          break;
+        }
+      }
+    }
+    for (const racer of this.racers) {
+      const power =
+        racer.cometUntil > now
+          ? "comet"
+          : racer.elekUntil > now
+            ? "elekBall"
+            : null;
+      if (power && racer !== me && this.onLevel(me, this.levelOf(racer))) {
+        tell(
+          power,
+          racer.x,
+          racer.y,
+          timeToHit(
+            racer.x - me.x,
+            racer.y - me.y,
+            racer.x - racer.prevX - mx,
+            racer.y - racer.prevY - my,
+            RUSH_TOLD
+          )
+        );
+      }
+    }
+    return threats;
   }
 
   /** The potion broken: a green puddle on the road, laid as a slick is */
@@ -3165,6 +3503,9 @@ export class Powers {
       }
       case "star": {
         return this.updateStar(thing, now);
+      }
+      case "strike": {
+        return this.updateStrike(thing, now);
       }
       case "missile": {
         return this.updateMissile(thing, now);
@@ -3941,6 +4282,10 @@ export class Powers {
         this.scene.remove(thing.model);
         return;
       }
+      case "strike": {
+        objects = [thing.mark, thing.timer];
+        break;
+      }
       default: {
         objects = [thing.sprite];
       }
@@ -4042,6 +4387,9 @@ export class Powers {
     }
     this.crates?.geometry.dispose();
     this.crates = null;
+    this.strikeParts = null;
+    this.drawings.forEach((drawing) => drawing.dispose());
+    this.drawings.length = 0;
     for (const racer of this.shields.keys()) {
       this.removeShield(racer);
     }

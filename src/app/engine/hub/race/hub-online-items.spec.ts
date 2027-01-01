@@ -1,4 +1,5 @@
 import { Mesh, PlaneGeometry, Scene } from "three";
+import { STRIKE } from "../../world/powers";
 import { Driver } from "../../models/driver";
 import { Racer } from "../../models/racer";
 import { ItemMessage, decode, encode } from "../../multi/multi-protocol";
@@ -173,6 +174,7 @@ describe("the objects of a race together (host and guest)", () => {
       s: [0, 40, 0, 0, 0],
     });
     flush(host, guest, 2050);
+    host.powers.update(2050 + STRIKE.time);
     expect(host.karts.get("h")?.spinUntil).toBeGreaterThan(2050);
     expect(copy.power).toBeNull();
     // (its use told to the others, not back to it)
@@ -188,9 +190,17 @@ describe("the objects of a race together (host and guest)", () => {
     ai.power = "lightning";
     ai.powerUses = 1;
     host.powers.use(ai, 3000);
-    expect(host.out.map(([m]) => m.t)).toEqual(["fx", "used"]);
-    flush(host, guest, 3020);
+    // (its prey told, the same mark on the guest's side)
+    expect(host.out.map(([m]) => m.t)).toEqual(["used"]);
+    expect(host.out[0][0]).toMatchObject({ v: "g" });
+    flush(host, guest, 3000);
     const mine = guest.karts.get("g") as Racer;
+    expect(guest.powers.threatsTo(mine, 3000)).toMatchObject([
+      { power: "lightning", side: 0 },
+    ]);
+    host.powers.update(3000 + STRIKE.time);
+    expect(host.out.map(([m]) => m.t)).toContain("fx");
+    flush(host, guest, 3020);
     expect(mine.spinUntil).toBeGreaterThan(3020);
     expect(mine.safeUntil).toBeGreaterThan(mine.spinUntil);
     expect(mine.accelerationLevel).toBe(50);
@@ -262,6 +272,7 @@ describe("the objects of a race together (host and guest)", () => {
     ai.power = "lightning";
     ai.powerUses = 1;
     host.powers.use(ai, 1500);
+    host.powers.update(1500 + STRIKE.time);
     expect(h.spinUntil).toBeLessThan(1500);
     flush(host, guest, 1500);
     expect(seen.shieldUntil).toBe(-1);

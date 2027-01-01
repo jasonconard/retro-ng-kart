@@ -1,7 +1,7 @@
 import { Scene } from "three";
 import { Driver } from "../models/driver";
 import { Racer } from "../models/racer";
-import { PowerHost, PowerSoundKind, Powers } from "./powers";
+import { PowerHost, PowerSoundKind, Powers, STRIKE } from "./powers";
 import { ROLL_TIME } from "../models/power";
 import {
   ALARM_FAST,
@@ -137,7 +137,9 @@ describe("the items' sounds, triggered", () => {
     const { heard, by, me, other, powers } = setup("lightning");
     other.y = 60;
     powers.use(me, 1000);
-    expect(heard).toEqual(["lightning"]);
+    expect(heard).toEqual([]);
+    powers.update(1000 + STRIKE.time);
+    expect(heard[0]).toBe("lightning");
     expect(by[0]).toContain(other);
   });
 

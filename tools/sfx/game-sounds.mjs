@@ -5,13 +5,13 @@
  *   node tools/sfx/game-sounds.mjs 2  ->  tools/sfx/out/bruitages-2.html (3 et 4 : les suivantes)
  *   node tools/sfx/game-sounds.mjs 5  ->  tools/sfx/out/roi-champignon.html (6 : titan-lave.html, 7 : colosse-capitaine.html,
  *                                         8 : dj-neon.html ;
- *                                         10 : carpe-celeste.html ; 11 : sons-lieux.html ; 12 : cratere.html ; 13 : quatre-lieux.html)
+ *                                         10 : carpe-celeste.html ; 11 : sons-lieux.html ; 12 : cratere.html ; 13 : quatre-lieux.html ; 14 : objets.html, après item-alerts.py)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const PAGE = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"].includes(process.argv[2]) ? `-${process.argv[2]}` : "";
+const PAGE = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14"].includes(process.argv[2]) ? `-${process.argv[2]}` : "";
 const out = root + "tools/sfx/out/";
 const own = { "-5": ["roi-champignon", "du Roi champignon"], "-6": ["titan-lave", "du Titan de lave"], "-7": ["colosse-capitaine", "du Colosse et du Capitaine"],
   "-8": ["dj-neon", "de DJ Néon et de la moto"],
@@ -19,7 +19,8 @@ const own = { "-5": ["roi-champignon", "du Roi champignon"], "-6": ["titan-lave"
   "-10": ["carpe-celeste", "de la Carpe céleste"],
   "-11": ["sons-lieux", "des nouveaux lieux (premier lot)"],
   "-12": ["cratere", "du Cratère de la météorite"],
-  "-13": ["quatre-lieux", "de l'aéroport, du stade, des montgolfières et du bayou"] }[PAGE];
+  "-13": ["quatre-lieux", "de l'aéroport, du stade, des montgolfières et du bayou"],
+  "-14": ["objets", "des objets : alertes, OVNI, chocs"] }[PAGE];
 const folder = own?.[0] ?? `jeu${PAGE}`;
 const name = own?.[0] ?? `bruitages${PAGE}`;
 const title = `Bruitages ${own?.[1] ?? "du jeu"}`;
@@ -30,7 +31,7 @@ const groups = JSON.parse(readFileSync(root + `tools/sfx/game-sounds${PAGE}.json
 const cards = groups.map((group) => `<h2 class="group">${group.group}</h2><div class="cards">
 ${group.sounds.map((sound) => `<section data-sound="${sound.id}" data-loop="${sound.loop ? 1 : ""}">
     <h3>${sound.name}</h3><p>${sound.when}${sound.loop ? ", en boucle" : ""}</p>
-    ${register[sound.id].map((one, k) => `<div class="version"><button class="play" data-k="${"abc"[k]}" data-src="${base64(out + `${folder}/` + one.file)}">Version ${"ABC"[k]}<small>${one.long.toLocaleString("fr")} s</small></button>${one.air ? `<button class="play air" data-src="${base64(out + `${folder}/` + one.air)}" aria-label="L'air, version ${"ABC"[k]} : ${sound.name}">L'air</button>` : ""}<button class="keep" data-k="${"abc"[k]}" aria-pressed="false" aria-label="Garder la version ${"ABC"[k]} : ${sound.name}">Garder</button></div>`).join("\n    ")}
+    ${register[sound.id].map((one, k) => `<div class="version"><button class="play" data-k="${"abc"[k]}" data-src="${base64(out + `${folder}/` + one.file)}">Version ${"ABC"[k]}<small>${one.long.toLocaleString("fr")} s</small></button>${one.air ? `<button class="play air" data-src="${base64(out + `${folder}/` + one.air)}" aria-label="L'air, version ${"ABC"[k]} : ${sound.name}">${sound.race ? "En jeu" : "L'air"}</button>` : ""}<button class="keep" data-k="${"abc"[k]}" aria-pressed="false" aria-label="Garder la version ${"ABC"[k]} : ${sound.name}">Garder</button></div>`).join("\n    ")}
     <div class="version"><input type="text" placeholder="Une remarque ?" aria-label="Remarque : ${sound.name}" /><button class="keep none" data-k="aucune" aria-pressed="false" aria-label="Aucune version : ${sound.name}">Aucune</button></div>
   </section>`).join("\n  ")}
 </div>`).join("\n");

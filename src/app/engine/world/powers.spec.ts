@@ -24,7 +24,14 @@ import { HubClimbs } from "../hub/hub-climb";
 import { gorgeWall, WALL, wallPoint } from "../hub/testing/gorge-wall";
 import { AntiGravity } from "./antigravity";
 import { SurfacePlacer } from "./antigravity-place";
-import { PowerHost, Powers, lobReach, nearestAhead } from "./powers";
+import {
+  PowerHost,
+  Powers,
+  RELIEF_LIFT,
+  STRIKE,
+  lobReach,
+  nearestAhead,
+} from "./powers";
 import { HEAVY_SPIN, flipPose, flipping, spinTurn } from "../models/flip";
 
 function kart(x: number, y: number, angle = 0): Racer {
@@ -213,7 +220,7 @@ describe("objects", () => {
         // (the mesh at its centre, not turned: its points in the world)
         const x = ring.position.x + position.getX(i);
         expect(ring.position.z + position.getZ(i)).toBeCloseTo(
-          ground(x) + 1.3,
+          ground(x) + RELIEF_LIFT,
           4
         );
         reach = Math.max(reach, Math.hypot(position.getX(i), position.getY(i)));
@@ -263,7 +270,7 @@ describe("objects", () => {
       // (world y is the map's -y)
       const y = -(ring.position.y + position.getY(i));
       expect(ring.position.z + position.getZ(i)).toBeCloseTo(
-        ground(y) + 1.3,
+        ground(y) + RELIEF_LIFT,
         4
       );
       reach = Math.max(reach, Math.hypot(position.getX(i), position.getY(i)));
@@ -416,6 +423,7 @@ describe("objects", () => {
       );
       give(owner, "lightning");
       powers.use(owner, 1000);
+      powers.update(1000 + STRIKE.time);
       expect(above.spinUntil).toBeLessThan(0);
       expect(ahead.spinUntil).toBeGreaterThan(1000);
       give(owner, "shockwave");
@@ -1026,7 +1034,89 @@ describe("objects", () => {
       const powers = new Powers(new Scene(), [me, far], host, null);
       give(me, "lightning");
       powers.use(me, 1000);
+      powers.update(1000 + STRIKE.time);
       expect(far.spinUntil).toBeGreaterThan(1000);
+    });
+
+    describe("the lightning told before it falls", () => {
+      /** A kart driving on at `speed`, then at `late` once the mark waits for it */
+      const struck = (
+        speed: number,
+        late = speed,
+        act: (racer: Racer, now: number) => void = () => undefined
+      ) => {
+        const me = kart(0, 0);
+        const prey = kart(0, 100);
+        prey.angle = Math.PI;
+        const powers = new Powers(new Scene(), [me, prey], host, null);
+        give(me, "lightning");
+        powers.use(me, 1000);
+        const marks = () =>
+          shots(powers).filter((thing) => thing.kind === "strike");
+        for (let t = 1000; t <= 1000 + STRIKE.time + 20; t += 1000 / 60) {
+          const waits = t > 1000 + STRIKE.time - STRIKE.still + 20;
+          prey.y += waits ? late : speed;
+          act(prey, t);
+          powers.update(t);
+          if (t < 1000 + STRIKE.time - 20) {
+            expect(prey.spinUntil).toBeLessThan(0);
+            expect(marks()).toHaveLength(1);
+          }
+        }
+        expect(marks()).toHaveLength(0);
+        return prey.spinUntil > 0;
+      };
+
+      it("strikes the kart that drives on, or stands still", () => {
+        expect(struck(1.4)).toBe(true);
+        expect(struck(0)).toBe(true);
+        expect(struck(2.2)).toBe(true);
+      });
+
+      it("braking or a boost once the mark waits: out of it", () => {
+        expect(struck(1.4, 0.4)).toBe(false);
+        expect(struck(1.4, 2.4)).toBe(false);
+      });
+
+      it("a shield taken out in time takes it; a kart fallen is left alone", () => {
+        expect(struck(1.4, 1.4, (prey) => (prey.shieldUntil = 1e6))).toBe(
+          false
+        );
+        const me = kart(0, 0);
+        const prey = kart(0, 100);
+        const powers = new Powers(new Scene(), [me, prey], host, null);
+        give(me, "lightning");
+        powers.use(me, 1000);
+        prey.fallStart = 1100;
+        powers.update(1100);
+        expect(shots(powers)).toHaveLength(0);
+      });
+    });
+
+    it("tells the player what comes from behind, not what it sees ahead", () => {
+      const me = kart(0, 0);
+      me.prevX = 0;
+      me.prevY = 0;
+      const foe = kart(0, -60);
+      foe.prevX = 0;
+      foe.prevY = -60;
+      const powers = new Powers(new Scene(), [me, foe], host, null);
+      const told = (now = 1000) =>
+        powers.threatsTo(me, now).map(({ power, side }) => [power, side]);
+      expect(told()).toEqual([]);
+      give(foe, "shootingStar");
+      powers.use(foe, 1000);
+      expect(told()).toEqual([["shootingStar", 0]]);
+      // (past the kart: no longer)
+      shots(powers)[0].y = 20;
+      expect(told()).toEqual([]);
+      give(foe, "lightning");
+      powers.use(foe, 2000);
+      expect(told(2000)).toEqual([["lightning", 0]]);
+      // (facing it: seen)
+      shots(powers)[0].y = -50;
+      me.angle = Math.PI;
+      expect(told(2000)).toEqual([["lightning", 0]]);
     });
 
     it("the burger: the carrot's boost", () => {
@@ -1141,6 +1231,7 @@ describe("objects", () => {
       const powers = new Powers(new Scene(), [me, ahead, aside], host, null);
       holding(me, "lightning");
       powers.use(me, 1000, { x: 1, y: 0, reach: 1 });
+      powers.update(1000 + STRIKE.time);
       expect(aside.spinUntil).toBeGreaterThan(1000);
       expect(ahead.spinUntil).toBeLessThan(1000);
     });

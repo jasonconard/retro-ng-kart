@@ -266,6 +266,12 @@ import {
   LAST_LAP_SIGNAL,
   lastLapTempo,
 } from "../music/last-lap";
+import {
+  THREAT_DUCK,
+  Threat,
+  sameThreats,
+  shownThreats,
+} from "../world/threats";
 import { raceSound } from "../music/race-music";
 import { MusicPlayerService } from "../music/library/music-player.service";
 import { musicStateOf } from "../music/music-state";
@@ -1376,6 +1382,8 @@ export class HubService implements HubDebugHost {
    */
   readonly arenaView = new HubArenaView(() => this.audio);
   /** The race's slipstream: the player's gauge (0..1), the time of its last boost */
+  /** Ce qui arrive sur le joueur sans qu'il le voie (app-threats), le plus proche d'abord */
+  readonly raceThreats = signal<readonly Threat[]>([], { equal: sameThreats });
   readonly raceSlipstream = signal(0);
   readonly raceSlipstreamBoost = signal(0);
   readonly error = signal<string | null>(null);
@@ -14226,6 +14234,7 @@ export class HubService implements HubDebugHost {
     this.raceResult.set(null);
     this.raceIntro.set(false);
     this.raceSlipstream.set(0);
+    this.raceThreats.set([]);
     this.raceSlipstreamBoost.set(0);
     // (the boxes, the objects and what they left on the road: gone with the race)
     this.powers?.dispose();
@@ -15241,6 +15250,18 @@ export class HubService implements HubDebugHost {
     }
   }
 
+  /** Un objet arrive : sa bulle à l'écran, la musique baissée un instant sous l'alarme */
+  private warn(race: HubRace, now: number) {
+    const threats =
+      this.powers && !race.result
+        ? shownThreats(this.powers.threatsTo(race.player, now))
+        : [];
+    if (threats.length > 0 && this.raceThreats().length === 0 && !this.silent) {
+      this.audio.duckSound(SoundKey.stageMusic, THREAT_DUCK);
+    }
+    this.raceThreats.set(threats);
+  }
+
   /** La musique du podium est lancée */
   private podium = false;
 
@@ -15345,11 +15366,13 @@ export class HubService implements HubDebugHost {
         race.course.racingLine
       );
     }
+    this.warn(race, now);
     if (this.powers && !this.silent) {
       for (const beep of this.itemBeeps.update(
         now,
         player,
-        this.powers.homing()
+        this.powers.homing(),
+        this.raceThreats().find(({ power }) => power === "lightning")?.eta
       )) {
         this.audio.synth((ctx, out) => playItemBeep(beep, ctx, out));
       }

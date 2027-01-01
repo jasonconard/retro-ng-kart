@@ -56,8 +56,8 @@ Visées : **aucune** (part dès l'appui), **ligne** (tir droit), **cloche** (lan
 
 ### Foudre de guerre — `lightning`
 - Pilote : Loki (`loki`) · icône `lightning.png` · genre attaque · 1 utilisation.
-- Effet : un éclair frappe le kart verrouillé (jusqu'à 320 px, dans un cône d'environ 37° autour de la visée) : tête-à-queue (1 100 ms). Personne en vue : l'éclair tombe sur la route 160 px devant.
-- Visée : verrouillage, devant ou de côté. Indestructible, instantané (rien ne l'arrête sauf bouclier, boule elek, comète, invulnérabilité). Pas tenu.
+- Effet : un rond suit le kart verrouillé (jusqu'à 320 px, dans un cône d'environ 37° autour de la visée), puis se fige là où le kart sera ; l'éclair y tombe 1,5 s après le tir (figé les 450 dernières ms, rayon 13 px) et touche tout kart dans le rond, sauf le tireur : tête-à-queue (1 100 ms). On y échappe en freinant, avec un turbo ou un bouclier. Personne en vue : l'éclair tombe sur la route 160 px devant.
+- Visée : verrouillage, devant ou de côté. Indestructible (rien ne l'arrête sauf bouclier, boule elek, comète, invulnérabilité). Pas tenu.
 - IA : l'utilise si un kart est dans sa portée et son cône.
 
 ### Trace d'huile — `oil`

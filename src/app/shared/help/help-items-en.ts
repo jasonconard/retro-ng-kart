@@ -102,13 +102,13 @@ export const EN_HELP_ITEMS: HelpItemsLocale = {
     },
     lightning: {
       effect:
-        "A lightning bolt strikes the targeted kart, even far ahead: it spins out.",
+        "A mark follows the targeted kart, even far ahead, then a lightning bolt falls on it: it spins out.",
       tips: [
-        "It even hits a kart out of sight: aim for the leader.",
+        "Is the mark under you? When it stops following you, brake or boost to get out of it. A shield works too.",
         "Save it for the end: the kart hit loses precious places.",
       ],
       targetNote: "The targeted kart, even far away",
-      breakableNote: "Nothing stops it on the way",
+      breakableNote: "A boost, braking or a shield saves the kart",
     },
     rock: {
       effect:

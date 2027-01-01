@@ -21,6 +21,7 @@ export type ItemSoundKind =
   | "ufoApproach"
   | "ufoLaser"
   | "missile"
+  | "missileBlast"
   | "elekBall"
   | "comet"
   | "pickup"
@@ -50,9 +51,12 @@ export const ITEM_SOUNDS: Record<
   shootingStar: { url: ITEMS + "shooting-star.mp3", volume: 0.6 },
   snatch: { url: ITEMS + "snatch.mp3", volume: 0.7 },
   ufo: { url: ITEMS + "ufo.mp3", volume: 0.6 },
-  ufoApproach: { url: ITEMS + "ufo-approach.mp3", volume: 0.8 },
+  // (a very quiet file, -34 dB: under the engines before)
+  ufoApproach: { url: ITEMS + "ufo-approach.mp3", volume: 3.5 },
   ufoLaser: { url: ITEMS + "ufo-laser.mp3", volume: 0.8 },
   missile: { url: ITEMS + "missile.mp3", volume: 0.7 },
+  // (the rock's blast, smaller)
+  missileBlast: { url: ITEMS + "rock.mp3", volume: 0.6 },
   elekBall: { url: ITEMS + "elek-ball.mp3", volume: 0.7 },
   comet: { url: ITEMS + "comet.mp3", volume: 0.8 },
   // A box taken, its roulette (the player's: 1,1 s, its ticks slowing down), a kart
@@ -127,6 +131,11 @@ export const UFO_BEEP_FAR = 400;
 export const ALARM_SLOW = 520;
 export const ALARM_FAST = 140;
 
+/** The lightning is told this long before it falls (ms) */
+const STRIKE_TOLD = 1500;
+/** The alarm's peak (heard over the engines and the music) */
+const ALARM_PEAK = 0.24;
+
 /** What the items give the beeps: a missile, a UFO, and their prey */
 export interface HomingThing {
   kind: "missile" | "ufo";
@@ -167,9 +176,15 @@ export class ItemBeeps {
   private readonly last = new WeakMap<object, number>();
   private lastAlarm = -Infinity;
 
-  update(now: number, player: Racer, homing: HomingThing[]): ItemBeep[] {
+  update(
+    now: number,
+    player: Racer,
+    homing: HomingThing[],
+    /** The lightning about to fall on the player: the time left (ms), its alarm too */
+    strike = Infinity
+  ): ItemBeep[] {
     const beeps: ItemBeep[] = [];
-    let chaser = Infinity;
+    let chaser = (strike / STRIKE_TOLD) * UFO_BEEP_FAR;
     for (const thing of homing) {
       const target = thing.target;
       if (!target) {
@@ -294,23 +309,23 @@ export function playItemBeep(
   out: AudioNode
 ) {
   if (beep.kind === "ufo") {
-    const gain = envelope(ctx, out, 0.16 * beep.volume, 0.005, 0.07);
-    tone(ctx, gain, "sine", 1320, 1360, 0.07);
+    const gain = envelope(ctx, out, 0.4 * beep.volume, 0.01, 0.13);
+    tone(ctx, gain, "sine", 1320, 1360, 0.13);
     return;
   }
   const filter = ctx.createBiquadFilter();
   filter.type = "lowpass";
   filter.frequency.value = 2200;
   filter.connect(out);
-  const high = envelope(ctx, filter, 0.07 * beep.volume, 0.005, 0.07);
-  tone(ctx, high, "square", 980, 980, 0.07);
-  const low = envelope(ctx, filter, 0.07 * beep.volume, 0.005, 0.07);
+  const high = envelope(ctx, filter, ALARM_PEAK * beep.volume, 0.005, 0.09);
+  tone(ctx, high, "square", 980, 980, 0.09);
+  const low = envelope(ctx, filter, ALARM_PEAK * beep.volume, 0.005, 0.09);
   // (the low tone right after the high)
   low.gain.cancelScheduledValues(ctx.currentTime);
   low.gain.setValueAtTime(0.0001, ctx.currentTime);
   low.gain.setValueAtTime(0.0001, ctx.currentTime + 0.07);
   low.gain.exponentialRampToValueAtTime(
-    0.07 * beep.volume + 0.0002,
+    ALARM_PEAK * beep.volume + 0.0002,
     ctx.currentTime + 0.075
   );
   low.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.14);

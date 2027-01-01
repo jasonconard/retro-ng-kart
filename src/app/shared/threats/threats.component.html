@@ -1,0 +1,11 @@
+@for (threat of shown(); track threat.key) {
+  <div
+    class="threat {{ threat.side }}"
+    aria-hidden="true"
+    animate.enter="threat-in"
+    [class.close]="threat.close"
+    [class.over]="threat.over"
+  >
+    <img [src]="threat.icon" alt="" />
+  </div>
+}

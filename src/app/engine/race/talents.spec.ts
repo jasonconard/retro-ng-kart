@@ -5,7 +5,7 @@ import { TALENTS } from "../../menu/catalog";
 import { TALENTS_EN } from "../../menu/catalog-en";
 import { Scene } from "three";
 import { spinKart } from "../traps/trap";
-import { PowerHost, Powers } from "../world/powers";
+import { PowerHost, Powers, STRIKE } from "../world/powers";
 import { bumpKarts } from "./kart-bumps";
 import { topSpeed } from "./kart-items";
 import { applyStart } from "./start-gauge";
@@ -274,13 +274,16 @@ describe("les talents des pilotes", () => {
   it("Captain Bolt : la Foudre de guerre ne lui fait rien, ni à son bouclier", () => {
     const caster = kart("loki");
     const bolt = kart("captain-bolt", 0, 60);
-    const { use } = objects([caster, bolt]);
+    const { use, powers } = objects([caster, bolt]);
     bolt.shieldUntil = 9000;
     use(caster, "lightning", 1000);
+    powers.update(1000 + STRIKE.time);
     expect(bolt.spinUntil).toBeLessThan(1000);
     expect(bolt.shieldUntil).toBe(9000);
     const other = kart("tooney", 0, 60);
-    objects([caster, other]).use(caster, "lightning", 1000);
+    const again = objects([caster, other]);
+    again.use(caster, "lightning", 1000);
+    again.powers.update(1000 + STRIKE.time);
     expect(other.spinUntil).toBeGreaterThan(1000);
   });
 

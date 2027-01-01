@@ -235,6 +235,7 @@
         [keyHint]="!isTouchScreen"
       />
     }
+    <app-threats [threats]="hub.raceThreats()" />
     <app-race-fx
       [poisoned]="race.poisoned"
       [slipstream]="hub.raceSlipstream()"

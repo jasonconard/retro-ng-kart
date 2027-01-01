@@ -77,6 +77,7 @@ import { POWERS } from "../../engine/models/power";
 import { RACE_RULES } from "../../engine/models/rules";
 import { PowerSlotComponent } from "../../shared/power-slot/power-slot.component";
 import { RaceFxComponent } from "../../shared/race-fx/race-fx.component";
+import { ThreatsComponent } from "../../shared/threats/threats.component";
 import { HubProfileChoice } from "../../engine/hub/hub-profile";
 import type { RendererChoice } from "../../engine/render/renderer-choice";
 import { SpeedometerComponent } from "../../shared/speedometer/speedometer.component";
@@ -282,6 +283,7 @@ const ENGINE_TEXTS: Record<string, TextKey> = {
     ScoresComponent,
     PowerSlotComponent,
     RaceFxComponent,
+    ThreatsComponent,
     HubEmotesComponent,
     HubHostLostComponent,
     HubRaceCallComponent,

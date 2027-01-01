@@ -87,9 +87,12 @@ import { ArenaFacts } from "../models/raceResult";
  * 16: the cup together (`cup`: its whole picture from the host, null: put away;
  *     `cup-do`: what a guest does in it: multi-cup.ts); its races run as the others
  *     (their settings' `cup`: a player gone, its kart kept; `sky`: its hour, weather).
+ * 17: the lightning told before it falls (a mark on the road, its bolt 1.5 s later):
+ *     its prey in `used` (`v`), the same mark on every side; what is thrown flies over
+ *     a jump, the three stars bounce.
  */
 
-export const PROTOCOL = 16;
+export const PROTOCOL = 17;
 
 /**
  * What a player looks like: the driver and the garage's parts (ids). An id this version
@@ -384,7 +387,7 @@ export type MultiMessage =
   /** Un invité, dans la coupe : `ask` propose un circuit, `unask` le retire */
   | { t: "cup-do"; a: CupAct; course?: string }
   | { t: "use"; a: UseAim; s: UseState }
-  | { t: "used"; id: string; p: PowerId; a: UseAim; s: UseState }
+  | { t: "used"; id: string; p: PowerId; a: UseAim; s: UseState; v?: string }
   | { t: "fx"; id: string; fx: KartFx }
   /** A guest holds its object behind its kart (1), or not any more (0) */
   | { t: "hold"; on: 0 | 1 }
@@ -1168,7 +1171,14 @@ export function decode(text: unknown): MultiMessage | null {
       const s = readUse(data["s"]);
       const a = readAim(data["a"]);
       return isId(data["id"]) && isPower(data["p"]) && s && a !== null
-        ? { t: "used", id: data["id"], p: data["p"], a, s }
+        ? {
+            t: "used",
+            id: data["id"],
+            p: data["p"],
+            a,
+            s,
+            ...(isId(data["v"]) ? { v: data["v"] } : {}),
+          }
         : null;
     }
     case "fx": {

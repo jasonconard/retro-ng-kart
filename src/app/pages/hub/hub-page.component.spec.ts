@@ -187,6 +187,7 @@ class FakeHub {
   bossHeartsFloor: HTMLElement | null = null;
   playCoins = vi.fn();
   raceResult = signal<RaceResult | null>(null);
+  raceThreats = signal([]);
   raceSlipstream = signal(0);
   raceSlipstreamBoost = signal(0);
   racing = () => this.raceHud() !== null;

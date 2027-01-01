@@ -297,6 +297,7 @@ export class OnlinePowers extends Powers {
     if (this.link.host) {
       const id = this.link.idOf(racer);
       const quiet = racer !== this.link.me;
+      this.struck = null;
       const s = useState(racer);
       this.judged(now, racer, () =>
         quiet
@@ -304,7 +305,11 @@ export class OnlinePowers extends Powers {
           : super.use(racer, now, aim)
       );
       if (id) {
-        this.link.send({ t: "used", id, p: power, a, s }, this.origin);
+        const v = this.struck && this.link.idOf(this.struck);
+        this.link.send(
+          { t: "used", id, p: power, a, s, ...(v ? { v } : {}) },
+          this.origin
+        );
       }
       return;
     }
@@ -340,7 +345,14 @@ export class OnlinePowers extends Powers {
       }
       case "used": {
         if (!this.link.host) {
-          this.replay(message.id, message.p, message.a, message.s, now);
+          this.replay(
+            message.id,
+            message.p,
+            message.a,
+            message.s,
+            now,
+            message.v
+          );
         }
         break;
       }
@@ -470,7 +482,8 @@ export class OnlinePowers extends Powers {
     power: PowerId,
     a: UseAim,
     s: UseState,
-    now: number
+    now: number,
+    prey?: string
   ) {
     const racer = this.link.racerOf(id);
     if (!racer || racer === this.link.me) {
@@ -484,7 +497,9 @@ export class OnlinePowers extends Powers {
       racer.powerRollUntil = -1;
       racer.spinUntil = -1;
       racer.fallStart = -1;
+      this.givenPrey = (prey && this.link.racerOf(prey)) || null;
       this.quietly(() => super.use(racer, now, aimOf(a)));
+      this.givenPrey = null;
     });
     this.unpose(racer, pose);
   }

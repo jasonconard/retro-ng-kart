@@ -1,0 +1,202 @@
+[
+ {
+  "group": "Les alertes",
+  "sounds": [
+   {
+    "id": "alerte-missile",
+    "name": "Le missile te suit",
+    "when": "Un bip, répété de plus en plus vite",
+    "versions": [
+     {
+      "mac": "single short soft electronic warning beep, warm rounded tone, arcade radar, no music, no voice",
+      "long": 3,
+      "seed": 7101
+     },
+     {
+      "mac": "single short wooden marimba alarm note, warm, urgent, dry, no music, no voice",
+      "long": 3,
+      "seed": 7102
+     },
+     {
+      "mac": "single short retro sonar ping, warm mid tone, dry, no music, no voice",
+      "long": 3,
+      "seed": 7103
+     }
+    ],
+    "keep": 0.22,
+    "race": true
+   },
+   {
+    "id": "alerte-eclair",
+    "name": "L'éclair se prépare",
+    "when": "Tant que le rond te suit : 1,5 s avant le choc",
+    "versions": [
+     {
+      "mac": "electricity charging up, rising crackling static, ending abruptly, no music, no voice",
+      "long": 3,
+      "seed": 7104
+     },
+     {
+      "mac": "tesla coil building up, buzzing electric arcs getting stronger, no music, no voice",
+      "long": 3,
+      "seed": 7105
+     },
+     {
+      "mac": "distant thunder rumble growing with crackling electric sparks, no music, no voice",
+      "long": 3,
+      "seed": 7106
+     }
+    ],
+    "keep": 1.5
+   },
+   {
+    "id": "alerte-objet",
+    "name": "Un objet arrive",
+    "when": "Une fois, quand une étoile, un shuriken, un chapeau ou un rocher fonce sur toi",
+    "versions": [
+     {
+      "mac": "quick whoosh approaching from behind, cartoon, short, no music, no voice",
+      "long": 3,
+      "seed": 7107
+     },
+     {
+      "mac": "short rising cartoon whistle swoosh, soft, incoming projectile, no music, no voice",
+      "long": 3,
+      "seed": 7108
+     },
+     {
+      "mac": "two quick soft wooden knocks, warning, cartoon, dry, no music, no voice",
+      "long": 3,
+      "seed": 7109
+     }
+    ],
+    "keep": 0.5
+   }
+  ]
+ },
+ {
+  "group": "L'OVNI",
+  "sounds": [
+   {
+    "id": "ovni-lance",
+    "name": "L'OVNI part",
+    "when": "Entendu par toute la course",
+    "versions": [
+     {
+      "mac": "cartoon flying saucer taking off, wobbling warm synth rising, no music, no voice",
+      "long": 3,
+      "seed": 7110
+     },
+     {
+      "mac": "small ufo launch, theremin-like warble swooping up, soft, no music, no voice",
+      "long": 3,
+      "seed": 7111
+     },
+     {
+      "mac": "spinning metal disc humming and lifting off, whirring up fast, no music, no voice",
+      "long": 3,
+      "seed": 7112
+     }
+    ],
+    "keep": 1.6
+   },
+   {
+    "id": "ovni-approche",
+    "name": "L'OVNI approche",
+    "when": "Tant qu'il te cherche, plus fort de près",
+    "versions": [
+     {
+      "mac": "flying saucer hovering, steady low wobbling hum, no music, no voice",
+      "long": 8,
+      "seed": 7113
+     },
+     {
+      "mac": "ufo engine hum, slow pulsating warm synth, steady, no music, no voice",
+      "long": 8,
+      "seed": 7114
+     },
+     {
+      "mac": "spinning saucer whirring steadily, low magnetic hum, no music, no voice",
+      "long": 8,
+      "seed": 7115
+     }
+    ],
+    "loop": 3
+   }
+  ]
+ },
+ {
+  "group": "Les chocs et les lancers",
+  "sounds": [
+   {
+    "id": "bouclier-brise",
+    "name": "Le bouclier se brise",
+    "when": "Il a pris le coup à ta place",
+    "versions": [
+     {
+      "mac": "magic energy shield shattering, glass and electric crackle, short, no music, no voice",
+      "long": 3,
+      "seed": 7116
+     },
+     {
+      "mac": "crystal bubble bursting, bright glass shards, short, no music, no voice",
+      "long": 3,
+      "seed": 7117
+     },
+     {
+      "mac": "electric force field popping and fizzling out, short, no music, no voice",
+      "long": 3,
+      "seed": 7118
+     }
+    ],
+    "keep": 0.9
+   },
+   {
+    "id": "etoile-rebond",
+    "name": "L'étoile rebondit",
+    "when": "À chaque rebond, doucement",
+    "versions": [
+     {
+      "mac": "small glass chime bounce, sparkling, short, dry, no music, no voice",
+      "long": 3,
+      "seed": 7119
+     },
+     {
+      "mac": "cartoon rubber bounce with a tiny bell, short, no music, no voice",
+      "long": 3,
+      "seed": 7120
+     },
+     {
+      "mac": "light metallic ding ricochet, soft, short, no music, no voice",
+      "long": 3,
+      "seed": 7121
+     }
+    ],
+    "keep": 0.4
+   },
+   {
+    "id": "lancer",
+    "name": "Le rocher ou la potion part",
+    "when": "Au moment du lancer",
+    "versions": [
+     {
+      "mac": "heavy object thrown, short deep whoosh of air, no music, no voice",
+      "long": 3,
+      "seed": 7122
+     },
+     {
+      "mac": "strong arm throw swoosh, cloth and air, short, no music, no voice",
+      "long": 3,
+      "seed": 7123
+     },
+     {
+      "mac": "catapult release, short woody thump and whoosh, no music, no voice",
+      "long": 3,
+      "seed": 7124
+     }
+    ],
+    "keep": 0.6
+   }
+  ]
+ }
+]

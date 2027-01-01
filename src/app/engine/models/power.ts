@@ -124,7 +124,7 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     icon: ICONS + "lightning.png",
     kind: "attack",
     uses: 1,
-    description: "Un éclair frappe le kart visé, même loin devant",
+    description: "Un éclair tombe sous le kart visé, même loin devant",
     aim: "lock",
     back: false,
     hold: false,

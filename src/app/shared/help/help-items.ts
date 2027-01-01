@@ -107,13 +107,13 @@ export const HELP_TEXTS: Record<PowerId, HelpTexts> = {
   },
   lightning: {
     effect:
-      "Un éclair frappe le kart visé, même très loin devant : il fait un tête-à-queue.",
+      "Un rond suit le kart visé, même très loin devant, puis un éclair y tombe : tête-à-queue.",
     tips: [
-      "Il touche même un kart hors de vue : vise le premier.",
+      "Le rond est sous toi ? Quand il cesse de te suivre, freine ou accélère pour en sortir. Un bouclier marche aussi.",
       "Garde-le pour la fin : le kart touché perd de précieuses places.",
     ],
     targetNote: "Le kart visé, même loin",
-    breakableNote: "Rien ne l'arrête en chemin",
+    breakableNote: "Un turbo, un coup de frein ou un bouclier y échappe",
   },
   rock: {
     effect:
