@@ -1,3 +1,4 @@
+import { CHALLENGE_MUSIC, DUEL_MUSIC } from "../../music/library/music-catalog";
 import type { AbilityId } from "../progression/abilities";
 import { missingPower } from "../progression/allowed";
 import {
@@ -948,9 +949,9 @@ export class ChallengeService {
       this.hub.countIn?.();
       this.hub.setPaused(true, true);
     }
-    if (challenge.kind === "duel") {
-      this.hub.duelMusic?.(true);
-    }
+    this.hub.challengeMusic?.(
+      challenge.kind === "duel" ? DUEL_MUSIC : CHALLENGE_MUSIC
+    );
     this.mark();
   }
 
@@ -968,7 +969,7 @@ export class ChallengeService {
 
   /** The island's marks of a run taken away (none shown: nothing asked of it) */
   private unmark() {
-    this.hub.duelMusic?.(false);
+    this.hub.challengeMusic?.(null);
     this.hub.holdPlayer?.(null);
     this.hub.layCoins?.(null);
     if (this.marked) {
@@ -1003,7 +1004,7 @@ export class ChallengeService {
     }
     this.result.set(null);
     this.run.set(null);
-    this.hub.duelMusic?.(false);
+    this.hub.challengeMusic?.(null);
     this.hub.setPaused(false);
     if (await this.travel(challenge)) {
       this.begin(challenge);

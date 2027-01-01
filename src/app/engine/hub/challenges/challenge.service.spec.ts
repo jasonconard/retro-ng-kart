@@ -1,3 +1,4 @@
+import { CHALLENGE_MUSIC, DUEL_MUSIC } from "../../music/library/music-catalog";
 import { FORMER_MEDALS } from "./challenge-former-medals.data";
 import { rematchIn } from "./rematch";
 import { StyleRewardsService } from "../../../menu/style-rewards.service";
@@ -228,7 +229,7 @@ describe("ChallengeService", () => {
     setChallengeStarts: vi.fn(),
     objectKey: () => ({ fire: false, back: false, aim: null }),
     spinPlayer: vi.fn(),
-    duelMusic: vi.fn(),
+    challengeMusic: vi.fn(),
   };
   let service: ChallengeService;
   const clock = { hour: () => 12, weather: signal<string | null>(null) };
@@ -375,9 +376,8 @@ describe("ChallengeService", () => {
     const items = collect.theme!.course.items!;
     kart.x = collect.start!.x;
     kart.y = collect.start!.y;
-    hub.duelMusic.mockClear();
     service.begin(collect);
-    expect(hub.duelMusic).not.toHaveBeenCalledWith(true);
+    expect(hub.challengeMusic).toHaveBeenLastCalledWith(CHALLENGE_MUSIC);
     for (let i = 0; i < 31; i++) {
       service.tick(0.1);
     }
@@ -402,7 +402,7 @@ describe("ChallengeService", () => {
   });
 
   it("un duel : perdu puis gagné, ses pièces une seule fois, le champion s'incline", () => {
-    hub.duelMusic.mockClear();
+    hub.challengeMusic.mockClear();
     const duel = CHALLENGES.find((c) => c.id === "duel-desert")!;
     const route = duel.theme!.course.route!;
     /** Le kart le long du tracé à `speed` px/s, jusqu'à la fin */
@@ -423,7 +423,7 @@ describe("ChallengeService", () => {
       return service.result()!;
     };
     const lost = race(50);
-    expect(hub.duelMusic.mock.calls).toEqual([[true], [false]]);
+    expect(hub.challengeMusic.mock.calls).toEqual([[DUEL_MUSIC], [null]]);
     expect(lost.medal).toBe(0);
     expect(lost.coins).toBe(0);
     expect(hub.challengeWon).not.toHaveBeenCalled();
@@ -461,9 +461,9 @@ describe("ChallengeService", () => {
     service.begin(duel);
     expect(hub.moveWithin).toHaveBeenLastCalledWith(x, y, duel.rotation);
     // (sa musique avec lui, arrêtée avec lui)
-    expect(hub.duelMusic).toHaveBeenLastCalledWith(true);
+    expect(hub.challengeMusic).toHaveBeenLastCalledWith(DUEL_MUSIC);
     service.cancel();
-    expect(hub.duelMusic).toHaveBeenLastCalledWith(false);
+    expect(hub.challengeMusic).toHaveBeenLastCalledWith(null);
     sites.length = 0;
   });
 

@@ -62,6 +62,8 @@ export const BOSS_LAST_MUSIC = `${M4A}galop.m4a`;
 export const ARENA_MUSIC = `${M4A}bumper-brawl.m4a`;
 /** Les duels des champions et leurs revanches (Suno) */
 export const DUEL_MUSIC = `${M4A}champions-duel.m4a`;
+/** Tous les autres défis (Suno) */
+export const CHALLENGE_MUSIC = `${M4A}beat-the-clock.m4a`;
 /** L'ancienne musique des courses et des arènes, gardée au lecteur seulement */
 export const FIRST_MUSIC = `${M4A}pixel-speedster.m4a`;
 export const MENU_MUSIC = `${M4A}lap-of-leisure.m4a`;
@@ -162,6 +164,20 @@ export const MUSIC_TRACKS: readonly MusicTrack[] = [
       url: DUEL_MUSIC,
       volume: RACE_VOLUME,
       loop: { start: 86.419, end: 132.559 },
+    },
+  },
+  {
+    id: "beat-the-clock",
+    title: "Beat the Clock",
+    family: "fight",
+    place: "music.place.challenges",
+    hint: "music.hint.challenges",
+    cover: `${CARNET}gorge-rouage.webp`,
+    source: {
+      kind: "file",
+      url: CHALLENGE_MUSIC,
+      volume: RACE_VOLUME,
+      loop: { start: 16.626, end: 77.426 },
     },
   },
   {

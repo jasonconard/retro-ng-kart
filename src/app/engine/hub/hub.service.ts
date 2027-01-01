@@ -253,7 +253,6 @@ import { IslandMusic } from "../music/island-music";
 import {
   BOSS_LAST_MUSIC,
   BOSS_MUSIC,
-  DUEL_MUSIC,
   END_MUSIC,
   raceEnd,
   soundOfFile,
@@ -1303,8 +1302,8 @@ function writePipelineCounts(counts: Record<string, number>) {
   }
 }
 
-/** La musique d'un duel s'éteint à son arrivée (s) */
-const DUEL_FADE = 0.8;
+/** La musique d'un défi s'éteint à son arrivée (s) */
+const CHALLENGE_FADE = 0.8;
 
 @Injectable({ providedIn: "root" })
 export class HubService implements HubDebugHost {
@@ -2645,7 +2644,7 @@ export class HubService implements HubDebugHost {
     }
     const wasPaused = this.paused;
     this.paused = paused;
-    if ((this.race || this.dueling) && paused !== wasPaused) {
+    if ((this.race || this.challengeTune) && paused !== wasPaused) {
       // (the race's music waits where it was, as the races' own pause; online too:
       // the race goes on for the others, but its music is hushed under the pause
       // menu's own, not played over it)
@@ -3160,27 +3159,27 @@ export class HubService implements HubDebugHost {
     this.playGame("course-depart");
   }
 
-  /** La musique d'un duel est lancée (celle de la balade se tait) */
-  private dueling = false;
+  /** La musique d'un défi est lancée (celle de la balade se tait) */
+  private challengeTune = false;
 
   /**
-   * Un duel de champion : sa musique, de son début, au signal de départ (le jeu est en
-   * pause pendant le décompte) ; fini ou abandonné, elle s'éteint
+   * Un défi, un duel : sa musique, de son début, au signal de départ (le jeu est en
+   * pause pendant le décompte) ; fini ou abandonné (null), elle s'éteint
    */
-  duelMusic(on: boolean) {
-    if (on) {
-      this.dueling = true;
-      this.radio.library.heardFile(DUEL_MUSIC);
-      this.audio.setSound(SoundKey.stageMusic, soundOfFile(DUEL_MUSIC));
+  challengeMusic(url: string | null) {
+    if (url) {
+      this.challengeTune = true;
+      this.radio.library.heardFile(url);
+      this.audio.setSound(SoundKey.stageMusic, soundOfFile(url));
       this.audio.stopSound(SoundKey.stageMusic);
       this.audio.setTempo(SoundKey.stageMusic, 1);
       if (this.paused) {
         this.audio.pauseSound(SoundKey.stageMusic);
       }
       this.audio.playSound(SoundKey.stageMusic);
-    } else if (this.dueling) {
-      this.dueling = false;
-      this.audio.fadeSound(SoundKey.stageMusic, DUEL_FADE);
+    } else if (this.challengeTune) {
+      this.challengeTune = false;
+      this.audio.fadeSound(SoundKey.stageMusic, CHALLENGE_FADE);
     }
   }
 
@@ -10476,7 +10475,7 @@ export class HubService implements HubDebugHost {
     // (l'autoradio joue : la musique de l'île se tait)
     if (
       race ||
-      this.dueling ||
+      this.challengeTune ||
       this.silent ||
       !this.player ||
       this.radio.audible()
@@ -14260,7 +14259,7 @@ export class HubService implements HubDebugHost {
     this.harvestView?.dispose();
     this.harvestView = null;
     const player = this.player;
-    this.duelMusic(false);
+    this.challengeMusic(null);
     if (!race) {
       return;
     }

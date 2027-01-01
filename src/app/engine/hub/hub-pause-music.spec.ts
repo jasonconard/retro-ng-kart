@@ -143,7 +143,7 @@ describe("HubService : la musique du dernier tour", () => {
   });
 });
 
-describe("HubService : la musique d'un duel", () => {
+describe("HubService : la musique d'un défi", () => {
   function setup() {
     const calls: string[] = [];
     const note = (name: string) => () => void calls.push(name);
@@ -178,7 +178,7 @@ describe("HubService : la musique d'un duel", () => {
     const { hub, calls, setSound } = setup();
     hub.setPaused(true);
     calls.length = 0;
-    hub.duelMusic(true);
+    hub.challengeMusic(DUEL_MUSIC);
     expect(setSound.mock.calls[0]).toEqual([
       SoundKey.stageMusic,
       expect.objectContaining({ url: DUEL_MUSIC, loop: true }),
@@ -189,14 +189,14 @@ describe("HubService : la musique d'un duel", () => {
     hub.setPaused(true);
     expect(calls.at(-1)).toBe("pause");
     calls.length = 0;
-    hub.duelMusic(false);
-    hub.duelMusic(false);
+    hub.challengeMusic(null);
+    hub.challengeMusic(null);
     expect(calls).toEqual(["fade"]);
   });
 
-  it("sans duel, rien à éteindre : la musique d'une course reste", () => {
+  it("sans défi, rien à éteindre : la musique d'une course reste", () => {
     const { hub, calls } = setup();
-    hub.duelMusic(false);
+    hub.challengeMusic(null);
     expect(calls).toEqual([]);
   });
 });

@@ -88,6 +88,8 @@ export const EN_MUSIC: Record<keyof typeof FR_MUSIC, string> = {
   "music.hint.arenas": "Play in an arena",
   "music.place.duels": "The champions' duels",
   "music.hint.duels": "Challenge a champion to a duel",
+  "music.place.challenges": "The challenges",
+  "music.hint.challenges": "Start a challenge",
   "music.place.first": "The game's early days",
   "music.place.boss": "The bosses",
   "music.hint.boss": "Face a boss",

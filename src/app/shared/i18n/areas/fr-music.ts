@@ -88,6 +88,8 @@ export const FR_MUSIC = {
   "music.hint.arenas": "Joue dans une arène",
   "music.place.duels": "Les duels des champions",
   "music.hint.duels": "Défie un champion en duel",
+  "music.place.challenges": "Les défis",
+  "music.hint.challenges": "Lance un défi",
   "music.place.first": "Les débuts du jeu",
   "music.place.boss": "Les boss",
   "music.hint.boss": "Affronte un boss",
