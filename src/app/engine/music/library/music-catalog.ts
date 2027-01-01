@@ -74,7 +74,7 @@ export type RaceTheme =
   | "gala"
   | "chics";
 export const RACE_THEMES: Readonly<Record<RaceTheme, string>> = {
-  jardins: `${M4A}petales-au-vent.m4a`,
+  jardins: `${M4A}petal-dash.m4a`,
   feu: `${M4A}lava-rush.m4a`,
   sables: `${M4A}caravane-express.m4a`,
   espace: `${M4A}filature-en-orbite.m4a`,
@@ -90,7 +90,7 @@ export const RACE_VOLUME = 0.81;
 /** Leur titre, leur pochette, la fin de leur boucle, son début (s) */
 const RACES: readonly [RaceTheme, string, string, number, number?][] = [
   ["coeur", "Island Heart", "tina", 96.926, 34.704],
-  ["jardins", "Pétales au vent", "ninja-maze", 91.239],
+  ["jardins", "Petal Dash", "ninja-maze", 120.543, 25.907],
   ["nord", "Northern Run", "valhalla", 170.407, 69.607],
   ["feu", "Lava Rush", "volcano-jungle", 168.161, 31.979],
   ["sables", "Caravane express", "gear-city", 92.408],
