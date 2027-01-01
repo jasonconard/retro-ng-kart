@@ -85,6 +85,34 @@ export function shownThreats(all: readonly Threat[]): Threat[] {
   return shown;
 }
 
+/** The same objects again this soon after (ms): not told again */
+const CUE_AGAIN = 700;
+/** Those with a sound of their own (item-sounds.ts) */
+const OWN_SOUND: ReadonlySet<PowerId> = new Set([
+  "missile",
+  "ufo",
+  "lightning",
+]);
+
+/** The sound of an object coming: once as it is first told, not at each step */
+export class IncomingCue {
+  private readonly last = new Map<PowerId, number>();
+
+  /** One is due now */
+  update(threats: readonly Threat[], now: number): boolean {
+    let due = false;
+    for (const { power } of threats) {
+      if (OWN_SOUND.has(power)) {
+        continue;
+      }
+      due ||= now - (this.last.get(power) ?? -Infinity) > CUE_AGAIN;
+      // (still coming: not again until it has been gone a while)
+      this.last.set(power, now);
+    }
+    return due;
+  }
+}
+
 /** What the screen shows of them: changes only when it does (a signal's equality) */
 export function sameThreats(a: readonly Threat[], b: readonly Threat[]) {
   return (

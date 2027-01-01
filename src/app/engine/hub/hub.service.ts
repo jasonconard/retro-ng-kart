@@ -267,6 +267,7 @@ import {
   lastLapTempo,
 } from "../music/last-lap";
 import {
+  IncomingCue,
   THREAT_DUCK,
   Threat,
   sameThreats,
@@ -324,12 +325,13 @@ import {
   rainImpactsOn,
 } from "./weather/hub-rain-impacts";
 import {
-  ItemBeeps,
+  ITEM_ALERTS,
   ITEM_SOUNDS,
+  ItemSoundKind,
+  MissileAlarm,
   itemHeard,
   itemLoopsHeard,
   itemVolume,
-  playItemBeep,
 } from "../world/item-sounds";
 import { playWaterNoise, waterNoiseVolume } from "./water-noise";
 import { Actions } from "../ai/ai-driver";
@@ -1569,7 +1571,8 @@ export class HubService implements HubDebugHost {
   /** The water noise's loop (made the first time the kart wades), its volume set each tick */
   private waterNoise: { set(volume: number): void; stop(): void } | null = null;
   /** The UFOs' beeps, the missile alarm (a race's objects) */
-  private readonly itemBeeps = new ItemBeeps();
+  private readonly missileAlarm = new MissileAlarm();
+  private readonly incoming = new IncomingCue();
   private sink = 0;
   /** Out at sea: how far under its floor the sea's surface is drawn there (px) */
   private seaDrop = 0;
@@ -2561,7 +2564,8 @@ export class HubService implements HubDebugHost {
       this.audio.playSound(SoundKey.engine);
       this.kartSounds.reset();
       this.placeSounds = new PlaceSounds();
-      for (const url of readySounds()) {
+      const alerts = ITEM_ALERTS.map((kind) => ITEM_SOUNDS[kind].url);
+      for (const url of [...readySounds(), ...alerts]) {
         void this.audio.buffer(url);
       }
       this.loadStep(1, "");
@@ -15260,6 +15264,17 @@ export class HubService implements HubDebugHost {
       this.audio.duckSound(SoundKey.stageMusic, THREAT_DUCK);
     }
     this.raceThreats.set(threats);
+    if (this.incoming.update(threats, now)) {
+      this.playItem("incoming");
+    }
+  }
+
+  /** Un son d'objet pour le joueur, à son volume (muet quand le jeu l'est) */
+  private playItem(kind: ItemSoundKind) {
+    if (!this.silent) {
+      const { url, volume } = ITEM_SOUNDS[kind];
+      this.audio.playFile(url, volume);
+    }
   }
 
   /** La musique du podium est lancée */
@@ -15367,15 +15382,12 @@ export class HubService implements HubDebugHost {
       );
     }
     this.warn(race, now);
-    if (this.powers && !this.silent) {
-      for (const beep of this.itemBeeps.update(
-        now,
-        player,
-        this.powers.homing(),
-        this.raceThreats().find(({ power }) => power === "lightning")?.eta
-      )) {
-        this.audio.synth((ctx, out) => playItemBeep(beep, ctx, out));
-      }
+    if (
+      this.powers &&
+      !this.silent &&
+      this.missileAlarm.update(now, player, this.powers.homing())
+    ) {
+      this.playItem("missileAlarm");
     }
     if (online) {
       this.onlineTick(online, race, now);

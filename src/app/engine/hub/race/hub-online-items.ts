@@ -513,6 +513,7 @@ export class OnlinePowers extends Powers {
     if (fx.unshield) {
       // (its bubble goes with the next step)
       racer.shieldUntil = -1;
+      this.shieldBroken(racer);
     }
     if (racer !== this.link.me) {
       return;

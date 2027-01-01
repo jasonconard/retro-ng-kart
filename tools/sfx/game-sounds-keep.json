@@ -59,5 +59,4 @@
   "air-helice": "13a", "air-decolle": "13a", "air-valise": "13c", "air-attrape": "13c", "air-annonce": "13c",
   "stade-public": "13c", "stade-boue": "13a", "stade-treuil": "13a", "stade-casse": "13a",
   "ballon-bruleur": "13a", "ballon-rebond": "13b", "ballon-boude": "13a", "ballon-voile": "13b",
-  "bayou-lanterne": "13b", "bayou-helice": "13c", "bayou-dentier": "13a", "bayou-croc": "13b", "bayou-lieu": "13a"
-}
+  "bayou-lanterne": "13b", "bayou-helice": "13c", "bayou-dentier": "13a", "bayou-croc": "13b", "bayou-lieu": "13a", "alerte-missile": "14a", "alerte-eclair": "14b", "alerte-objet": "14a", "ovni-lance": "14a", "ovni-approche": "14a", "bouclier-brise": "14a", "etoile-rebond": "14a", "lancer": "14a"}

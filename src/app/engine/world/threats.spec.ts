@@ -1,4 +1,5 @@
 import {
+  IncomingCue,
   THREAT_AHEAD,
   Threat,
   sameThreats,
@@ -22,6 +23,17 @@ describe("what is about to hit the player", () => {
     expect(timeToHit(30, -60, 0, 3, 9)).toBe(Infinity);
     expect(timeToHit(0, 60, 0, 3, 9)).toBe(Infinity);
     expect(timeToHit(0, -60, 0, 0, 9)).toBe(Infinity);
+  });
+
+  it("a sound once as an object comes, none for those with their own", () => {
+    const cue = new IncomingCue();
+    const star: Threat = { power: "shootingStar", side: 0, eta: 500 };
+    expect(cue.update([star], 0)).toBe(true);
+    expect(cue.update([star], 500)).toBe(false);
+    expect(cue.update([star], 1000)).toBe(false);
+    expect(cue.update([], 1500)).toBe(false);
+    expect(cue.update([star], 2000)).toBe(true);
+    expect(cue.update([{ ...star, power: "missile" }], 9000)).toBe(false);
   });
 
   it("shows two at most, the nearest, one of each object and side", () => {

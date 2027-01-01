@@ -5,13 +5,12 @@ import { PowerHost, PowerSoundKind, Powers, STRIKE } from "./powers";
 import { ROLL_TIME } from "../models/power";
 import {
   ALARM_FAST,
+  ALARM_SLOW,
   ITEM_HEAR_RANGE,
-  ItemBeeps,
+  MissileAlarm,
   itemHeard,
   itemLoopsHeard,
   itemVolume,
-  UFO_BEEP_FAST,
-  UFO_BEEP_SLOW,
 } from "./item-sounds";
 
 describe("item sounds", () => {
@@ -25,50 +24,31 @@ describe("item sounds", () => {
     expect(itemVolume(ITEM_HEAR_RANGE + 1, 0)).toBe(0);
   });
 
-  it("beeps a UFO faster near its prey, loud for the player", () => {
-    const beeps = new ItemBeeps();
-    const far = { kind: "ufo" as const, x: 600, y: 0, target: player };
-    expect(beeps.update(0, player, [far])).toEqual([
-      { kind: "ufo", volume: 1 },
-    ]);
-    // (far: the slow rhythm)
-    expect(beeps.update(UFO_BEEP_SLOW / 2, player, [far])).toEqual([]);
-    expect(beeps.update(UFO_BEEP_SLOW, player, [far])).toHaveLength(1);
-    // (over its prey: the fast one)
-    const near = { kind: "ufo" as const, x: 5, y: 0, target: player };
-    beeps.update(1000, player, [near]);
-    expect(beeps.update(1000 + UFO_BEEP_FAST, player, [near])).toHaveLength(1);
-  });
-
-  it("is silent for a UFO leaving, or after another kart far from the player", () => {
-    const beeps = new ItemBeeps();
-    const leaving = {
-      kind: "ufo" as const,
-      x: 5,
-      y: 0,
-      target: player,
-      phase: "leave",
-    };
-    expect(beeps.update(0, player, [leaving])).toEqual([]);
-    const elsewhere = { kind: "ufo" as const, x: 310, y: 0, target: other };
-    expect(beeps.update(0, player, [elsewhere])).toEqual([]);
-    const nearby = { kind: "ufo" as const, x: 40, y: 0, target: other };
-    const [beep] = beeps.update(0, player, [nearby]);
-    expect(beep.volume).toBeGreaterThan(0);
-    expect(beep.volume).toBeLessThan(1);
+  it("hums a UFO: always for its prey, louder near; by its distance for the others", () => {
+    const hum = (at: { x: number; y: number }, racer: Racer) =>
+      itemLoopsHeard([{ racer, kind: "ufo", at }], player)
+        .values()
+        .next().value?.volume ?? 0;
+    expect(hum({ x: 3000, y: 0 }, player)).toBeGreaterThan(0.1);
+    expect(hum({ x: 50, y: 0 }, player)).toBeGreaterThan(
+      hum({ x: 400, y: 0 }, player)
+    );
+    expect(hum({ x: 310, y: 0 }, other)).toBe(0);
+    expect(hum({ x: 40, y: 0 }, other)).toBeGreaterThan(0);
   });
 
   it("sounds the alarm while a missile follows the player only", () => {
-    const beeps = new ItemBeeps();
+    const alarm = new MissileAlarm();
     const missile = { kind: "missile" as const, x: 10, y: 0, target: player };
     const notMine = { kind: "missile" as const, x: 10, y: 0, target: other };
-    expect(beeps.update(0, player, [notMine])).toEqual([]);
-    expect(beeps.update(0, player, [missile])).toEqual([
-      { kind: "alarm", volume: 0.8 },
-    ]);
-    expect(beeps.update(ALARM_FAST / 2, player, [missile])).toEqual([]);
-    expect(beeps.update(ALARM_FAST, player, [missile])).toHaveLength(1);
-    expect(beeps.update(5000, player, [])).toEqual([]);
+    const far = { ...missile, x: 900 };
+    expect(alarm.update(0, player, [notMine])).toBe(false);
+    expect(alarm.update(0, player, [missile])).toBe(true);
+    expect(alarm.update(ALARM_FAST / 2, player, [missile])).toBe(false);
+    expect(alarm.update(ALARM_FAST, player, [missile])).toBe(true);
+    expect(alarm.update(ALARM_FAST * 2, player, [far])).toBe(false);
+    expect(alarm.update(ALARM_FAST + ALARM_SLOW, player, [far])).toBe(true);
+    expect(alarm.update(5000, player, [])).toBe(false);
   });
 });
 
@@ -137,22 +117,23 @@ describe("the items' sounds, triggered", () => {
     const { heard, by, me, other, powers } = setup("lightning");
     other.y = 60;
     powers.use(me, 1000);
-    expect(heard).toEqual([]);
+    expect(heard).toEqual(["strikeWarning"]);
+    expect(by[0]).toEqual([other]);
     powers.update(1000 + STRIKE.time);
-    expect(heard[0]).toBe("lightning");
-    expect(by[0]).toContain(other);
+    expect(heard[1]).toBe("lightning");
+    expect(by[1]).toContain(other);
   });
 
   it("the rock explodes, the potion shatters where they land", () => {
     const rock = setup("rock");
     rock.powers.use(rock.me, 1000, { x: 0, y: 1, reach: 0 });
-    expect(rock.heard).toEqual([]);
+    expect(rock.heard).toEqual(["throw"]);
     steps(rock.powers, 1016, 1016 + 80 * 16);
-    expect(rock.heard).toEqual(["rock"]);
+    expect(rock.heard).toEqual(["throw", "rock"]);
     const potion = setup("potion");
     potion.powers.use(potion.me, 1000, { x: 0, y: 1, reach: 0 });
     steps(potion.powers, 1016, 1016 + 80 * 16);
-    expect(potion.heard).toEqual(["potion"]);
+    expect(potion.heard).toEqual(["throw", "potion"]);
   });
 
   it("the missile: a woosh at launch, then it is homing after its prey", () => {
@@ -172,9 +153,20 @@ describe("the items' sounds, triggered", () => {
       r === other ? 0 : 1;
     powers.use(me, 1000);
     expect(heard).toEqual(["ufo"]);
+    expect(powers.soundLoops(1000)).toMatchObject([
+      { racer: other, kind: "ufo" },
+    ]);
     steps(powers, 1016, 1016 + 1200 * 16);
-    expect(heard).toEqual(["ufo", "ufoApproach", "ufoLaser"]);
+    expect(heard).toEqual(["ufo", "ufoLaser"]);
     expect(by[1]).toEqual([other]);
+  });
+
+  it("a shield taken by a shock breaks, heard by its kart", () => {
+    const { heard, by, me, powers } = setup("shield");
+    me.shieldUntil = 9000;
+    powers.hit(me, 1000, 1100);
+    expect(heard).toEqual(["shieldBreak"]);
+    expect(by[0]).toEqual([me]);
   });
 
   it("the stars round a kart and its rainbow heard as long as they last", () => {

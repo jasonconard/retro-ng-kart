@@ -18,10 +18,15 @@ export type ItemSoundKind =
   | "shootingStar"
   | "snatch"
   | "ufo"
-  | "ufoApproach"
   | "ufoLaser"
   | "missile"
   | "missileBlast"
+  | "missileAlarm"
+  | "strikeWarning"
+  | "incoming"
+  | "shieldBreak"
+  | "starBounce"
+  | "throw"
   | "elekBall"
   | "comet"
   | "pickup"
@@ -30,6 +35,8 @@ export type ItemSoundKind =
   | "flip";
 
 const ITEMS = "assets/sfx/items/";
+/** The player's choices by ear (tools/sfx/item-alerts.py) */
+const CHOSEN = "assets/sfx/jeu/";
 
 /** Each item sound's file and volume (0 to 1, times the effects' one) */
 export const ITEM_SOUNDS: Record<
@@ -50,13 +57,18 @@ export const ITEM_SOUNDS: Record<
   shuriken: { url: ITEMS + "shuriken.mp3", volume: 0.6 },
   shootingStar: { url: ITEMS + "shooting-star.mp3", volume: 0.6 },
   snatch: { url: ITEMS + "snatch.mp3", volume: 0.7 },
-  ufo: { url: ITEMS + "ufo.mp3", volume: 0.6 },
-  // (a very quiet file, -34 dB: under the engines before)
-  ufoApproach: { url: ITEMS + "ufo-approach.mp3", volume: 3.5 },
+  ufo: { url: CHOSEN + "ovni-lance.mp3", volume: 0.8 },
   ufoLaser: { url: ITEMS + "ufo-laser.mp3", volume: 0.8 },
   missile: { url: ITEMS + "missile.mp3", volume: 0.7 },
   // (the rock's blast, smaller)
   missileBlast: { url: ITEMS + "rock.mp3", volume: 0.6 },
+  // What comes at the player (threats.ts), the shocks that were silent
+  missileAlarm: { url: CHOSEN + "alerte-missile.mp3", volume: 0.8 },
+  strikeWarning: { url: CHOSEN + "alerte-eclair.mp3", volume: 0.8 },
+  incoming: { url: CHOSEN + "alerte-objet.mp3", volume: 0.7 },
+  shieldBreak: { url: CHOSEN + "bouclier-brise.mp3", volume: 0.7 },
+  starBounce: { url: CHOSEN + "etoile-rebond.mp3", volume: 0.4 },
+  throw: { url: CHOSEN + "lancer.mp3", volume: 0.5 },
   elekBall: { url: ITEMS + "elek-ball.mp3", volume: 0.7 },
   comet: { url: ITEMS + "comet.mp3", volume: 0.8 },
   // A box taken, its roulette (the player's: 1,1 s, its ticks slowing down), a kart
@@ -67,18 +79,38 @@ export const ITEM_SOUNDS: Record<
   flip: { url: ITEMS + "flip.mp3", volume: 0.5 },
 };
 
-/** The items heard as long as they last: the stars round a kart, the rainbow boost */
-export type ItemLoopKind = "tripleStar" | "rainbow";
+/** The ones that must sound at once: loaded as the island opens */
+export const ITEM_ALERTS: readonly ItemSoundKind[] = [
+  "missileAlarm",
+  "strikeWarning",
+  "incoming",
+  "ufo",
+];
+
+/**
+ * The items heard as long as they last: the stars round a kart, the rainbow boost, the
+ * UFO after its prey
+ */
+export type ItemLoopKind = "tripleStar" | "rainbow" | "ufo";
+
+/** An item heard now: its kart's, or from its own place (`at`: the UFO, `racer` its prey) */
+export interface ItemLoop {
+  racer: Racer;
+  kind: ItemLoopKind;
+  at?: { x: number; y: number };
+}
 
 /** Each loop's file and volume (low: the user asked for both quieter) */
 export const ITEM_LOOPS: Record<ItemLoopKind, { url: string; volume: number }> =
   {
     tripleStar: { url: ITEMS + "triple-star-loop.mp3", volume: 0.25 },
     rainbow: { url: ITEMS + "rainbow-loop.mp3", volume: 0.3 },
+    ufo: { url: CHOSEN + "ovni-approche.mp3", volume: 0.7 },
   };
 
-/** The UFO's approach is heard from this far from its prey (px): it passes over at the end */
-export const UFO_WARN_DISTANCE = 300;
+/** The UFO's prey hears it from this far (px), this loud (share) at the least */
+const UFO_HEARD = 700;
+const UFO_LEAST = 0.25;
 
 /**
  * How loud an item's sound is for the player: full when it is the player's own (or
@@ -95,17 +127,27 @@ export function itemHeard(
     : itemVolume(x - player.x, y - player.y);
 }
 
+/** The UFO for its prey: always heard, louder as it comes */
+function ufoShare(distance: number): number {
+  const near = 1 - Math.min(1, distance / UFO_HEARD);
+  return UFO_LEAST + (1 - UFO_LEAST) * near * near;
+}
+
 /**
  * The item loops to play for the player (keyed by kart and kind): its own at their
  * volume, the others' by their distance; those out of earshot left out
  */
 export function itemLoopsHeard(
-  loops: readonly { racer: Racer; kind: ItemLoopKind }[],
+  loops: readonly ItemLoop[],
   player: { x: number; y: number }
 ): Map<string, { url: string; volume: number }> {
   const heard = new Map<string, { url: string; volume: number }>();
-  for (const { racer, kind } of loops) {
-    const share = itemHeard(racer.x, racer.y, player, [racer]);
+  for (const { racer, kind, at } of loops) {
+    const share = at
+      ? racer === player
+        ? ufoShare(Math.hypot(at.x - player.x, at.y - player.y))
+        : itemHeard(at.x, at.y, player)
+      : itemHeard(racer.x, racer.y, player, [racer]);
     if (share > 0) {
       const loop = ITEM_LOOPS[kind];
       heard.set(`${kind}:${racer.name}`, {
@@ -120,36 +162,20 @@ export function itemLoopsHeard(
 /** Beyond this (px from the player): nothing heard */
 export const ITEM_HEAR_RANGE = 260;
 
-/** The UFO's beeps: the gap between two, far from its prey and over it (ms) */
-export const UFO_BEEP_SLOW = 750;
-export const UFO_BEEP_FAST = 110;
-/** The distance (px) under which the UFO beeps its fastest, over which its slowest */
-export const UFO_BEEP_NEAR = 20;
-export const UFO_BEEP_FAR = 400;
+/** The distance (px) under which the alarm beeps its fastest, over which its slowest */
+const ALARM_NEAR = 20;
+const ALARM_FAR = 400;
 
 /** The missile alarm (a missile after the player): the gap, far and close (ms) */
 export const ALARM_SLOW = 520;
 export const ALARM_FAST = 140;
 
-/** The lightning is told this long before it falls (ms) */
-const STRIKE_TOLD = 1500;
-/** The alarm's peak (heard over the engines and the music) */
-const ALARM_PEAK = 0.24;
-
-/** What the items give the beeps: a missile, a UFO, and their prey */
+/** What the items give the alarm: a missile, a UFO, and their prey */
 export interface HomingThing {
   kind: "missile" | "ufo";
   x: number;
   y: number;
   target: Racer | null;
-  /** A UFO's: "leave" (away into the sky): no beeps */
-  phase?: string;
-}
-
-/** A beep to play now: the UFO's, the missile alarm, with its volume (0 to 1) */
-export interface ItemBeep {
-  kind: "ufo" | "alarm";
-  volume: number;
 }
 
 /** The volume (0 to 1) of a sound this far from the player: none far away */
@@ -158,69 +184,33 @@ export function itemVolume(dx: number, dy: number): number {
   return share <= 0 ? 0 : share * share;
 }
 
-/** The gap between two beeps at this distance (`near`..`far` mapped to fast..slow) */
-function gap(distance: number, fast: number, slow: number): number {
-  const t = Math.min(
-    1,
-    Math.max(0, (distance - UFO_BEEP_NEAR) / (UFO_BEEP_FAR - UFO_BEEP_NEAR))
-  );
-  return fast + (slow - fast) * t;
-}
-
 /**
- * The homing items' beeps, step after step: a UFO beeps faster as it nears its prey
- * (loud for the prey, else by its distance to the player); a missile after the player
- * sounds the alarm (the player only), faster as it closes in
+ * The missile alarm: a beep (`missileAlarm`) while a missile goes for the player, faster
+ * as it closes in. The UFO hums (ITEM_LOOPS), the lightning crackles (`strikeWarning`)
  */
-export class ItemBeeps {
-  private readonly last = new WeakMap<object, number>();
-  private lastAlarm = -Infinity;
+export class MissileAlarm {
+  private last = -Infinity;
 
-  update(
-    now: number,
-    player: Racer,
-    homing: HomingThing[],
-    /** The lightning about to fall on the player: the time left (ms), its alarm too */
-    strike = Infinity
-  ): ItemBeep[] {
-    const beeps: ItemBeep[] = [];
-    let chaser = (strike / STRIKE_TOLD) * UFO_BEEP_FAR;
-    for (const thing of homing) {
-      const target = thing.target;
-      if (!target) {
-        continue;
-      }
-      const distance = Math.hypot(thing.x - target.x, thing.y - target.y);
-      if (thing.kind === "missile") {
-        if (target === player) {
-          chaser = Math.min(chaser, distance);
-        }
-        continue;
-      }
-      if (thing.phase === "leave") {
-        continue;
-      }
-      const volume =
-        target === player
-          ? 1
-          : 0.6 * itemVolume(thing.x - player.x, thing.y - player.y);
-      const last = this.last.get(thing) ?? -Infinity;
-      if (
-        volume > 0 &&
-        now - last >= gap(distance, UFO_BEEP_FAST, UFO_BEEP_SLOW)
-      ) {
-        this.last.set(thing, now);
-        beeps.push({ kind: "ufo", volume });
+  /** A beep is due now */
+  update(now: number, player: Racer, homing: readonly HomingThing[]): boolean {
+    let chaser = Infinity;
+    for (const { kind, x, y, target } of homing) {
+      if (kind === "missile" && target === player) {
+        chaser = Math.min(chaser, Math.hypot(x - player.x, y - player.y));
       }
     }
-    if (
-      chaser < Infinity &&
-      now - this.lastAlarm >= gap(chaser, ALARM_FAST, ALARM_SLOW)
-    ) {
-      this.lastAlarm = now;
-      beeps.push({ kind: "alarm", volume: 0.8 });
+    if (chaser === Infinity) {
+      return false;
     }
-    return beeps;
+    const far = Math.min(
+      1,
+      Math.max(0, (chaser - ALARM_NEAR) / (ALARM_FAR - ALARM_NEAR))
+    );
+    if (now - this.last < ALARM_FAST + (ALARM_SLOW - ALARM_FAST) * far) {
+      return false;
+    }
+    this.last = now;
+    return true;
   }
 }
 
@@ -297,37 +287,4 @@ export function sweptNoise(
   const source = noise(ctx, length + 0.05);
   source.connect(filter);
   source.start(now);
-}
-
-/**
- * A beep: the UFO's "bip" (a high sine blip), the missile alarm (two square tones,
- * high then low, softened)
- */
-export function playItemBeep(
-  beep: ItemBeep,
-  ctx: BaseAudioContext,
-  out: AudioNode
-) {
-  if (beep.kind === "ufo") {
-    const gain = envelope(ctx, out, 0.4 * beep.volume, 0.01, 0.13);
-    tone(ctx, gain, "sine", 1320, 1360, 0.13);
-    return;
-  }
-  const filter = ctx.createBiquadFilter();
-  filter.type = "lowpass";
-  filter.frequency.value = 2200;
-  filter.connect(out);
-  const high = envelope(ctx, filter, ALARM_PEAK * beep.volume, 0.005, 0.09);
-  tone(ctx, high, "square", 980, 980, 0.09);
-  const low = envelope(ctx, filter, ALARM_PEAK * beep.volume, 0.005, 0.09);
-  // (the low tone right after the high)
-  low.gain.cancelScheduledValues(ctx.currentTime);
-  low.gain.setValueAtTime(0.0001, ctx.currentTime);
-  low.gain.setValueAtTime(0.0001, ctx.currentTime + 0.07);
-  low.gain.exponentialRampToValueAtTime(
-    ALARM_PEAK * beep.volume + 0.0002,
-    ctx.currentTime + 0.075
-  );
-  low.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.14);
-  tone(ctx, low, "square", 740, 740, 0.07, 0.07);
 }

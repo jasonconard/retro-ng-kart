@@ -60,12 +60,7 @@ import {
   shockTaken,
   spinShare,
 } from "../race/talents";
-import {
-  HomingThing,
-  ItemLoopKind,
-  ItemSoundKind,
-  UFO_WARN_DISTANCE,
-} from "./item-sounds";
+import { HomingThing, ItemLoop, ItemSoundKind } from "./item-sounds";
 
 const IMG = "assets/img/powers/";
 
@@ -703,7 +698,6 @@ type Thing =
       model: Group;
       beam: Mesh;
       /** Its approach heard by its prey (once) */
-      warned?: boolean;
     }
   | {
       kind: "flash";
@@ -2044,11 +2038,6 @@ export class Powers {
                 thing.z + Math.max(UFO.climb, floor - thing.z - UFO.height)
               )
             : thing.z + (floor - thing.z) * 0.05;
-        if (!thing.warned && dist < UFO_WARN_DISTANCE) {
-          // (heard coming by its prey: it passes over it at the sound's end)
-          thing.warned = true;
-          this.host.itemSound?.("ufoApproach", thing.x, thing.y, [t]);
-        }
         if (dist < 4 && t.fallStart < 0) {
           thing.phase = "beam";
           thing.ticks = 0;
@@ -2345,6 +2334,7 @@ export class Powers {
     if (racer.shieldUntil > now) {
       racer.shieldUntil = -1;
       this.removeShield(racer);
+      this.shieldBroken(racer);
       return false;
     }
     const heavy = !!how.heavy;
@@ -2450,15 +2440,20 @@ export class Powers {
     );
   }
 
-  /** The items heard as long as they last: each kart's stars round it, its rainbow */
-  soundLoops(now: number): { racer: Racer; kind: ItemLoopKind }[] {
-    const loops: { racer: Racer; kind: ItemLoopKind }[] = [];
+  /** The items heard as long as they last: each kart's stars round it, its rainbow, a UFO */
+  soundLoops(now: number): ItemLoop[] {
+    const loops: ItemLoop[] = [];
     for (const racer of this.racers) {
       if (this.orbiting(racer, now)) {
         loops.push({ racer, kind: "tripleStar" });
       }
       if (racer.rainbowUntil > now) {
         loops.push({ racer, kind: "rainbow" });
+      }
+    }
+    for (const thing of this.things) {
+      if (thing.kind === "ufo" && thing.target && thing.phase !== "leave") {
+        loops.push({ racer: thing.target, kind: "ufo", at: thing });
       }
     }
     return loops;
@@ -2542,6 +2537,7 @@ export class Powers {
         this.hit(other, now, SPIN_HIT, shielded);
         shielded.shieldUntil = -1;
         this.removeShield(shielded);
+        this.shieldBroken(shielded);
         return;
       }
     }
@@ -2898,6 +2894,7 @@ export class Powers {
     reach: number
   ) {
     const { x, y, vx, vy } = this.throwStart(racer, way, speed, reach);
+    this.host.itemSound?.("throw", racer.x, racer.y, [racer]);
     this.things.push({
       kind: "thrown",
       payload,
@@ -2933,6 +2930,7 @@ export class Powers {
     };
     this.placeStrike(thing, 0);
     this.things.push(thing);
+    this.host.itemSound?.("strikeWarning", target.x, target.y, [target]);
   }
 
   /** The mark and the ring closing in on it (two materials for all, a shape each) */
@@ -3661,6 +3659,7 @@ export class Powers {
       }
       thing.bounces--;
       thing.bounced = true;
+      this.host.itemSound?.("starBounce", hit.x, hit.y);
       // (as a Pong ball: mirrored about the wall's or obstacle's normal, world/bounce.ts)
       const way = bounceOff(hit.x, hit.y, thing.vx, thing.vy, (x, y) =>
         this.blocked(thing, x, y)
@@ -4169,6 +4168,11 @@ export class Powers {
     );
     this.scene.add(bubble);
     this.shields.set(racer, bubble);
+  }
+
+  /** A shield gone in a shock: heard */
+  protected shieldBroken(racer: Racer) {
+    this.host.itemSound?.("shieldBreak", racer.x, racer.y, [racer]);
   }
 
   private removeShield(racer: Racer) {

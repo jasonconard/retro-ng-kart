@@ -128,11 +128,10 @@ import { AntiGravityView } from "../world/antigravity-view";
 import { playAntiGravitySound } from "../world/antigravity-sound";
 import { Honker, playHonkSound } from "../race/honk-sound";
 import {
-  ItemBeeps,
   ITEM_SOUNDS,
+  MissileAlarm,
   itemHeard,
   itemLoopsHeard,
-  playItemBeep,
 } from "../world/item-sounds";
 import { HIT_SPIN, spinKart } from "../traps/trap";
 import { playTrapSound } from "../traps/trap-sounds";
@@ -430,7 +429,7 @@ export class GameService {
   /** Another kart bumping the player: a honk, not too often */
   private readonly honker = new Honker();
   /** The UFOs' beeps, the missile alarm */
-  private readonly itemBeeps = new ItemBeeps();
+  private readonly missileAlarm = new MissileAlarm();
   /** Where the camera looks (the player's kart ahead) */
   private readonly lookTarget = new Vector3();
   private generator: Generator | null = null;
@@ -1252,14 +1251,12 @@ export class GameService {
 
     this.collideKarts();
     this.powers?.update(now);
-    if (this.powers) {
-      for (const beep of this.itemBeeps.update(
-        now,
-        race.player,
-        this.powers.homing()
-      )) {
-        this.audioService.synth((ctx, out) => playItemBeep(beep, ctx, out));
-      }
+    if (
+      this.powers &&
+      this.missileAlarm.update(now, race.player, this.powers.homing())
+    ) {
+      const { url, volume } = ITEM_SOUNDS.missileAlarm;
+      this.audioService.playFile(url, volume);
     }
     this.volcano?.tick(now, race.racers, race.player);
     this.traps?.tick(now, now - this.startTime, race.racers, race.player);

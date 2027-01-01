@@ -322,7 +322,7 @@
     "promptInfluence": 0.6,
     "round": 1,
     "status": "ok",
-    "integration": "son de lancement ; voir ufo-approche pour l'arrivée dans le dos"
+    "integration": "remplacé par jeu-ovni-lance (choisi par le joueur le 2027-01-02)"
   },
   {
     "cat": "objets",
@@ -830,7 +830,8 @@
     "loop": false,
     "promptInfluence": 0.6,
     "round": 2,
-    "status": "ok"
+    "status": "ok",
+    "integration": "remplacé par jeu-ovni-approche (choisi par le joueur le 2027-01-02)"
   },
   {
     "cat": "objets",
@@ -9875,5 +9876,173 @@
       }
     ],
     "integration": "en jeu : assets/sfx/jeu/bayou-lieu.mp3 (choisi par le joueur le 2026-12-30)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-alerte-missile",
+    "name": "Le missile te suit",
+    "text": "(tools/sfx/game-sounds.py 14, version a)",
+    "duration": 0.22,
+    "loop": false,
+    "round": 14,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Audio Studio 1.3.1, Stable Audio 3 sm-sfx",
+        "prompt": "warm analog synth beep, mid pitch, round and steady, held half a second, no music, no voice",
+        "seed": 7141,
+        "licence": "Stability AI Community License",
+        "taken": "2027-01-02"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/alerte-missile.mp3 (choisi par le joueur le 2027-01-02)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-alerte-eclair",
+    "name": "L'éclair se prépare",
+    "text": "(tools/sfx/game-sounds.py 14, version b)",
+    "duration": 1.48,
+    "loop": false,
+    "round": 14,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Audio Studio 1.3.1, Stable Audio 3 sm-sfx",
+        "prompt": "tesla coil building up, buzzing electric arcs getting stronger, no music, no voice",
+        "seed": 7105,
+        "licence": "Stability AI Community License",
+        "taken": "2027-01-02"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/alerte-eclair.mp3 (choisi par le joueur le 2027-01-02)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-alerte-objet",
+    "name": "Un objet arrive",
+    "text": "(tools/sfx/game-sounds.py 14, version a)",
+    "duration": 0.47,
+    "loop": false,
+    "round": 14,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Audio Studio 1.3.1, Stable Audio 3 sm-sfx",
+        "prompt": "quick whoosh approaching from behind, cartoon, short, no music, no voice",
+        "seed": 7107,
+        "licence": "Stability AI Community License",
+        "taken": "2027-01-02"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/alerte-objet.mp3 (choisi par le joueur le 2027-01-02)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ovni-lance",
+    "name": "L'OVNI part",
+    "text": "(tools/sfx/game-sounds.py 14, version a)",
+    "duration": 1.52,
+    "loop": false,
+    "round": 14,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Audio Studio 1.3.1, Stable Audio 3 sm-sfx",
+        "prompt": "cartoon flying saucer taking off, wobbling warm synth rising, no music, no voice",
+        "seed": 7110,
+        "licence": "Stability AI Community License",
+        "taken": "2027-01-02"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ovni-lance.mp3 (choisi par le joueur le 2027-01-02)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-ovni-approche",
+    "name": "L'OVNI approche",
+    "text": "(tools/sfx/game-sounds.py 14, version a)",
+    "duration": 3.0,
+    "loop": true,
+    "round": 14,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Audio Studio 1.3.1, Stable Audio 3 sm-sfx",
+        "prompt": "flying saucer hovering, steady low wobbling hum, no music, no voice",
+        "seed": 7113,
+        "licence": "Stability AI Community License",
+        "taken": "2027-01-02"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/ovni-approche.mp3 (choisi par le joueur le 2027-01-02)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-bouclier-brise",
+    "name": "Le bouclier se brise",
+    "text": "(tools/sfx/game-sounds.py 14, version a)",
+    "duration": 0.85,
+    "loop": false,
+    "round": 14,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Audio Studio 1.3.1, Stable Audio 3 sm-sfx",
+        "prompt": "magic energy shield shattering, glass and electric crackle, short, no music, no voice",
+        "seed": 7116,
+        "licence": "Stability AI Community License",
+        "taken": "2027-01-02"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/bouclier-brise.mp3 (choisi par le joueur le 2027-01-02)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-etoile-rebond",
+    "name": "L'étoile rebondit",
+    "text": "(tools/sfx/game-sounds.py 14, version a)",
+    "duration": 0.3,
+    "loop": false,
+    "round": 14,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Audio Studio 1.3.1, Stable Audio 3 sm-sfx",
+        "prompt": "small glass chime bounce, sparkling, short, dry, no music, no voice",
+        "seed": 7119,
+        "licence": "Stability AI Community License",
+        "taken": "2027-01-02"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/etoile-rebond.mp3 (choisi par le joueur le 2027-01-02)"
+  },
+  {
+    "cat": "jeu",
+    "id": "jeu-lancer",
+    "name": "Le rocher ou la potion part",
+    "text": "(tools/sfx/game-sounds.py 14, version a)",
+    "duration": 0.42,
+    "loop": false,
+    "round": 14,
+    "status": "ok",
+    "generated": false,
+    "sources": [
+      {
+        "from": "Audio Studio 1.3.1, Stable Audio 3 sm-sfx",
+        "prompt": "heavy object thrown, short deep whoosh of air, no music, no voice",
+        "seed": 7122,
+        "licence": "Stability AI Community License",
+        "taken": "2027-01-02"
+      }
+    ],
+    "integration": "en jeu : assets/sfx/jeu/lancer.mp3 (choisi par le joueur le 2027-01-02)"
   }
 ]
