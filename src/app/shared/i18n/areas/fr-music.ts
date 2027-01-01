@@ -73,8 +73,9 @@ export const FR_MUSIC = {
   "music.hint.race.nord": "Cours dans le Grand Nord",
   "music.place.race.feu": "Les courses du volcan",
   "music.hint.race.feu": "Cours près du volcan",
-  "music.place.race.sables": "Les courses du désert et de la mine",
-  "music.hint.race.sables": "Cours dans le désert ou la mine",
+  "music.place.race.sables": "La Cité rouage et la Mine de cristaux",
+  "music.hint.race.sables":
+    "Cours à la Cité rouage ou dans la Mine de cristaux",
   "music.place.race.espace": "Le Vaisseau alien",
   "music.hint.race.espace": "Cours dans le Vaisseau alien",
   "music.place.race.station": "La Station orbitale",

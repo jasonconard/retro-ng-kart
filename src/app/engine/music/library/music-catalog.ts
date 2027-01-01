@@ -76,7 +76,7 @@ export type RaceTheme =
 export const RACE_THEMES: Readonly<Record<RaceTheme, string>> = {
   jardins: `${M4A}petal-dash.m4a`,
   feu: `${M4A}lava-rush.m4a`,
-  sables: `${M4A}caravane-express.m4a`,
+  sables: `${M4A}crystal-clockwork.m4a`,
   espace: `${M4A}filature-en-orbite.m4a`,
   // (Suno, bouclés par tools/music/loop-song.py)
   coeur: `${M4A}island-heart.m4a`,
@@ -93,7 +93,7 @@ const RACES: readonly [RaceTheme, string, string, number, number?][] = [
   ["jardins", "Petal Dash", "ninja-maze", 120.543, 25.907],
   ["nord", "Northern Run", "valhalla", 170.407, 69.607],
   ["feu", "Lava Rush", "volcano-jungle", 168.161, 31.979],
-  ["sables", "Caravane express", "gear-city", 92.408],
+  ["sables", "Crystal Clockwork", "gear-city", 123.562, 30.764],
   ["espace", "Filature en orbite", "alien-ship", 90.1],
   ["station", "Planetary Waltz", "orbital-station", 154.259, 23.415],
   ["gala", "Gala Waltz", "gala", 113.465, 39.879],

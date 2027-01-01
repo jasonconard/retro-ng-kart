@@ -23,7 +23,7 @@ export const RACE_MUSICS: Readonly<Record<string, RaceTheme>> = {
   // Feu
   "volcano-jungle": "feu",
   "lava-works": "feu",
-  // Sables
+  // Sables : la gorge aux engrenages et la caverne de cristaux (pas le désert)
   "gear-city": "sables",
   "crystal-mine": "sables",
   // Espace
