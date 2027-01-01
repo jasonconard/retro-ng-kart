@@ -253,6 +253,7 @@ import { IslandMusic } from "../music/island-music";
 import {
   BOSS_LAST_MUSIC,
   BOSS_MUSIC,
+  DUEL_MUSIC,
   END_MUSIC,
   raceEnd,
   soundOfFile,
@@ -1301,6 +1302,9 @@ function writePipelineCounts(counts: Record<string, number>) {
     // (no room: the gauge counts as it goes)
   }
 }
+
+/** La musique d'un duel s'éteint à son arrivée (s) */
+const DUEL_FADE = 0.8;
 
 @Injectable({ providedIn: "root" })
 export class HubService implements HubDebugHost {
@@ -2641,7 +2645,7 @@ export class HubService implements HubDebugHost {
     }
     const wasPaused = this.paused;
     this.paused = paused;
-    if (this.race && paused !== wasPaused) {
+    if ((this.race || this.dueling) && paused !== wasPaused) {
       // (the race's music waits where it was, as the races' own pause; online too:
       // the race goes on for the others, but its music is hushed under the pause
       // menu's own, not played over it)
@@ -3154,6 +3158,30 @@ export class HubService implements HubDebugHost {
   /** Le « 3, 2, 1 » d'un défi : le même son qu'au départ d'une course */
   countIn() {
     this.playGame("course-depart");
+  }
+
+  /** La musique d'un duel est lancée (celle de la balade se tait) */
+  private dueling = false;
+
+  /**
+   * Un duel de champion : sa musique, de son début, au signal de départ (le jeu est en
+   * pause pendant le décompte) ; fini ou abandonné, elle s'éteint
+   */
+  duelMusic(on: boolean) {
+    if (on) {
+      this.dueling = true;
+      this.radio.library.heardFile(DUEL_MUSIC);
+      this.audio.setSound(SoundKey.stageMusic, soundOfFile(DUEL_MUSIC));
+      this.audio.stopSound(SoundKey.stageMusic);
+      this.audio.setTempo(SoundKey.stageMusic, 1);
+      if (this.paused) {
+        this.audio.pauseSound(SoundKey.stageMusic);
+      }
+      this.audio.playSound(SoundKey.stageMusic);
+    } else if (this.dueling) {
+      this.dueling = false;
+      this.audio.fadeSound(SoundKey.stageMusic, DUEL_FADE);
+    }
   }
 
   /** Le résultat d'un défi à l'écran : le kart roule sur sa lancée, sans personne */
@@ -10446,7 +10474,13 @@ export class HubService implements HubDebugHost {
       dt
     );
     // (l'autoradio joue : la musique de l'île se tait)
-    if (race || this.silent || !this.player || this.radio.audible()) {
+    if (
+      race ||
+      this.dueling ||
+      this.silent ||
+      !this.player ||
+      this.radio.audible()
+    ) {
       this.music.hush();
     } else {
       this.music.update(
@@ -14226,6 +14260,7 @@ export class HubService implements HubDebugHost {
     this.harvestView?.dispose();
     this.harvestView = null;
     const player = this.player;
+    this.duelMusic(false);
     if (!race) {
       return;
     }

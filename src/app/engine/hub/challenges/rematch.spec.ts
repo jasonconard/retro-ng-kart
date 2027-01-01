@@ -15,6 +15,8 @@ describe("la revanche des champions", () => {
       expect(rematch.start).toEqual(duel.start);
       expect(isRematch(rematch)).toBe(true);
       expect(isRematch(duel)).toBe(false);
+      // (la musique des duels est la leur aussi)
+      expect(rematch.kind).toBe("duel");
       expect(rematch.name).toMatch(/^Revanche contre /);
       expect(rematch.nameEn).toMatch(/^Rematch against /);
       expect(CHALLENGES).not.toContain(rematch);

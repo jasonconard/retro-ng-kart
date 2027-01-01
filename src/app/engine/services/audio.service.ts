@@ -296,6 +296,32 @@ export class AudioService {
   }
 
   /**
+   * A loop's end, faded (s): its spare player takes its place at once, so that it can be
+   * played again meanwhile. Not playing (paused, loading): simply stopped
+   */
+  fadeSound(soundKey: SoundKey, seconds: number) {
+    const sound: Sound | undefined = this.sounds[soundKey];
+    const leaving = sound?.ready ? sound.audio : null;
+    if (!leaving?.isPlaying || !sound?.audioBackup) {
+      this.stopSound(soundKey);
+      return;
+    }
+    sound.audio = sound.audioBackup;
+    sound.audioBackup = leaving;
+    this.stopSound(soundKey);
+    const level = leaving.gain.gain;
+    const now = leaving.context.currentTime;
+    level.cancelScheduledValues(now);
+    level.setValueAtTime(level.value, now);
+    level.linearRampToValueAtTime(0, now + seconds);
+    setTimeout(() => {
+      leaving.stop();
+      level.cancelScheduledValues(0);
+      leaving.setVolume(sound.volume * this.gain(soundKey));
+    }, seconds * 1000);
+  }
+
+  /**
    * Pauses a loop sound (the music, at a game's pause): it stops where it is and
    * waits for resumeSound (not played meanwhile, even if its file loads)
    */

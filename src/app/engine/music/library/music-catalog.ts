@@ -60,6 +60,8 @@ export const BOSS_MUSIC = `${M4A}marche.m4a`;
 export const BOSS_LAST_MUSIC = `${M4A}galop.m4a`;
 /** Toutes les arènes (Suno, tools/music/loop-song.py) */
 export const ARENA_MUSIC = `${M4A}bumper-brawl.m4a`;
+/** Les duels des champions et leurs revanches (Suno) */
+export const DUEL_MUSIC = `${M4A}champions-duel.m4a`;
 /** L'ancienne musique des courses et des arènes, gardée au lecteur seulement */
 export const FIRST_MUSIC = `${M4A}pixel-speedster.m4a`;
 export const MENU_MUSIC = `${M4A}lap-of-leisure.m4a`;
@@ -146,6 +148,20 @@ export const MUSIC_TRACKS: readonly MusicTrack[] = [
       url: ARENA_MUSIC,
       volume: RACE_VOLUME,
       loop: { start: 51.423, end: 131.421 },
+    },
+  },
+  {
+    id: "champions-duel",
+    title: "Champion's Duel",
+    family: "fight",
+    place: "music.place.duels",
+    hint: "music.hint.duels",
+    cover: `${CARNET}canyon-rouge.webp`,
+    source: {
+      kind: "file",
+      url: DUEL_MUSIC,
+      volume: RACE_VOLUME,
+      loop: { start: 86.419, end: 132.559 },
     },
   },
   {

@@ -8,6 +8,7 @@ import {
   RACE_LAST_LAP,
   lastLapTempo,
 } from "../music/last-lap";
+import { DUEL_MUSIC } from "../music/library/music-catalog";
 import RACES from "../../../assets/hub/island1/races.json";
 
 /** The hub's private parts the test reaches */
@@ -139,5 +140,63 @@ describe("HubService : la musique du dernier tour", () => {
       expect(tempo).toBeLessThanOrEqual(1.25);
     }
     expect(lastLapTempo("mon-ile")).toBe(LAST_LAP_TEMPO);
+  });
+});
+
+describe("HubService : la musique d'un duel", () => {
+  function setup() {
+    const calls: string[] = [];
+    const note = (name: string) => () => void calls.push(name);
+    const setSound = vi.fn(note("set"));
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: AudioService,
+          useValue: {
+            setSound,
+            stopSound: note("stop"),
+            setTempo: note("tempo"),
+            pauseSound: note("pause"),
+            resumeSound: note("resume"),
+            playSound: note("play"),
+            fadeSound: note("fade"),
+            setVolumes: () => undefined,
+            playFile: () => undefined,
+            synth: () => undefined,
+          },
+        },
+      ],
+    });
+    const hub = TestBed.inject(HubService);
+    // (le moteur préparé à la création de l'île)
+    calls.length = 0;
+    setSound.mockClear();
+    return { hub, calls, setSound };
+  }
+
+  it("attend le signal, repart du début, s'éteint une seule fois", () => {
+    const { hub, calls, setSound } = setup();
+    hub.setPaused(true);
+    calls.length = 0;
+    hub.duelMusic(true);
+    expect(setSound.mock.calls[0]).toEqual([
+      SoundKey.stageMusic,
+      expect.objectContaining({ url: DUEL_MUSIC, loop: true }),
+    ]);
+    expect(calls).toEqual(["set", "stop", "tempo", "pause", "play"]);
+    hub.setPaused(false);
+    expect(calls.at(-1)).toBe("resume");
+    hub.setPaused(true);
+    expect(calls.at(-1)).toBe("pause");
+    calls.length = 0;
+    hub.duelMusic(false);
+    hub.duelMusic(false);
+    expect(calls).toEqual(["fade"]);
+  });
+
+  it("sans duel, rien à éteindre : la musique d'une course reste", () => {
+    const { hub, calls } = setup();
+    hub.duelMusic(false);
+    expect(calls).toEqual([]);
   });
 });

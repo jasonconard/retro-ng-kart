@@ -948,6 +948,9 @@ export class ChallengeService {
       this.hub.countIn?.();
       this.hub.setPaused(true, true);
     }
+    if (challenge.kind === "duel") {
+      this.hub.duelMusic?.(true);
+    }
     this.mark();
   }
 
@@ -965,6 +968,7 @@ export class ChallengeService {
 
   /** The island's marks of a run taken away (none shown: nothing asked of it) */
   private unmark() {
+    this.hub.duelMusic?.(false);
     this.hub.holdPlayer?.(null);
     this.hub.layCoins?.(null);
     if (this.marked) {
@@ -999,6 +1003,7 @@ export class ChallengeService {
     }
     this.result.set(null);
     this.run.set(null);
+    this.hub.duelMusic?.(false);
     this.hub.setPaused(false);
     if (await this.travel(challenge)) {
       this.begin(challenge);

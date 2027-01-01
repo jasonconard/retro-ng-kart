@@ -112,6 +112,48 @@ describe("AudioService: the music paused with a game", () => {
     expect(loading.sounds[SoundKey.stageMusic].tempo).toBe(1.08);
   });
 
+  it("fades out, its spare player ready to start again meanwhile", () => {
+    vi.useFakeTimers();
+    const level = {
+      value: 0.5,
+      cancelScheduledValues: vi.fn(),
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+    };
+    const leaving = Object.assign(fakeAudio(), {
+      gain: { gain: level },
+      context: { currentTime: 10 },
+      setVolume: vi.fn(),
+    });
+    const spare = fakeAudio();
+    const audio = service({
+      ready: true,
+      audio: leaving as never,
+      audioBackup: spare as never,
+    });
+    audio.playSound(SoundKey.stageMusic);
+    audio.fadeSound(SoundKey.stageMusic, 0.8);
+    expect(leaving.stop).not.toHaveBeenCalled();
+    expect(level.linearRampToValueAtTime).toHaveBeenCalledWith(0, 10.8);
+    audio.playSound(SoundKey.stageMusic);
+    expect(spare.play).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(800);
+    expect(leaving.stop).toHaveBeenCalledTimes(1);
+    expect(leaving.setVolume).toHaveBeenCalledTimes(1);
+    expect(spare.isPlaying).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it("fading a paused music simply stops it", () => {
+    const player = fakeAudio();
+    const audio = service({ ready: true, audio: player as never });
+    audio.playSound(SoundKey.stageMusic);
+    audio.pauseSound(SoundKey.stageMusic);
+    audio.fadeSound(SoundKey.stageMusic, 0.8);
+    audio.resumeSound(SoundKey.stageMusic);
+    expect(player.play).toHaveBeenCalledTimes(1);
+  });
+
   it("stopped during the pause: not played again on resuming", () => {
     const player = fakeAudio();
     const audio = service({ ready: true, audio: player as never });
