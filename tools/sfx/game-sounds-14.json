@@ -8,9 +8,9 @@
     "when": "Un bip, répété de plus en plus vite",
     "versions": [
      {
-      "mac": "single short soft electronic warning beep, warm rounded tone, arcade radar, no music, no voice",
+      "mac": "warm analog synth beep, mid pitch, round and steady, held half a second, no music, no voice",
       "long": 3,
-      "seed": 7101
+      "seed": 7141
      },
      {
       "mac": "single short wooden marimba alarm note, warm, urgent, dry, no music, no voice",
@@ -32,9 +32,9 @@
     "when": "Tant que le rond te suit : 1,5 s avant le choc",
     "versions": [
      {
-      "mac": "electricity charging up, rising crackling static, ending abruptly, no music, no voice",
+      "mac": "continuous electric crackle and buzz growing louder and louder, high voltage, no music, no voice",
       "long": 3,
-      "seed": 7104
+      "seed": 7142
      },
      {
       "mac": "tesla coil building up, buzzing electric arcs getting stronger, no music, no voice",
@@ -185,9 +185,9 @@
       "seed": 7122
      },
      {
-      "mac": "strong arm throw swoosh, cloth and air, short, no music, no voice",
+      "mac": "big slow swoosh of air, heavy rock hurled by a strong arm, deep, no music, no voice",
       "long": 3,
-      "seed": 7123
+      "seed": 7143
      },
      {
       "mac": "catapult release, short woody thump and whoosh, no music, no voice",
