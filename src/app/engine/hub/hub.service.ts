@@ -15141,6 +15141,7 @@ export class HubService implements HubDebugHost {
           : this.terrain.at(level, () => isWall(x, y)) || offLane(x, y, level);
       },
       barrier: (x, y) => race.outside(x, y),
+      clears: (x, y, h) => this.terrain?.passOver?.(x, y, h) ?? false,
       // (the island's banks, traps and walls: a shooting star bounces off them)
       obstacle: (racer, x, y) =>
         city

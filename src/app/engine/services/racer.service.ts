@@ -12,7 +12,7 @@ import {
 import { Injectable, inject } from "@angular/core";
 import { CircuitService } from "./circuit.service";
 import { TerrainProvider } from "../terrain/terrain-provider";
-import { Checkpoint, onLevel } from "../models/checkpoint";
+import { Checkpoint, jumpsOver, onLevel } from "../models/checkpoint";
 import { RacingLine } from "../ai/racing-line";
 import {
   COUNTER_DRIFT_BASE_RATIO,
@@ -878,9 +878,11 @@ export class RacerService {
     const index = circuit.checkpoints.indexOf(racer.checkpoint);
     const { a, b } =
       circuit.racingLine?.sealedCheckpoints?.[index] ?? racer.checkpoint;
-    // (a track with levels: the line of the kart's own level only)
+    // (a track with levels: the line of the kart's own level only, or the one it jumps
+    // over, coming down past it: a comet off Grand Prix Riviera's deck)
     const passTrough =
-      onLevel(racer.checkpoint, racer.h) &&
+      (onLevel(racer.checkpoint, racer.h) ||
+        (racer.airborne && jumpsOver(racer.checkpoint, racer.h))) &&
       this.isThroughCheckpoint(racer.x, racer.y, nextX, nextY, a, b);
 
     if (passTrough) {

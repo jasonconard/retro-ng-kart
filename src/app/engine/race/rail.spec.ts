@@ -103,4 +103,32 @@ describe("rail (comet, elek ball)", () => {
     ride(fast, line, 200);
     expect(fast.speed).toBeGreaterThan(a.speed);
   });
+
+  it("a jump: on at full speed, the line far under the kart (never held back)", () => {
+    // (straight on, its line 80 px lower past y = 100)
+    const points = Array.from({ length: 120 }, (_, i) => ({ x: 0, y: i * 5 }));
+    const line = {
+      points,
+      clearance: points.map(() => 30),
+      heights: points.map(({ y }) => (y < 100 ? 100 : 20)),
+    } as unknown as RacingLine;
+    const racer = kart({});
+    racer.cometUntil = 1e6;
+    racer.bonus = 2;
+    racer.h = 100;
+    let slowest = Infinity;
+    for (let t = 0; t < 80; t++) {
+      racer.airborne = racer.y >= 100;
+      const from = racer.y;
+      railStep(racer, line, 1000 + t, (dx, dy) => {
+        racer.x += dx;
+        racer.y += dy;
+      });
+      if (racer.airborne) {
+        slowest = Math.min(slowest, racer.y - from);
+      }
+    }
+    expect(racer.airborne).toBe(true);
+    expect(slowest).toBeGreaterThan(topSpeed(racer) * 2 * 0.95);
+  });
 });

@@ -10,6 +10,7 @@ import { AudioService } from "../../services/audio.service";
 import { DriverService } from "../../services/driver.service";
 import { RacerService } from "../../services/racer.service";
 import { spinKart } from "../../traps/trap";
+import type { Powers } from "../../world/powers";
 import { Volcano } from "../../world/volcano";
 import { HubBoostPads, PAD_BOOST } from "../hub-boost";
 import {
@@ -59,6 +60,9 @@ const RULES: Rules = {
 };
 /** The ground loaded round the dome's box this much further (px) */
 const AROUND = 300;
+
+/** Grand Prix Riviera: on its deck, 150 px before its only jump (its end: y = 10 910) */
+const RIVIERA_JUMP = { x: 2652, y: 10_760 };
 
 /** The difficulties benched */
 const DIFFICULTIES: readonly (readonly [string, Difficulty])[] = [
@@ -273,6 +277,28 @@ describe("The races on the island: seven opponents round two laps", () => {
     }, 240_000);
   }
 
+  for (const object of ["comet", "elek"] as const) {
+    it(`riviera: ${object} taken just before the jump, never held back in the air`, async () => {
+      const course = present
+        ? courses.find((c) => c.id === "riviera")
+        : undefined;
+      if (!course) {
+        return;
+      }
+      for (const [, difficulty] of DIFFICULTIES) {
+        const result = await bench(course, difficulty, 9500, object);
+        expect(result.home).toBe(7);
+        expect(result.carried).toHaveLength(0);
+        // (every one of them flew on its object, twice)
+        expect(result.flown.length).toBeGreaterThan(7 * 2 * 10);
+        // (the median and the slowest twentieth: two karts may bump in the air)
+        const flown = result.flown.sort((a, b) => a - b);
+        expect(flown[Math.floor(flown.length / 2)]).toBeGreaterThan(0.95);
+        expect(flown[Math.floor(flown.length / 20)]).toBeGreaterThan(0.85);
+      }
+    }, 240_000);
+  }
+
   /** Les plaisirs d'une course, sur l'île d'aujourd'hui : ni enterrés, ni en l'air */
   function onTheGround(id: string, terrain: TunnelTerrain) {
     const treats = RACE_TREATS[id];
@@ -305,7 +331,9 @@ describe("The races on the island: seven opponents round two laps", () => {
   async function bench(
     course: HubRaceCourse,
     difficulty: Difficulty,
-    most: number
+    most: number,
+    /** The opponents given this object before Grand Prix Riviera's jump, each lap */
+    object?: "comet" | "elek"
   ) {
     const [x0, y0, x1, y1] = course.box;
     // (regions read as the game does: fetch from the disk)
@@ -592,11 +620,40 @@ describe("The races on the island: seven opponents round two laps", () => {
         { lake: false, relief: true }
       );
     }
+    // (the objects themselves left out: what the race reads of them only)
+    const flown: number[] = [];
+    if (object) {
+      run.items = {
+        update: () => undefined,
+        updateAi: () => undefined,
+        contact: () => undefined,
+      } as unknown as Powers;
+    }
+    const ride = () => {
+      for (const racer of object ? opponents : []) {
+        const railed = Math.max(racer.cometUntil, racer.elekUntil) > now;
+        const { x, y } = racer;
+        if (
+          !railed &&
+          Math.hypot(x - RIVIERA_JUMP.x, y - RIVIERA_JUMP.y) < 60
+        ) {
+          const comet = object === "comet";
+          racer[comet ? "cometUntil" : "elekUntil"] =
+            now + (comet ? 2000 : 5000);
+          racerService.setBonus(racer, comet ? 2 : 1.5, comet ? 2000 : 5000);
+        } else if (railed && racer.airborne) {
+          flown.push(
+            Math.hypot(x - racer.prevX, y - racer.prevY) / racer.speed
+          );
+        }
+      }
+    };
     let ticks = 0;
     while (ticks < most && opponents.some((r) => r.finishTime === null)) {
       now += STEP;
       vi.advanceTimersByTime(STEP);
       run.tick(now);
+      ride();
       terrain.attend(player.h);
       hubFeatures.tick(now, player, racers, now - run.startTime);
       volcano?.tick(now, racers, player);
@@ -610,6 +667,6 @@ describe("The races on the island: seven opponents round two laps", () => {
     racerService.course = null;
     hubFeatures.dispose();
     const home = opponents.filter((r) => r.finishTime !== null).length;
-    return { ticks, home, carried, spins, trapHits, padsTaken };
+    return { ticks, home, carried, spins, trapHits, padsTaken, flown };
   }
 });

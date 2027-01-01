@@ -1,4 +1,4 @@
-import { findLineIndex, nearestLineIndex } from "../ai/ai-driver";
+import { aheadOnLine, findLineIndex, nearestLineIndex } from "../ai/ai-driver";
 import { RacingLine, seenFrom } from "../ai/racing-line";
 import { Point } from "../models/point";
 import { Racer } from "../models/racer";
@@ -55,7 +55,10 @@ export function railStep(
   // (its first step: from its AI's index, else the nearest on the whole line)
   const previous =
     RAILS.get(racer) ?? racer.ai?.lineIndex ?? nearestLineIndex(racer, line);
-  const index = findLineIndex(racer, line, previous);
+  // (a jump: the line goes on far under it, looked for by the map alone, never back)
+  const index = racer.airborne
+    ? aheadOnLine(racer, line, previous)
+    : findLineIndex(racer, line, previous);
   // Its foot on the line: on the segment from `index`, or the one before it
   const foot = footOn(racer, line, index);
   const top = topSpeed(racer) * Math.max(1, racer.bonus || 1);

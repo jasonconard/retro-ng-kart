@@ -559,6 +559,31 @@ export function findLineIndex(
   return whole.index < 0 ? ((previous % count) + count) % count : whole.index;
 }
 
+/**
+ * Index of the line's point nearest to a kart in the air, from the previous one on: a
+ * jump's line is well under the kart (LINE_LEVELS would leave it out)
+ */
+export function aheadOnLine(
+  racer: Racer,
+  line: RacingLine,
+  previous: number
+): number {
+  const points = line.points;
+  const count = points.length;
+  let best = ((previous % count) + count) % count;
+  let bestDist = Infinity;
+  for (let i = 0; i < SEARCH_WINDOW; i++) {
+    const index = (((previous + i) % count) + count) % count;
+    const dist =
+      (points[index].x - racer.x) ** 2 + (points[index].y - racer.y) ** 2;
+    if (dist < bestDist) {
+      best = index;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
 /** The line's point shifted aside by `offset`, as far as the road (`clearance`) allows */
 function offsetPoint(
   line: RacingLine,

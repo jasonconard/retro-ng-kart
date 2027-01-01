@@ -34,7 +34,7 @@ import {
 import { bounceOff } from "./bounce";
 import { CRATE, CRATE_TURN, CrateStyle, crateGeometry } from "./item-crates";
 import { RacingLine } from "../ai/racing-line";
-import { Racer } from "../models/racer";
+import { GRAVITY, Racer, TAKE_OFF_GAP } from "../models/racer";
 import {
   AIM_BACK,
   AIM_FORWARD,
@@ -241,6 +241,18 @@ const POTION_FLIGHT = 22;
  * The shooting star: straight on (its speed, ticks of life), off the walls and
  * obstacles a few times, its size, where it touches
  */
+/** What is thrown: an edge steeper than this (height / distance) down, it flies off it */
+const FLY_SLOPE = 1.2;
+/** In flight, it touches the karts this close to its height only (px) */
+const FLY_TOUCH = 12;
+/** Nothing falls longer than this (ticks over its time) */
+const FLY_MAX = 300;
+/** A face steeper than this (height / distance: a kart's WALL_SLOPE) is a wall */
+const CLIFF_GRADE = 2.75;
+/** Met at more of a slant than this (share of its slope on the way): gone along */
+const CLIFF_FACING = 0.3;
+/** A star's or a shuriken's step is looked at every so far (px): no thin wall missed */
+const SHOT_STEP = 2;
 const STAR = { speed: 4, life: 150, bounces: 4, size: 6, radius: 5 };
 /**
  * The three stars round their kart: their circle's radius, a turn (ms), their size,
@@ -399,6 +411,8 @@ export interface PowerHost {
    * traps and walls, a map's obstacles): the shooting star bounces off it
    */
   obstacle?(racer: Racer, x: number, y: number): boolean;
+  /** A wall there lower than `h`: what flies at that height goes over it */
+  clears?(x: number, y: number, h: number): boolean;
 }
 
 /** An object on the ground or in flight, as Powers.eachThing gives it */
@@ -548,6 +562,8 @@ type Thing =
     }
   | {
       kind: "shuriken";
+      /** Off an edge, falling: its speed down (px a tick); `level` its own height */
+      fall?: number;
       x: number;
       y: number;
       vx: number;
@@ -562,6 +578,8 @@ type Thing =
   | {
       /** A shooting star: straight on, off the walls (`bounces` left) */
       kind: "star";
+      /** Off an edge, falling: its speed down (px a tick); `level` its own height */
+      fall?: number;
       x: number;
       y: number;
       vx: number;
@@ -578,6 +596,8 @@ type Thing =
   | {
       /** Thrown in an arc: a rock explodes where it lands, a potion stays there */
       kind: "thrown";
+      /** Off an edge, falling: its speed down (px a tick); `level` its own height */
+      fall?: number;
       payload: "rock" | "potion";
       x: number;
       y: number;
@@ -591,6 +611,8 @@ type Thing =
     }
   | {
       kind: "hat";
+      /** Off an edge, falling: its speed down (px a tick); `level` its own height */
+      fall?: number;
       x: number;
       y: number;
       vx: number;
@@ -1389,7 +1411,7 @@ export class Powers {
       }
       case "tripleStar": {
         // (one of the three round the kart, straight on)
-        this.launchStar(racer, way, 0);
+        this.launchStar(racer, way, STAR.bounces);
         break;
       }
       case "rainbow": {
@@ -1615,20 +1637,29 @@ export class Powers {
   }
 
   /** The racing line's point nearest to (x, y) (-1: no line, a battle) */
-  private lineIndexAt(x: number, y: number): number {
+  private lineIndexAt(x: number, y: number, level: number): number {
     if (!this.line || this.battle) {
       return -1;
     }
-    let best = -1;
-    let bestDist = Infinity;
-    for (const [i, point] of this.line.points.entries()) {
-      const dist = (point.x - x) ** 2 + (point.y - y) ** 2;
-      if (dist < bestDist) {
-        best = i;
-        bestDist = dist;
+    // (two roads one over the other: its own level's, the nearest at all without one)
+    const { points, heights } = this.line;
+    const nearest = (apart: number) => {
+      let best = -1;
+      let bestDist = Infinity;
+      for (const [i, point] of points.entries()) {
+        const dist = (point.x - x) ** 2 + (point.y - y) ** 2;
+        if (
+          dist < bestDist &&
+          !(heights && Math.abs(heights[i] - level) > apart)
+        ) {
+          best = i;
+          bestDist = dist;
+        }
       }
-    }
-    return best;
+      return best;
+    };
+    const own = nearest(this.levels ?? Infinity);
+    return own < 0 ? nearest(Infinity) : own;
   }
 
   /** A missile from the kart, after the kart its lock shows */
@@ -1651,7 +1682,7 @@ export class Powers {
       level: this.levelOf(racer),
       owner: racer,
       target,
-      index: this.lineIndexAt(x, y),
+      index: this.lineIndexAt(x, y, this.levelOf(racer)),
       ticks: 0,
       model,
       foe: !target && this.foe !== null,
@@ -1745,7 +1776,8 @@ export class Powers {
       thing.model,
       thing.x,
       thing.y,
-      3,
+      // (after a kart in the air: up to it)
+      3 + (target && thing.index < 0 ? this.riseOf(target) : 0),
       thing.vx,
       thing.vy,
       thing.level
@@ -1926,7 +1958,7 @@ export class Powers {
       kind: "ufo",
       x,
       y,
-      z: this.ground(x, y, Number.NaN) + UFO.height * 0.35,
+      z: this.ground(x, y, this.levelOf(racer)) + UFO.height * 0.35,
       owner: racer,
       target,
       phase: target ? "fly" : "leave",
@@ -1961,8 +1993,9 @@ export class Powers {
         const step = Math.min(speed, dist);
         thing.x += (dx / (dist || 1)) * step;
         thing.y += (dy / (dist || 1)) * step;
-        const under = this.water ? this.levelOf(t) : Number.NaN;
-        const floor = this.ground(thing.x, thing.y, under) + UFO.height;
+        // (its prey's level: over the deck it is on, not under it)
+        const floor =
+          this.ground(thing.x, thing.y, this.levelOf(t)) + UFO.height;
         // (up quickly over a ridge, down gently after it)
         thing.z =
           floor > thing.z
@@ -2044,7 +2077,11 @@ export class Powers {
           COMET.radius,
           level
         )) {
-          if (other !== racer && other.safeUntil <= now) {
+          if (
+            other !== racer &&
+            other.safeUntil <= now &&
+            this.abreast(racer, other)
+          ) {
             this.hit(other, now, SPIN_HIT, racer, { heavy: true });
           }
         }
@@ -2057,7 +2094,8 @@ export class Powers {
             6,
             6,
             380,
-            level
+            level,
+            3 + this.riseOf(racer)
           );
         }
       }
@@ -2074,7 +2112,7 @@ export class Powers {
           this.hueColor(hue),
           level,
           2.4,
-          1.2
+          1.2 + this.riseOf(racer)
         );
       }
     }
@@ -2090,6 +2128,7 @@ export class Powers {
       if (
         other === racer ||
         other.elekUntil > now ||
+        !this.abreast(racer, other) ||
         (this.pushed.get(other) ?? -Infinity) + ELEK.every > now
       ) {
         continue;
@@ -2529,6 +2568,9 @@ export class Powers {
     }
     position.needsUpdate = true;
   }
+
+  /** A stand-in of each thrower where its shot is (what stops a kart there: blocked) */
+  private readonly probes = new Map<Racer, Racer>();
 
   // ---- The track's levels ----
 
@@ -3105,21 +3147,14 @@ export class Powers {
         if (thing.gone) {
           return false;
         }
-        thing.ticks++;
-        thing.x += thing.vx;
-        thing.y += thing.vy;
         thing.sprite.material.rotation += 0.6;
-        if (
-          thing.ticks > SHURIKEN_LIFE ||
-          this.isWall(thing.x, thing.y, thing.level)
-        ) {
-          this.place(thing.sprite, thing.x, thing.y, 4, thing.level);
+        const ended = ++thing.ticks > SHURIKEN_LIFE || !!this.advance(thing);
+        this.placeShot(thing);
+        if (ended) {
           return false;
         }
-        thing.level = this.follow(thing.x, thing.y, thing.level);
-        this.place(thing.sprite, thing.x, thing.y, 4, thing.level);
         this.clash(thing, now);
-        const target = this.touching(thing.x, thing.y, 5, thing.level).find(
+        const target = this.touched(thing, 5).find(
           (racer) => racer !== thing.owner
         );
         if (target) {
@@ -3141,21 +3176,27 @@ export class Powers {
         thing.ticks++;
         const nx = thing.x + thing.vx;
         const ny = thing.y + thing.vy;
-        if (!this.isWall(nx, ny, thing.level)) {
-          thing.x = nx;
-          thing.y = ny;
-          thing.level = this.follow(nx, ny, thing.level);
-        }
+        // (against a wall: it stays there, still coming down)
+        const open =
+          !this.isWall(nx, ny, thing.level) ||
+          (!!thing.fall && !!this.host.clears?.(nx, ny, thing.level));
+        this.fly(thing, open ? nx : thing.x, open ? ny : thing.y);
         // An arc, then where it lands: a rock explodes (hitting all, its thrower
         // too), a potion stays
         const t = thing.ticks / thing.flight;
-        const height = 3 + 14 * t * (1 - t);
+        const lift = this.liftOf(thing);
+        const height = 3 + 14 * Math.max(0, t * (1 - t)) + lift;
         this.place(thing.sprite, thing.x, thing.y, height, thing.level);
         // (a rock flying into the foe's body, out of the sand: it bursts on it)
         const intoFoe =
           thing.payload === "rock" &&
           (this.foe?.struck?.(thing.x, thing.y, height, ROCK_SIZE) ?? false);
-        if (thing.ticks < thing.flight && !intoFoe) {
+        // (over a gap: on until it comes down)
+        if (
+          (thing.ticks < thing.flight ||
+            (lift > 0 && thing.ticks < thing.flight + FLY_MAX)) &&
+          !intoFoe
+        ) {
           return true;
         }
         if (thing.payload === "rock") {
@@ -3200,15 +3241,13 @@ export class Powers {
           thing.vx = 0;
           thing.vy = 0;
         }
-        thing.x += thing.vx;
-        thing.y += thing.vy;
+        this.fly(thing, thing.x + thing.vx, thing.y + thing.vy);
         thing.sprite.material.rotation += 0.35;
-        thing.level = this.follow(thing.x, thing.y, thing.level);
-        this.place(thing.sprite, thing.x, thing.y, 4, thing.level);
+        this.placeShot(thing);
         if (this.clash(thing, now)) {
           return false;
         }
-        const target = this.touching(thing.x, thing.y, 5, thing.level).find(
+        const target = this.touched(thing, 5).find(
           (racer) => racer !== thing.owner && racer.safeUntil <= now
         );
         // (what it holds behind it, its stars round it: the hat broken there)
@@ -3264,9 +3303,8 @@ export class Powers {
     if (thing.gone || ++thing.ticks > STAR.life) {
       return false;
     }
-    const nx = thing.x + thing.vx;
-    const ny = thing.y + thing.vy;
-    if (this.blocked(thing, nx, ny)) {
+    const hit = this.advance(thing);
+    if (hit) {
       if (thing.bounces <= 0) {
         this.flash(
           now,
@@ -3283,27 +3321,20 @@ export class Powers {
       thing.bounces--;
       thing.bounced = true;
       // (as a Pong ball: mirrored about the wall's or obstacle's normal, world/bounce.ts)
-      const way = bounceOff(nx, ny, thing.vx, thing.vy, (x, y) =>
+      const way = bounceOff(hit.x, hit.y, thing.vx, thing.vy, (x, y) =>
         this.blocked(thing, x, y)
       );
       thing.vx = way.vx;
       thing.vy = way.vy;
-    } else {
-      thing.x = nx;
-      thing.y = ny;
-      thing.level = this.follow(nx, ny, thing.level);
     }
     thing.sprite.material.rotation += 0.3;
-    this.place(thing.sprite, thing.x, thing.y, 4, thing.level);
+    this.placeShot(thing);
     if (this.clash(thing, now)) {
       return false;
     }
-    const target = this.touching(
-      thing.x,
-      thing.y,
-      STAR.radius,
-      thing.level
-    ).find((racer) => racer !== thing.owner || thing.bounced);
+    const target = this.touched(thing, STAR.radius).find(
+      (racer) => racer !== thing.owner || thing.bounced
+    );
     if (target) {
       this.hit(target, now, SPIN_SLIP, thing.owner, { from: thing });
       return false;
@@ -3311,17 +3342,161 @@ export class Powers {
     return true;
   }
 
-  /** What a star bounces off at (x, y): a wall, the dome, an obstacle */
+  /**
+   * A star or a shuriken on by its speed, a little at a time: where it meets something
+   * (blocked), it stays just before it. Null: nothing met
+   */
+  private advance(
+    thing: Extract<Thing, { kind: "star" | "shuriken" }>
+  ): { x: number; y: number } | null {
+    const steps = Math.ceil(Math.hypot(thing.vx, thing.vy) / SHOT_STEP) || 1;
+    for (let k = 0; k < steps; k++) {
+      const x = thing.x + thing.vx / steps;
+      const y = thing.y + thing.vy / steps;
+      if (this.blocked(thing, x, y)) {
+        return { x, y };
+      }
+      this.fly(thing, x, y);
+    }
+    return null;
+  }
+
+  /**
+   * What a star bounces off at (x, y), a shuriken ends on: a wall (not one it flies
+   * over), the dome, an obstacle (as a kart where the shot is would meet it), a cliff
+   */
   private blocked(
-    thing: { level: number; owner: Racer },
+    thing: Extract<Thing, { kind: "star" | "shuriken" }>,
     x: number,
     y: number
   ): boolean {
-    return (
-      this.isWall(x, y, thing.level) ||
+    if (
       !!this.host.barrier?.(x, y) ||
-      !!this.host.obstacle?.(thing.owner, x, y)
+      (this.isWall(x, y, thing.level) &&
+        !(thing.fall && this.host.clears?.(x, y, thing.level)))
+    ) {
+      return true;
+    }
+    if (this.host.obstacle) {
+      let probe = this.probes.get(thing.owner);
+      if (!probe) {
+        probe = Object.create(thing.owner) as Racer;
+        probe.airborne = false;
+        this.probes.set(thing.owner, probe);
+      }
+      probe.x = thing.x;
+      probe.y = thing.y;
+      probe.h = Number.isNaN(thing.level) ? thing.owner.h : thing.level;
+      if (this.host.obstacle(probe, x, y)) {
+        return true;
+      }
+    }
+    return this.cliff(thing, x, y);
+  }
+
+  /** From where the shot is to (x, y): a face too steep to go up, met head on enough */
+  private cliff(
+    thing: { x: number; y: number; level: number },
+    x: number,
+    y: number
+  ): boolean {
+    const dx = x - thing.x;
+    const dy = y - thing.y;
+    const dist = Math.hypot(dx, dy);
+    if (this.water || dist === 0) {
+      return false;
+    }
+    const { level } = thing;
+    const from = Number.isNaN(level)
+      ? this.ground(thing.x, thing.y, level)
+      : level;
+    const to = this.ground(x, y, level);
+    const grade = (to - from) / dist;
+    if (!(grade > CLIFF_GRADE * CLIFF_FACING)) {
+      return false;
+    }
+    // (an anti-gravity section, a wall's own road: no cliff)
+    if (this.surface?.poseAt(x, y, this.surfaceLevel(to))) {
+      return false;
+    }
+    const gx = this.ground(x + 1, y, level) - this.ground(x - 1, y, level);
+    const gy = this.ground(x, y + 1, level) - this.ground(x, y - 1, level);
+    const steep = Math.max(grade, Math.hypot(gx, gy) / 2);
+    return steep > CLIFF_GRADE && grade > CLIFF_FACING * steep;
+  }
+
+  /**
+   * What is thrown moved to (x, y): along the ground, or off an edge (a jump, a deck's
+   * side, thrown from a kart in the air) on through the air, falling as a kart does
+   */
+  private fly(
+    thing: Extract<Thing, { kind: "star" | "shuriken" | "hat" | "thrown" }>,
+    x: number,
+    y: number
+  ) {
+    const step = Math.hypot(x - thing.x, y - thing.y);
+    thing.x = x;
+    thing.y = y;
+    const { level } = thing;
+    const ground = this.follow(x, y, level);
+    if (this.water || Number.isNaN(level)) {
+      thing.level = ground;
+      return;
+    }
+    const drop = level - ground;
+    if (
+      (!thing.fall && drop <= step * FLY_SLOPE + TAKE_OFF_GAP) ||
+      this.surface?.poseAt(x, y, this.surfaceLevel(ground))
+    ) {
+      thing.level = ground;
+      thing.fall = 0;
+      return;
+    }
+    // (GRAVITY a tick: its share of this step)
+    const share =
+      step > 0 ? Math.min(1, step / (Math.hypot(thing.vx, thing.vy) || 1)) : 1;
+    thing.fall = (thing.fall ?? 0) + GRAVITY * share;
+    thing.level = level - thing.fall * share;
+    if (thing.level <= ground) {
+      thing.level = ground;
+      thing.fall = 0;
+    }
+  }
+
+  /** How high what is thrown is over the ground under it (0: along it) */
+  private liftOf(thing: {
+    x: number;
+    y: number;
+    level: number;
+    fall?: number;
+  }): number {
+    return thing.fall
+      ? Math.max(0, thing.level - this.ground(thing.x, thing.y, thing.level))
+      : 0;
+  }
+
+  /** A shot's sprite where it is */
+  private placeShot(thing: Shot) {
+    this.place(
+      thing.sprite,
+      thing.x,
+      thing.y,
+      4 + this.liftOf(thing),
+      thing.level
     );
+  }
+
+  /** The karts a shot touches: in flight, those at its height only */
+  private touched(thing: Shot, radius: number): Racer[] {
+    const karts = this.touching(thing.x, thing.y, radius, thing.level);
+    return thing.fall
+      ? karts.filter((racer) => Math.abs(racer.h - thing.level) <= FLY_TOUCH)
+      : karts;
+  }
+
+  /** Two karts at the same height, one of them in the air (a jump over the other) */
+  private abreast(racer: Racer, other: Racer): boolean {
+    return !racer.airborne || !(Math.abs(racer.h - other.h) > FLY_TOUCH);
   }
 
   /**
@@ -3393,7 +3568,8 @@ export class Powers {
       if (
         isShot(thing) &&
         POWERS[SHOT_POWER[thing.kind]].breakable &&
-        Math.hypot(thing.x - x, thing.y - y) < blast
+        Math.hypot(thing.x - x, thing.y - y) < blast &&
+        !(Math.abs(thing.level - level) > (this.levels ?? Infinity))
       ) {
         thing.gone = true;
       }

@@ -616,6 +616,7 @@ describe("objects", () => {
       vx: number;
       vy: number;
       bounces?: number;
+      level: number;
     };
     const shots = (powers: Powers) =>
       (powers as unknown as { things: Shot[] }).things.filter(
@@ -797,6 +798,137 @@ describe("objects", () => {
       expect(shots(powers)[0].vy).toBeLessThan(0);
     });
 
+    it("a shooting star bounces off a wall thinner than its step", () => {
+      const me = kart(0, 0);
+      me.speed = 5;
+      const powers = new Powers(
+        new Scene(),
+        [me],
+        { ...host, isWall: (_x, y) => y >= 40 && y < 42.5 },
+        null
+      );
+      give(me, "shootingStar");
+      powers.use(me, 1000);
+      steps(powers, 1016, 1016 + 8 * 16);
+      expect(shots(powers)[0].vy).toBeLessThan(0);
+    });
+
+    it("an obstacle is met from where the star is, not its thrower", () => {
+      const me = kart(0, 0);
+      const from: number[] = [];
+      const powers = new Powers(
+        new Scene(),
+        [me],
+        {
+          ...host,
+          obstacle: (racer, _x, y) => {
+            from.push(racer.y);
+            return y >= 40 && racer.y < 40;
+          },
+        },
+        null
+      );
+      give(me, "shootingStar");
+      powers.use(me, 1000);
+      steps(powers, 1016, 1016 + 12 * 16);
+      expect(Math.max(...from)).toBeGreaterThan(30);
+      expect(shots(powers)[0].vy).toBeLessThan(0);
+      expect(me.y).toBe(0);
+    });
+
+    describe("on a relief", () => {
+      const relief = (heightAt: (y: number) => number): PowerHost => ({
+        ...host,
+        heightAt: (_x, y) => heightAt(y),
+      });
+      const star = (heightAt: (y: number) => number, others: Racer[] = []) => {
+        const me = kart(0, 0);
+        me.h = heightAt(0);
+        const powers = new Powers(
+          new Scene(),
+          [me, ...others],
+          relief(heightAt),
+          null,
+          { levels: 40 }
+        );
+        give(me, "shootingStar");
+        powers.use(me, 1000);
+        return powers;
+      };
+
+      it("a cliff sends the star back, a hill does not", () => {
+        // (its foot rounded, as the island's cells)
+        const cliff = star((y) =>
+          y < 40 ? 0 : Math.min(60, ((y - 40) * (y - 40)) / 3)
+        );
+        steps(cliff, 1016, 1016 + 14 * 16);
+        expect(shots(cliff)[0].vy).toBeLessThan(0);
+        const hill = star((y) => Math.max(0, y - 40));
+        steps(hill, 1016, 1016 + 14 * 16);
+        expect(shots(hill)[0].vy).toBeGreaterThan(0);
+        expect(shots(hill)[0].level).toBeGreaterThan(10);
+      });
+
+      it("a star flies over a jump, over the kart far under it, and lands beyond", () => {
+        // (Riviera: a deck 104 high, the landing 90 px further, 25 high)
+        const gap = (y: number) => (y < 40 ? 104 : y < 130 ? 0 : 25);
+        const under = kart(0, 80);
+        under.h = 0;
+        const powers = star(gap, [under]);
+        steps(powers, 1016, 1016 + 29 * 16);
+        const [flying] = shots(powers);
+        expect(flying.y).toBeGreaterThan(110);
+        expect(flying.level).toBeGreaterThan(90);
+        expect(under.spinUntil).toBeLessThan(0);
+        steps(powers, 1016 + 30 * 16, 1016 + 120 * 16);
+        expect(shots(powers)[0].level).toBe(25);
+      });
+
+      it("a rock thrown off an edge bursts where it comes down", () => {
+        const me = kart(0, 0);
+        me.h = 100;
+        const powers = new Powers(
+          new Scene(),
+          [me],
+          relief((y) => (y < 40 ? 100 : 0)),
+          null,
+          { levels: 40 }
+        );
+        give(me, "rock");
+        powers.use(me, 1000);
+        steps(powers, 1016, 1016 + 45 * 16);
+        const rock = shots(powers).find((thing) => thing.kind === "thrown");
+        expect(rock?.level).toBeGreaterThan(0);
+        steps(powers, 1016 + 46 * 16, 1016 + 140 * 16);
+        expect(shots(powers).some((thing) => thing.kind === "thrown")).toBe(
+          false
+        );
+      });
+
+      it("a comet in the air leaves alone the kart far under it", () => {
+        for (const [h, hit] of [
+          [80, false],
+          [4, true],
+        ] as const) {
+          const comet = kart(0, 0);
+          comet.h = h;
+          comet.airborne = true;
+          comet.cometUntil = 5000;
+          const under = kart(0, 4);
+          under.h = 0;
+          const powers = new Powers(
+            new Scene(),
+            [comet, under],
+            relief(() => 0),
+            null,
+            { levels: 40 }
+          );
+          powers.update(1016);
+          expect(under.spinUntil > 0, `${h} px`).toBe(hit);
+        }
+      });
+    });
+
     it("the three stars turn round their kart: each press throws one straight, one touches a kart", () => {
       const me = kart(0, 0);
       const scene = new Scene();
@@ -808,7 +940,7 @@ describe("objects", () => {
       expect(sprites()).toHaveLength(3);
       powers.use(me, 1000, AIM_BACK);
       const star = shots(powers)[0];
-      expect(star).toMatchObject({ kind: "star", bounces: 0 });
+      expect(star).toMatchObject({ kind: "star", bounces: 4 });
       expect(star.vy).toBeLessThan(0);
       expect(me.powerUses).toBe(2);
       powers.render(1016);

@@ -23,3 +23,12 @@ export function onLevel(checkpoint: Checkpoint, h: number): boolean {
     Math.abs(h - checkpoint.h) <= CHECKPOINT_LEVELS
   );
 }
+
+/** A jump over a checkpoint this high (px) still drives through it */
+const JUMPED_OVER = 100;
+
+/** Is a kart in the air, `h` high, over the line of a checkpoint (a long jump's) */
+export function jumpsOver(checkpoint: Checkpoint, h: number): boolean {
+  const over = h - (checkpoint.h ?? Number.NaN);
+  return over > 0 && over <= JUMPED_OVER;
+}
