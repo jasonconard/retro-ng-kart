@@ -707,7 +707,7 @@ export const EN: Record<TextKey, string> = {
   "set.resetAll": "All",
   "set.about": "About",
   "set.credits":
-    "Roam Riders · Angular and Three.js. Music “Pixel Speedster” and “Lap of Leisure” generated with Suno. Pixel art pilots, items and scenery: PixelLab.",
+    "Roam Riders · Angular and Three.js. Recorded music generated with Suno. Pixel art pilots, items and scenery: PixelLab.",
   "set.version": "Version {version}",
   "set.downloading": "Downloading…",
   "set.restartTo": "Restart to switch to v{version}",

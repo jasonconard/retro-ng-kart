@@ -718,7 +718,7 @@ export const FR = {
   "set.resetAll": "Tout",
   "set.about": "À propos",
   "set.credits":
-    "Roam Riders · Angular et Three.js. Musiques « Pixel Speedster » et « Lap of Leisure » générées avec Suno. Pilotes, objets et décors en pixel art : PixelLab.",
+    "Roam Riders · Angular et Three.js. Musiques enregistrées générées avec Suno. Pilotes, objets et décors en pixel art : PixelLab.",
   "set.version": "Version {version}",
   "set.downloading": "Téléchargement…",
   "set.restartTo": "Redémarrer pour passer à la v{version}",

@@ -30,8 +30,8 @@ export interface LoopVoice {
   stop(): void;
 }
 
-/** A tempo's change, eased (s): heard as a push, not as a cut */
-const TEMPO_EASE = 0.15;
+/** A tempo's change while it plays, spread evenly (s): felt, not heard as a cut */
+export const TEMPO_EASE = 6;
 
 @Injectable({
   providedIn: "root",
@@ -220,6 +220,7 @@ export class AudioService {
     if (!sound || (sound.tempo ?? 1) === tempo) {
       return;
     }
+    const before = sound.tempo ?? 1;
     sound.tempo = tempo;
     if (!sound.ready) {
       return;
@@ -235,13 +236,16 @@ export class AudioService {
       audio._progress +=
         Math.max(now - audio._startedAt, 0) * audio.playbackRate;
       audio._startedAt = now;
+      // (and what the slow change will leave it behind the new speed)
+      audio._progress -= ((tempo - before) * TEMPO_EASE) / 2;
     }
     audio.setPlaybackRate(tempo);
     if (audio.isPlaying) {
       const rate = (audio.source as AudioBufferSourceNode).playbackRate;
       const now = audio.context.currentTime;
       rate.cancelScheduledValues(now);
-      rate.setTargetAtTime(tempo, now, TEMPO_EASE);
+      rate.setValueAtTime(before, now);
+      rate.linearRampToValueAtTime(tempo, now + TEMPO_EASE);
     }
   }
 

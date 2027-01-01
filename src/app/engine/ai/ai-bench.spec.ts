@@ -327,8 +327,8 @@ describe("the AIs' bench", () => {
         gaps.loose += gap(loose, lead) / 2;
         gaps.pulled += gap(pulled, lead) / 2;
       }
-      // (measured: 7.8 s without the band, 5.8 s with it)
-      expect(gaps.pulled).toBeLessThan(gaps.loose * 0.85);
+      // (measured: 7.6 s without the band, 6.5 s with it; 5.8 s when it was twice as strong)
+      expect(gaps.pulled).toBeLessThan(gaps.loose * 0.92);
     },
     90_000
   );

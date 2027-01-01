@@ -11,8 +11,8 @@ import { Racer } from "../models/racer";
  */
 
 /** Over its top speed, an AI just behind the player, and one far behind it */
-export const STRETCH_MIN = 0.05;
-export const STRETCH_MAX = 0.1;
+export const STRETCH_MIN = 0.025;
+export const STRETCH_MAX = 0.05;
 /** The gap (checkpoints) at which the band pulls its most */
 export const STRETCH_FULL = 3;
 

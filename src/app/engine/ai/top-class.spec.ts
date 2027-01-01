@@ -30,12 +30,13 @@ function kart(difficulty: Difficulty, ai = true): Racer {
 }
 
 describe("the top class's help (200cc)", () => {
-  it("the rubber band: behind the player only, +5 % to +10 %, 200cc only", () => {
+  it("the rubber band: behind the player only, +2.5 % to +5 %, 200cc only", () => {
     expect(stretchFor(1, Difficulty.cc200)).toBe(1);
     expect(stretchFor(0, Difficulty.cc200)).toBe(1);
-    expect(stretchFor(-0.01, Difficulty.cc200)).toBeCloseTo(1 + STRETCH_MIN, 2);
+    expect(stretchFor(-0.01, Difficulty.cc200)).toBeCloseTo(1 + STRETCH_MIN, 3);
     expect(stretchFor(-50, Difficulty.cc200)).toBeCloseTo(1 + STRETCH_MAX, 6);
     expect(stretchFor(-50, Difficulty.cc150)).toBe(1);
+    expect([STRETCH_MIN, STRETCH_MAX]).toEqual([0.025, 0.05]);
   });
 
   it("each AI from its gap to the player", () => {

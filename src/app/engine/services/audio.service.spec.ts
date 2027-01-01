@@ -1,4 +1,4 @@
-import { AudioService } from "./audio.service";
+import { AudioService, TEMPO_EASE } from "./audio.service";
 import { Sound, SoundKey } from "../models/sound";
 
 /** A three.js Audio stand-in: playing or not */
@@ -66,7 +66,11 @@ describe("AudioService: the music paused with a game", () => {
   });
 
   it("changes the tempo without moving the music, now or at the next pause", () => {
-    const rate = { cancelScheduledValues: vi.fn(), setTargetAtTime: vi.fn() };
+    const rate = {
+      cancelScheduledValues: vi.fn(),
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+    };
     const player = {
       isPlaying: true,
       playbackRate: 1,
@@ -80,14 +84,14 @@ describe("AudioService: the music paused with a game", () => {
     };
     const audio = service({ ready: true, audio: player as never });
     audio.setTempo(SoundKey.stageMusic, 1.08);
-    // (30 s played at 1: counted before the new speed)
-    expect(player._progress).toBe(35);
+    // (30 s played at 1: counted before the new speed, less the slow change's lag)
+    expect(player._progress).toBeCloseTo(35 - (0.08 * TEMPO_EASE) / 2, 6);
     expect(player._startedAt).toBe(130);
     expect(player.playbackRate).toBe(1.08);
-    expect(rate.setTargetAtTime).toHaveBeenLastCalledWith(
+    expect(rate.setValueAtTime).toHaveBeenLastCalledWith(1, 130);
+    expect(rate.linearRampToValueAtTime).toHaveBeenLastCalledWith(
       1.08,
-      130,
-      expect.any(Number)
+      130 + TEMPO_EASE
     );
     audio.setTempo(SoundKey.stageMusic, 1.08);
     expect(player.setPlaybackRate).toHaveBeenCalledTimes(1);
