@@ -40,6 +40,7 @@ import {
   ItemModel,
   itemGeometry,
   itemMaterial,
+  starMaterial,
   inked,
 } from "./item-models";
 import { bounceOff } from "./bounce";
@@ -205,6 +206,8 @@ const MISSILE = {
   radius: 6,
   alone: 90,
   battleRange: 220,
+  /** A kart this close: in front of its thrower or not, whatever the road does */
+  near: 60,
   /** Its blast round its target: every kart this close is hit, its thrower too */
   blast: 24,
   /** Its height over the ground (px), and how fast it climbs or dives (px a tick) */
@@ -1645,38 +1648,57 @@ export class Powers {
   }
 
   /**
-   * The kart a missile goes for: the one just ahead in the race (the first's: the
-   * last); in a battle (no standings), the nearest in its reach. Null: nobody.
+   * The kart a missile goes for: the nearest in front of its thrower, never one
+   * behind; in a race along the road (a bend may put it aside), in a battle in its
+   * reach. Null: nobody (it goes straight on).
    */
   missileTarget(racer: Racer): Racer | null {
     const others = this.racers.filter(
       (other) => other !== racer && other.outAt < 0
     );
-    if (this.battle) {
-      let best: Racer | null = null;
-      let bestDist = MISSILE.battleRange;
-      for (const other of others) {
-        const dist = Math.hypot(other.x - racer.x, other.y - racer.y);
-        if (other.fallStart < 0 && dist < bestDist) {
-          best = other;
-          bestDist = dist;
-        }
-      }
-      return best;
-    }
-    const mine = this.host.rankOf(racer);
-    let ahead: Racer | null = null;
-    let last: Racer | null = null;
+    const f = forward(racer);
+    const from = this.lineIndexAt(racer.x, racer.y, this.levelOf(racer));
+    const count = this.line?.points.length ?? 0;
+    let best: Racer | null = null;
+    let bestDist = this.battle ? MISSILE.battleRange : Infinity;
     for (const other of others) {
-      const rank = this.host.rankOf(other);
-      if (rank < mine && (!ahead || rank > this.host.rankOf(ahead))) {
-        ahead = other;
+      const dx = other.x - racer.x;
+      const dy = other.y - racer.y;
+      let dist = Math.hypot(dx, dy);
+      if (this.battle && other.fallStart >= 0) {
+        continue;
       }
-      if (!last || rank > this.host.rankOf(last)) {
-        last = other;
+      if (from < 0 || dist < MISSILE.near) {
+        if (dx * f.x + dy * f.y <= 0) {
+          continue;
+        }
+      } else {
+        // (further: ahead on the road, by half a lap at most)
+        const at = this.lineIndexAt(other.x, other.y, this.levelOf(other));
+        const ahead = (at - from + count) % count;
+        if (ahead === 0 || ahead > count / 2) {
+          continue;
+        }
+        dist = Math.max(dist, this.alongLine(from, ahead));
+      }
+      if (dist < bestDist) {
+        best = other;
+        bestDist = dist;
       }
     }
-    return ahead ?? last;
+    return best;
+  }
+
+  /** How long the racing line is from its point `from`, `count` points on */
+  private alongLine(from: number, count: number): number {
+    const points = this.line?.points ?? [];
+    let length = 0;
+    for (let i = from; i < from + count; i++) {
+      const a = points[i % points.length];
+      const b = points[(i + 1) % points.length];
+      length += Math.hypot(b.x - a.x, b.y - a.y);
+    }
+    return length;
   }
 
   /**
@@ -2557,6 +2579,7 @@ export class Powers {
   /** The thrown items: their shapes, their one material, their trails */
   private readonly itemShapes = new Map<ItemModel, BufferGeometry>();
   private itemLook: MeshToonMaterial | null = null;
+  private starLook: MeshBasicMaterial | null = null;
   private readonly itemTurn = new Euler();
   private readonly trails = new ItemTrails(this.scene);
   /** The bubbles coming up in the puddles */
@@ -3890,11 +3913,13 @@ export class Powers {
       shape = itemGeometry(item);
       this.itemShapes.set(item, shape);
     }
-    if (!this.itemLook) {
+    if (!this.itemLook || !this.starLook) {
       this.itemLook = itemMaterial();
-      this.materials.push(this.itemLook);
+      this.starLook = starMaterial();
+      this.materials.push(this.itemLook, this.starLook);
     }
-    const model = new Mesh(shape, this.itemLook);
+    const look = item === "star" ? this.starLook : this.itemLook;
+    const model = new Mesh(shape, look);
     model.scale.setScalar(size);
     model.renderOrder = ITEM_ORDER;
     this.scene.add(model);
@@ -4449,6 +4474,7 @@ export class Powers {
     }
     this.itemShapes.clear();
     this.itemLook = null;
+    this.starLook = null;
     this.drawings.forEach((drawing) => drawing.dispose());
     this.drawings.length = 0;
     this.shields.clear();

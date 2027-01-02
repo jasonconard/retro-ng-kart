@@ -106,14 +106,14 @@ Visées : **aucune** (part dès l'appui), **ligne** (tir droit), **cloche** (lan
 
 ### Missile — `missile`
 - Pilote : Captain Bolt · icône `missile.png` · genre attaque · 1 utilisation.
-- Effet : verrouillé sur le kart **juste devant** au classement (le dernier si on est premier) ; suit la ligne de course (au moins 5 px/tick, toujours 2,5 px/tick plus vite que sa cible) jusqu'à 34 px de la cible, puis fonce droit sur elle ; explose à 6 px : **zone d'impact** de 24 px autour de la cible, chaque kart dedans (le lanceur compris) fait un tête-à-queue (1 100 ms), aux règles habituelles (invulnérable, bouclier, boule elek, comète). Si la cible se rétablit encore d'un coup (tête-à-queue, salto, invulnérabilité qui suit), le missile explose sans effet sur elle : pas de missiles en série. Vie 720 ticks (12 s), 90 ticks sans cible.
+- Effet : verrouillé sur le kart **le plus proche devant** soi, jamais derrière (à moins de 60 px : face au kart ; plus loin : devant sur la route, d'un demi-tour au plus ; personne : il file tout droit) ; suit la ligne de course (au moins 5 px/tick, toujours 2,5 px/tick plus vite que sa cible) jusqu'à 34 px de la cible, puis fonce droit sur elle ; explose à 6 px : **zone d'impact** de 24 px autour de la cible, chaque kart dedans (le lanceur compris) fait un tête-à-queue (1 100 ms), aux règles habituelles (invulnérable, bouclier, boule elek, comète). Si la cible se rétablit encore d'un coup (tête-à-queue, salto, invulnérabilité qui suit), le missile explose sans effet sur elle : pas de missiles en série. Vie 720 ticks (12 s), 90 ticks sans cible.
 - En bataille (pas de classement) : le kart le plus proche à moins de 220 px.
 - Visée : verrouillage automatique (la cible s'affiche). Indestructible. Pas tenu.
 - Interactions : arrivant par derrière, il est arrêté par l'objet tenu derrière (ou les étoiles en orbite) ; bouclier, boule elek, comète protègent.
 - IA : le lance dès qu'elle a une cible.
 
 ### Missiles ×3 — `tripleMissile`
-- Pilote : Captain Bolt · icône `missile-3.png` · genre attaque · 3 utilisations.
+- Pilote : Captain Bolt · icône `missile-3.png` (`-2`, puis `missile.png` : autant d'objets qu'il en reste ; de même pour les étoiles ×3 et les shurikens) · genre attaque · 3 utilisations.
 - Effet : comme le missile, un par appui.
 
 ### Boule elek — `elekBall`

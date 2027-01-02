@@ -7,6 +7,7 @@ import {
   DodecahedronGeometry,
   Float32BufferAttribute,
   LatheGeometry,
+  MeshBasicMaterial,
   MeshToonMaterial,
   NearestFilter,
   SphereGeometry,
@@ -470,12 +471,33 @@ export function itemGeometry(model: ItemModel): BufferGeometry {
   // (the UFO, seen from close: a thinner ink)
   const width = model === "ufo" ? INK_WIDTH / 2 : INK_WIDTH;
   const shape = inked(PIECES[model](), width);
+  if (model === "star") {
+    starShade(shape);
+  }
   if (model === "missile" || model === "ufo") {
     shape.rotateX(Math.PI / 2);
   } else if (model !== "star" && model !== "shuriken") {
     shape.rotateX(Math.PI / 2).rotateZ(-Math.PI / 2);
   }
   return shape;
+}
+
+/**
+ * The stars' own: they shine by themselves, as bright at night as by day (their sides
+ * a little darker, painted in: starShade)
+ */
+export function starMaterial(): MeshBasicMaterial {
+  return new MeshBasicMaterial({ vertexColors: true, transparent: true });
+}
+
+/** The star's shade, no light making it: its flat faces full, its edges darker */
+function starShade(shape: BufferGeometry) {
+  const normal = shape.getAttribute("normal");
+  const color = shape.getAttribute("color");
+  for (let i = 0; i < color.count; i++) {
+    const k = Math.abs(normal.getZ(i)) > 0.45 ? 1 : 0.78;
+    color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k);
+  }
 }
 
 /** Drawn over its own trail (world/item-trails.ts), under the explosions */

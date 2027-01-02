@@ -9,6 +9,7 @@ import {
   POWER_IDS,
   PowerId,
   ROLL_TIME,
+  powerIcon,
 } from "../../engine/models/power";
 import { KeyCapComponent } from "../pad-key/pad-key.component";
 import { TranslatePipe } from "../i18n/i18n.service";
@@ -71,6 +72,14 @@ export class PowerSlotComponent {
     const id = this.power();
     return id ? POWERS[id] : null;
   });
+
+  /** Its icon: as many objects as it has left */
+  readonly icon = computed(() => {
+    const id = this.power();
+    return id ? powerIcon(id, this.uses()) : "";
+  });
+  /** More uses than its icon shows (a boss's rockets): told in figures */
+  readonly many = computed(() => this.uses() > (this.info()?.uses ?? 1));
 
   /** The roulette's random objects, drawn anew each time it turns */
   private readonly passing = computed(() =>

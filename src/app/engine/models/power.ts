@@ -221,7 +221,7 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     id: "shuriken",
     name: "Shuriken",
     driverId: "ninja-drift",
-    icon: ICONS + "shuriken.png",
+    icon: ICONS + "shuriken-3.png",
     kind: "attack",
     uses: 3,
     description: "3 lancers droit devant",
@@ -277,7 +277,7 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     id: "tripleStar",
     name: "Étoile filante ×3",
     driverId: "luna-star",
-    icon: ICONS + "shooting-star.png",
+    icon: ICONS + "shooting-star-3.png",
     kind: "area",
     uses: 3,
     description: "3 étoiles tournent autour de toi ; chaque appui en lance une",
@@ -325,7 +325,7 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     kind: "attack",
     uses: 1,
     description:
-      "Un missile suit la piste jusqu'au kart devant toi (le dernier, si tu es premier)",
+      "Un missile suit la piste jusqu'au kart le plus proche devant toi",
     aim: "lock",
     back: false,
     hold: false,
@@ -485,4 +485,13 @@ export const BATTLE_PLACE = 0.3;
 export function battlePlace(hearts: number, most: number): number {
   const lost = most > 0 ? 1 - Math.min(most, Math.max(0, hearts)) / most : 0;
   return BATTLE_PLACE + (1 - BATTLE_PLACE) * lost;
+}
+
+/** An object's icon with `uses` left: three of them, two, then one */
+export function powerIcon(id: PowerId, uses = POWERS[id].uses): string {
+  const { icon, uses: full } = POWERS[id];
+  if (full < 3 || uses >= 3) {
+    return icon;
+  }
+  return icon.replace("-3.png", uses === 2 ? "-2.png" : ".png");
 }

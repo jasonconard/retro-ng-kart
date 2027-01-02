@@ -767,7 +767,7 @@ describe("HubPageComponent: the pause menu", () => {
       await fixture.whenStable();
       expect(slot().classList.contains("full")).toBe(true);
       expect(slot().querySelector(".name").textContent).toContain("Shuriken");
-      expect(slot().querySelector(".uses").textContent).toContain("3");
+      expect(slot().querySelector("img").src).toContain("shuriken-3.png");
       expect(element.querySelector("app-race-fx .poison")).not.toBeNull();
       expect(element.querySelector("app-race-fx .wind")).not.toBeNull();
       expect(element.querySelector("app-race-fx .wind.burst")).not.toBeNull();

@@ -195,7 +195,28 @@ describe("the new objects", () => {
     expect(shielded.shieldUntil).toBeLessThan(1000);
   });
 
-  it("missile: the first's goes for the last; three missiles, three uses", () => {
+  it("missile: never for a kart behind, the nearest in front whatever its place", () => {
+    const first = kart(0, 200);
+    const near = kart(20, 80);
+    const behind = kart(0, -15);
+    const me = kart(0, 0);
+    const racers = [first, near, me, behind];
+    const line = straightLine();
+    for (const track of [null, { line, spots: [] }]) {
+      const powers = new Powers(
+        new Scene(),
+        racers,
+        hostOf(racers),
+        null,
+        track ?? {}
+      );
+      expect(powers.missileTarget(me)).toBe(near);
+      expect(powers.missileTarget(first)).toBeNull();
+      expect(powers.missileTarget(behind)).toBe(me);
+    }
+  });
+
+  it("missile: the first's has nobody to go for; three missiles, three uses", () => {
     const first = kart(0, 0);
     const second = kart(0, -100);
     const last = kart(0, -200);
@@ -205,7 +226,7 @@ describe("the new objects", () => {
       hostOf([first, second, last]),
       null
     );
-    expect(powers.missileTarget(first)).toBe(last);
+    expect(powers.missileTarget(first)).toBeNull();
     give(first, "tripleMissile");
     expect(first.powerUses).toBe(3);
     powers.use(first, 1000);
@@ -234,14 +255,15 @@ describe("the new objects", () => {
     expect(target.flipAt).toBeGreaterThan(0);
   });
 
-  it("missile: a battle's goes for the nearest kart", () => {
-    const near = kart(30, 0);
+  it("missile: a battle's goes for the nearest kart in front", () => {
+    const near = kart(30, 40);
     const far = kart(0, 300);
+    const behind = kart(0, -20);
     const me = kart(0, 0);
     const powers = new Powers(
       new Scene(),
-      [far, near, me],
-      hostOf([far, near, me]),
+      [far, near, behind, me],
+      hostOf([far, near, behind, me]),
       null,
       { battle: true }
     );

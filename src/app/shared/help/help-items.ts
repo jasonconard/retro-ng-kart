@@ -133,12 +133,12 @@ export const HELP_TEXTS: Record<PowerId, HelpTexts> = {
   },
   missile: {
     effect:
-      "Il se verrouille tout seul sur le kart juste devant toi et le suit jusqu'à lui. En explosant, il fait faire un tête-à-queue aux karts tout proches.",
+      "Il se verrouille tout seul sur le kart le plus proche devant toi, jamais derrière, et le suit jusqu'à lui. En explosant, il fait faire un tête-à-queue aux karts tout proches.",
     tips: [
       "Ne reste pas collé à ta cible : l'explosion peut te toucher aussi.",
       "Un missile arrive ? Tiens un objet derrière toi, ou sors bouclier, boule elek ou comète.",
     ],
-    targetNote: "Le kart juste devant toi",
+    targetNote: "Le kart le plus proche devant toi",
     breakableNote: "Un objet tenu derrière l'arrête",
   },
   tripleMissile: {

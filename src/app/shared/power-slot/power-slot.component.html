@@ -13,14 +13,9 @@
     <span class="wait" aria-hidden="true">?</span>
   </div>
 } @else if (info(); as item) {
-  <img
-    class="icon"
-    animate.enter="power-in"
-    [src]="item.icon"
-    [alt]="item.name"
-  />
+  <img class="icon" animate.enter="power-in" [src]="icon()" [alt]="item.name" />
   <span class="flash" aria-hidden="true"></span>
-  @if (uses() > 1) {
+  @if (many()) {
     <span class="uses">×{{ uses() }}</span>
   }
   <span class="name"

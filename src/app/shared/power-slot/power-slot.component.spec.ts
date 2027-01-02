@@ -1,6 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import { AudioService } from "../../engine/services/audio.service";
-import { POWERS, ROLL_TIME } from "../../engine/models/power";
+import { POWERS, ROLL_TIME, powerIcon } from "../../engine/models/power";
 import {
   PowerSlotComponent,
   REEL_STEPS,
@@ -83,5 +83,25 @@ describe("the object's roulette", () => {
     fixture.detectChanges();
     expect(el.querySelectorAll(".kept")).toHaveLength(1);
     expect(el.querySelector(".kept")).not.toBe(first);
+  });
+
+  it("its icon shows as many objects as are left, told in figures past what it can show", () => {
+    expect([3, 2, 1].map((n) => powerIcon("tripleStar", n))).toEqual(
+      ["-3", "-2", ""].map((n) => `assets/img/powers/shooting-star${n}.png`)
+    );
+    expect(powerIcon("tripleMissile", 1)).toBe(POWERS.missile.icon);
+    const fixture = TestBed.createComponent(PowerSlotComponent);
+    fixture.componentRef.setInput("power", "shuriken");
+    fixture.componentRef.setInput("uses", 2);
+    fixture.componentRef.setInput("keyHint", false);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector("img")?.src).toContain("shuriken-2.png");
+    expect(el.querySelector(".uses")).toBeNull();
+    // (a boss's rockets)
+    fixture.componentRef.setInput("power", "missile");
+    fixture.componentRef.setInput("uses", 5);
+    fixture.detectChanges();
+    expect(el.querySelector(".uses")?.textContent).toContain("5");
   });
 });

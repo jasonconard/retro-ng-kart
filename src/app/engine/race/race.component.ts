@@ -22,7 +22,7 @@ import { MenuMusicService } from "../../shared/services/menu-music.service";
 import { ControlsService } from "../services/controls.service";
 import { RaceService } from "../services/race.service";
 import { Rules } from "../models/rules";
-import { POWERS } from "../models/power";
+import { POWERS, powerIcon } from "../models/power";
 import { ControlsKey } from "../enums/controls";
 import { StickComponent } from "../stick/stick.component";
 import { GamepadService, PAD } from "../services/gamepad.service";
@@ -110,6 +110,11 @@ export class RaceComponent implements OnInit, OnDestroy {
     return id ? POWERS[id] : null;
   });
   public readonly powerUses = this.gameService.playerPowerUses;
+  /** The object button's: as many objects as are left */
+  public readonly powerIcon = computed(() => {
+    const id = this.powerId();
+    return id ? powerIcon(id, this.powerUses()) : null;
+  });
   public readonly powerRolling = this.gameService.playerPowerRolling;
   public readonly poisoned = this.gameService.poisoned;
   public readonly blackout = this.gameService.blackout;

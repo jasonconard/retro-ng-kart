@@ -900,8 +900,8 @@
               "
             ></span>
           }
-          @if (racePower() ?? examPower(); as item) {
-            <img [src]="item.icon" alt="" />
+          @if (itemIcon(); as icon) {
+            <img [src]="icon" alt="" />
           } @else {
             ?
           }

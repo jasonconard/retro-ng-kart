@@ -73,7 +73,7 @@ import { MenuSfxService } from "../../shared/services/menu-sfx.service";
 import { MusicPillComponent } from "../music/music-pill.component";
 import { MenuMusicService } from "../../shared/services/menu-music.service";
 import { Driver } from "../../engine/models/driver";
-import { POWERS } from "../../engine/models/power";
+import { POWERS, powerIcon } from "../../engine/models/power";
 import { RACE_RULES } from "../../engine/models/rules";
 import { PowerSlotComponent } from "../../shared/power-slot/power-slot.component";
 import { RaceFxComponent } from "../../shared/race-fx/race-fx.component";
@@ -339,6 +339,13 @@ export class HubPageComponent implements OnDestroy {
   readonly examPower = computed(() => {
     const exam = this.challenges.run()?.challenge.exam;
     return exam ? POWERS[WEAPON_POWER[exam.weapon]] : null;
+  });
+  /** The object button's icon: as many objects as are left */
+  readonly itemIcon = computed(() => {
+    const power = this.racePower();
+    return power
+      ? powerIcon(power.id, this.hub.raceHud()?.powerUses)
+      : this.examPower()?.icon;
   });
   /** The frame counter's level: 0 none, 1 the frames, 2 + the quality, 3 + the perf */
   readonly fpsLevel = computed(() =>

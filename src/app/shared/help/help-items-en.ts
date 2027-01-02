@@ -129,12 +129,12 @@ export const EN_HELP_ITEMS: HelpItemsLocale = {
     },
     missile: {
       effect:
-        "It locks on by itself to the kart just ahead of you and chases it down. When it explodes, it spins out the karts close by.",
+        "It locks on by itself to the nearest kart in front of you, never behind, and chases it down. When it explodes, it spins out the karts close by.",
       tips: [
         "Don't stay glued to your target: the blast can hit you too.",
         "Missile incoming? Hold an item behind you, or use a shield, elek ball or comet.",
       ],
-      targetNote: "The kart just ahead of you",
+      targetNote: "The nearest kart in front of you",
       breakableNote: "An item held behind stops it",
     },
     tripleMissile: {

@@ -2,7 +2,6 @@ import {
   BufferAttribute,
   Mesh,
   MeshBasicMaterial,
-  MeshToonMaterial,
   Scene,
   Vector3,
 } from "three";
@@ -951,7 +950,11 @@ describe("objects", () => {
       powers.render(1000);
       const stars = () =>
         scene.children.filter(
-          (child) => (child as Mesh).material instanceof MeshToonMaterial
+          (child) =>
+            // (the stars' look: painted colours, no light needed)
+            child instanceof Mesh &&
+            child.material instanceof MeshBasicMaterial &&
+            child.material.vertexColors
         );
       expect(stars()).toHaveLength(3);
       powers.use(me, 1000, AIM_BACK);
