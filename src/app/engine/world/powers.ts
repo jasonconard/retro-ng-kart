@@ -12,6 +12,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   NearestFilter,
+  Object3D,
   PlaneGeometry,
   Quaternion,
   RingGeometry,
@@ -31,6 +32,7 @@ import {
   aimAt,
   topClass,
 } from "../ai/top-class";
+import { Blast, Blasts } from "./blasts";
 import { bounceOff } from "./bounce";
 import { strikeMark, strikeTimer } from "./item-art";
 import { THREAT_AHEAD, Threat, sideOf, timeToHit } from "./threats";
@@ -198,6 +200,13 @@ const MISSILE = {
   z: 3,
   climb: 3,
 };
+/** The explosions: a missile's on its prey, lost or on a wall; the UFO's beam's… */
+const HIT: Blast = { word: "BOOM", size: 11, reach: MISSILE.blast };
+const MISS: Blast = { word: "BOOM", size: 7, reach: 11 };
+const BEAM: Blast = { word: "KA-BOOM", look: "ray", size: 15, reach: 22 };
+/** …a rock broken behind its kart, a kart knocked out (no word) */
+const HELD_ROCK: Blast = { word: "KA-BOOM", size: 10, reach: 16 };
+const KNOCK_OUT: Blast = { word: null, size: 13, reach: 20 };
 /** One oil slick behind the kart: its size (map pixels), its life, where it hits */
 const OIL_SIZE = 18;
 const OIL_LIFE = 20_000;
@@ -391,6 +400,8 @@ export interface PowerHost {
    * an object used, hit (`hit`: a spin-out, `flip`: a heavy hit's somersault)
    */
   sound(kind: PowerSoundKind): void;
+  /** Where the race is seen from: the camera (world) */
+  eye?(): { x: number; y: number; z: number } | null;
   /**
    * An item's own sound where it happens: full for the player when it is one of
    * `heardBy` (its object, or one striking it), else heard by its distance
@@ -945,6 +956,7 @@ export class Powers {
       lock,
       solid,
       this.strikeMeshes().mark,
+      ...this.blasts.samples(),
     ];
     if (this.water) {
       things.push(this.bubble("ink"));
@@ -968,6 +980,7 @@ export class Powers {
         thing.at += waited;
       }
     }
+    this.blasts.shift(waited);
   }
 
   /** The boxes that can be taken now */
@@ -1058,6 +1071,7 @@ export class Powers {
     this.updateHeld(now);
     this.updateEffects(now);
     this.updateThings(now);
+    this.blasts.update(now);
   }
 
   private pickBoxes(now: number) {
@@ -1740,16 +1754,7 @@ export class Powers {
     const target = thing.target;
     const life = target ? MISSILE.life : MISSILE.alone;
     if (thing.ticks > life || (target && target.outAt >= 0)) {
-      this.flash(
-        now,
-        IMG + "explosion.png",
-        thing.x,
-        thing.y,
-        10,
-        10,
-        350,
-        thing.level
-      );
+      this.blast(now, MISS, thing.x, thing.y, thing.level);
       return false;
     }
     // (a permit: faster, and faster than its target by as much more)
@@ -1851,7 +1856,7 @@ export class Powers {
     const level = thing.level;
     const z = thing.z ?? MISSILE.z;
     if (thing.ticks > MISSILE.life || this.isWall(thing.x, thing.y, level)) {
-      this.flash(now, IMG + "explosion.png", thing.x, thing.y, 10, 10, 350);
+      this.blast(now, MISS, thing.x, thing.y, level, z);
       return false;
     }
     const speed = MISSILE.speed * this.boostOf(thing.owner).missileSpeed + 1;
@@ -1881,17 +1886,7 @@ export class Powers {
       const at = Math.max(MISSILE.z, z + (rise * k) / 2);
       if (spot && this.foeStruck(foe, spot, x, y, at)) {
         thing.level = this.follow(x, y, level);
-        this.flash(
-          now,
-          IMG + "explosion.png",
-          x,
-          y,
-          MISSILE.blast,
-          MISSILE.blast,
-          450,
-          thing.level,
-          at
-        );
+        this.blast(now, HIT, x, y, thing.level, at);
         foe.hit("missile", thing.owner, now);
         return false;
       }
@@ -1949,16 +1944,7 @@ export class Powers {
     from: { x: number; y: number }
   ) {
     const level = this.levelOf(target);
-    this.flash(
-      now,
-      IMG + "explosion.png",
-      target.x,
-      target.y,
-      MISSILE.blast,
-      MISSILE.blast,
-      450,
-      level
-    );
+    this.blast(now, HIT, target.x, target.y, level);
     this.host.itemSound?.("missileBlast", target.x, target.y, [target]);
     this.hit(target, now, SPIN_HIT, thing.owner, { from });
     for (const racer of this.touching(
@@ -2067,6 +2053,7 @@ export class Powers {
             400,
             this.levelOf(t)
           );
+          this.blast(now, BEAM, t.x, t.y, this.levelOf(t));
           this.hit(t, now, SPIN_HIT, thing.owner, { heavy: true });
         }
         if (thing.ticks >= UFO.beam) {
@@ -2405,7 +2392,7 @@ export class Powers {
     }
     const level = this.levelOf(racer);
     if (power === "rock") {
-      this.flash(now, IMG + "explosion.png", x, y, 20, 20, 450, level);
+      this.blast(now, HELD_ROCK, x, y, level);
     } else if (power === "potion") {
       this.flash(now, IMG + "poison-cloud.png", x, y, 16, 12, 500, level);
     } else {
@@ -2604,6 +2591,13 @@ export class Powers {
     }
     position.needsUpdate = true;
   }
+
+  /** The explosions (made with the scene's first), where the next one goes off */
+  private readonly blasts = new Blasts(
+    this.scene,
+    () => this.host.eye?.() ?? null
+  );
+  private readonly blastSpot = new Object3D();
 
   /** The prey of the last lightning used; the one the host told (a guest's replay) */
   protected struck: Racer | null = null;
@@ -3888,7 +3882,7 @@ export class Powers {
 
   /** An explosion, an effect only (a kart knocked out) */
   burst(x: number, y: number, now: number) {
-    this.flash(now, IMG + "explosion.png", x, y, 30, 30, 650);
+    this.blast(now, KNOCK_OUT, x, y);
   }
 
   private explode(
@@ -3901,8 +3895,8 @@ export class Powers {
   ) {
     // (a permit: a wider blast, its flash as wide)
     const blast = ROCK_BLAST * this.boostOf(owner).rockBlast;
-    const flash = (36 * blast) / ROCK_BLAST;
-    this.flash(now, IMG + "explosion.png", x, y, flash, flash, 550, level, z);
+    const size = (15 * blast) / ROCK_BLAST;
+    this.blast(now, { word: "KA-BOOM", size, reach: blast }, x, y, level, z);
     // (what flies through the blast and breaks: gone)
     for (const thing of this.things) {
       if (
@@ -4184,6 +4178,46 @@ export class Powers {
     }
   }
 
+  /**
+   * An explosion (blasts.ts) on the ground at (x, y), or `z` over it. Under the water:
+   * a burst of foam, as the bubbles'
+   */
+  private blast(
+    now: number,
+    blast: Blast,
+    x: number,
+    y: number,
+    level = Number.NaN,
+    z = 0
+  ) {
+    if (this.water) {
+      const size = blast.size * 2;
+      const url = IMG + "explosion.png";
+      this.flash(now, url, x, y, size, size, 500, level, z);
+      return;
+    }
+    const probe = this.blastSpot;
+    const floor = this.ground(x, y, level);
+    const held = this.surface?.place(probe, x, y, floor, z, true, 0) ?? false;
+    if (!held) {
+      probe.position.set(x, -y, floor + z);
+      probe.quaternion.identity();
+    }
+    const way = (vx: number, vy: number, vz: number) =>
+      new Vector3(vx, vy, vz).applyQuaternion(probe.quaternion);
+    this.blasts.add(now, blast, {
+      x: probe.position.x,
+      y: probe.position.y,
+      z: probe.position.z,
+      along: way(1, 0, 0),
+      across: way(0, 1, 0),
+      up: way(0, 0, 1),
+      // (in the air: a flat ring; world y is the map's -y)
+      rise: (along, across) =>
+        held || z > 0 ? 0 : this.ground(x + along, y - across, level) - floor,
+    });
+  }
+
   private flash(
     now: number,
     url: string,
@@ -4392,6 +4426,7 @@ export class Powers {
     this.crates?.geometry.dispose();
     this.crates = null;
     this.strikeParts = null;
+    this.blasts.dispose();
     this.drawings.forEach((drawing) => drawing.dispose());
     this.drawings.length = 0;
     for (const racer of this.shields.keys()) {

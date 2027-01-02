@@ -1934,6 +1934,7 @@ export class GameService {
           this.audioService.playFile(sound.url, sound.volume);
         }
       },
+      eye: () => this.camera?.position ?? null,
       itemSound: (kind, x, y, heardBy) => {
         const volume = itemHeard(x, y, this.race.player, heardBy);
         if (volume > 0) {

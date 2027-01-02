@@ -15219,6 +15219,7 @@ export class HubService implements HubDebugHost {
           this.audio.playFile(sound.url, sound.volume);
         }
       },
+      eye: () => this.camera?.position ?? null,
       itemSound: (kind, x, y, heardBy) => {
         const volume = itemHeard(x, y, race.player, heardBy);
         if (volume > 0 && !this.silent) {
