@@ -6,6 +6,7 @@ import { RacerService } from "../../services/racer.service";
 import { decodeBossArenas } from "../boss/boss-catalog";
 import { CARNET_PLACES } from "../carnet/carnet-catalog";
 import { CHALLENGES } from "../challenges/challenge-catalog";
+import { duringRun } from "../challenges/course-treats";
 import { CLIMB_WALLS } from "../progression/climb-places";
 import { NOOKS } from "../progression/nooks";
 import { Island } from "../island";
@@ -136,8 +137,11 @@ export function clashes(
   for (const nook of NOOKS) {
     near(nook.id, nook.x, nook.y, 100);
   }
-  for (const { id, start, finish, trial } of CHALLENGES) {
-    for (const one of [start, finish, ...(trial?.gates ?? [])]) {
+  for (const { id, start, finish, trial, theme } of CHALLENGES) {
+    // (le grand tour d'un duel est dans son thème)
+    const tour = duringRun(id) ? theme?.course.route : null;
+    const gates = (trial ?? tour)?.gates ?? [];
+    for (const one of [start, finish, ...gates]) {
       if (one) {
         near(id, one.x, one.y, 60);
       }
