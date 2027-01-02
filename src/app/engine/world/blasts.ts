@@ -1,9 +1,12 @@
 import { Group, Object3D, Sprite, SpriteMaterial, Texture } from "three";
 import {
+  FIRE_PUFFS,
   PuffColors,
+  SMOKE_PUFF,
   WORD,
   inkMaterial,
   puffTexture,
+  scatter,
   sparkTexture,
   swell,
   wordTexture,
@@ -19,6 +22,8 @@ export interface Blast {
   look?: BlastLook;
   /** A small one (an item broken, a star off a wall): a few puffs only */
   poof?: boolean;
+  /** Only its smoke running along the ground (the shockwave) */
+  wave?: boolean;
   /** The cloud's radius (px) */
   size: number;
   /** How far it hits (px): the smoke running along the ground goes that far */
@@ -40,18 +45,13 @@ export interface BlastGround {
   rise(along: number, across: number): number;
 }
 
-const SMOKE: PuffColors = {
-  edge: "#b9c6e0",
-  light: "#fbf8f0",
-  curl: "#8d95b8",
-};
 const LOOKS: Record<
   BlastLook,
   { warm: PuffColors; hot: PuffColors; spark: string }
 > = {
   fire: {
-    warm: { edge: "#ff9a2a", light: "#ffd85c", curl: "#e0601a" },
-    hot: { edge: "#ff5a14", light: "#ff9a2a", curl: "#a8300c" },
+    warm: FIRE_PUFFS[0],
+    hot: FIRE_PUFFS[1],
     spark: "#ffc23d",
   },
   ray: {
@@ -65,6 +65,8 @@ const LOOKS: Record<
 const POOL = 6;
 const DOME = 10;
 const RING = 16;
+/** …the shockwave's, wider: more of them, each this big (px), its time (ms) */
+const WAVE = { ring: 28, puff: 15, life: 850 };
 const FIRE = 7;
 const SPARKS = 6;
 /** …a small one: no smoke over it, this many of the others */
@@ -94,11 +96,6 @@ const eased = (t: number) => 1 - (1 - t) ** 3;
 /** Past its size, then back to it */
 const pop = (t: number) =>
   t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
-const scatter = (k: number) => {
-  const s = Math.sin(k * 127.1 + 11.7) * 43_758.5453;
-  return s - Math.floor(s);
-};
-
 /** The drawings: one set for every race (made with the first) */
 let DRAWINGS: {
   smoke: Texture[];
@@ -120,12 +117,15 @@ function drawings() {
       };
     };
     DRAWINGS = {
-      smoke: [0, 1, 2].map((k) => puffTexture(k, SMOKE)),
+      smoke: [0, 1, 2].map((k) => puffTexture(k, SMOKE_PUFF)),
       looks: { fire: look("fire"), ray: look("ray") },
     };
   }
   return DRAWINGS;
 }
+
+const ringOf = ({ poof, wave }: Blast) =>
+  wave ? WAVE.ring : poof ? POOF.ring : RING;
 
 interface Going {
   at: number;
@@ -182,7 +182,7 @@ export class Blasts {
       : blast.word === "KA-BOOM"
         ? LONG
         : SHORT;
-    const ring = blast.poof ? POOF.ring : RING;
+    const ring = ringOf(blast);
     for (let i = 0; i < ring; i++) {
       const angle = (i / ring) * Math.PI * 2;
       const rise = ground.rise(
@@ -281,7 +281,7 @@ export class Blasts {
         return sprite;
       });
     const puff = (i: number) => smoke[i % smoke.length];
-    const ring = sprites(RING, puff, 0);
+    const ring = sprites(WAVE.ring, puff, 0);
     for (const one of ring) {
       // (their foot on the ground, swelling up)
       one.center.set(0.5, 0.2);
@@ -298,7 +298,7 @@ export class Blasts {
       group,
       dome: sprites(DOME, puff, 0),
       ring,
-      rises: new Float32Array(RING),
+      rises: new Float32Array(WAVE.ring),
       fire: sprites(FIRE, () => looks.fire.fire[0], 1),
       sparks: sprites(SPARKS, () => looks.fire.spark, 2),
       ka,
@@ -338,14 +338,16 @@ export class Blasts {
       going.group.removeFromParent();
       return;
     }
-    const { reach, word, poof } = blast;
-    const ringLife = poof ? POOF.life : RING_LIFE;
-    const ring = poof ? POOF.ring : RING;
+    const { reach, word, poof, wave } = blast;
+    const ringLife = wave ? WAVE.life : poof ? POOF.life : RING_LIFE;
+    const ringStart = wave ? 0 : RING_START;
+    const ring = ringOf(blast);
     const { size, lift } = going;
     const middle = size * 0.75 + lift;
     const eye = this.eye();
     going.dome.forEach((sprite, i) => {
-      const t = poof ? 1 : clamp((age - 30 - scatter(i + 4) * 80) / life);
+      const t =
+        poof || wave ? 1 : clamp((age - 30 - scatter(i + 4) * 80) / life);
       const high = i >= DOME * 0.6;
       const angle =
         (i / (high ? DOME * 0.4 : DOME * 0.6)) * Math.PI * 2 + i * 0.3;
@@ -362,7 +364,7 @@ export class Blasts {
     });
     going.fire.forEach((sprite, i) => {
       const t =
-        poof && i >= POOF.fire
+        wave || (poof && i >= POOF.fire)
           ? 1
           : clamp((age - scatter(i + 8) * 50) / (life * 0.72));
       const angle = (i / (poof ? POOF.fire : FIRE)) * Math.PI * 2 + 0.5;
@@ -377,7 +379,7 @@ export class Blasts {
       );
     });
     going.ring.forEach((sprite, i) => {
-      const t = i < ring ? clamp((age - RING_START) / ringLife) : 1;
+      const t = i < ring ? clamp((age - ringStart) / ringLife) : 1;
       const angle = (i / ring) * Math.PI * 2;
       const share = 0.2 + 0.8 * eased(t);
       this.put(
@@ -386,7 +388,10 @@ export class Blasts {
         Math.cos(angle) * reach * share,
         Math.sin(angle) * reach * share,
         going.rises[i] * share,
-        ((poof ? 1.5 : 6) + reach * (0.26 + 0.08 * scatter(i + 30))) * swell(t)
+        (wave
+          ? WAVE.puff
+          : (poof ? 1.5 : 6) + reach * (0.26 + 0.08 * scatter(i + 30))) *
+          swell(t)
       );
       if (eye && sprite.visible) {
         const { x, y, z } = sprite.position;
@@ -397,7 +402,7 @@ export class Blasts {
       }
     });
     going.sparks.forEach((sprite, i) => {
-      const t = poof && i >= POOF.sparks ? 1 : clamp(age / 600);
+      const t = wave || (poof && i >= POOF.sparks) ? 1 : clamp(age / 600);
       const angle = (i / (poof ? POOF.sparks : SPARKS)) * Math.PI * 2 + 0.2;
       const out = size * 1.5 * t;
       this.put(

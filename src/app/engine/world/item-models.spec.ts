@@ -33,10 +33,10 @@ describe("the thrown items' models", () => {
     for (let k = 0; k < 100; k++) {
       trails.add(k, all[k % 5], { x: k, y: 0, z: 4 });
     }
-    expect(scene.children).toHaveLength(32);
+    expect(scene.children).toHaveLength(48);
     trails.shift(5000);
     trails.update(5100);
-    expect(scene.children).toHaveLength(32);
+    expect(scene.children).toHaveLength(48);
     trails.update(6000);
     expect(scene.children).toHaveLength(0);
     trails.dispose();

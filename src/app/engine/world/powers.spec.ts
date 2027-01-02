@@ -57,6 +57,12 @@ const host: PowerHost = {
   sound: () => undefined,
 };
 
+/** How high its middle is drawn (its points laid on the ground one by one) */
+const heightOf = (mesh: Mesh) => {
+  const points = mesh.geometry.getAttribute("position");
+  return mesh.position.z + points.getZ((points.count - 1) / 2);
+};
+
 describe("objects", () => {
   it("has one object per driver (Luna Star two: the star and the three stars)", () => {
     expect(POWER_IDS).toHaveLength(19);
@@ -188,12 +194,12 @@ describe("objects", () => {
     expect(flat.position.z).toBeCloseTo(50.08, 5);
     expect(new Vector3(0, 0, 1).applyQuaternion(flat.quaternion).z).toBe(1);
     const laid = drop(true);
-    const normal = new Vector3(0, 0, 1).applyQuaternion(laid.quaternion);
-    // (the slope's normal: (-1, 0, 2) / sqrt(5))
-    expect(normal.x).toBeCloseTo(-1 / Math.sqrt(5), 5);
-    expect(normal.y).toBeCloseTo(0, 5);
-    expect(normal.z).toBeCloseTo(2 / Math.sqrt(5), 5);
-    expect(laid.position.z).toBeGreaterThan(50.5);
+    // (each of its points a little over the ground under it)
+    const points = laid.geometry.getAttribute("position");
+    for (let i = 0; i < points.count; i++) {
+      const x = laid.position.x + points.getX(i);
+      expect(points.getZ(i)).toBeCloseTo(x / 2 + RELIEF_LIFT + 0.08, 4);
+    }
     expect((laid.material as MeshBasicMaterial).polygonOffset).toBe(true);
     expect((flat.material as MeshBasicMaterial).polygonOffset).toBe(false);
   });
@@ -327,7 +333,7 @@ describe("objects", () => {
       const slick = scene.children.find(
         (child): child is Mesh => child instanceof Mesh
       );
-      expect(slick.position.z).toBeGreaterThan(88);
+      expect(heightOf(slick)).toBeGreaterThan(88);
       expect(things(powers)[0].level).toBe(88);
       // (the kart in the tunnel under it drives through: nothing)
       powers.update(3000);
@@ -500,7 +506,7 @@ describe("objects", () => {
         (child): child is Mesh => child instanceof Mesh
       );
       expect(laid.position.x).toBeCloseTo(x + 14, 0);
-      expect(laid.position.z).toBeGreaterThan(270);
+      expect(heightOf(laid)).toBeGreaterThan(270);
     });
 
     it("an item box with a level stands on its level's ground, taken by its karts only", () => {

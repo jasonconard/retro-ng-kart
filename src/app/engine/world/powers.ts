@@ -1,29 +1,27 @@
 import {
   AdditiveBlending,
-  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
-  Color,
-  ConeGeometry,
   CylinderGeometry,
   DoubleSide,
   Group,
-  LinearFilter,
   Mesh,
   MeshBasicMaterial,
-  NearestFilter,
+  NoColorSpace,
   Object3D,
   Euler,
   MeshToonMaterial,
   PlaneGeometry,
   Quaternion,
   RingGeometry,
+  SRGBColorSpace,
   Scene,
   SphereGeometry,
   Sprite,
   SpriteMaterial,
   Texture,
   TextureLoader,
+  TorusGeometry,
   Vector3,
 } from "three";
 import {
@@ -34,6 +32,7 @@ import {
   aimAt,
   topClass,
 } from "../ai/top-class";
+import { AuraKind, AuraPose, Auras } from "./item-auras";
 import { Blast, Blasts } from "./blasts";
 import { ItemTrails, TRAIL_EVERY } from "./item-trails";
 import {
@@ -41,9 +40,10 @@ import {
   ItemModel,
   itemGeometry,
   itemMaterial,
+  inked,
 } from "./item-models";
 import { bounceOff } from "./bounce";
-import { strikeMark, strikeTimer } from "./item-art";
+import { scatter, slickTexture, strikeMark, strikeTimer } from "./item-art";
 import { THREAT_AHEAD, Threat, sideOf, timeToHit } from "./threats";
 import { CRATE, CRATE_TURN, CrateStyle, crateGeometry } from "./item-crates";
 import { RacingLine } from "../ai/racing-line";
@@ -181,6 +181,8 @@ const USE_SOUNDS: Partial<Record<PowerId, ItemSoundKind>> = {
   comet: "comet",
 };
 
+/** The rings of light going up the UFO's beam at once */
+const UFO_RINGS = 4;
 const UFO = {
   height: 18,
   speed: 4.5,
@@ -224,6 +226,8 @@ const MAGIC: Blast = {
   reach: 10,
   poof: true,
 };
+/** The shockwave: its smoke runs along the ground as far as it pushes */
+const WAVE: Blast = { word: null, size: 1, reach: SHOCK_RADIUS, wave: true };
 const KNOCK_OUT: Blast = { word: null, size: 13, reach: 20 };
 /** One oil slick behind the kart: its size (map pixels), its life, where it hits */
 const OIL_SIZE = 18;
@@ -247,6 +251,7 @@ const BUBBLE = { radius: 7.5, touch: 13, swell: 350, bob: 1.6 } as const;
 const BUBBLE_INK = 0x34_1c_74;
 const BUBBLE_POTION = 0x5f_d8_5a;
 const INK_PUFF = 0x4a_2c_90;
+const POTION_PUFF = 0x9b_e8_5a;
 const WATER_REACH = 24;
 const WATER_FOLLOW = 0.3;
 /** The bursts and the comet's fire there: foam, not flames */
@@ -255,7 +260,6 @@ const FOAM = 0x8f_ec_ff;
  * The potion broken: a green puddle (its colour, laid flat), its life, where it
  * touches; a kart in it sees blurred (its poison) and is slowed (its speed's share)
  */
-const PUDDLE_COLOR = 0xc8_ff_c0;
 const PUDDLE_LIFE = 9000;
 const PUDDLE_RADIUS = 8;
 const POISON_TIME = 3000;
@@ -312,6 +316,8 @@ const MODEL_SIZE: Record<ItemModel, number> = {
   shuriken: 3.6,
   rock: 3.9,
   potion: 3.6,
+  missile: 3,
+  ufo: 6.6,
 };
 /** What lies flat in flight, its top leant to who threw it (radians) */
 const FLAT_LEAN = 0.6;
@@ -367,6 +373,8 @@ const STRAIGHT_COS = 0.97;
 const RELIEF_REACH = 5;
 export const RELIEF_LIFT = 1.9;
 const UP = new Vector3(0, 0, 1);
+/** From a model's axes (x ahead, z up) to a kart's: x its right, y its up */
+const KART_FRAME = new Euler(Math.PI / 2, 0, -Math.PI / 2, "ZXY");
 /** A model's nose (the missile's) */
 const NOSE = new Vector3(0, 1, 0);
 /**
@@ -716,7 +724,7 @@ type Thing =
       /** Its point on the racing line (-1: it flies straight at its target) */
       index: number;
       ticks: number;
-      model: Group;
+      model: Mesh;
       /** No kart to go for: after the foe (PowersOptions.foe) */
       foe?: boolean;
       /** After the foe: its height over the ground (px, it climbs to the foe's) */
@@ -749,8 +757,16 @@ type Thing =
       object: Sprite | Mesh;
       grow: number;
       /** A ring laid on the relief point by point: its centre, its level */
-      drape?: { x: number; y: number; level: number };
+      drape?: Drape;
     };
+
+/** A ring laid on the ground: its middle, its hole (a share of its radius) */
+interface Drape {
+  x: number;
+  y: number;
+  level: number;
+  inner: number;
+}
 
 /** What flies straight (and breaks or is broken by what it meets) */
 type Shot = Extract<Thing, { kind: "shuriken" | "star" | "hat" }>;
@@ -862,15 +878,10 @@ export class Powers {
   private readonly materials: (
     SpriteMaterial | MeshBasicMaterial | MeshToonMaterial
   )[] = [];
-  private readonly shields = new Map<Racer, Mesh>();
+  private readonly shields = new Set<Racer>();
   /** The objects held behind their karts, the stars round them (drawn) */
   private readonly held = new Map<Racer, Mesh>();
   private readonly orbits = new Map<Racer, Mesh[]>();
-  /** The glows round the karts: the rainbow's, the comet's fire, the elek ball's */
-  private readonly auras = new Map<
-    Racer,
-    { kind: "rainbow" | "comet" | "elek"; object: Mesh | Sprite }
-  >();
   /** When the elek ball last pushed a kart aside (ms) */
   private readonly pushed = new Map<Racer, number>();
   /** The UFOs drawn in this race (UFO_MAX at most) */
@@ -880,15 +891,10 @@ export class Powers {
   private readonly battle: boolean;
   private readonly foe: PowersFoe | null;
   private readonly upgrades: ((racer: Racer) => WeaponBoost | null) | null;
-  /** The missile's, the UFO's, the glows' shapes, made with the first one */
-  private shapes: {
-    body: BufferGeometry;
-    tip: BufferGeometry;
-    saucer: BufferGeometry;
-    dome: BufferGeometry;
-    beam: BufferGeometry;
-    ball: BufferGeometry;
-  } | null = null;
+  /** The UFO's beam and the rings going up it, made with the first one */
+  private shapes: { beam: BufferGeometry; ring: BufferGeometry } | null = null;
+  /** The puddles' drawings (made with the first one) */
+  private slicks: Record<"oil" | "potion", MeshBasicMaterial> | null = null;
   private ticks = 0;
   private readonly crateStyle: CrateStyle;
   /** What the boxes share, made with the first one (item-crates.ts) */
@@ -914,8 +920,6 @@ export class Powers {
   } | null = null;
   private readonly normal = new Vector3();
   private readonly way = new Vector3();
-  private readonly tint = new Color();
-  private readonly solids = new Map<number, MeshBasicMaterial>();
   private readonly spin = new Quaternion();
   /** The player's sight (Powers.sight), made the first time it shows */
   private sightParts: { dots: Sprite[]; ring: Mesh; lock: Sprite } | null =
@@ -929,7 +933,7 @@ export class Powers {
     private readonly racers: Racer[],
     private readonly host: PowerHost,
     line: RacingLine | null,
-    options: PowersOptions = {}
+    private readonly options: PowersOptions = {}
   ) {
     this.boxRespawn = options.respawn ?? BOX_RESPAWN;
     this.boxLift = options.boxLift ?? null;
@@ -963,35 +967,30 @@ export class Powers {
    * in it; to be removed then (their materials are the powers', disposed with them)
    */
   samples(x: number, y: number): (Mesh | Sprite)[] {
-    const oil = new Mesh(
-      new PlaneGeometry(OIL_SIZE, OIL_SIZE),
-      this.planeMaterial(IMG + "oil-slick.png")
-    );
     const ring = new Mesh(
       new RingGeometry(RING_INNER, 1, RING_SEGMENTS),
       this.meshMaterial(0xff_ff_ff, 0.8)
     );
-    const sprite = new Sprite(this.spriteMaterial(IMG + "item-box.png"));
-    // (the sprites of other states: a trail's dot — the rainbow's, a missile's smoke —
-    // added light without image, the sight's dots and its lock drawn over everything)
-    const trail = new Sprite(this.trailMaterial(0xff_ff_ff));
+    // (each drawing loaded with them: seen at once the first time)
+    const sprites = ["puff", "bolt", "lightning", "snatch"].map(
+      (name) => new Sprite(this.spriteMaterial(`${IMG}${name}.png`))
+    );
+    // (the sprites of other states: the sight's dots and its lock, drawn over all)
     const sight = new Sprite(this.sightMaterial());
     const lockMaterial = this.spriteMaterial(IMG + "aim-lock.svg");
     lockMaterial.depthTest = false;
     const lock = new Sprite(lockMaterial);
-    // (the missile's, the UFO's solid colours)
-    const solid = new Mesh(new BoxGeometry(1, 1, 1), this.solid(0xff_ff_ff));
     const things: (Mesh | Sprite)[] = [
-      oil,
+      this.slickMesh("oil"),
+      this.slickMesh("potion"),
       ring,
-      sprite,
-      trail,
+      ...sprites,
       sight,
       lock,
-      solid,
       this.strikeMeshes().mark,
       ...this.blasts.samples(),
       ...this.trails.samples(),
+      ...this.auras.samples(),
       this.itemSample(),
     ];
     if (this.water) {
@@ -1028,6 +1027,7 @@ export class Powers {
     }
     this.blasts.shift(waited);
     this.trails.shift(waited);
+    this.drops.shift(waited);
   }
 
   /** The boxes that can be taken now */
@@ -1043,8 +1043,8 @@ export class Powers {
         side: DoubleSide,
       });
       const glow = this.texture(IMG + "box-halo.png");
-      // (a soft light, not pixel art)
-      glow.magFilter = LinearFilter;
+      // (a soft light, not a drawing)
+      glow.colorSpace = NoColorSpace;
       const halo = new SpriteMaterial({
         map: glow,
         transparent: true,
@@ -1120,6 +1120,7 @@ export class Powers {
     this.updateThings(now);
     this.blasts.update(now);
     this.trails.update(now);
+    this.drops.update(now);
   }
 
   private pickBoxes(now: number) {
@@ -1404,7 +1405,7 @@ export class Powers {
           const reach = LIGHTNING_RANGE * 0.5;
           this.flash(
             now,
-            IMG + "lightning-bolt.png",
+            IMG + "bolt.png",
             racer.x + way.x * reach,
             racer.y + way.y * reach,
             8,
@@ -1858,8 +1859,7 @@ export class Powers {
       thing.level
     );
     if (this.ticks % 3 === 0) {
-      const smoke = this.water ? FOAM : 0xff_d0_a0;
-      this.trailDot(now, thing.x, thing.y, smoke, thing.level, 2.2, 3);
+      this.missileSmoke(now, thing.model);
     }
     if (target && dist < MISSILE.radius && target.fallStart < 0) {
       // (its target still getting over a hit — spinning, somersaulting, safe
@@ -1942,15 +1942,7 @@ export class Powers {
       thing.level
     );
     if (this.ticks % 3 === 0) {
-      this.trailDot(
-        now,
-        thing.x,
-        thing.y,
-        0xff_d0_a0,
-        thing.level,
-        2.2,
-        thing.z
-      );
+      this.missileSmoke(now, thing.model);
     }
     return true;
   }
@@ -2040,6 +2032,7 @@ export class Powers {
       thing.ticks = 0;
     }
     thing.beam.visible = false;
+    (thing.model.userData["rings"] as Group).visible = false;
     switch (thing.phase) {
       case "fly": {
         const t = target as Racer;
@@ -2074,15 +2067,13 @@ export class Powers {
         thing.y += (t.y - thing.y) * 0.5;
         const ground = this.ground(t.x, t.y, this.levelOf(t));
         const length = Math.max(1, thing.z - ground);
-        thing.beam.visible = true;
-        thing.beam.scale.set(1, 1, length);
-        thing.beam.position.set(0, 0, -length / 2);
+        this.showBeam(thing, length);
         (thing.beam.material as MeshBasicMaterial).opacity =
           0.45 + 0.25 * Math.sin(thing.ticks * 0.8);
         if (thing.ticks === Math.floor(UFO.beam / 2)) {
           this.flash(
             now,
-            IMG + "lightning-bolt.png",
+            IMG + "bolt.png",
             t.x,
             t.y,
             8,
@@ -2109,13 +2100,18 @@ export class Powers {
       }
     }
     thing.model.position.set(thing.x, -thing.y, thing.z);
-    thing.model.rotation.z += 0.12;
+    // (its pilot looks at who watches it, swaying a little)
+    const eye = this.host.eye?.();
+    const facing = eye
+      ? Math.atan2(eye.y + thing.y, eye.x - thing.x) + Math.PI / 2
+      : 0;
+    thing.model.rotation.z = facing + 0.5 * Math.sin(thing.age * 0.035);
     return true;
   }
 
   /**
    * Each step: the comet's fire hits the karts it touches (heavy), the elek ball
-   * pushes them aside; the rainbow's and the comet's trails
+   * pushes them aside
    */
   private updateEffects(now: number) {
     for (const racer of this.racers) {
@@ -2138,35 +2134,9 @@ export class Powers {
             this.hit(other, now, SPIN_HIT, racer, { heavy: true });
           }
         }
-        if (this.ticks % 3 === 0) {
-          this.flash(
-            now,
-            IMG + "explosion.png",
-            racer.x,
-            racer.y,
-            6,
-            6,
-            380,
-            level,
-            3 + this.riseOf(racer)
-          );
-        }
       }
       if (racer.elekUntil > now) {
         this.elekPush(racer, now, level);
-      }
-      if (racer.rainbowUntil > now && this.ticks % 2 === 0) {
-        const f = forward(racer);
-        const hue = (now / 600 + this.ticks * 0.03) % 1;
-        this.trailDot(
-          now,
-          racer.x - f.x * 5,
-          racer.y - f.y * 5,
-          this.hueColor(hue),
-          level,
-          2.4,
-          1.2 + this.riseOf(racer)
-        );
       }
     }
   }
@@ -2212,100 +2182,67 @@ export class Powers {
   }
 
   /** A colour of the rainbow (hue 0..1) */
-  private hueColor(hue: number): number {
-    return this.tint.setHSL(hue, 1, 0.6).getHex();
-  }
-
-  /** A dot left behind (a trail: the rainbow's, a missile's smoke), fading */
-  private trailDot(
-    now: number,
-    x: number,
-    y: number,
-    color: number,
-    level: number,
-    size: number,
-    z: number
-  ) {
-    const dot = new Sprite(this.trailMaterial(color));
-    dot.scale.set(size, size, 1);
-    this.place(dot, x, y, z, level);
-    this.scene.add(dot);
-    this.things.push({
-      kind: "flash",
-      at: now,
-      life: 500,
-      object: dot,
-      grow: 0,
-    });
-  }
-
-  /** The shapes of the missile, the UFO, the glows (one of each, shared) */
+  /** The UFO's beam and its rings (one of each, shared) */
   private shapesOf() {
     if (!this.shapes) {
-      // (made upright along z: the world's up; the missile along y, its nose)
-      const saucer = new CylinderGeometry(
-        UFO.radius * 0.5,
-        UFO.radius,
-        1.6,
-        10
-      );
-      saucer.rotateX(Math.PI / 2);
-      const dome = new SphereGeometry(
-        UFO.radius * 0.42,
-        8,
-        4,
-        0,
-        Math.PI * 2,
-        0,
-        Math.PI / 2
-      );
-      dome.rotateX(Math.PI / 2);
-      dome.translate(0, 0, 0.6);
-      const beam = new CylinderGeometry(1.4, 5, 1, 10, 1, true);
+      // (along z: the world's up)
+      const beam = new CylinderGeometry(1.4, 5, 1, 16, 1, true);
       beam.rotateX(Math.PI / 2);
-      this.shapes = {
-        body: new CylinderGeometry(0.7, 0.7, 4, 6),
-        tip: new ConeGeometry(0.7, 1.8, 6).translate(0, 2.9, 0),
-        saucer,
-        dome,
-        beam,
-        ball: new SphereGeometry(1, 14, 10),
-      };
+      const ring = inked(
+        [{ shape: new TorusGeometry(1, 0.07, 5, 20), color: "#ffd83d" }],
+        0.05
+      );
+      this.shapes = { beam, ring };
     }
     return this.shapes;
   }
 
-  /** A missile: a red body, a white nose (low poly) */
-  private missileModel(): Group {
+  /** A missile, its nose along y */
+  private missileModel(): Mesh {
+    return this.itemMesh("missile");
+  }
+
+  private missileSmoke(now: number, missile: Object3D) {
+    this.trails.add(now, this.water ? "foam" : "missile", missile.position);
+  }
+
+  /** The UFO: a saucer and its pilot; its beam under it and its rings (hidden) */
+  private ufoModel(): Group {
     const shapes = this.shapesOf();
     const group = new Group();
-    group.add(
-      new Mesh(shapes.body, this.solid(0xe0_3a_2e)),
-      new Mesh(shapes.tip, this.solid(0xf4_f4_f4))
-    );
+    const saucer = this.itemMesh("ufo");
+    const beam = new Mesh(shapes.beam, this.meshMaterial(0xff_f0_80, 0.5));
+    const rings = new Group();
+    for (let i = 0; i < UFO_RINGS; i++) {
+      const ring = new Mesh(shapes.ring, this.auras.glow);
+      ring.renderOrder = ITEM_ORDER;
+      rings.add(ring);
+    }
+    beam.visible = rings.visible = false;
+    group.add(saucer, beam, rings);
+    group.userData["beam"] = beam;
+    group.userData["rings"] = rings;
     this.scene.add(group);
     return group;
   }
 
-  /** The UFO: a grey saucer, a glass dome, its beam under it (hidden) */
-  private ufoModel(): Group {
-    const shapes = this.shapesOf();
-    const group = new Group();
-    const beam = new Mesh(shapes.beam, this.meshMaterial(0xff_f0_80, 0.5));
-    beam.visible = false;
-    group.add(
-      new Mesh(shapes.saucer, this.solid(0x9a_a4_b4)),
-      new Mesh(shapes.dome, this.solid(0x7c_f0_c8)),
-      beam
-    );
-    group.userData["beam"] = beam;
-    this.scene.add(group);
-    return group;
+  /** The beam's light down to the ground (`length`), its rings going up it */
+  private showBeam(thing: Extract<Thing, { kind: "ufo" }>, length: number) {
+    const { beam, model } = thing;
+    const rings = model.userData["rings"] as Group;
+    beam.visible = rings.visible = true;
+    beam.scale.set(1, 1, length);
+    beam.position.set(0, 0, -length / 2);
+    rings.children.forEach((ring, i) => {
+      const up = (thing.ticks / 38 + i / UFO_RINGS) % 1;
+      ring.position.z = -length * (1 - up);
+      ring.scale.setScalar(5.2 - 3.6 * up);
+    });
   }
 
   /** A model `z` over the ground at (x, y), its nose (its y) turned to (vx, vy) */
   private orient(
-    model: Group,
+    model: Object3D,
     x: number,
     y: number,
     z: number,
@@ -2317,18 +2254,6 @@ export class Powers {
     // (world y is the map's -y)
     this.way.set(vx, -vy, 0).normalize();
     model.quaternion.setFromUnitVectors(NOSE, this.way);
-  }
-
-  /** A solid colour (the missile, the UFO) */
-  private solid(color: number): MeshBasicMaterial {
-    const key = color;
-    let material = this.solids.get(key);
-    if (!material) {
-      material = new MeshBasicMaterial({ color });
-      this.materials.push(material);
-      this.solids.set(key, material);
-    }
-    return material;
   }
 
   // ---- Hits ----
@@ -2431,7 +2356,7 @@ export class Powers {
     if (power === "rock") {
       this.blast(now, HELD_ROCK, x, y, level);
     } else if (power === "potion") {
-      this.flash(now, IMG + "poison-cloud.png", x, y, 16, 12, 500, level);
+      this.potionCloud(now, x, y, level);
     } else {
       this.blast(now, POOF, x, y, level);
     }
@@ -2562,16 +2487,23 @@ export class Powers {
    * An expanding ring around the kart (an effect only): flat on a map, turned to an
    * anti-gravity section's surface, laid on the ground point by point on a relief
    */
-  private ring(racer: Racer, now: number, color: number, radius: number) {
+  private ring(
+    racer: Racer,
+    now: number,
+    color: number,
+    radius: number,
+    /** Its hole (a share of its radius) */
+    inner = RING_INNER
+  ) {
     const ring = new Mesh(
-      new RingGeometry(RING_INNER, 1, RING_SEGMENTS),
+      new RingGeometry(inner, 1, RING_SEGMENTS),
       this.meshMaterial(color, 0.8)
     );
     const { x, y } = racer;
     const level = this.levelOf(racer);
-    let drape: { x: number; y: number; level: number } | undefined;
+    let drape: Drape | undefined;
     if (this.relief && !this.surface?.poseAt(x, y, this.surfaceLevel(level))) {
-      drape = { x, y, level };
+      drape = { x, y, level, inner };
       ring.position.set(x, -y, 0);
       // (its points move: never culled by the sphere of its first shape)
       ring.frustumCulled = false;
@@ -2594,11 +2526,7 @@ export class Powers {
    * A ring of radius `size` laid on the relief round its centre: each of its points
    * on the ground under it (its level's), a little over it
    */
-  private drape(
-    ring: Mesh,
-    centre: { x: number; y: number; level: number },
-    size: number
-  ) {
+  private drape(ring: Mesh, centre: Drape, size: number) {
     const position = ring.geometry.getAttribute("position") as BufferAttribute;
     const row = RING_SEGMENTS + 1;
     for (let i = 0; i < row; i++) {
@@ -2606,7 +2534,7 @@ export class Powers {
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
       for (let j = 0; j < 2; j++) {
-        const r = size * (j === 0 ? RING_INNER : 1);
+        const r = size * (j === 0 ? centre.inner : 1);
         // (world y is the map's -y)
         position.setXYZ(
           j * row + i,
@@ -2631,6 +2559,20 @@ export class Powers {
   private itemLook: MeshToonMaterial | null = null;
   private readonly itemTurn = new Euler();
   private readonly trails = new ItemTrails(this.scene);
+  /** The bubbles coming up in the puddles */
+  private readonly drops = new ItemTrails(this.scene);
+  /** What surrounds the karts; where one is, its axes (x right, y up, z behind) */
+  private readonly auras = new Auras(
+    this.scene,
+    () => this.host.eye?.() ?? null,
+    this.options.water
+  );
+  private readonly auraSpot = new Object3D();
+  private readonly auraPose: AuraPose = {
+    position: this.auraSpot.position,
+    quaternion: this.auraSpot.quaternion,
+    size: 1,
+  };
 
   /** The prey of the last lightning used; the one the host told (a guest's replay) */
   protected struck: Racer | null = null;
@@ -3018,6 +2960,65 @@ export class Powers {
     position.needsUpdate = true;
   }
 
+  /** A puddle's mesh, its drawing turned its own way (`turn`: a share of a turn) */
+  private slickMesh(kind: "oil" | "potion", turn = 0): Mesh {
+    if (!this.slicks) {
+      const look = (one: "oil" | "potion") => {
+        const map = slickTexture(one);
+        map.center.set(0.5, 0.5);
+        return this.drawnMaterial(map);
+      };
+      this.slicks = { oil: look("oil"), potion: look("potion") };
+    }
+    const shape = new PlaneGeometry(2, 2, STRIKE_CELLS, STRIKE_CELLS);
+    const uv = shape.getAttribute("uv");
+    const cos = Math.cos(turn * Math.PI * 2);
+    const sin = Math.sin(turn * Math.PI * 2);
+    for (let i = 0; i < uv.count; i++) {
+      const u = uv.getX(i) - 0.5;
+      const v = uv.getY(i) - 0.5;
+      uv.setXY(i, 0.5 + u * cos - v * sin, 0.5 + u * sin + v * cos);
+    }
+    const mesh = new Mesh(shape, this.slicks[kind]);
+    // (its points laid on the ground: never culled by its first shape's sphere)
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+
+  /** Every screen frame: the puddles' curls turn slowly (all at once: their drawings) */
+  private turnSlicks(now: number) {
+    if (this.slicks) {
+      const { oil, potion } = this.slicks;
+      (oil.map as Texture).rotation = ((now / 1000) * 0.25) % (Math.PI * 2);
+      (potion.map as Texture).rotation = ((now / 1000) * 0.4) % (Math.PI * 2);
+    }
+  }
+
+  /** A bubble now and then somewhere in the puddle (its step: once every so many) */
+  private bubbleUp(
+    thing: Extract<Thing, { kind: "oil" | "puddle" }>,
+    now: number
+  ) {
+    const every = thing.kind === "oil" ? 36 : 12;
+    const own = Math.floor(Math.abs(thing.x * 7 + thing.y * 3));
+    const k = this.ticks + own;
+    if (this.water || k % every !== 0) {
+      return;
+    }
+    const angle = scatter(k % 9973) * Math.PI * 2;
+    const out = scatter((k % 9973) + 3) * 5;
+    const spot = this.auraSpot;
+    this.place(
+      spot,
+      thing.x + Math.cos(angle) * out,
+      thing.y + Math.sin(angle) * out,
+      RELIEF_LIFT + 0.6,
+      thing.level
+    );
+    const kind = thing.kind === "oil" ? "oilDrop" : "potionDrop";
+    this.drops.add(now, kind, spot.position);
+  }
+
   /** What lies on the road with a drawing of its own (item-art.ts) */
   private drawnMaterial(map: Texture): MeshBasicMaterial {
     const material = new MeshBasicMaterial({
@@ -3094,7 +3095,7 @@ export class Powers {
         Math.hypot(racer.x - x, racer.y - y) < STRIKE.radius &&
         this.onLevel(racer, thing.level)
     );
-    this.flash(now, IMG + "lightning-bolt.png", x, y, 12, 36, 350, thing.level);
+    this.flash(now, IMG + "bolt.png", x, y, 12, 36, 350, thing.level);
     // (heard where it falls: full by its thrower, its prey and the karts struck)
     this.host.itemSound?.("lightning", x, y, [thing.owner, target, ...struck]);
     for (const racer of struck) {
@@ -3236,19 +3237,22 @@ export class Powers {
       this.things.push({ kind: "puddle", x, y, level, owner, at: now, mesh });
       return;
     }
-    // (the potion's green, laid flat: the slick's place, its size)
-    const material = this.planeMaterial(IMG + "poison-cloud.png");
-    material.color.setHex(PUDDLE_COLOR);
-    const mesh = new Mesh(new PlaneGeometry(OIL_SIZE, OIL_SIZE), material);
-    mesh.rotation.z = Math.random() * Math.PI * 2;
-    this.put(mesh, x, y, 0.1, true, mesh.rotation.z, level);
+    const mesh = this.slickMesh("potion", Math.random());
+    this.lay(mesh, x, y, level, OIL_SIZE / 2, 0.1);
     this.scene.add(mesh);
     this.things.push({ kind: "puddle", x, y, level, owner, at: now, mesh });
-    this.flash(now, IMG + "poison-cloud.png", x, y, 16, 12, 500, level);
+    this.potionCloud(now, x, y, level);
+  }
+
+  /** The potion breaking: a green cloud */
+  private potionCloud(now: number, x: number, y: number, level: number) {
+    const puff = this.flash(now, IMG + "puff.png", x, y, 11, 11, 400, level);
+    puff.material.color.setHex(POTION_PUFF);
   }
 
   private shockwave(racer: Racer, now: number) {
-    this.ring(racer, now, 0xb0_66_ff, SHOCK_RADIUS);
+    this.ring(racer, now, 0xfb_f8_f0, SHOCK_RADIUS, 0.95);
+    this.blast(now, WAVE, racer.x, racer.y, this.levelOf(racer));
     for (const other of this.racers) {
       const dx = other.x - racer.x;
       const dy = other.y - racer.y;
@@ -3295,14 +3299,11 @@ export class Powers {
       });
       return;
     }
-    const material = this.planeMaterial(IMG + "oil-slick.png");
-    const mesh = new Mesh(new PlaneGeometry(OIL_SIZE, OIL_SIZE), material);
-    mesh.rotation.z = Math.random() * Math.PI * 2;
+    const mesh = this.slickMesh("oil", Math.random());
     // (a permit: a wider slick, drawn as wide)
     const size = this.boostOf(racer).oilSize;
-    mesh.scale.setScalar(size);
     const level = this.levelOf(racer);
-    this.put(mesh, x, y, 0.08, true, mesh.rotation.z, level);
+    this.lay(mesh, x, y, level, (OIL_SIZE / 2) * size, 0.08);
     if (this.surface?.poseAt(x, y, this.surfaceLevel(level))) {
       this.addSheen(mesh);
     }
@@ -3403,10 +3404,12 @@ export class Powers {
     now: number
   ) {
     const { x, y, level } = thing;
-    const cloud = IMG + "poison-cloud.png";
+    const cloud = IMG + "puff.png";
     const puff = this.flash(now, cloud, x, y, 26, 20, 700, level, 4);
     if (thing.kind === "oil") {
       puff.material.color.setHex(INK_PUFF);
+    } else {
+      puff.material.color.setHex(POTION_PUFF);
     }
   }
 
@@ -3456,6 +3459,7 @@ export class Powers {
   private updateThing(thing: Thing, now: number): boolean {
     switch (thing.kind) {
       case "oil": {
+        this.bubbleUp(thing, now);
         if (now - thing.at > OIL_LIFE) {
           return false;
         }
@@ -3480,12 +3484,12 @@ export class Powers {
         if (age > PUDDLE_LIFE) {
           return false;
         }
-        // (fading out its last second; a bubble shrinks: renderBubbles)
-        if (!this.water)
-          (thing.mesh.material as MeshBasicMaterial).opacity = Math.min(
-            1,
-            (PUDDLE_LIFE - age) / 1000
-          );
+        // (shrinking away its last half second; a bubble: renderBubbles)
+        if (!this.water) {
+          this.bubbleUp(thing, now);
+          const left = Math.min(1, Math.max(0.02, (PUDDLE_LIFE - age) / 500));
+          thing.mesh.scale.set(left, left, 1);
+        }
         for (const racer of this.touching(
           thing.x,
           thing.y,
@@ -3863,7 +3867,7 @@ export class Powers {
 
   /** A model of an item `z` over the ground at (x, y), headed there, then turned */
   private poseItem(
-    model: Mesh,
+    model: Object3D,
     x: number,
     y: number,
     z: number,
@@ -4046,29 +4050,7 @@ export class Powers {
         (this.boxLift?.(box.x, box.y) ?? 0) +
         Math.sin(now / 420 + box.x) * BOX_BOB;
     }
-    for (const [racer, bubble] of this.shields) {
-      // (un kart rapetissé : sa bulle à sa taille, sinon la caméra est dedans)
-      const size = racer.size ?? 1;
-      bubble.scale.setScalar(size);
-      if (this.surface) {
-        const level = this.levelOf(racer);
-        const ground = this.ground(racer.x, racer.y, level);
-        this.put(
-          bubble,
-          racer.x,
-          racer.y,
-          racer.h - ground + 3.5 * size,
-          false,
-          0,
-          level,
-          ground
-        );
-      } else {
-        bubble.position.set(racer.x, -racer.y, racer.h + 3.5 * size);
-      }
-      (bubble.material as MeshBasicMaterial).opacity =
-        0.25 + 0.12 * Math.sin(now / 90);
-    }
+    this.turnSlicks(now);
     if (this.water) {
       this.renderBubbles(now);
     }
@@ -4076,84 +4058,45 @@ export class Powers {
     this.renderAuras(now);
   }
 
-  /** The glow round the kart, if any (the elek ball's first, then the comet's) */
-  private auraOf(
-    racer: Racer,
-    now: number
-  ): "elek" | "comet" | "rainbow" | null {
-    if (racer.elekUntil > now) {
-      return "elek";
+  /** What surrounds the kart, if anything: the strongest first */
+  private auraOf(racer: Racer, now: number): AuraKind | null {
+    if (racer.fallStart < 0) {
+      if (racer.elekUntil > now) {
+        return "elek";
+      }
+      if (racer.cometUntil > now) {
+        return "comet";
+      }
+      if (racer.rainbowUntil > now && !this.shields.has(racer)) {
+        return "rainbow";
+      }
     }
-    if (racer.cometUntil > now) {
-      return "comet";
-    }
-    return racer.rainbowUntil > now ? "rainbow" : null;
+    return this.shields.has(racer) ? "shield" : null;
   }
 
-  /**
-   * The glows round the karts: the elek ball's golden shield, the comet's fire, the
-   * rainbow flower's colours running round the kart
-   */
+  /** What surrounds the karts (world/item-auras.ts), turned and placed as them */
   private renderAuras(now: number) {
     for (const racer of this.racers) {
       const kind = this.auraOf(racer, now);
-      let aura = this.auras.get(racer);
-      if (aura && aura.kind !== kind) {
-        this.scene.remove(aura.object);
-        this.auras.delete(racer);
-        aura = undefined;
-      }
-      if (!kind || racer.fallStart >= 0) {
-        if (aura) {
-          aura.object.visible = false;
-        }
+      if (!kind) {
         continue;
       }
-      if (!aura) {
-        const object =
-          kind === "comet"
-            ? this.sprite(IMG + "explosion.png", COMET.size, COMET.size)
-            : new Mesh(
-                this.shapesOf().ball,
-                this.meshMaterial(
-                  kind === "elek" ? 0xff_c8_3d : 0xff_ff_ff,
-                  0.35
-                )
-              );
-        if (this.water && object instanceof Sprite) {
-          object.material.color.setHex(FOAM);
-        }
-        this.scene.add(object);
-        aura = { kind, object };
-        this.auras.set(racer, aura);
-      }
-      const object = aura.object;
-      object.visible = true;
-      const material = object.material as MeshBasicMaterial | SpriteMaterial;
-      const lift = this.riseOf(racer) + 3.5;
-      if (kind === "comet") {
-        const size = COMET.size * (1 + 0.08 * Math.sin(now / 50));
-        object.scale.set(size, size, 1);
-        (material as SpriteMaterial).rotation = now / 120;
-        this.place(
-          object as Sprite,
-          racer.x,
-          racer.y,
-          lift,
-          this.levelOf(racer)
-        );
-        continue;
-      }
-      const radius = kind === "elek" ? 6.5 : 5;
-      object.scale.set(radius, radius, radius);
-      if (kind === "rainbow") {
-        material.color.setHSL((now / 500) % 1, 1, 0.55);
-        material.opacity = 0.3 + 0.08 * Math.sin(now / 70);
-      } else {
-        material.opacity = 0.35 + 0.15 * Math.sin(now / 60);
-      }
-      this.put(object, racer.x, racer.y, lift, false, 0, this.levelOf(racer));
+      const level = this.levelOf(racer);
+      const lift = racer.h - this.ground(racer.x, racer.y, level);
+      const { x: fx, y: fy } = forward(racer);
+      this.poseItem(
+        this.auraSpot,
+        racer.x,
+        racer.y,
+        Number.isFinite(lift) ? lift : 0,
+        Math.atan2(-fy, fx),
+        KART_FRAME,
+        level
+      );
+      this.auraPose.size = racer.size ?? 1;
+      this.auras.show(racer, kind, now, this.auraPose);
     }
+    this.auras.end();
   }
 
   /**
@@ -4247,15 +4190,7 @@ export class Powers {
   }
 
   private addShield(racer: Racer) {
-    if (this.shields.has(racer)) {
-      return;
-    }
-    const bubble = new Mesh(
-      new SphereGeometry(5.5, 16, 12),
-      this.meshMaterial(0x4f_d8_ff, 0.3)
-    );
-    this.scene.add(bubble);
-    this.shields.set(racer, bubble);
+    this.shields.add(racer);
   }
 
   /** A shield gone in a shock: heard */
@@ -4264,12 +4199,7 @@ export class Powers {
   }
 
   private removeShield(racer: Racer) {
-    const bubble = this.shields.get(racer);
-    if (bubble) {
-      this.scene.remove(bubble);
-      bubble.geometry.dispose();
-      this.shields.delete(racer);
-    }
+    this.shields.delete(racer);
   }
 
   /**
@@ -4285,8 +4215,11 @@ export class Powers {
     z = 0
   ) {
     if (this.water) {
+      if (blast.wave) {
+        return;
+      }
       const size = blast.size * 2;
-      const url = IMG + "explosion.png";
+      const url = IMG + "puff.png";
       this.flash(now, url, x, y, size, size, 500, level, z);
       return;
     }
@@ -4325,7 +4258,7 @@ export class Powers {
     z = 0
   ): Sprite {
     const sprite = this.sprite(url, width, height);
-    if (this.water && url.endsWith("explosion.png")) {
+    if (this.water && url.endsWith("puff.png")) {
       sprite.material.color.setHex(FOAM);
     }
     this.place(sprite, x, y, this.water ? z : Math.max(height / 2, z), level);
@@ -4344,7 +4277,7 @@ export class Powers {
   }
 
   private place(
-    sprite: Sprite,
+    sprite: Object3D,
     x: number,
     y: number,
     z: number,
@@ -4360,7 +4293,7 @@ export class Powers {
    * several levels
    */
   private put(
-    object: Sprite | Mesh,
+    object: Object3D,
     x: number,
     y: number,
     z: number,
@@ -4436,23 +4369,10 @@ export class Powers {
     let texture = this.textures.get(url);
     if (!texture) {
       texture = new TextureLoader().load(url);
-      texture.magFilter = NearestFilter;
-      texture.minFilter = NearestFilter;
+      texture.colorSpace = SRGBColorSpace;
       this.textures.set(url, texture);
     }
     return texture;
-  }
-
-  /** A trail's dot (the rainbow's, a missile's smoke): added light, no image */
-  private trailMaterial(color: number): SpriteMaterial {
-    const material = new SpriteMaterial({
-      color,
-      transparent: true,
-      depthWrite: false,
-      blending: AdditiveBlending,
-    });
-    this.materials.push(material);
-    return material;
   }
 
   /** The sight's dots: drawn over everything, no image */
@@ -4531,13 +4451,10 @@ export class Powers {
     this.itemLook = null;
     this.drawings.forEach((drawing) => drawing.dispose());
     this.drawings.length = 0;
-    for (const racer of this.shields.keys()) {
-      this.removeShield(racer);
-    }
-    for (const aura of this.auras.values()) {
-      this.scene.remove(aura.object);
-    }
-    this.auras.clear();
+    this.shields.clear();
+    this.auras.dispose();
+    this.drops.dispose();
+    this.slicks = null;
     if (this.shapes) {
       for (const shape of Object.values(this.shapes)) {
         shape.dispose();

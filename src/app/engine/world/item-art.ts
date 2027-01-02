@@ -140,8 +140,19 @@ export interface PuffColors {
   curl: string;
 }
 
+/** The smoke's, the fire's (the explosions', the comet's) */
+export const SMOKE_PUFF: PuffColors = {
+  edge: "#b9c6e0",
+  light: "#fbf8f0",
+  curl: "#8d95b8",
+};
+export const FIRE_PUFFS: readonly PuffColors[] = [
+  { edge: "#ff9a2a", light: "#ffd85c", curl: "#e0601a" },
+  { edge: "#ff5a14", light: "#ff9a2a", curl: "#a8300c" },
+];
+
 /** A value of its own (0..1) for each `k`, always the same */
-const seeded = (k: number) => {
+export const scatter = (k: number) => {
   const s = Math.sin(k * 127.1 + 11.7) * 43_758.5453;
   return s - Math.floor(s);
 };
@@ -150,7 +161,7 @@ const seeded = (k: number) => {
 export const puffTexture = (k: number, colors: PuffColors) =>
   inkTexture(128, (c) => {
     c.translate(64, 64);
-    c.rotate((seeded(k) - 0.5) * 1.2);
+    c.rotate((scatter(k) - 0.5) * 1.2);
     const discs = [
       [0, 8, 30],
       [-26, 6, 21],
@@ -158,9 +169,9 @@ export const puffTexture = (k: number, colors: PuffColors) =>
       [-10, -18, 22],
       [16, -16, 19],
     ].map(([x, y, r], i) => [
-      x + (seeded(k + i) - 0.5) * 9,
-      y + (seeded(k + i + 5) - 0.5) * 6,
-      r + (seeded(k + i + 9) - 0.5) * 4,
+      x + (scatter(k + i) - 0.5) * 9,
+      y + (scatter(k + i + 5) - 0.5) * 6,
+      r + (scatter(k + i + 9) - 0.5) * 4,
     ]);
     for (const [color, dx, dy, grow] of [
       [INK, 0, 0, 5],
@@ -299,7 +310,7 @@ export const wordTexture = (text: string, rim: string, tilt: number) =>
           const size = 1 + 0.16 * (1 - Math.abs(u));
           c.save();
           c.translate(middle + dx, -12 * (1 - u * u) + (i % 2 ? 5 : -5) + dy);
-          c.rotate(u * 0.1 + (seeded(i + 2) - 0.5) * 0.14);
+          c.rotate(u * 0.1 + (scatter(i + 2) - 0.5) * 0.14);
           c.scale(size, size);
           c.translate(-wide / 2, -40);
           c.beginPath();
@@ -314,3 +325,192 @@ export const wordTexture = (text: string, rim: string, tilt: number) =>
     },
     WORD.width / 2
   );
+
+const TAU = Math.PI * 2;
+
+/** Drawn round the image's middle, as if it were 128 px wide */
+const centred = (size: number, draw: (c: CanvasRenderingContext2D) => void) =>
+  inkTexture(size, (c) => {
+    c.translate(size / 2, size / 2);
+    c.scale(size / 128, size / 128);
+    c.lineCap = c.lineJoin = "round";
+    draw(c);
+  });
+
+const circle = (
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number
+) => {
+  c.beginPath();
+  c.arc(x, y, r, 0, TAU);
+};
+
+export interface BubbleColors {
+  rim: string;
+  light: string;
+}
+
+/**
+ * A bubble: an inked rim, a glint, next to nothing in its middle (the kart in it);
+ * `cells`: a honeycomb near its rim, a few cells lit (others for each number)
+ */
+export const bubbleTexture = (
+  { rim, light }: BubbleColors,
+  cells: number | null = null
+) =>
+  centred(384, (c) => {
+    const film = c.createRadialGradient(0, 0, 20, 0, 0, 58);
+    film.addColorStop(0, `${rim}08`);
+    film.addColorStop(0.78, `${rim}2c`);
+    film.addColorStop(1, `${rim}a0`);
+    c.fillStyle = film;
+    circle(c, 0, 0, 58);
+    c.fill();
+    if (cells !== null) {
+      honeycomb(c, cells);
+    }
+    for (const [width, style] of [
+      [6, INK],
+      [3.4, rim],
+    ] as const) {
+      c.strokeStyle = style;
+      c.lineWidth = width;
+      circle(c, 0, 0, 57.5);
+      c.stroke();
+    }
+    const arc = (r: number, from: number, to: number) => {
+      c.beginPath();
+      c.arc(0, 0, r, from, to);
+      c.stroke();
+    };
+    c.strokeStyle = light;
+    c.lineWidth = 2;
+    arc(53, 2.9, 5);
+    c.strokeStyle = "#ffffff";
+    c.lineWidth = 5;
+    arc(44, 3.5, 4.4);
+    arc(44, 4.62, 4.72);
+  });
+
+function honeycomb(c: CanvasRenderingContext2D, lit: number) {
+  c.save();
+  circle(c, 0, 0, 55);
+  c.clip();
+  c.lineWidth = 1.6;
+  for (let row = -4; row <= 4; row++) {
+    for (let column = -4; column <= 4; column++) {
+      const x = (column + Math.abs(row % 2) / 2) * 17;
+      const y = row * 14.7;
+      const shown = Math.min(1, (Math.hypot(x, y) / 55 - 0.62) / 0.36);
+      if (shown <= 0) {
+        continue;
+      }
+      c.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * TAU + Math.PI / 6;
+        c.lineTo(x + Math.cos(angle) * 9.8, y + Math.sin(angle) * 9.8);
+      }
+      c.closePath();
+      c.globalAlpha = shown * 0.9;
+      c.strokeStyle = "#b8f0ff";
+      c.stroke();
+      if ((column * 3 + row * 5 + 40) % 4 === lit) {
+        c.globalAlpha = shown * 0.55;
+        c.fillStyle = "#d9f8ff";
+        c.fill();
+      }
+    }
+  }
+  c.restore();
+}
+
+/** A small golden bolt */
+export const boltTexture = () =>
+  centred(64, (c) => {
+    c.beginPath();
+    for (const [x, y] of [
+      [14, -56],
+      [-28, 8],
+      [-4, 8],
+      [-14, 56],
+      [28, -12],
+      [4, -12],
+    ]) {
+      c.lineTo(x, y);
+    }
+    c.closePath();
+    c.strokeStyle = INK;
+    c.lineWidth = 16;
+    c.stroke();
+    c.strokeStyle = "#ffb31a";
+    c.lineWidth = 5;
+    c.stroke();
+    c.fillStyle = "#fff3b8";
+    c.fill();
+  });
+
+/** What lies flat on the road: the oil, the broken potion */
+const SLICKS = {
+  oil: {
+    edge: "#3d3566",
+    light: "#54488c",
+    curls: [
+      [7, "#a88cff", 0],
+      [3, "#ff9fd8", 0.35],
+    ],
+  },
+  potion: { edge: "#7be03f", light: "#a5f060", curls: [[7, "#4fae25", 0]] },
+} as const;
+
+/** A flat puddle with a wavy inked edge, a curl of its colours in it */
+export const slickTexture = (kind: keyof typeof SLICKS) =>
+  centred(256, (c) => {
+    const { edge, light, curls } = SLICKS[kind];
+    const blob = (r: number, k: number) => {
+      c.beginPath();
+      for (let a = 0; a < TAU; a += 0.05) {
+        const q =
+          r * (1 + 0.09 * Math.sin(a * 3 + k) + 0.07 * Math.sin(a * 7 + k * 2));
+        c.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+      }
+      c.closePath();
+    };
+    blob(52, 1);
+    c.fillStyle = edge;
+    c.fill();
+    c.strokeStyle = INK;
+    c.lineWidth = 5;
+    c.stroke();
+    c.clip();
+    c.translate(-3, -4);
+    blob(40, 2);
+    c.fillStyle = light;
+    c.fill();
+    const end = 2.2 * TAU;
+    for (const [width, color, turn] of curls) {
+      c.strokeStyle = color;
+      c.lineWidth = width;
+      c.beginPath();
+      for (let a = 0.4; a < end; a += 0.1) {
+        const q = (34 * a) / end;
+        c.lineTo(Math.cos(a + turn) * q, Math.sin(a + turn) * q);
+      }
+      c.stroke();
+    }
+  });
+
+/** A bubble coming up in a puddle */
+export const dropTexture = (color: string) =>
+  centred(64, (c) => {
+    for (const [x, y, r, style] of [
+      [0, 0, 44, INK],
+      [0, 0, 34, color],
+      [-10, -12, 9, "#ffffff"],
+    ] as const) {
+      c.fillStyle = style;
+      circle(c, x, y, r);
+      c.fill();
+    }
+  });

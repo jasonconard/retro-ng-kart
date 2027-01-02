@@ -76,11 +76,10 @@ describe("the new objects", () => {
     expect(bonus).toEqual([1.45, 2600]);
     expect(a.rainbowUntil).toBe(3600);
     powers.render(1100);
-    expect(scene.children.some((child) => child instanceof Mesh)).toBe(true);
-    // (its colours left behind)
-    const before = scene.children.length;
-    run(powers, 1000, 4);
-    expect(scene.children.length).toBeGreaterThan(before);
+    // (its ribbon, until its end)
+    expect(scene.children.some((child) => child instanceof Group)).toBe(true);
+    powers.render(3700);
+    expect(scene.children.some((child) => child instanceof Group)).toBe(false);
   });
 
   it("comet: twice the top speed 2 s, a kart touched somersaults, a shield takes it", () => {
@@ -142,7 +141,7 @@ describe("the new objects", () => {
     // (its lock shows the kart it will hit)
     expect(powers.sightOf(me, AIM_FORWARD)?.target).toBe(second);
     powers.use(me, 1000);
-    expect(scene.children.some((child) => child instanceof Group)).toBe(true);
+    expect(scene.children.some((child) => child instanceof Mesh)).toBe(true);
     run(powers, 1000, 120);
     expect(second.spinUntil).toBeGreaterThan(1000);
     expect(second.flipAt).toBe(-1);

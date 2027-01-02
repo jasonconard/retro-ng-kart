@@ -26,7 +26,8 @@ import { INK } from "./item-art";
  * an item, one material for all. Built facing +z, y up; turned at the end to the
  * world's axes: z up, x ahead, their front to the back (seen by who throws them).
  */
-export type ItemModel = "star" | "hat" | "shuriken" | "rock" | "potion";
+export type ItemModel =
+  "star" | "hat" | "shuriken" | "rock" | "potion" | "missile" | "ufo";
 
 /** The ink's width round the pieces (of the model's radius) */
 const INK_WIDTH = 0.07;
@@ -49,9 +50,13 @@ const COLORS = {
   green: "#6fd63a",
   cork: "#c98a4b",
   white: "#fbf8f0",
+  hull: "#e9edf7",
+  dome: "#9ff0d8",
+  lamp: "#ffd83d",
+  iron: "#5a6180",
 };
 
-interface Piece {
+export interface Piece {
   shape: BufferGeometry;
   color: string;
   /** No ink round it (a drawing on another piece) */
@@ -301,16 +306,114 @@ function potion(): Piece[] {
   ];
 }
 
+/** A plump rocket, its nose to -z */
+function missile(): Piece[] {
+  const along = (points: [number, number][]) =>
+    lathe(points, 14).rotateX(-Math.PI / 2);
+  return [
+    {
+      shape: along([
+        [0, -1],
+        [0.36, -1],
+        [0.44, -0.6],
+        [0.46, 0],
+        [0.4, 0.4],
+        [0.28, 0.68],
+      ]),
+      color: COLORS.red,
+    },
+    {
+      shape: along([
+        [0.3, 0.64],
+        [0.2, 0.86],
+        [0, 1.05],
+      ]),
+      color: COLORS.white,
+    },
+    {
+      shape: along([
+        [0.47, 0.02],
+        [0.49, 0.06],
+        [0.46, 0.22],
+        [0.43, 0.24],
+      ]),
+      color: COLORS.white,
+    },
+    ...[0, 1, 2, 3].map((i): Piece => ({
+      shape: ball(0.3, [0, 0.48, 0.72], [0.22, 1, 0.95]).rotateZ(
+        (i + 0.5) * (Math.PI / 2)
+      ),
+      color: COLORS.gold,
+    })),
+    {
+      shape: new CylinderGeometry(0.26, 0.34, 0.18, 10)
+        .rotateX(Math.PI / 2)
+        .translate(0, 0, 1.05),
+      color: COLORS.iron,
+    },
+  ];
+}
+
+/** A saucer, its small green pilot under the dome, looking to +z */
+function ufo(): Piece[] {
+  return [
+    {
+      shape: lathe([
+        [0, -0.28],
+        [0.5, -0.26],
+        [1, -0.02],
+        [1.04, 0.06],
+        [0.96, 0.12],
+        [0.45, 0.3],
+        [0, 0.3],
+      ]),
+      color: COLORS.hull,
+    },
+    {
+      shape: lathe([
+        [0.98, -0.03],
+        [1.07, 0.02],
+        [1.07, 0.06],
+        [0.98, 0.1],
+      ]),
+      color: COLORS.red,
+    },
+    { shape: ball(0.44, [0, 0.26, 0]), color: COLORS.dome },
+    {
+      shape: ball(0.24, [0, 0.36, 0.22], [1, 1.1, 1]),
+      color: COLORS.green,
+    },
+    ...[-0.09, 0.09].map((x): Piece => ({
+      shape: ball(0.07, [x, 0.42, 0.43], [1, 1.35, 0.6]),
+      color: INK,
+      bare: true,
+    })),
+    ...Array.from({ length: 8 }, (_, i): Piece => {
+      const angle = (i / 8) * TAU;
+      return {
+        shape: new SphereGeometry(0.085, 6, 4).translate(
+          Math.cos(angle) * 0.76,
+          -0.14,
+          Math.sin(angle) * 0.76
+        ),
+        color: COLORS.lamp,
+      };
+    }),
+  ];
+}
+
 const PIECES: Record<ItemModel, () => Piece[]> = {
   star,
   hat,
   shuriken,
   rock,
   potion,
+  missile,
+  ufo,
 };
 
-/** The pieces and their ink in one geometry */
-function assemble(pieces: Piece[]): BufferGeometry {
+/** The pieces and their ink (this wide) in one geometry, their own axes kept */
+export function inked(pieces: Piece[], width = INK_WIDTH): BufferGeometry {
   const positions: number[] = [];
   const normals: number[] = [];
   const colors: number[] = [];
@@ -348,7 +451,7 @@ function assemble(pieces: Piece[]): BufferGeometry {
       skin.setIndex(shape.index);
       const ink = mergeVertices(skin, 1e-3);
       ink.computeVertexNormals();
-      add(ink, INK, INK_WIDTH);
+      add(ink, INK, width);
     }
   }
   const whole = new BufferGeometry();
@@ -359,10 +462,17 @@ function assemble(pieces: Piece[]): BufferGeometry {
   return whole;
 }
 
-/** An item's model in the world's axes (the star and the shuriken: lying flat) */
+/**
+ * An item's model in the world's axes (the star and the shuriken: lying flat; the
+ * missile: its nose along y, as Powers.orient turns it; the UFO's pilot looks to -y)
+ */
 export function itemGeometry(model: ItemModel): BufferGeometry {
-  const shape = assemble(PIECES[model]());
-  if (model !== "star" && model !== "shuriken") {
+  // (the UFO, seen from close: a thinner ink)
+  const width = model === "ufo" ? INK_WIDTH / 2 : INK_WIDTH;
+  const shape = inked(PIECES[model](), width);
+  if (model === "missile" || model === "ufo") {
+    shape.rotateX(Math.PI / 2);
+  } else if (model !== "star" && model !== "shuriken") {
     shape.rotateX(Math.PI / 2).rotateZ(-Math.PI / 2);
   }
   return shape;
