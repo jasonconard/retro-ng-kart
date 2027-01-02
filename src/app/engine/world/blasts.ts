@@ -1,19 +1,11 @@
-import {
-  CustomBlending,
-  Group,
-  Object3D,
-  OneMinusSrcAlphaFactor,
-  Sprite,
-  SpriteMaterial,
-  SrcAlphaFactor,
-  Texture,
-  ZeroFactor,
-} from "three";
+import { Group, Object3D, Sprite, SpriteMaterial, Texture } from "three";
 import {
   PuffColors,
   WORD,
+  inkMaterial,
   puffTexture,
   sparkTexture,
+  swell,
   wordTexture,
 } from "./item-art";
 
@@ -25,6 +17,8 @@ export interface Blast {
   /** Its word; none: a kart knocked out */
   word: BlastWord | null;
   look?: BlastLook;
+  /** A small one (an item broken, a star off a wall): a few puffs only */
+  poof?: boolean;
   /** The cloud's radius (px) */
   size: number;
   /** How far it hits (px): the smoke running along the ground goes that far */
@@ -68,11 +62,13 @@ const LOOKS: Record<
 };
 
 /** How many at once (the oldest gives its place), and what each is made of */
-const POOL = 4;
+const POOL = 6;
 const DOME = 10;
 const RING = 16;
 const FIRE = 7;
 const SPARKS = 6;
+/** …a small one: no smoke over it, this many of the others */
+const POOF = { ring: 6, fire: 3, sparks: 4, life: 480 };
 /** Times (ms): a short word's blast, KA-BOOM's; the ground's smoke, from its start */
 const SHORT = 950;
 const LONG = 1150;
@@ -98,13 +94,6 @@ const eased = (t: number) => 1 - (1 - t) ** 3;
 /** Past its size, then back to it */
 const pop = (t: number) =>
   t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
-/** Swelling then shrinking away, as the drift's smoke does */
-const swell = (t: number) =>
-  t <= 0 || t >= 1
-    ? 0
-    : t < 0.25
-      ? 0.35 + t * 2.6
-      : 1 - ((t - 0.25) / 0.75) ** 2;
 const scatter = (k: number) => {
   const s = Math.sin(k * 127.1 + 11.7) * 43_758.5453;
   return s - Math.floor(s);
@@ -188,9 +177,14 @@ export class Blasts {
     const near = 1 - clamp((far - CLOSE.from) / (CLOSE.to - CLOSE.from));
     going.size = blast.size * (1 - (1 - CLOSE.share) * near);
     going.lift = CLOSE.lift * near;
-    going.life = blast.word === "KA-BOOM" ? LONG : SHORT;
-    for (let i = 0; i < RING; i++) {
-      const angle = (i / RING) * Math.PI * 2;
+    going.life = blast.poof
+      ? POOF.life
+      : blast.word === "KA-BOOM"
+        ? LONG
+        : SHORT;
+    const ring = blast.poof ? POOF.ring : RING;
+    for (let i = 0; i < ring; i++) {
+      const angle = (i / ring) * Math.PI * 2;
       const rise = ground.rise(
         Math.cos(angle) * blast.reach,
         Math.sin(angle) * blast.reach
@@ -259,19 +253,7 @@ export class Blasts {
   private material(map: Texture): SpriteMaterial {
     let material = this.materials.get(map);
     if (!material) {
-      material = new SpriteMaterial({
-        map,
-        transparent: true,
-        depthWrite: false,
-        fog: false,
-        // (the usual blending, but no alpha left in the image: the ink outlines of
-        // what is behind are not drawn over the smoke — render/outline.ts, as the water)
-        blending: CustomBlending,
-        blendSrc: SrcAlphaFactor,
-        blendDst: OneMinusSrcAlphaFactor,
-        blendSrcAlpha: ZeroFactor,
-        blendDstAlpha: OneMinusSrcAlphaFactor,
-      });
+      material = inkMaterial(map);
       this.materials.set(map, material);
     }
     return material;
@@ -356,12 +338,14 @@ export class Blasts {
       going.group.removeFromParent();
       return;
     }
-    const { reach, word } = blast;
+    const { reach, word, poof } = blast;
+    const ringLife = poof ? POOF.life : RING_LIFE;
+    const ring = poof ? POOF.ring : RING;
     const { size, lift } = going;
     const middle = size * 0.75 + lift;
     const eye = this.eye();
     going.dome.forEach((sprite, i) => {
-      const t = clamp((age - 30 - scatter(i + 4) * 80) / life);
+      const t = poof ? 1 : clamp((age - 30 - scatter(i + 4) * 80) / life);
       const high = i >= DOME * 0.6;
       const angle =
         (i / (high ? DOME * 0.4 : DOME * 0.6)) * Math.PI * 2 + i * 0.3;
@@ -377,8 +361,11 @@ export class Blasts {
       );
     });
     going.fire.forEach((sprite, i) => {
-      const t = clamp((age - scatter(i + 8) * 50) / (life * 0.72));
-      const angle = (i / FIRE) * Math.PI * 2 + 0.5;
+      const t =
+        poof && i >= POOF.fire
+          ? 1
+          : clamp((age - scatter(i + 8) * 50) / (life * 0.72));
+      const angle = (i / (poof ? POOF.fire : FIRE)) * Math.PI * 2 + 0.5;
       const out = size * 0.42 * eased(t);
       this.put(
         going,
@@ -390,8 +377,8 @@ export class Blasts {
       );
     });
     going.ring.forEach((sprite, i) => {
-      const t = clamp((age - RING_START) / RING_LIFE);
-      const angle = (i / RING) * Math.PI * 2;
+      const t = i < ring ? clamp((age - RING_START) / ringLife) : 1;
+      const angle = (i / ring) * Math.PI * 2;
       const share = 0.2 + 0.8 * eased(t);
       this.put(
         going,
@@ -399,7 +386,7 @@ export class Blasts {
         Math.cos(angle) * reach * share,
         Math.sin(angle) * reach * share,
         going.rises[i] * share,
-        (6 + reach * (0.26 + 0.08 * scatter(i + 30))) * swell(t)
+        ((poof ? 1.5 : 6) + reach * (0.26 + 0.08 * scatter(i + 30))) * swell(t)
       );
       if (eye && sprite.visible) {
         const { x, y, z } = sprite.position;
@@ -410,8 +397,8 @@ export class Blasts {
       }
     });
     going.sparks.forEach((sprite, i) => {
-      const t = clamp(age / 600);
-      const angle = (i / SPARKS) * Math.PI * 2 + 0.2;
+      const t = poof && i >= POOF.sparks ? 1 : clamp(age / 600);
+      const angle = (i / (poof ? POOF.sparks : SPARKS)) * Math.PI * 2 + 0.2;
       const out = size * 1.5 * t;
       this.put(
         going,

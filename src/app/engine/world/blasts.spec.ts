@@ -69,10 +69,10 @@ describe("the explosions", () => {
     for (let k = 0; k < 9; k++) {
       blasts.add(k, rock, ground());
     }
-    expect(blasts.count).toBe(4);
+    expect(blasts.count).toBe(6);
     blasts.shift(5000);
     blasts.update(5100);
-    expect(blasts.count).toBe(4);
+    expect(blasts.count).toBe(6);
     blasts.update(9000);
     expect(blasts.count).toBe(0);
     blasts.dispose();

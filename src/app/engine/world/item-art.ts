@@ -1,4 +1,13 @@
-import { CanvasTexture, SRGBColorSpace } from "three";
+import {
+  CanvasTexture,
+  CustomBlending,
+  OneMinusSrcAlphaFactor,
+  SRGBColorSpace,
+  SpriteMaterial,
+  SrcAlphaFactor,
+  Texture,
+  ZeroFactor,
+} from "three";
 
 /**
  * The items' drawings in the game's ink and flat colours (the drift smoke's look:
@@ -23,6 +32,52 @@ export function inkTexture(
   texture.colorSpace = SRGBColorSpace;
   return texture;
 }
+
+/** The ink sprites' material */
+export const inkMaterial = (map: Texture) =>
+  new SpriteMaterial({
+    map,
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    // (the usual blending, but no alpha left in the image: the ink outlines of what
+    // is behind are not drawn over the smoke — render/outline.ts, as the water)
+    blending: CustomBlending,
+    blendSrc: SrcAlphaFactor,
+    blendDst: OneMinusSrcAlphaFactor,
+    blendSrcAlpha: ZeroFactor,
+    blendDstAlpha: OneMinusSrcAlphaFactor,
+  });
+
+/** A puff's size (0..1) along its life: swelling, then shrinking away */
+export const swell = (t: number) =>
+  t <= 0 || t >= 1
+    ? 0
+    : t < 0.25
+      ? 0.35 + t * 2.6
+      : 1 - ((t - 0.25) / 0.75) ** 2;
+
+/** A curl of wind, inked */
+export const curlTexture = (color: string) =>
+  inkTexture(128, (c) => {
+    c.translate(64, 64);
+    c.lineCap = c.lineJoin = "round";
+    for (const [width, style] of [
+      [24, INK],
+      [13, color],
+    ] as const) {
+      c.strokeStyle = style;
+      c.lineWidth = width;
+      c.beginPath();
+      c.moveTo(-52, 34);
+      c.quadraticCurveTo(0, 46, 30, 18);
+      for (let t = 0.6; t < 6.4; t += 0.2) {
+        const r = 27 - t * 3;
+        c.lineTo(14 + Math.cos(t) * r, -4 + Math.sin(t) * r);
+      }
+      c.stroke();
+    }
+  });
 
 /** A ring, inked on both sides, its middle radius `r` and its width `w` */
 function inkedRing(

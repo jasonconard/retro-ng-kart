@@ -2,8 +2,8 @@ import {
   BufferAttribute,
   Mesh,
   MeshBasicMaterial,
+  MeshToonMaterial,
   Scene,
-  Sprite,
   Vector3,
 } from "three";
 import { Racer } from "../models/racer";
@@ -943,9 +943,11 @@ describe("objects", () => {
       const powers = new Powers(scene, [me], host, null);
       give(me, "tripleStar", 3);
       powers.render(1000);
-      const sprites = () =>
-        scene.children.filter((child) => child instanceof Sprite);
-      expect(sprites()).toHaveLength(3);
+      const stars = () =>
+        scene.children.filter(
+          (child) => (child as Mesh).material instanceof MeshToonMaterial
+        );
+      expect(stars()).toHaveLength(3);
       powers.use(me, 1000, AIM_BACK);
       const star = shots(powers)[0];
       expect(star).toMatchObject({ kind: "star", bounces: 4 });
@@ -953,7 +955,7 @@ describe("objects", () => {
       expect(me.powerUses).toBe(2);
       powers.render(1016);
       // (two round it, the one thrown)
-      expect(sprites()).toHaveLength(3);
+      expect(stars()).toHaveLength(3);
       const other = kart(0, 10);
       const two = new Powers(new Scene(), [me, other], host, null);
       two.update(2000);
