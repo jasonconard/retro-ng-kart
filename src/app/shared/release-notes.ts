@@ -15,6 +15,18 @@ export interface ReleaseNote {
  */
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: "0.1.85",
+    date: "2027-01-02",
+    notes: [
+      "Les duels et les contre-la-montre deviennent de grands tours de plus d'une minute, avec des pièces et des tremplins. Tes médailles sont gardées, tes records repartent de zéro.",
+      "Les objets ont de nouveaux dessins et de nouvelles animations : explosions, éclair, comète, boucliers, et un grappin pour le vol à l'arraché.",
+      "Une bulle et des sons te préviennent quand un objet arrive sur toi. L'éclair s'annonce par un rond au sol : tu peux l'esquiver.",
+      "Le missile vise le kart le plus proche devant toi. Le premier de la course n'en reçoit plus.",
+      "L'icône des objets triples montre combien il t'en reste.",
+      "Nouvelles musiques pour les duels, les défis, le podium et DJ Néon, avec des passages plus doux d'un morceau à l'autre.",
+    ],
+  },
+  {
     version: "0.1.84",
     date: "2027-01-01",
     notes: [
