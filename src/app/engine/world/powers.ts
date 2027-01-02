@@ -33,6 +33,7 @@ import {
   topClass,
 } from "../ai/top-class";
 import { AuraKind, AuraPose, Auras } from "./item-auras";
+import { LASSO, Lassos } from "./item-lasso";
 import { Blast, Blasts } from "./blasts";
 import { ItemTrails, TRAIL_EVERY } from "./item-trails";
 import {
@@ -58,6 +59,7 @@ import {
   PowerId,
   ROLL_TIME,
   drawPower,
+  powerIcon,
 } from "../models/power";
 import { LOB_MIN_SHARE, aimFor, aimWay, lobShare } from "./power-aim";
 import { Point } from "../models/point";
@@ -975,7 +977,7 @@ export class Powers {
       this.meshMaterial(0xff_ff_ff, 0.8)
     );
     // (each drawing loaded with them: seen at once the first time)
-    const sprites = ["puff", "bolt", "lightning", "snatch"].map(
+    const sprites = ["puff", "bolt", "lightning"].map(
       (name) => new Sprite(this.spriteMaterial(`${IMG}${name}.png`))
     );
     // (the sprites of other states: the sight's dots and its lock, drawn over all)
@@ -994,6 +996,7 @@ export class Powers {
       ...this.blasts.samples(),
       ...this.trails.samples(),
       ...this.auras.samples(),
+      ...this.lassos.samples(),
       this.itemSample(),
     ];
     if (this.water) {
@@ -1031,6 +1034,7 @@ export class Powers {
     this.blasts.shift(waited);
     this.trails.shift(waited);
     this.drops.shift(waited);
+    this.lassos.shift(waited);
   }
 
   /** The boxes that can be taken now */
@@ -1541,17 +1545,13 @@ export class Powers {
         // A ring around the kart: the nearest kart it touches with an object loses it
         this.ring(racer, now, 0xff_8a_2a, SNATCH_RADIUS);
         const target = this.snatchTarget(racer, now);
+        this.lassos.throw(
+          racer,
+          target,
+          target?.power ? this.lootLook(target.power) : null,
+          now
+        );
         if (target) {
-          this.flash(
-            now,
-            IMG + "snatch.png",
-            target.x,
-            target.y,
-            7,
-            9,
-            600,
-            this.levelOf(target)
-          );
           racer.power = target.power;
           racer.powerUses = target.powerUses;
           racer.powerKept = false;
@@ -2590,6 +2590,13 @@ export class Powers {
     () => this.host.eye?.() ?? null,
     this.options.water
   );
+  /** The snatches' grapples; the objects they bring back (their icons) */
+  private readonly lassos = new Lassos(this.scene, () => ({
+    claw: this.itemLooks().item,
+    rope: this.auras.glow,
+  }));
+  private readonly loots = new Map<PowerId, SpriteMaterial>();
+  private readonly preySpot = new Object3D();
   private readonly auraSpot = new Object3D();
   private readonly auraPose: AuraPose = {
     position: this.auraSpot.position,
@@ -3906,6 +3913,16 @@ export class Powers {
     model.quaternion.multiply(this.spin.setFromEuler(turn));
   }
 
+  /** The items' two materials (made once) */
+  private itemLooks() {
+    if (!this.itemLook || !this.starLook) {
+      this.itemLook = itemMaterial();
+      this.starLook = starMaterial();
+      this.materials.push(this.itemLook, this.starLook);
+    }
+    return { item: this.itemLook, star: this.starLook };
+  }
+
   /** An item's model in the scene, this big (its radius, px) */
   private itemMesh(item: ItemModel, size = MODEL_SIZE[item]): Mesh {
     let shape = this.itemShapes.get(item);
@@ -3913,13 +3930,8 @@ export class Powers {
       shape = itemGeometry(item);
       this.itemShapes.set(item, shape);
     }
-    if (!this.itemLook || !this.starLook) {
-      this.itemLook = itemMaterial();
-      this.starLook = starMaterial();
-      this.materials.push(this.itemLook, this.starLook);
-    }
-    const look = item === "star" ? this.starLook : this.itemLook;
-    const model = new Mesh(shape, look);
+    const looks = this.itemLooks();
+    const model = new Mesh(shape, item === "star" ? looks.star : looks.item);
     model.scale.setScalar(size);
     model.renderOrder = ITEM_ORDER;
     this.scene.add(model);
@@ -4081,6 +4093,7 @@ export class Powers {
     }
     this.renderHeld(now);
     this.renderAuras(now);
+    this.renderLassos(now);
   }
 
   /** What surrounds the kart, if anything: the strongest first */
@@ -4106,22 +4119,64 @@ export class Powers {
       if (!kind) {
         continue;
       }
-      const level = this.levelOf(racer);
-      const lift = racer.h - this.ground(racer.x, racer.y, level);
-      const { x: fx, y: fy } = forward(racer);
-      this.poseItem(
-        this.auraSpot,
-        racer.x,
-        racer.y,
-        Number.isFinite(lift) ? lift : 0,
-        Math.atan2(-fy, fx),
-        KART_FRAME,
-        level
-      );
+      this.poseKart(this.auraSpot, racer);
       this.auraPose.size = racer.size ?? 1;
       this.auras.show(racer, kind, now, this.auraPose);
     }
     this.auras.end();
+  }
+
+  /** Where the kart is, its axes: x its right, y its up, z behind it */
+  private poseKart(spot: Object3D, racer: Racer) {
+    const level = this.levelOf(racer);
+    const lift = racer.h - this.ground(racer.x, racer.y, level);
+    const { x: fx, y: fy } = forward(racer);
+    this.poseItem(
+      spot,
+      racer.x,
+      racer.y,
+      Number.isFinite(lift) ? lift : 0,
+      Math.atan2(-fy, fx),
+      KART_FRAME,
+      level
+    );
+  }
+
+  /** The snatches' grapples turning round their karts, then coming back */
+  private renderLassos(now: number) {
+    for (const racer of this.racers) {
+      const prey = this.lassos.preyOf(racer);
+      if (prey === undefined) {
+        continue;
+      }
+      this.poseKart(this.auraSpot, racer);
+      if (prey) {
+        this.poseKart(this.preySpot, prey as Racer);
+      }
+      const step = this.lassos.show(
+        racer,
+        now,
+        this.auraPose,
+        prey ? this.preySpot.position : null
+      );
+      if (step?.smokes) {
+        this.trails.add(now, this.water ? "foam" : "shuriken", step.spot);
+      }
+      if (step?.catches) {
+        const { x, y } = prey as Racer;
+        this.blast(now, POOF, x, y, this.levelOf(prey as Racer), LASSO.low);
+      }
+    }
+  }
+
+  /** An object's icon, brought back by a grapple */
+  private lootLook(power: PowerId): SpriteMaterial {
+    let look = this.loots.get(power);
+    if (!look) {
+      look = this.spriteMaterial(powerIcon(power, 1));
+      this.loots.set(power, look);
+    }
+    return look;
   }
 
   /**
@@ -4479,6 +4534,8 @@ export class Powers {
     this.drawings.length = 0;
     this.shields.clear();
     this.auras.dispose();
+    this.lassos.dispose();
+    this.loots.clear();
     this.drops.dispose();
     this.slicks = null;
     if (this.shapes) {

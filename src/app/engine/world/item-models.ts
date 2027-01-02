@@ -403,6 +403,33 @@ function ufo(): Piece[] {
   ];
 }
 
+/** The snatch's grapple, its jaws (down) open (1) or shut (0): an orange head, a ring */
+export function clawGeometry(open: number): BufferGeometry {
+  const jaw = new CatmullRomCurve3([
+    new Vector3(0.14, 0.1, 0),
+    new Vector3(0.42 + 0.3 * open, -0.1, 0),
+    new Vector3(0.5 + 0.34 * open, -0.5, 0),
+    new Vector3(0.16 + 0.34 * open, -0.92, 0),
+  ]);
+  return inked([
+    {
+      shape: lathe([
+        [0, 0.02],
+        [0.3, 0.04],
+        [0.34, 0.18],
+        [0.2, 0.38],
+        [0, 0.42],
+      ]),
+      color: COLORS.lava,
+    },
+    ...[0, 1, 2].map((i) => ({
+      shape: new TubeGeometry(jaw, 10, 0.13, 6).rotateY((i / 3) * TAU),
+      color: COLORS.steel,
+    })),
+    { shape: ball(0.15, [0, 0.34, 0]), color: COLORS.red },
+  ]);
+}
+
 const PIECES: Record<ItemModel, () => Piece[]> = {
   star,
   hat,

@@ -37,7 +37,7 @@ Visées : **aucune** (part dès l'appui), **ligne** (tir droit), **cloche** (lan
 
 ### Vol à l'arraché — `snatch`
 - Pilote : Punk Fox (`punk-fox`) · icône `snatch.png` · genre attaque · 1 utilisation.
-- Effet : un anneau autour du kart, rayon 68 px : le kart le plus proche qui a un objet (tiré, pas en train de tourner dans la fente) le perd, et le voleur le récupère avec ses utilisations restantes.
+- Effet : un grappin tourne en lasso autour du kart, de plus en plus large (0,6 s), attrape et rapporte l'icône de l'objet volé (0,4 s ; un dessin seulement, l'objet change de main tout de suite ; `world/item-lasso.ts`). Un anneau montre la portée, rayon 68 px : le kart le plus proche qui a un objet (tiré, pas en train de tourner dans la fente) le perd, et le voleur le récupère avec ses utilisations restantes.
 - Visée : aucune (autour du kart, devant comme derrière). Indestructible. Pas tenu.
 - IA : l'utilise dès qu'un kart à portée a un objet.
 
