@@ -34,6 +34,7 @@ import {
 } from "../ai/top-class";
 import { AuraKind, AuraPose, Auras } from "./item-auras";
 import { LASSO, Lassos } from "./item-lasso";
+import { STORM, Storms } from "./item-storm";
 import { Blast, Blasts } from "./blasts";
 import { ItemTrails, TRAIL_EVERY } from "./item-trails";
 import {
@@ -233,6 +234,8 @@ const MAGIC: Blast = {
 };
 /** The shockwave: its smoke runs along the ground as far as it pushes */
 const WAVE: Blast = { word: null, size: 1, reach: SHOCK_RADIUS, wave: true };
+/** The lightning on the ground: the same smoke, round where it strikes */
+const STRUCK: Blast = { word: null, size: 1, reach: STORM.ring, wave: true };
 const KNOCK_OUT: Blast = { word: null, size: 13, reach: 20 };
 /** One oil slick behind the kart: its size (map pixels), its life, where it hits */
 const OIL_SIZE = 18;
@@ -997,6 +1000,7 @@ export class Powers {
       ...this.trails.samples(),
       ...this.auras.samples(),
       ...this.lassos.samples(),
+      ...this.storms.samples(),
       this.itemSample(),
     ];
     if (this.water) {
@@ -1035,6 +1039,7 @@ export class Powers {
     this.trails.shift(waited);
     this.drops.shift(waited);
     this.lassos.shift(waited);
+    this.storms.shift(waited);
   }
 
   /** The boxes that can be taken now */
@@ -1410,14 +1415,10 @@ export class Powers {
         if (!target) {
           // Nobody in sight: it strikes the road ahead
           const reach = LIGHTNING_RANGE * 0.5;
-          this.flash(
+          this.bolt(
             now,
-            IMG + "bolt.png",
             racer.x + way.x * reach,
             racer.y + way.y * reach,
-            8,
-            24,
-            350,
             level
           );
         }
@@ -2595,6 +2596,12 @@ export class Powers {
     claw: this.itemLooks().item,
     rope: this.auras.glow,
   }));
+  /** The lightning's clouds and bolts */
+  private readonly storms = new Storms(
+    this.scene,
+    () => this.host.eye?.() ?? null,
+    () => ({ cloud: this.itemLooks().item, ring: this.auras.glow })
+  );
   private readonly loots = new Map<PowerId, SpriteMaterial>();
   private readonly preySpot = new Object3D();
   private readonly auraSpot = new Object3D();
@@ -2928,6 +2935,8 @@ export class Powers {
     };
     this.placeStrike(thing, 0);
     this.things.push(thing);
+    const storm = this.storms.gather(thing, now, now + STRIKE.time);
+    this.placeStorm(storm, target.x, target.y, thing.level);
     this.host.itemSound?.("strikeWarning", target.x, target.y, [target]);
   }
 
@@ -3064,6 +3073,35 @@ export class Powers {
     return material;
   }
 
+  /** A storm's cloud over this spot, its foot on the ground */
+  private placeStorm(storm: Object3D, x: number, y: number, level: number) {
+    this.poseItem(storm, x, y, 0, 0, this.itemTurn.set(0, 0, 0), level);
+  }
+
+  /** The lightning falls there, from the cloud of `key` or from a new one */
+  private bolt(
+    now: number,
+    x: number,
+    y: number,
+    level: number,
+    key: object = {}
+  ) {
+    const storm = this.storms.rootOf(key) ?? this.storms.gather(key, now, now);
+    this.placeStorm(storm, x, y, level);
+    this.storms.strike(key, now);
+    this.blast(now, STRUCK, x, y, level);
+    const { x: cx, y: cy, z: cz } = storm.position;
+    for (let i = 0; i < 8; i++) {
+      const angle = i * 2.4;
+      const reach = 4 + 5 * scatter(i);
+      this.trails.add(now, "star", {
+        x: cx + Math.cos(angle) * reach,
+        y: cy + Math.sin(angle) * reach,
+        z: cz + 2 + 6 * scatter(i + 20),
+      });
+    }
+  }
+
   private placeStrike(
     thing: Extract<Thing, { kind: "strike" }>,
     /** 0: told .. 1: falling */
@@ -3091,6 +3129,7 @@ export class Powers {
   ): boolean {
     const { target } = thing;
     if (target.fallStart >= 0) {
+      this.storms.drop(thing);
       return false;
     }
     const age = now - thing.at;
@@ -3114,6 +3153,10 @@ export class Powers {
       thing.level = this.levelOf(target);
     }
     this.placeStrike(thing, Math.min(1, age / STRIKE.time));
+    const storm = this.storms.rootOf(thing);
+    if (storm) {
+      this.placeStorm(storm, thing.x, thing.y, thing.level);
+    }
     if (age < STRIKE.time) {
       return true;
     }
@@ -3125,7 +3168,7 @@ export class Powers {
         Math.hypot(racer.x - x, racer.y - y) < STRIKE.radius &&
         this.onLevel(racer, thing.level)
     );
-    this.flash(now, IMG + "bolt.png", x, y, 12, 36, 350, thing.level);
+    this.bolt(now, x, y, thing.level, thing);
     // (heard where it falls: full by its thrower, its prey and the karts struck)
     this.host.itemSound?.("lightning", x, y, [thing.owner, target, ...struck]);
     for (const racer of struck) {
@@ -4094,6 +4137,7 @@ export class Powers {
     this.renderHeld(now);
     this.renderAuras(now);
     this.renderLassos(now);
+    this.storms.update(now);
   }
 
   /** What surrounds the kart, if anything: the strongest first */
@@ -4535,6 +4579,7 @@ export class Powers {
     this.shields.clear();
     this.auras.dispose();
     this.lassos.dispose();
+    this.storms.dispose();
     this.loots.clear();
     this.drops.dispose();
     this.slicks = null;

@@ -88,6 +88,8 @@ export interface PowerChance {
   fall?: number;
   /** Share of `weight` left far from the places (default CHANCE_FLOOR) */
   floor?: number;
+  /** False: never drawn by the first (nobody in front of it to go for) */
+  first?: boolean;
 }
 
 /** Places of a race of 8 karts as a share of the ranking (1: first .. 8: last) */
@@ -330,7 +332,7 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     back: false,
     hold: false,
     breakable: false,
-    chance: { from: place(1), to: place(4), weight: 0.75 },
+    chance: { from: place(1), to: place(4), weight: 0.75, first: false },
   },
   tripleMissile: {
     id: "tripleMissile",
@@ -344,7 +346,7 @@ export const POWERS: Record<PowerId, PowerInfo> = {
     back: false,
     hold: false,
     breakable: false,
-    chance: { from: place(4), to: place(8), weight: 0.6 },
+    chance: { from: place(4), to: place(8), weight: 0.6, first: false },
   },
   elekBall: {
     id: "elekBall",
@@ -389,6 +391,9 @@ export const ROLL_TIME = 1100;
 
 /** Chance of an object at a place (0: first .. 1: last) */
 export function powerChance(chance: PowerChance, rank: number): number {
+  if (chance.first === false && rank <= 0) {
+    return 0;
+  }
   const out = Math.max(0, chance.from - rank, rank - chance.to);
   const bell = Math.exp(-((out / (chance.fall ?? CHANCE_FALL)) ** 2));
   return chance.weight * Math.max(chance.floor ?? CHANCE_FLOOR, bell);
@@ -439,6 +444,12 @@ export function drawPower(
   const weights = powerWeights(rank + (luck - LUCK_NEUTRAL) * LUCK_SHIFT);
   for (const id of without) {
     weights[id] = 0;
+  }
+  // (the first, its luck moving its draw back or not)
+  for (const id of rank <= 0 ? POWER_IDS : []) {
+    if (POWERS[id].chance.first === false) {
+      weights[id] = 0;
+    }
   }
   const total = POWER_IDS.reduce((sum, id) => sum + weights[id], 0);
   let left = random * total;

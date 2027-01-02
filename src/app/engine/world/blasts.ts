@@ -389,7 +389,7 @@ export class Blasts {
         Math.sin(angle) * reach * share,
         going.rises[i] * share,
         (wave
-          ? WAVE.puff
+          ? WAVE.puff * clamp(0.1 + reach / 80)
           : (poof ? 1.5 : 6) + reach * (0.26 + 0.08 * scatter(i + 30))) *
           swell(t)
       );

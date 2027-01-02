@@ -56,12 +56,12 @@ describe("help data", () => {
       expect(bars.find((bar) => bar.place === best)?.level).toBe("main");
       expect(Math.max(...bars.map((bar) => bar.height))).toBe(18);
     }
-    expect(receivedChart("missile").label).toBe("Surtout 1er et 2e");
+    expect(receivedChart("missile").label).toBe("Surtout 2e et 3e");
     expect(receivedChart("rock").label).toBe("Du 3e au 6e");
     const missile = receivedChart("missile").bars.map((bar) => bar.level);
     expect(missile).toEqual([
+      "rare",
       "main",
-      "some",
       "some",
       "some",
       "rare",
@@ -94,7 +94,7 @@ describe("help data", () => {
       expect(item.effect).not.toBe(HELP_TEXTS[item.id].effect);
     }
     expect(receivedChart("missile", EN_HELP_ITEMS).label).toBe(
-      "Mostly 1st and 2nd"
+      "Mostly 2nd and 3rd"
     );
     expect(receivedChart("rock", EN_HELP_ITEMS).label).toBe("From 3rd to 6th");
     for (const tip of HELP_TIPS) {

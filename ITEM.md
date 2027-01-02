@@ -56,7 +56,7 @@ Visées : **aucune** (part dès l'appui), **ligne** (tir droit), **cloche** (lan
 
 ### Foudre de guerre — `lightning`
 - Pilote : Loki (`loki`) · icône `lightning.png` · genre attaque · 1 utilisation.
-- Effet : un rond suit le kart verrouillé (jusqu'à 320 px, dans un cône d'environ 37° autour de la visée), puis se fige là où le kart sera ; l'éclair y tombe 1,5 s après le tir (figé les 450 dernières ms, rayon 13 px) et touche tout kart dans le rond, sauf le tireur : tête-à-queue (1 100 ms). On y échappe en freinant, avec un turbo ou un bouclier. Personne en vue : l'éclair tombe sur la route 160 px devant.
+- Effet : un rond suit le kart verrouillé (jusqu'à 320 px, dans un cône d'environ 37° autour de la visée), puis se fige là où le kart sera ; l'éclair y tombe 1,5 s après le tir (figé les 450 dernières ms, rayon 13 px) et touche tout kart dans le rond, sauf le tireur : tête-à-queue (1 100 ms). On y échappe en freinant, avec un turbo ou un bouclier. Personne en vue : l'éclair tombe sur la route 160 px devant. Dessin (`world/item-storm.ts`) : un petit nuage d'orage au-dessus du rond, une foudre épaisse et ramifiée qui clignote, un rond de fumée et une onde d'étincelles au sol.
 - Visée : verrouillage, devant ou de côté. Indestructible (rien ne l'arrête sauf bouclier, boule elek, comète, invulnérabilité). Pas tenu.
 - IA : l'utilise si un kart est dans sa portée et son cône.
 
@@ -157,7 +157,7 @@ Visées : **aucune** (part dès l'appui), **ligne** (tir droit), **cloche** (lan
 
 Chaque objet a dans sa fiche (`chance` dans `power.ts`) une **plage de places préférée** `[from, to]`, en part du classement (0 = premier, 1 = dernier, donc valable pour n'importe quel nombre de karts ; écrite en places sur 8 avec `place(n)`), un **poids** dans cette plage, et hors de la plage une **décroissance douce** (une cloche de largeur `fall`, 0,14 par défaut, soit environ une place sur 8) jusqu'à un **plancher** (`floor`, 8 % du poids par défaut : « surtout » n'est pas « seulement »). Les objets rares hors de leur plage ont un plancher nul (O.V.N.I, boule elek, comète : jamais en tête) ; le bouclier a une décroissance plus raide avant la 2e place (rare pour le premier). Les chances d'une place sont les poids de tous les objets, ramenés à 100 %.
 
-Principe : les objets pour rattraper (fleur, boule elek, comète, missiles ×3, O.V.N.I) vont aux derniers ; les attaques à cible unique (missile, foudre, chapeau) surtout de la 2e à la 4e (le missile dès la 1re : environ 20 % pour le premier), les autres attaques et zones au milieu ; les protections et pièges (huile, bouclier) en tête.
+Principe : les objets pour rattraper (fleur, boule elek, comète, missiles ×3, O.V.N.I) vont aux derniers ; les attaques à cible unique (missile, foudre, chapeau) surtout de la 2e à la 4e (le premier ne reçoit ni missile ni missiles ×3 : personne devant lui à viser ; `first: false` dans sa fiche), les autres attaques et zones au milieu ; les protections et pièges (huile, bouclier) en tête.
 
 **Place utilisée** : en course, la place au classement (`rankOf` : 0 pour le premier, 1 pour le dernier). En bataille, il n'y a pas de classement en continu : la place dépend des cœurs perdus (`battlePlace` dans `power.ts`) : avec tous ses cœurs, un kart tire comme à la place 0,3 (environ 3e sur 8 : attaques et zones du milieu, `BATTLE_PLACE`), et chaque cœur perdu le recule jusqu'à 1 (le dernier cœur perdu : les objets pour rattraper) ; avec 3 cœurs : 0,3, 0,53, 0,77. Ainsi les karts touchés reçoivent de quoi revenir, et le meneur n'est pas noyé sous les pièges. La **chance du pilote** décale la place : chaque point au-dessus de 3 tire comme 0,06 place plus loin (plus d'objets pour rattraper), au-dessous comme plus devant.
 
@@ -165,28 +165,28 @@ Table pour 8 karts, chance moyenne (en %, chaque colonne fait 100 %) :
 
 | Objet | 1er | 2e | 3e | 4e | 5e | 6e | 7e | 8e |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Onde de choc | 1.7 | 4.1 | 7.6 | 6.3 | 7.1 | 6.9 | 3.8 | 1.1 |
-| Foudre de guerre | 7.6 | 11.6 | 7.6 | 6.3 | 2.5 | 0.5 | 0.9 | 1.1 |
-| Carotte turbo | 2.2 | 1.2 | 3.3 | 7.9 | 8.9 | 8.6 | 4.8 | 1.4 |
-| Chapeau magique | 7.6 | 11.6 | 7.6 | 6.3 | 2.5 | 0.5 | 0.9 | 1.1 |
-| Trace d'huile | 26.9 | 14.5 | 9.5 | 7.9 | 3.1 | 0.7 | 1.1 | 1.4 |
-| Bouclier électrique | 3.5 | 14.5 | 9.5 | 7.9 | 1.2 | 0.7 | 1.1 | 1.4 |
-| Potion douteuse | 1.7 | 4.1 | 7.6 | 6.3 | 7.1 | 6.9 | 3.8 | 1.1 |
-| Rocher explosif | 1.7 | 4.1 | 7.6 | 6.3 | 7.1 | 6.9 | 3.8 | 1.1 |
-| Shuriken | 1.9 | 4.6 | 8.5 | 7.1 | 8.0 | 7.7 | 4.3 | 1.3 |
-| Hamburger | 2.2 | 1.2 | 3.3 | 7.9 | 8.9 | 8.6 | 4.8 | 1.4 |
-| Étoile filante | 16.1 | 8.7 | 5.7 | 4.8 | 5.4 | 5.1 | 8.1 | 10.7 |
-| Vol à l'arraché | 1.5 | 3.6 | 6.6 | 5.5 | 6.2 | 6.0 | 3.3 | 1.0 |
-| Étoile filante ×3 | 1.3 | 3.1 | 5.7 | 4.8 | 5.4 | 5.1 | 2.9 | 0.9 |
-| Fleur arc-en-ciel | 2.6 | 1.4 | 0.9 | 3.4 | 10.7 | 10.3 | 16.2 | 21.4 |
+| Onde de choc | 2.2 | 4.1 | 7.6 | 6.3 | 7.1 | 6.9 | 3.8 | 1.1 |
+| Foudre de guerre | 9.7 | 11.6 | 7.6 | 6.3 | 2.5 | 0.5 | 0.9 | 1.1 |
+| Carotte turbo | 2.7 | 1.2 | 3.3 | 7.9 | 8.9 | 8.6 | 4.8 | 1.4 |
+| Chapeau magique | 9.7 | 11.6 | 7.6 | 6.3 | 2.5 | 0.5 | 0.9 | 1.1 |
+| Trace d'huile | 34.3 | 14.5 | 9.5 | 7.9 | 3.1 | 0.7 | 1.1 | 1.4 |
+| Bouclier électrique | 4.5 | 14.5 | 9.5 | 7.9 | 1.2 | 0.7 | 1.1 | 1.4 |
+| Potion douteuse | 2.2 | 4.1 | 7.6 | 6.3 | 7.1 | 6.9 | 3.8 | 1.1 |
+| Rocher explosif | 2.2 | 4.1 | 7.6 | 6.3 | 7.1 | 6.9 | 3.8 | 1.1 |
+| Shuriken | 2.5 | 4.6 | 8.5 | 7.1 | 8.0 | 7.7 | 4.3 | 1.3 |
+| Hamburger | 2.7 | 1.2 | 3.3 | 7.9 | 8.9 | 8.6 | 4.8 | 1.4 |
+| Étoile filante | 20.6 | 8.7 | 5.7 | 4.8 | 5.4 | 5.1 | 8.1 | 10.7 |
+| Vol à l'arraché | 1.9 | 3.6 | 6.6 | 5.5 | 6.2 | 6.0 | 3.3 | 1.0 |
+| Étoile filante ×3 | 1.6 | 3.1 | 5.7 | 4.8 | 5.4 | 5.1 | 2.9 | 0.9 |
+| Fleur arc-en-ciel | 3.3 | 1.4 | 0.9 | 3.4 | 10.7 | 10.3 | 16.2 | 21.4 |
 | O.V.N.I | 0.0 | 0.0 | 0.0 | 0.1 | 1.1 | 1.0 | 1.6 | 2.1 |
-| Missile | 20.2 | 10.9 | 7.1 | 5.9 | 2.4 | 0.5 | 0.8 | 1.1 |
-| Missiles ×3 | 1.3 | 0.7 | 2.0 | 4.8 | 5.4 | 5.1 | 8.1 | 10.7 |
+| Missile | 0.0 | 10.9 | 7.1 | 5.9 | 2.4 | 0.5 | 0.8 | 1.1 |
+| Missiles ×3 | 0.0 | 0.7 | 2.0 | 4.8 | 5.4 | 5.1 | 8.1 | 10.7 |
 | Boule elek | 0.0 | 0.0 | 0.0 | 0.1 | 3.5 | 9.4 | 14.9 | 19.7 |
 | Comète | 0.0 | 0.0 | 0.0 | 0.1 | 3.5 | 9.4 | 14.9 | 19.7 |
 
 Les 3 plus probables :
-- 1er : Trace d'huile 27 %, Missile 20 %, Étoile filante 16 %
+- 1er : Trace d'huile 34 %, Étoile filante 21 %, Foudre de guerre 10 %
 - 2e : Trace d'huile 15 %, Bouclier électrique 15 %, Foudre de guerre 12 %
 - 3e : Trace d'huile 9 %, Bouclier électrique 9 %, Shuriken 9 %
 - 4e : Carotte turbo 8 %, Trace d'huile 8 %, Bouclier électrique 8 %

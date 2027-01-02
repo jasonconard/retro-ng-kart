@@ -108,6 +108,13 @@ describe("objects", () => {
     expect(table[0].ufo).toBeLessThan(0.002);
     expect(table[0].comet).toBeLessThan(0.002);
     expect(table[0].elekBall).toBeLessThan(0.002);
+    // No missile for the first (nobody in front of it), whatever its luck
+    expect(table[0].missile + table[0].tripleMissile).toBe(0);
+    for (const luck of [1, 3, 5]) {
+      for (let k = 0; k < 200; k++) {
+        expect(drawPower(0, k / 200, luck)).not.toMatch(/missile/i);
+      }
+    }
     // The UFO very rare everywhere, more at the back
     for (const row of table) {
       expect(row.ufo).toBeLessThanOrEqual(0.03);
