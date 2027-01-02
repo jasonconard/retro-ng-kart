@@ -19,7 +19,10 @@ import {
 } from "../../src/app/engine/hub/challenges/challenge-times.data";
 import { signSpot } from "../../src/app/engine/hub/challenges/challenge-sign";
 import { takenSpots } from "../../src/app/engine/hub/challenges/testing/challenge-spots";
-import { COURSE_TREATS } from "../../src/app/engine/hub/challenges/course-treats";
+import {
+  COURSE_TREATS,
+  duringRun,
+} from "../../src/app/engine/hub/challenges/course-treats";
 import {
   drive,
   driveHard,
@@ -29,19 +32,31 @@ import { bench } from "./bench-ground";
 const OUT = "src/app/engine/hub/challenges/challenge-times.data.ts";
 const write = process.argv.includes("--ecrit");
 const only = process.argv.slice(2).filter((a) => !a.startsWith("--"));
-const { ground, pilot } = await bench();
+const { ground, pilot, withRamps, ownRamps, nearTo, play } = await bench();
+/** Un grand tour dure 80 s au plus (s) */
+const LIMIT = 170;
 const times: Record<string, number> = { ...REFERENCE_TIMES };
 const hard: Record<string, number> = { ...HARD_TIMES };
 for (const challenge of CHALLENGES) {
   if (only.length > 0 && !only.includes(challenge.id)) continue;
+  const treats = COURSE_TREATS[challenge.id];
+  const route = challenge.trial ?? challenge.theme?.course.route;
+  const tour = !!treats && !!route && duringRun(challenge.id);
+  withRamps(ownRamps());
+  if (tour) nearTo(route.path);
+  play(challenge.id);
   const run = drive(pilot(), ground, challenge);
   if (!run) continue;
   if (run.ok) times[challenge.id] = Math.round(run.time * 10) / 10;
-  // (un défi refait : la même route, en dérapant et en prenant ses pièces)
-  const treats = COURSE_TREATS[challenge.id];
-  const route = challenge.trial ?? challenge.theme?.course.route;
+  // (un défi refait : la même route, en dérapant et en prenant ses pièces ; un grand
+  // tour : avec une figure sur chacun de ses tremplins)
   if (treats && route) {
-    const best = driveHard(() => pilot(), route, 90, treats.coins);
+    const keen = () => {
+      const one = pilot();
+      one.tricks = tour;
+      return one;
+    };
+    const best = driveHard(keen, route, LIMIT, treats.coins);
     if (best.ok && best.walls <= run.walls)
       hard[challenge.id] = Math.round(best.time * 10) / 10;
     console.log(

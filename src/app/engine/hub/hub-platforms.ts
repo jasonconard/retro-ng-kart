@@ -59,6 +59,8 @@ export interface IslandStrip {
   boost?: [number, number];
   /** Left by its end b: the kart takes off with this vertical speed (px per tick) */
   launch?: number;
+  /** Là pendant ce défi seulement (PlatformSet.playing) ; sinon le kart passe dessous */
+  only?: string;
 }
 
 /** A prop's shape driven on: its heights on a grid (rows of `cols`, from x, y) */
@@ -457,6 +459,8 @@ export class PlatformSet {
   private readonly found: PlatformFloor = { platform: -1, h: 0, rim: false };
   /** A platform's height at the point last asked, its rim there (`at`) */
   private rimmed = false;
+  /** Le défi en cours : ses bandes à lui portent le kart (IslandStrip.only) */
+  playing: string | null = null;
 
   /**
    * The bents' legs, a helix's columns and mast: x, y (a foot, map px), the deck's
@@ -727,6 +731,9 @@ export class PlatformSet {
     }
     if (isSurface(platform)) {
       return surfaceAt(platform, x, y);
+    }
+    if (platform.only && platform.only !== this.playing) {
+      return Number.NaN;
     }
     const ox = x - platform.a[0];
     const oy = y - platform.a[1];

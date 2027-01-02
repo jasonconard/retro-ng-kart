@@ -7,6 +7,8 @@ import {
   DriftFire,
   JUMP_DURATION,
   MoveAction,
+  TRICK_BOOST,
+  TRICK_MIN_AIR_TICKS,
   type Racer,
   RacerStatus,
   RotateDirection,
@@ -116,6 +118,8 @@ export class CleanPilot {
   ticks = 0;
   /** Pris au pied d'un tremplin : sa plateforme, le pas d'avant */
   private at = 0;
+  /** Il fait sa figure au bord de chaque tremplin : son élan, à la réception */
+  tricks = false;
   private bonusUntil = -1;
   private driftFrom = 0;
   private hopEnd = 0;
@@ -248,8 +252,16 @@ export class CleanPilot {
     const before = terrain.platform;
     terrain.follow(racer.x, racer.y, racer.h, racer.airborne);
     terrain.attend(racer.h);
-    service.updateHeight(racer);
+    const event = service.updateHeight(racer);
     const left = terrain.platforms?.strip(before);
+    if (event === "takeOff") {
+      racer.trick = this.tricks && !!left;
+    } else if (event === "landing") {
+      if (racer.trick && racer.airTicks >= TRICK_MIN_AIR_TICKS) {
+        service.setBonus(racer, TRICK_BOOST.boost, TRICK_BOOST.time);
+      }
+      racer.trick = false;
+    }
     if (
       left?.launch &&
       racer.airborne &&

@@ -31,7 +31,8 @@ import { CHALLENGE_SIGNS } from "./challenge-signs.data";
 import { RING_RAMP, allThemes } from "./theme-courses";
 import { HubThemeCourses, drawTheme, themePoints } from "./hub-theme-courses";
 import { ROUTE_COURSES } from "./route-courses";
-import { COURSE_TREATS } from "./course-treats";
+import { COURSE_TREATS, duringRun } from "./course-treats";
+import { drawTreatHop } from "../race/race-treats-view";
 import { drawTreats } from "./course-treats-view";
 import { CLIMB_RUNS } from "../progression/climb-run";
 import { HubFogLights } from "./hub-fog-lights";
@@ -131,6 +132,16 @@ export function challengeRamps(): IslandStrip[] {
   return ramps;
 }
 
+/** Les portes d'un défi, et ses mini-tremplins quand ils ne sortent qu'avec elles */
+function runMarks(b: LowPolyBuilder, id: string, gates: () => void) {
+  gates();
+  if (duringRun(id)) {
+    for (const hop of COURSE_TREATS[id]?.hops ?? []) {
+      drawTreatHop(b, hop);
+    }
+  }
+}
+
 interface CourseMesh {
   id: string;
   x: number;
@@ -223,7 +234,7 @@ export class HubChallengeCourses {
       if (courses?.trial) {
         const trial = courses.trial;
         this.marks(`trial-${region}`, [...trial.gates, trial.finish], (b, h) =>
-          trialGates(b, trial, h)
+          runMarks(b, `trial-${region}`, () => trialGates(b, trial, h))
         );
       }
     }
@@ -236,7 +247,7 @@ export class HubChallengeCourses {
     // Les défis thématiques : leurs portes, lanternes, tremplins, anneaux, cibles
     for (const theme of allThemes()) {
       this.marks(theme.id, themePoints(theme), (b, h) =>
-        drawTheme(b, theme, h)
+        runMarks(b, theme.id, () => drawTheme(b, theme, h))
       );
       const ramps = theme.ramps ?? [];
       if (ramps.length > 0) {
@@ -254,6 +265,9 @@ export class HubChallengeCourses {
     }
     // (leurs bosses et leurs grands tremplins, toujours là aussi : on roule dessus)
     for (const [id, treats] of Object.entries(COURSE_TREATS)) {
+      if (duringRun(id)) {
+        continue;
+      }
       const strips = [...(treats.bumps ?? []), ...(treats.vaults ?? [])];
       if (strips.length > 0) {
         this.add(

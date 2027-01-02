@@ -169,6 +169,60 @@ class DriftHand {
   }
 }
 
+/** Une pièce à côté de la ligne, jusqu'à tant (px) : il s'écarte pour la prendre */
+const ASIDE_MOST = 40;
+/** … en tant de chemin (px) */
+const ASIDE_EASE = 130;
+
+/** Le tracé qui va chercher les pièces posées à côté de lui (au-dessus d'un tremplin) */
+export function throughCoins(
+  path: [number, number][],
+  coins: Effort["coins"]
+): [number, number][] {
+  const line = smoothLine(path, 2);
+  const run = [0];
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]];
+    run.push(run[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+  }
+  const side = (i: number) => {
+    const [a, b] = [
+      line[Math.max(0, i - 2)],
+      line[Math.min(line.length - 1, i + 2)],
+    ];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l] as const;
+  };
+  // (où chaque pièce est le long du tracé, de combien elle s'en écarte)
+  const marks = coins.flatMap(([x, y]) => {
+    let at = 0;
+    let least = Infinity;
+    line.forEach((p, i) => {
+      const d = Math.hypot(p[0] - x, p[1] - y);
+      if (d < least) [least, at] = [d, i];
+    });
+    const [nx, ny] = side(at);
+    const off = (x - line[at][0]) * nx + (y - line[at][1]) * ny;
+    return least < ASIDE_MOST ? [{ s: run[at], off }] : [];
+  });
+  return line.map(([x, y], i) => {
+    let sum = 0;
+    let weight = 0;
+    let most = 0;
+    for (const { s, off } of marks) {
+      const near = Math.max(0, 1 - Math.abs(run[i] - s) / ASIDE_EASE);
+      const w = near * near;
+      sum += w * w * w * off;
+      weight += w * w * w;
+      most = Math.max(most, near);
+    }
+    const ease = Math.min(1, most * 1.6);
+    const off = weight > 0 ? (sum / weight) * ease * ease * (3 - 2 * ease) : 0;
+    const [nx, ny] = side(i);
+    return [x + nx * off, y + ny * off];
+  });
+}
+
 /** Un tracé et ses portes (contre-la-montre, itinéraire, thème au temps) */
 export function driveRoute(
   pilot: CleanPilot,
@@ -244,8 +298,14 @@ export function driveHard(
   coins: Effort["coins"]
 ): Drive {
   let best: Drive | null = null;
-  for (const style of STYLES) {
-    const run = driveRoute(fresh(), route, limit, { coins, style });
+  const lines = [route.path, throughCoins(route.path, coins)];
+  for (const [path, style] of lines.flatMap((one) =>
+    STYLES.map((style) => [one, style] as const)
+  )) {
+    const run = driveRoute(fresh(), { ...route, path }, limit, {
+      coins,
+      style,
+    });
     if (
       !best ||
       (run.ok &&

@@ -18,6 +18,7 @@ import { ROUTE_COURSES, RouteCourse } from "./route-courses";
 import { CLIMB_MEDALS, CLIMB_RUNS } from "../progression/climb-run";
 import { ChaseRules, DUEL, DuelRules, EscapeRules } from "./theme-rules";
 import { HARD_TIMES, REFERENCE_TIMES } from "./challenge-times.data";
+import { duringRun } from "./course-treats";
 import { FORMER_MEDALS } from "./challenge-former-medals.data";
 import type { ExamSpec } from "../school/exam-specs";
 import type { FairGame } from "../prelude/fair-catalog";
@@ -173,14 +174,30 @@ export const HARD_MEDALS = { bronze: 1.35, silver: 1.02, gold: 1.08 } as const;
  */
 const GOLD_EDGE = { clean: 0.97, hard: 1.015 } as const;
 
-const goldTime = (clean: number, hard: number): number =>
-  Math.max(
+/**
+ * LES GRANDS TOURS (duels et contre-la-montre, 62 à 81 s ; le joueur, 2027-01-02) : au
+ * moins `gap` s entre l'argent et l'or. `hard` y compte aussi une figure sur chaque
+ * tremplin (measure-times.ts) : l'or lui laisse un peu de marge (`gold`)
+ */
+export const TOUR_MEDALS = { gap: 4, gold: 1.06 } as const;
+
+/** Le temps de l'or d'un trajet refait, et celui de l'argent */
+function hardTimes(id: string, clean: number, hard: number) {
+  const silver = clean * HARD_MEDALS.silver;
+  const tour = duringRun(id);
+  const gold = Math.max(
     hard * GOLD_EDGE.hard,
-    Math.min(hard * HARD_MEDALS.gold, clean * GOLD_EDGE.clean)
+    Math.min(
+      hard * (tour ? TOUR_MEDALS.gold : HARD_MEDALS.gold),
+      clean * GOLD_EDGE.clean,
+      tour ? silver - TOUR_MEDALS.gap : Infinity
+    )
   );
+  return { gold, silver };
+}
 
 /**
- * Le champion d'un duel refait (HARD_TIMES) : le battre de 2 s, c'est l'or, une conduite
+ * Le champion d'un duel refait (HARD_TIMES) : le battre de 4 s, c'est l'or, une conduite
  * qui dérape. Le temps d'avant ses fautes et son allure, que DuelRules ajoute (DUEL.time,
  * `pace` : celle de la table, sans celle d'une revanche)
  */
@@ -196,7 +213,7 @@ export function championReference(
   }
   const pace =
     THEME_TABLE[region]?.find(({ family }) => family === "duel")?.pace ?? 1;
-  const time = goldTime(clean, hard) - THEME_MEDALS.duel[2];
+  const time = hardTimes(id, clean, hard).gold - THEME_MEDALS.duel[2];
   return (time * pace) / DUEL.time;
 }
 
@@ -208,17 +225,15 @@ function timedMedals(
 ): readonly [number, number, number] {
   const clean = referenceOf(id, length);
   const hard = HARD_TIMES[id];
-  return hard
-    ? [
-        round(clean * HARD_MEDALS.bronze),
-        round(clean * HARD_MEDALS.silver),
-        round(goldTime(clean, hard)),
-      ]
-    : [
-        round(clean * shares[0]),
-        round(clean * shares[1]),
-        round(clean * shares[2]),
-      ];
+  if (hard) {
+    const { gold, silver } = hardTimes(id, clean, hard);
+    return [round(clean * HARD_MEDALS.bronze), round(silver), round(gold)];
+  }
+  return [
+    round(clean * shares[0]),
+    round(clean * shares[1]),
+    round(clean * shares[2]),
+  ];
 }
 
 /** The former rules' time trials (legacy): their average speed (map px per s) */
@@ -566,7 +581,7 @@ function regionChallenges(
 /**
  * The themes' medals (étape 2; at 200cc since 2026-12-25), by family (« its reference »:
  * referenceOf):
- * - duel: your time less the champion's (s): +3 bronze (close), 0 silver (won), −2 gold;
+ * - duel: your time less the champion's (s): +6 bronze (close), 0 silver (won), −4 gold;
  * - chase: the time to catch the runaway: before it gets away (bronze), in 75 % then
  *   57 % of its time;
  * - escape: the time to the shelter: before the front gets there (bronze), then 1.28
@@ -578,7 +593,7 @@ function regionChallenges(
  * - collect: points, 100 an item: 60 %, all, all with 25 s left.
  */
 export const THEME_MEDALS = {
-  duel: [3, 0, -2] as const,
+  duel: [6, 0, -4] as const,
   chase: [1, 0.75, 0.57] as const,
   escape: [1.28, 1.1] as const,
   delivery: [2, 1.6, 1.28] as const,

@@ -3,9 +3,10 @@ import { COURSE_TREATS_DATA } from "./course-treats.data";
 
 /**
  * LES PLAISIRS DES DÉFIS À TRAJET (2026-12-29) : ce qu'on trouve le long d'un parcours.
- * Des mini-tremplins et des bosses de terre, toujours là, à prendre ou à contourner ; un
- * grand tremplin quand un raccourci saute par-dessus un trou ; des pièces, sorties pendant
- * le défi seulement. Leurs places viennent des outils (tools/challenges/draw-trial.ts,
+ * Des mini-tremplins et des bosses de terre, à prendre ou à contourner ; un grand
+ * tremplin quand un raccourci saute par-dessus un trou ; des pièces, sorties pendant le
+ * défi seulement. Ceux des duels et des contre-la-montre (`duringRun`) ne sont là que
+ * pendant leur défi, comme leurs portes ; ceux des itinéraires, toujours. Leurs places viennent des outils (tools/challenges/draw-trial.ts,
  * plan-treats.ts) : rien n'est calculé ici.
  */
 export interface CourseTreats {
@@ -23,10 +24,24 @@ export interface CourseTreats {
 export const COURSE_TREATS: Readonly<Record<string, CourseTreats>> =
   COURSE_TREATS_DATA;
 
-/** Tout ce sur quoi le kart roule (hub-platforms.ts) */
-export const courseTreatStrips = (): IslandStrip[] =>
-  Object.values(COURSE_TREATS).flatMap(({ hops, bumps, vaults }) => [
-    ...(hops ?? []),
-    ...(bumps ?? []),
-    ...(vaults ?? []),
-  ]);
+/** Ses tremplins ne se voient, et ne portent le kart, que pendant le défi */
+export const duringRun = (id: string): boolean => /^(duel|trial)-/.test(id);
+
+/** Tout ce sur quoi le kart roule (hub-platforms.ts ; `only` : pendant ce défi) */
+export const courseTreatStrips = (
+  wanted: (id: string) => boolean = () => true
+): IslandStrip[] =>
+  Object.entries(COURSE_TREATS)
+    .filter(([id]) => wanted(id))
+    .flatMap(([id, { hops, bumps, vaults }]) => {
+      const strips = [...(hops ?? []), ...(bumps ?? []), ...(vaults ?? [])];
+      return duringRun(id)
+        ? strips.map((strip) => ({ ...strip, only: id }))
+        : strips;
+    });
+
+/** Les mini-tremplins toujours là (les autres : avec les portes de leur défi) */
+export const standingHops = (): IslandStrip[] =>
+  Object.entries(COURSE_TREATS).flatMap(([id, { hops }]) =>
+    duringRun(id) ? [] : (hops ?? [])
+  );

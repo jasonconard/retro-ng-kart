@@ -47,7 +47,7 @@ export function writeTreats(id: string, value: CourseTreats | null) {
     .join("\n");
   writeFileSync(
     `${DIR}course-treats.data.ts`,
-    `// Généré par tools/challenges/draw-trial.ts et plan-treats.ts : ne pas modifier
+    `// Généré par tools/challenges/plan-treats.ts et plan-tour-treats.ts : ne pas modifier
 /* eslint-disable */
 import type { CourseTreats } from "./course-treats";
 

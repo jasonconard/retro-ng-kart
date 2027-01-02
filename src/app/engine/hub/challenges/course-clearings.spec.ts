@@ -12,7 +12,7 @@ describe("les abords des obstacles des défis", () => {
     expect(growsInCourse("fern", jump.targets[1].x, jump.targets[1].y)).toBe(
       true
     );
-    expect(growsInCourse("bamboo", middle[0] + 90, middle[1])).toBe(false);
+    expect(growsInCourse("bamboo", middle[0] - 90, middle[1])).toBe(false);
   });
 
   it("le décor posé à la main n'est jamais retiré", () => {

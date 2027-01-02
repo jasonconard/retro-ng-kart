@@ -13,7 +13,7 @@ export const QUEST_SPOTS: Readonly<Record<string, readonly [number, number]>> = 
   "moufle-gauche": [14270, 4252],
   "rocher-a-cornes": [13232, 4153],
   "salamandre-au-frais": [25169, 7750],
-  "seau-de-zelie": [25640, 7744],
+  "seau-de-zelie": [25450, 7602],
   "macareux-de-travers": [27922, 9266],
   "lanterne-oubliee": [25398, 20035],
   "tapis-voyageur": [14823, 13764],

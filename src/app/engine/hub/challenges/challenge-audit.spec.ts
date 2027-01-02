@@ -6,6 +6,7 @@ import { LowPolyBuilder } from "../../world/lowpoly";
 import { type Challenge, CHALLENGES } from "./challenge-catalog";
 import { rotationOf } from "./challenge-courses";
 import { drawSign } from "./challenge-sign";
+import { duringRun } from "./course-treats";
 import { CHALLENGE_SIGNS } from "./challenge-signs.data";
 import { REFERENCE_TIMES } from "./challenge-times.data";
 import { CourseGround, closedRaceBoxes, featureBoxes } from "./course-ground";
@@ -71,18 +72,21 @@ describe("la relecture des défis, sur les données de l'île", () => {
 });
 
 describe("la relecture des défis, sur le catalogue", () => {
-  it("donne à chacun la durée d'une conduite propre en 200cc, de 15 à 50 s", () => {
+  it("donne à chacun la durée d'une conduite propre en 200cc, de 15 à 50 s, un grand tour une minute au moins", () => {
     for (const challenge of STARTED) {
       const time = REFERENCE_TIMES[challenge.id];
       const route = routeOf(challenge);
       if (!route) continue;
-      expect(time, challenge.id).toBeGreaterThan(15);
-      expect(time, challenge.id).toBeLessThan(50);
+      const tour = duringRun(challenge.id);
+      expect(time, challenge.id).toBeGreaterThan(tour ? 60 : 15);
+      expect(time, challenge.id).toBeLessThan(tour ? 82 : 50);
       // (un tracé refait sans être remesuré : une allure impossible)
       expect(route.length / time, challenge.id).toBeLessThan(165);
       expect(route.length / time, challenge.id).toBeGreaterThan(70);
       if (challenge.lower && challenge.kind !== "duel") {
-        expect(challenge.medals[0], challenge.id).toBeLessThan(100);
+        expect(challenge.medals[0], challenge.id).toBeLessThan(
+          tour ? 115 : 100
+        );
       }
     }
   });

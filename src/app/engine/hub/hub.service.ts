@@ -913,7 +913,11 @@ import {
 import { RACE_TREATS, treatPads, treatStrips } from "./race/race-treats";
 import { COIN_BOOST, RaceCoins, TreatHops } from "./race/race-treats-view";
 import { LANTERN_FOG, inFog, veilSky } from "./challenges/hub-fog-lights";
-import { COURSE_TREATS, courseTreatStrips } from "./challenges/course-treats";
+import {
+  COURSE_TREATS,
+  courseTreatStrips,
+  standingHops,
+} from "./challenges/course-treats";
 import { PowerHost, Powers, PowersOptions } from "../world/powers";
 import { Volcano } from "../world/volcano";
 import { SurfacePlacer } from "../world/antigravity-place";
@@ -2355,7 +2359,7 @@ export class HubService implements HubDebugHost {
         this.treatHops = new TreatHops(this.scene, [
           ...treatStrips(),
           ...trailStrips(),
-          ...Object.values(COURSE_TREATS).flatMap(({ hops }) => hops ?? []),
+          ...standingHops(),
         ]);
         this.courseCoins = new RaceCoins(
           this.scene,
@@ -3280,8 +3284,12 @@ export class HubService implements HubDebugHost {
     this.music.win();
   }
 
-  /** Les pièces d'un défi posées sur son parcours (null : retirées) */
+  /** Les pièces et les tremplins d'un défi sur son parcours (null : retirés) */
   layCoins(id: string | null) {
+    const platforms = this.terrain?.platforms;
+    if (platforms) {
+      platforms.playing = id;
+    }
     this.courseCoins?.lay((id && COURSE_TREATS[id]?.coins) || []);
   }
 
