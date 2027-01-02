@@ -15,14 +15,8 @@ import { RacerService } from "../../src/app/engine/services/racer.service";
 import { HubAloft } from "../../src/app/engine/hub/aloft/hub-aloft";
 import { challengeRamps } from "../../src/app/engine/hub/challenges/hub-challenge-courses";
 import { courseTreatStrips } from "../../src/app/engine/hub/challenges/course-treats";
+import { gameCrags } from "../../src/app/engine/hub/challenges/testing/game-crags";
 import { CleanPilot } from "../../src/app/engine/hub/challenges/testing/clean-pilot";
-import { CLIMB_WALLS } from "../../src/app/engine/hub/progression/climb-places";
-import {
-  CLIMB_SITES,
-  siteCrags,
-} from "../../src/app/engine/hub/progression/climb-sites";
-import { CragGround } from "../../src/app/engine/hub/progression/climber";
-import { wallCrags } from "../../src/app/engine/hub/progression/kart-climb";
 import { TunnelTerrain } from "../../src/app/engine/hub/hub-tunnels";
 import type { IslandStrip } from "../../src/app/engine/hub/island";
 import { loadGround } from "./tool-ground";
@@ -49,9 +43,7 @@ export async function bench() {
   });
   const service = injector.get(RacerService);
   const drivers = injector.get(DriverService);
-  const crags = new CragGround();
-  crags.set("parois", wallCrags(CLIMB_WALLS));
-  crags.set("lieux", CLIMB_SITES.flatMap(siteCrags));
+  const crags = gameCrags(island.info, (x, y) => island.heightAt(x, y));
   const own = island.info.platforms ?? [];
   /** Le sol avec ces tremplins (un tracé qu'on essaie : les siens) */
   const withRamps = (ramps: IslandStrip[]) => {

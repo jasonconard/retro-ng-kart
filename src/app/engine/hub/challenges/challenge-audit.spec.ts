@@ -10,8 +10,10 @@ import { duringRun } from "./course-treats";
 import { CHALLENGE_SIGNS } from "./challenge-signs.data";
 import { REFERENCE_TIMES } from "./challenge-times.data";
 import { CourseGround, closedRaceBoxes, featureBoxes } from "./course-ground";
+import type { CragGround } from "../progression/climber";
 import { auditChallenge } from "./testing/challenge-audit";
 import { type TakenSpot, takenSpots } from "./testing/challenge-spots";
+import { gameCrags } from "./testing/game-crags";
 
 /** Les défis qui partent d'un point de l'île (pas l'ascension : climb-sites.spec.ts) */
 const STARTED = CHALLENGES.filter((c) => c.start && c.kind !== "climb");
@@ -20,6 +22,7 @@ const routeOf = (c: Challenge) => c.trial ?? c.theme?.course.route ?? null;
 async function realGround(): Promise<{
   ground: CourseGround;
   spots: TakenSpot[];
+  crags: CragGround;
 }> {
   const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {
     readFileSync(path: string, encoding?: string): string | Uint8Array;
@@ -53,15 +56,17 @@ async function realGround(): Promise<{
   return {
     ground,
     spots: takenSpots(json<Parameters<typeof takenSpots>[0]>("arenas")),
+    crags: gameCrags(island.info, (x, y) => island.heightAt(x, y)),
   };
 }
 
 describe("la relecture des défis, sur les données de l'île", () => {
   let ground: CourseGround;
   let spots: TakenSpot[];
+  let crags: CragGround;
 
   beforeAll(async () => {
-    ({ ground, spots } = await realGround());
+    ({ ground, spots, crags } = await realGround());
   }, 120_000);
 
   for (const challenge of STARTED) {
@@ -69,6 +74,31 @@ describe("la relecture des défis, sur les données de l'île", () => {
       expect(auditChallenge(ground, spots, challenge)).toEqual([]);
     });
   }
+
+  // (les rochers du jeu ne sont pas dans les données de l'île : le nid de l'aigle, les
+  // tremplins des montgolfières)
+  it("ne fait passer aucun tracé dans un rocher", () => {
+    const hits = new Set<string>();
+    for (const challenge of STARTED) {
+      const path = routeOf(challenge)?.path ?? [];
+      for (let i = 1; i < path.length; i++) {
+        const [[ax, ay], [bx, by]] = [path[i - 1], path[i]];
+        const length = Math.hypot(bx - ax, by - ay) || 1;
+        for (let s = 0; s < length; s += 6) {
+          for (const side of [-14, 0, 14]) {
+            const x = ax + ((bx - ax) * s - (by - ay) * side) / length;
+            const y = ay + ((by - ay) * s + (bx - ax) * side) / length;
+            if (crags.at(x, y) > ground.heightAt(x, y) + 4) {
+              hits.add(
+                `${challenge.id} : ${Math.round(ax)}, ${Math.round(ay)}`
+              );
+            }
+          }
+        }
+      }
+    }
+    expect([...hits]).toEqual([]);
+  });
 });
 
 describe("la relecture des défis, sur le catalogue", () => {
