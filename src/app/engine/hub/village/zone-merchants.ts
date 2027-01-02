@@ -71,7 +71,7 @@ export const ZONE_MERCHANTS: readonly ZoneMerchant[] = [
   // (la route de la Fontaine des Moines)
   merchant(
     "bambou",
-    ["Tante Lian", 4409, 6016, 124],
+    ["Tante Lian", 4469, 6152, 135],
     ["#3f8f5a", "#2c6640"],
     [
       "Peinture panda, garantie sans panda. Il a lu le contrat, puis il l'a mangé.",
@@ -85,7 +85,7 @@ export const ZONE_MERCHANTS: readonly ZoneMerchant[] = [
   // (au pied du Château de la Hulotte)
   merchant(
     "nord",
-    ["Gudrun Pelote", 11_539, 5691, 248],
+    ["Gudrun Pelote", 11_411, 5537, 90],
     ["#b8433a", "#862f28"],
     [
       "Une maille à l'endroit, un virage à l'envers. Et voilà : ton kart a un pull.",
@@ -141,7 +141,7 @@ export const ZONE_MERCHANTS: readonly ZoneMerchant[] = [
   // (la Lande des Macareux)
   merchant(
     "basalte",
-    ["Enora Vitrail", 27_567, 9750, 310],
+    ["Enora Vitrail", 27_557, 9750, 310],
     ["#6a4aa8", "#4a3278"],
     [
       "Six côtés, six couleurs. La côte a eu l'idée avant moi, mais c'est moi qui encaisse.",

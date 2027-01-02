@@ -6,11 +6,12 @@
  *     --outfile=/tmp/draw-duels.mjs --tsconfig=tsconfig.json \
  *     && node /tmp/draw-duels.mjs sortie.txt…
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import {
   DRAWN_DUELS,
   type DrawnDuel,
 } from "../../src/app/engine/hub/challenges/duel-courses.data";
+import { writeDuels } from "./duels-file";
 
 const all: Record<string, DrawnDuel> = { ...DRAWN_DUELS };
 for (const file of process.argv.slice(2)) {
@@ -19,28 +20,8 @@ for (const file of process.argv.slice(2)) {
     const { zone, route, grip } = JSON.parse(line) as DrawnDuel & {
       zone: string;
     };
-    all[`duel-${zone}`] = { route: { ...route, cleared: true }, grip };
+    all[`duel-${zone}`] = { route: { ...route, cleared: 44 }, grip };
   }
 }
-const body = Object.keys(all)
-  .sort()
-  .map((id) => `  "${id}": ${JSON.stringify(all[id])},`)
-  .join("\n");
-writeFileSync(
-  "src/app/engine/hub/challenges/duel-courses.data.ts",
-  `// Généré par tools/challenges/plan-duels.ts et draw-duels.ts : ne pas modifier
-/* eslint-disable */
-import type { TrialCourse } from "./challenge-courses";
-
-/** Un duel en longues courbes : son tracé, le sol à chaque point (theme-courses.ts) */
-export interface DrawnDuel {
-  route: TrialCourse;
-  grip: number[];
-}
-
-export const DRAWN_DUELS: Readonly<Record<string, DrawnDuel>> = {
-${body}
-};
-`
-);
+writeDuels(all);
 console.log(Object.keys(all).join(", "));

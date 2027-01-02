@@ -1,4 +1,4 @@
-import { DRAWN_COURSES, gatePosts } from "./challenge-courses";
+import { DRAWN_COURSES, TrialCourse, gatePosts } from "./challenge-courses";
 import { COURSE_TREATS } from "./course-treats";
 import { FOGGY, fogWay, wisps } from "./fog-way";
 import { allThemes } from "./theme-courses";
@@ -68,6 +68,10 @@ function rampCircles(ramp: {
   ]);
 }
 
+/** Un tracé dessiné à travers la végétation : son passage */
+const pathCircles = ({ path, cleared }: TrialCourse): Circle[] =>
+  cleared ? path.map(([x, y]) => [x, y, cleared]) : [];
+
 /** Les ronds à garder libres, une fois pour toutes */
 function circles(): Circle[] {
   const all: Circle[] = [];
@@ -85,15 +89,14 @@ function circles(): Circle[] {
     );
     if (course?.trial) {
       gates.push(...course.trial.gates, course.trial.finish);
+      all.push(...pathCircles(course.trial));
     }
   }
   for (const { ramps, route, id } of allThemes()) {
     all.push(...(ramps ?? []).flatMap(rampCircles));
     if (route) {
       gates.push(...route.gates, route.finish);
-      if (route.cleared) {
-        all.push(...route.path.map(([x, y]): Circle => [x, y, DRIFT_ROOM]));
-      }
+      all.push(...pathCircles(route));
       if (FOGGY.has(id)) {
         const lights = wisps(fogWay(route.path));
         for (let k = 1; k < lights.length; k++) {

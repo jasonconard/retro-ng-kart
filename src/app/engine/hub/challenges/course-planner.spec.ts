@@ -164,7 +164,7 @@ describe("les défis de chaque zone, sur les données de l'île", () => {
     }
   });
 
-  it("pose drifts et sauts dans un biome de leur zone, contre-la-montre de moins de 5 200 px", () => {
+  it("pose drifts et sauts dans un biome de leur zone, contre-la-montre d'une minute ou plus", () => {
     for (const region of CARNET_REGIONS) {
       const biomes = zoneBiomes(region.id);
       const courses = COURSES[region.id] ?? {};
@@ -175,7 +175,8 @@ describe("les défis de chaque zone, sur les données de l'île", () => {
           expect(biomes, `${region.id} ${kind} : ${biome}`).toContain(biome);
         }
       }
-      expect(courses.trial?.length ?? 0, region.id).toBeLessThanOrEqual(5200);
+      expect(courses.trial?.length ?? 0, region.id).toBeLessThanOrEqual(10_000);
+      expect(courses.trial?.length ?? 7e3, region.id).toBeGreaterThan(6500);
     }
   });
 
@@ -249,8 +250,11 @@ describe("les défis thématiques de chaque zone, sur les données de l'île", (
         const biome = island.biomeAt(theme.start.x, theme.start.y)?.id ?? "";
         expect(biomes, `${theme.id} : ${biome}`).toContain(biome);
         if (theme.route) {
-          expect(theme.route.length, theme.id).toBeLessThanOrEqual(5200);
-          expect(theme.route.length, theme.id).toBeGreaterThanOrEqual(1200);
+          // (un duel : un grand tour)
+          const [least, most] =
+            theme.family === "duel" ? [6500, 10_000] : [1200, 5200];
+          expect(theme.route.length, theme.id).toBeLessThanOrEqual(most);
+          expect(theme.route.length, theme.id).toBeGreaterThanOrEqual(least);
         }
         // (le donneur près du départ)
         expect(

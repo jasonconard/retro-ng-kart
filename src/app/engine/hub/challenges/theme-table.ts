@@ -834,11 +834,11 @@ export const THEME_TABLE: Readonly<
         name: "Capitaine Embrun",
         nameEn: "Captain Embrun",
         lines: [
-          "Un duel, moussaillon ? Le premier au bout du chemin !",
+          "Un duel, moussaillon ? Un grand tour, et le premier rentré !",
           "Mon kart file comme un trois-mâts !",
         ],
         linesEn: [
-          "A duel, deckhand? First to the end of the road!",
+          "A duel, deckhand? One big lap, and first one home!",
           "My kart sails like a tall ship!",
         ],
         beaten: [

@@ -119,6 +119,8 @@ export class HubRouteArrows {
     const line = marks?.arrows ? courseLine(marks.challenge) : null;
     this.mesh.visible = line !== null;
     if (!line) {
+      // (recommencé : depuis le départ, même si l'arrivée d'une boucle est à côté)
+      this.near = 0;
       return;
     }
     if (line !== this.line) {

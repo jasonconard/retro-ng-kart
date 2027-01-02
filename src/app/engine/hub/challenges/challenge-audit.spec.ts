@@ -1,24 +1,46 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { CARNET_PLACES } from "../carnet/carnet-catalog";
+import { LAND as AIRPORT } from "../airport/airport-layout";
+import {
+  FLAT as BALLOONS_FLAT,
+  MID as BALLOONS,
+} from "../balloons/balloons-layout";
+import { EDGE as BAYOU_EDGE, MID as BAYOU } from "../bayou/bayou-layout";
+import { inGolf } from "../golf/golf-layout";
+import {
+  FLAT as CRATER_FLAT,
+  MID as CRATER,
+} from "../meteorite/meteorite-layout";
+import {
+  BACK as STADIUM_BACK,
+  MID as STADIUM,
+} from "../stadium/stadium-layout";
 import { decodeBossArenas } from "../boss/boss-catalog";
 import { Island } from "../island";
 import { LowPolyBuilder } from "../../world/lowpoly";
 import { type Challenge, CHALLENGES } from "./challenge-catalog";
 import { rotationOf } from "./challenge-courses";
 import { drawSign } from "./challenge-sign";
+import { duringRun } from "./course-treats";
 import { CHALLENGE_SIGNS } from "./challenge-signs.data";
 import { REFERENCE_TIMES } from "./challenge-times.data";
 import { CourseGround, closedRaceBoxes, featureBoxes } from "./course-ground";
+import type { CragGround } from "../progression/climber";
 import { auditChallenge } from "./testing/challenge-audit";
 import { type TakenSpot, takenSpots } from "./testing/challenge-spots";
+import { gameCrags } from "./testing/game-crags";
 
 /** Les défis qui partent d'un point de l'île (pas l'ascension : climb-sites.spec.ts) */
 const STARTED = CHALLENGES.filter((c) => c.start && c.kind !== "climb");
+const round =
+  (mid: { x: number; y: number }, r: number) => (x: number, y: number) =>
+    Math.hypot(x - mid.x, y - mid.y) < r;
 const routeOf = (c: Challenge) => c.trial ?? c.theme?.course.route ?? null;
 
 async function realGround(): Promise<{
   ground: CourseGround;
   spots: TakenSpot[];
+  crags: CragGround;
 }> {
   const fs = (await import(/* @vite-ignore */ "node:fs" as string)) as {
     readFileSync(path: string, encoding?: string): string | Uint8Array;
@@ -52,15 +74,17 @@ async function realGround(): Promise<{
   return {
     ground,
     spots: takenSpots(json<Parameters<typeof takenSpots>[0]>("arenas")),
+    crags: gameCrags(island.info, (x, y) => island.heightAt(x, y)),
   };
 }
 
 describe("la relecture des défis, sur les données de l'île", () => {
   let ground: CourseGround;
   let spots: TakenSpot[];
+  let crags: CragGround;
 
   beforeAll(async () => {
-    ({ ground, spots } = await realGround());
+    ({ ground, spots, crags } = await realGround());
   }, 120_000);
 
   for (const challenge of STARTED) {
@@ -68,21 +92,73 @@ describe("la relecture des défis, sur les données de l'île", () => {
       expect(auditChallenge(ground, spots, challenge)).toEqual([]);
     });
   }
+
+  // (les rochers du jeu ne sont pas dans les données de l'île : le nid de l'aigle, les
+  // tremplins des montgolfières)
+  it("ne fait passer aucun tracé dans un rocher", () => {
+    const hits = new Set<string>();
+    for (const challenge of STARTED) {
+      const path = routeOf(challenge)?.path ?? [];
+      for (let i = 1; i < path.length; i++) {
+        const [[ax, ay], [bx, by]] = [path[i - 1], path[i]];
+        const length = Math.hypot(bx - ax, by - ay) || 1;
+        for (let s = 0; s < length; s += 6) {
+          for (const side of [-14, 0, 14]) {
+            const x = ax + ((bx - ax) * s - (by - ay) * side) / length;
+            const y = ay + ((by - ay) * s + (bx - ax) * side) / length;
+            if (crags.at(x, y) > ground.heightAt(x, y) + 4) {
+              hits.add(
+                `${challenge.id} : ${Math.round(ax)}, ${Math.round(ay)}`
+              );
+            }
+          }
+        }
+      }
+    }
+    expect([...hits]).toEqual([]);
+  });
 });
 
 describe("la relecture des défis, sur le catalogue", () => {
-  it("donne à chacun la durée d'une conduite propre en 200cc, de 15 à 50 s", () => {
+  // (le chemin lui-même, pas seulement ses portes : un tour traversait le golf, un autre
+  // le Camp des Montgolfières)
+  it("ne fait traverser aucun lieu à un grand tour", () => {
+    const places: Record<string, (x: number, y: number) => boolean> = {
+      golf: (x, y) => inGolf(x, y, 0),
+      "avion-cargo": (x, y) => Math.hypot(x - 26_300, y - 10_380) < 240,
+      montgolfières: round(BALLOONS, BALLOONS_FLAT),
+      stade: round(STADIUM, STADIUM_BACK),
+      bayou: round(BAYOU, BAYOU_EDGE),
+      cratère: round(CRATER, CRATER_FLAT),
+      aéroport: (x, y) =>
+        x > AIRPORT[0] && y > AIRPORT[1] && x < AIRPORT[2] && y < AIRPORT[3],
+    };
+    const crossed = new Set<string>();
+    for (const challenge of STARTED.filter(({ id }) => duringRun(id))) {
+      for (const [x, y] of routeOf(challenge)!.path) {
+        for (const [name, holds] of Object.entries(places)) {
+          if (holds(x, y)) crossed.add(`${challenge.id} : ${name}`);
+        }
+      }
+    }
+    expect([...crossed]).toEqual([]);
+  });
+
+  it("donne à chacun la durée d'une conduite propre en 200cc, de 15 à 50 s, un grand tour une minute au moins", () => {
     for (const challenge of STARTED) {
       const time = REFERENCE_TIMES[challenge.id];
       const route = routeOf(challenge);
       if (!route) continue;
-      expect(time, challenge.id).toBeGreaterThan(15);
-      expect(time, challenge.id).toBeLessThan(50);
+      const tour = duringRun(challenge.id);
+      expect(time, challenge.id).toBeGreaterThan(tour ? 60 : 15);
+      expect(time, challenge.id).toBeLessThan(tour ? 82 : 50);
       // (un tracé refait sans être remesuré : une allure impossible)
       expect(route.length / time, challenge.id).toBeLessThan(165);
       expect(route.length / time, challenge.id).toBeGreaterThan(70);
       if (challenge.lower && challenge.kind !== "duel") {
-        expect(challenge.medals[0], challenge.id).toBeLessThan(100);
+        expect(challenge.medals[0], challenge.id).toBeLessThan(
+          tour ? 115 : 100
+        );
       }
     }
   });

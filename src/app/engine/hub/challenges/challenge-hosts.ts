@@ -162,8 +162,8 @@ export const CHALLENGE_HOSTS: Readonly<Record<string, ChallengeHost>> = {
     species: "fox",
     colors: ["#3a3a5c", "#28283f", "#e86a9a"],
     line: [
-      "Chut. Le village ninja est secret. Il est tout droit, puis à gauche. File sans qu'on te voie !",
-      "Shh. The ninja village is secret. Straight on, then left. Go, and don't be seen!",
+      "Chut. Le village ninja est secret. Fais le grand tour des collines, pour semer les curieux !",
+      "Shh. The ninja village is secret. Go the long way round the hills, to lose the nosy ones!",
     ],
     win: [
       "Personne n'a rien vu. Sauf moi. Et les voisins. Bravo quand même.",

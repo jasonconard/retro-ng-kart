@@ -694,8 +694,8 @@ describe("ChallengeService", () => {
 
   it("un défi refait : le record d'avant s'en va, sa médaille reste, une seule fois", () => {
     const save = service.snapshot();
-    // (39 s valait l'or sur l'ancien tracé, pas sur le nouveau)
-    service.import({ ...save, redrawn: {}, best: { "trial-sud": 39 } });
+    // (33 s valait l'or sur l'ancien tracé, deux fois plus court)
+    service.import({ ...save, redrawn: {}, best: { "trial-sud": 33 } });
     expect(service.best()["trial-sud"]).toBeUndefined();
     expect(service.kept()["trial-sud"]).toBe(3);
     expect(service.medals()["trial-sud"]).toBe(3);

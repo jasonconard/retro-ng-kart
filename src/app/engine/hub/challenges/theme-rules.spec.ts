@@ -314,8 +314,8 @@ describe("theme challenges in the catalog", () => {
     expect(medalOf(duel, 2)).toBe(1);
     expect(medalOf(duel, 0)).toBe(2);
     expect(medalOf(duel, -1)).toBe(2);
-    expect(medalOf(duel, -2)).toBe(3);
-    expect(medalOf(duel, 4)).toBe(0);
+    expect(medalOf(duel, -4)).toBe(3);
+    expect(medalOf(duel, 7)).toBe(0);
   });
 
   it("un champion par zone : à côté du kart au départ, battable, jamais donné", () => {
